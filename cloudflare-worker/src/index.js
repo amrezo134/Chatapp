@@ -207,15 +207,11 @@ export default {
       }
     }
 
-    // شات الـ AI: POST /gemini/chat (الاسم قديم، بس بيشتغل Groq ثم Cloudflare Workers AI)
+    // شات الـ AI: POST /gemini/chat (الاسم قديم، بيشتغل Groq بس)
     if (url.pathname === "/gemini/chat" && request.method === "POST") {
       const authHeader = request.headers.get("Authorization");
       if (!authHeader) {
         return new Response("Unauthorized", { status: 401, headers: cors });
-      }
-
-      if (!env.AI) {
-        return new Response("AI binding غير مضبوط على السيرفر", { status: 500, headers: cors });
       }
 
       let payload;
@@ -259,16 +255,12 @@ export default {
         }
       }
 
-      // 1) Groq (مجاني من غير كارت) لو GROQ_API_KEY متضاف كـ Secret، 2) Cloudflare Workers AI (من غير أي key)
-      // provider اختياري: "groq" أو "cloudflare" = بيجرب المزود ده بس ومفيش نزول للتاني (للمقارنة)
-      const hint = payload.provider === "groq" || payload.provider === "cloudflare" ? payload.provider : "";
+      // Groq بس (مجاني من غير كارت): GROQ_API_KEY متضاف كـ Secret
       const errors = [];
       // أرقام الاستخدام الحقيقية من هيدرز Groq (x-ratelimit-*-requests): الحد اليومي والمتبقي للمفتاح كله
       let groqUsage;
 
-      if (hint === "cloudflare") {
-        errors.push("groq skipped (cloudflare requested)");
-      } else if (env.GROQ_API_KEY) {
+      if (env.GROQ_API_KEY) {
         const GROQ_MODELS = hasImage ? ["qwen/qwen3.8-27b"] : ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"];
         for (const model of GROQ_MODELS) {
           try {
@@ -309,27 +301,6 @@ export default {
         }
       } else {
         errors.push("groq key not set");
-      }
-
-      if (hasImage && errors.length === 0) errors.push("الصور شغالة مع Groq بس");
-      const CF_MODELS = [
-        "@cf/meta/llama-4-scout-17b-16e-instruct",
-        "@cf/meta/llama-3.1-8b-instruct-fp8-fast",
-      ];
-      for (const model of ((hint === "groq" || hasImage) ? [] : CF_MODELS)) {
-        try {
-          const out = await env.AI.run(model, { messages, temperature: 0.8, max_tokens: 1024 });
-          const reply = (typeof out?.response === "string" ? out.response : "") ||
-            out?.choices?.[0]?.message?.content || "";
-          if (reply.trim()) {
-            return new Response(JSON.stringify({ reply, provider: model, usage: groqUsage }), {
-              headers: { ...cors, "Content-Type": "application/json" },
-            });
-          }
-          errors.push(`${model} empty reply`);
-        } catch (err) {
-          errors.push(`${model} ${String(err).slice(0, 120)}`);
-        }
       }
 
       return new Response(JSON.stringify({ error: errors.join(" | "), usage: groqUsage }), {

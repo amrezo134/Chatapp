@@ -201,29 +201,6 @@ fun AiChatScreen(
             ) {
               Column(modifier = Modifier.navigationBarsPadding()) {
                 UsageBar(usage = usage)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    FilterChip(
-                        selected = provider == "auto",
-                        onClick = { viewModel.selectProvider("auto") },
-                        label = { Text("تلقائي") }
-                    )
-                    FilterChip(
-                        selected = provider == "groq",
-                        onClick = { viewModel.selectProvider("groq") },
-                        label = { Text("⚡ Groq") }
-                    )
-                    FilterChip(
-                        selected = provider == "cloudflare",
-                        onClick = { viewModel.selectProvider("cloudflare") },
-                        label = { Text("☁️ Cloudflare") }
-                    )
-                }
                 if (pendingImage != null || isTranscribing || recording) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),

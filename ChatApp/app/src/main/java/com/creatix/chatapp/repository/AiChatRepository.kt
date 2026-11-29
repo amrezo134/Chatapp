@@ -21,7 +21,7 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 /**
- * مساعد ذكي: الأساسي عن طريق الـ Cloudflare Worker (Groq ثم Cloudflare Workers AI، مجاني
+ * مساعد ذكي: الأساسي عن طريق الـ Cloudflare Worker (Groq بس، مجاني
  * ومفيش API key جوه التطبيق)، وبوت محلي بالكلمات المفتاحية كاحتياطي لو الـ AI
  * مش متاح لأي سبب (مفيش نت، الخدمة مش متفعلة في الكونسول... إلخ).
  *
@@ -151,7 +151,7 @@ object AiChatRepository {
     }
 
     // ---------------- الذكاء الاصطناعي عن طريق الـ Cloudflare Worker بتاعك ----------------
-    // الـ Worker بيجرب Groq (مجاني من غير كارت) وبعدين Cloudflare Workers AI (من غير key).
+    // الـ Worker بيستخدم Groq (مجاني من غير كارت).
     // الـ keys كلها على السيرفر، مفيش أي key جوه التطبيق.
 
     private const val HISTORY_LIMIT = 20

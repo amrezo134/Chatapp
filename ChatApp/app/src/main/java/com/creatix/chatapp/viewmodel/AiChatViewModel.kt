@@ -194,7 +194,7 @@ class AiChatViewModel : ViewModel() {
             if (d != null && cid != null) persist(cid, userMsg)
 
             val history = _messages.value
-            val hint = _provider.value.takeIf { it != "auto" }
+            val hint: String? = null // Groq بس
             val result = AiChatRepository.sendMessage(history, hint)
             var aiText: String? = null
             var aiProvider: String? = null

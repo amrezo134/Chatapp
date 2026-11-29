@@ -27,9 +27,9 @@ import androidx.compose.ui.unit.sp
 fun memberCountLabel(n: Int): String = memberCountLabel(n.toLong())
 
 fun memberCountLabel(n: Long): String = when {
-    n <= 0 -> "لا يوجد أعضاء"
-    n == 1 -> "عضو واحد"
-    n == 2 -> "عضوان"
+    n <= 0L -> "لا يوجد أعضاء"
+    n == 1L -> "عضو واحد"
+    n == 2L -> "عضوان"
     n in 3L..10L -> "$n أعضاء"
     else -> "$n عضو"
 }

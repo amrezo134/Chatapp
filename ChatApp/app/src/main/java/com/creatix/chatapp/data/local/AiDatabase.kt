@@ -54,6 +54,19 @@ interface AiDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMessage(m: AiMessageEntity)
 
+    // ---- للنسخ الاحتياطي على Drive (لمستخدم واحد بس) ----
+    @Query("SELECT * FROM ai_conversations WHERE ownerUid = :uid")
+    suspend fun getConversationsOf(uid: String): List<AiConversationEntity>
+
+    @Query("SELECT m.* FROM ai_messages m INNER JOIN ai_conversations c ON c.id = m.conversationId WHERE c.ownerUid = :uid")
+    suspend fun getMessagesOf(uid: String): List<AiMessageEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertConversations(list: List<AiConversationEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMessages(list: List<AiMessageEntity>)
+
     @Query("UPDATE ai_conversations SET title = :title, titleGenerated = :generated WHERE id = :id")
     suspend fun updateTitle(id: String, title: String, generated: Boolean)
 

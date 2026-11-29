@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
         pendingChatUid.value = intent?.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_CHAT_UID)
         AiChatRepository.init(applicationContext)
         ChatDatabase.init(applicationContext)
+        com.creatix.chatapp.data.local.AiDatabase.init(applicationContext)
 
         // بنحاول نحدّث التوكن فورًا (لو فيه جلسة دخول محفوظة ومسترجعة بالفعل)...
         refreshFcmToken()

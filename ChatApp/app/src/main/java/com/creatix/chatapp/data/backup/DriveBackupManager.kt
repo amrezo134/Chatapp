@@ -2,6 +2,9 @@ package com.creatix.chatapp.data.backup
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.creatix.chatapp.data.local.AiConversationEntity
+import com.creatix.chatapp.data.local.AiDatabase
+import com.creatix.chatapp.data.local.AiMessageEntity
 import com.creatix.chatapp.data.local.ChatDatabase
 import com.creatix.chatapp.data.local.MessageEntity
 import com.google.android.gms.auth.GoogleAuthUtil
@@ -9,6 +12,7 @@ import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.Scope
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +27,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * نسخ احتياطي للرسايل على Google Drive — في المجلد المخفي appDataFolder
+ * نسخ احتياطي للرسايل (ومحادثات المساعد الذكي) على Google Drive — في المجلد المخفي appDataFolder
  * (مساحة خاصة بالتطبيق، المستخدم مش بيشوفها في ملفاته ولا حد تاني يقدر يوصلها).
  * ملف JSON واحد لكل مستخدم بيتكتب من كاش Room المحلي، وبنسترجعه لو التليفون
  * اتبدل أو التطبيق اتشال واتسطب من جديد.
@@ -97,6 +101,23 @@ object DriveBackupManager {
             .put("uid", uid)
             .put("createdAt", System.currentTimeMillis())
             .put("messages", JSONArray().apply { messages.forEach { put(MessageEntity.toJson(it)) } })
+        // محادثات المساعد الذكي (ai_chat.db) لنفس المستخدم بس. نسخ قديمة من التطبيق بتتجاهل الحقلين دول.
+        AiDatabase.init(context)
+        AiDatabase.dao()?.let { ai ->
+            payload.put("aiConversations", JSONArray().apply {
+                ai.getConversationsOf(uid).forEach {
+                    put(JSONObject().put("id", it.id).put("ownerUid", it.ownerUid).put("title", it.title)
+                        .put("titleGenerated", it.titleGenerated).put("createdAt", it.createdAt).put("updatedAt", it.updatedAt))
+                }
+            })
+            payload.put("aiMessages", JSONArray().apply {
+                ai.getMessagesOf(uid).forEach {
+                    put(JSONObject().put("id", it.id).put("conversationId", it.conversationId)
+                        .put("isFromUser", it.isFromUser).put("text", it.text).put("isError", it.isError)
+                        .put("provider", it.provider ?: JSONObject.NULL).put("timestamp", it.timestamp))
+                }
+            })
+        }
         val raw = payload.toString().toByteArray(Charsets.UTF_8)
         val bytes = gzip(raw) // ضغط gzip — ملف النسخة بيبقى أصغر بحوالي 80-90%
 
@@ -120,9 +141,46 @@ object DriveBackupManager {
         val token = accessToken(context) ?: return@withContext null
         val fileId = findBackupFileId(token) ?: return@withContext null
         val body = downloadBackupFile(token, fileId) ?: return@withContext null
-        val array = JSONObject(String(gunzip(body), Charsets.UTF_8)).optJSONArray("messages") ?: return@withContext null
+        val root = JSONObject(String(gunzip(body), Charsets.UTF_8))
+        val array = root.optJSONArray("messages") ?: return@withContext null
         val entities = (0 until array.length()).map { MessageEntity.fromJson(array.getJSONObject(it)) }
         entities.chunked(500).forEach { dao.upsertAll(it) }
+
+        // استرجاع محادثات المساعد الذكي: بس اللي تخص المستخدم المسجل دخوله دلوقتي
+        try {
+            val myUid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+            AiDatabase.init(context)
+            val ai = AiDatabase.dao()
+            val convArr = root.optJSONArray("aiConversations")
+            val msgArr = root.optJSONArray("aiMessages")
+            if (ai != null && myUid.isNotEmpty() && convArr != null) {
+                val convs = (0 until convArr.length()).map { convArr.getJSONObject(it) }
+                    .filter { it.optString("ownerUid") == myUid }
+                    .map {
+                        AiConversationEntity(
+                            id = it.getString("id"), ownerUid = myUid, title = it.optString("title"),
+                            titleGenerated = it.optBoolean("titleGenerated"),
+                            createdAt = it.optLong("createdAt"), updatedAt = it.optLong("updatedAt")
+                        )
+                    }
+                val ids = convs.map { it.id }.toSet()
+                val msgs = if (msgArr == null) emptyList() else (0 until msgArr.length()).map { msgArr.getJSONObject(it) }
+                    .filter { it.optString("conversationId") in ids }
+                    .map {
+                        AiMessageEntity(
+                            id = it.getString("id"), conversationId = it.getString("conversationId"),
+                            isFromUser = it.optBoolean("isFromUser"), text = it.optString("text"),
+                            isError = it.optBoolean("isError"),
+                            provider = if (it.isNull("provider")) null else it.optString("provider"),
+                            timestamp = it.optLong("timestamp")
+                        )
+                    }
+                ai.upsertConversations(convs)
+                msgs.chunked(500).forEach { ai.upsertMessages(it) }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
         entities.size
     }
 

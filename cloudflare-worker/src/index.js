@@ -33,7 +33,9 @@ async function googleAccessToken(sa, scope) {
 
 async function refreshMemberCount(env) {
   if (!env.FCM_SERVICE_ACCOUNT_JSON) throw new Error("service account secret not set");
-  const sa = JSON.parse(env.FCM_SERVICE_ACCOUNT_JSON);
+  // السر ممكن يكون JSON مباشر أو متشفر base64
+  const rawSa = env.FCM_SERVICE_ACCOUNT_JSON.trim();
+  const sa = JSON.parse(rawSa.startsWith("{") ? rawSa : new TextDecoder().decode(Uint8Array.from(atob(rawSa), (c) => c.charCodeAt(0))));
   const token = await googleAccessToken(sa, "https://www.googleapis.com/auth/datastore");
   const base = `https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents`;
   const headers = { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" };

@@ -82,6 +82,38 @@ class AuthRepository {
         }
     }
 
+    /**
+     * حذف الحساب نهائيًا: إعادة تأكيد الباسورد، بعدين (في عملية واحدة) نمسح مستند المستخدم وصداقاته،
+     * نسجّل علامة deleted/{uid} وننقص عدّاد الأعضاء 1، وأخيرًا نمسح حساب الدخول نفسه.
+     * اليوزرنيم بيفضل محجوز. الرسايل المحفوظة على التليفون بتتمسح.
+     */
+    suspend fun deleteAccount(password: String): Result<Unit> {
+        val user = auth.currentUser ?: return Result.failure(Exception("مش مسجل دخول"))
+        val email = user.email ?: return Result.failure(Exception("مفيش إيميل للحساب"))
+        return try {
+            user.reauthenticate(com.google.firebase.auth.EmailAuthProvider.getCredential(email, password)).await()
+            val uid = user.uid
+            val userRef = db.collection("users").document(uid)
+            val friends = userRef.collection("friends").get().await().documents.map { it.id }
+            val batch = db.batch()
+            friends.forEach { f ->
+                batch.delete(userRef.collection("friends").document(f))
+                batch.delete(db.collection("users").document(f).collection("friends").document(uid))
+            }
+            batch.set(db.collection("deleted").document(uid), mapOf("at" to System.currentTimeMillis()))
+            batch.update(db.collection("meta").document("stats"), "users", com.google.firebase.firestore.FieldValue.increment(-1))
+            batch.delete(userRef)
+            batch.commit().await()
+            user.delete().await()
+            com.creatix.chatapp.data.local.ChatDatabase.clearAsync()
+            Result.success(Unit)
+        } catch (e: com.google.firebase.auth.FirebaseAuthInvalidCredentialsException) {
+            Result.failure(Exception("الباسورد غلط"))
+        } catch (e: Exception) {
+            Result.failure(Exception("ما قدرناش نحذف الحساب: ${e.message ?: "جرب تاني"}"))
+        }
+    }
+
     fun logout() {
         setOnlineStatus(false)
         auth.signOut()

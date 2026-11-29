@@ -285,6 +285,42 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(16.dp))
 
+            var showDelete by remember { mutableStateOf(false) }
+            var delPassword by remember { mutableStateOf("") }
+            var delError by remember { mutableStateOf<String?>(null) }
+            var delBusy by remember { mutableStateOf(false) }
+            if (showDelete) {
+                AlertDialog(
+                    onDismissRequest = { if (!delBusy) showDelete = false },
+                    title = { Text("حذف الحساب نهائيًا؟") },
+                    text = {
+                        Column {
+                            Text("هيتمسح حسابك وأصحابك ورسايلك اللي على التليفون، ومينفعش ترجعه. اليوزرنيم بيفضل محجوز. اكتب الباسورد للتأكيد.")
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = delPassword, onValueChange = { delPassword = it },
+                                label = { Text("الباسورد") }, singleLine = true,
+                                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                            )
+                            delError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(enabled = !delBusy && delPassword.isNotBlank(), onClick = {
+                            delBusy = true; delError = null
+                            authViewModel.deleteAccount(delPassword) { err ->
+                                delBusy = false
+                                if (err == null) { showDelete = false; onLoggedOut() } else delError = err
+                            }
+                        }) { Text("احذف", color = MaterialTheme.colorScheme.error) }
+                    },
+                    dismissButton = { TextButton(enabled = !delBusy, onClick = { showDelete = false }) { Text("إلغاء") } }
+                )
+            }
+            TextButton(onClick = { delPassword = ""; delError = null; showDelete = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("حذف الحساب", color = MaterialTheme.colorScheme.error)
+            }
+
             Button(
                 onClick = {
                     authViewModel.logout()

@@ -69,6 +69,17 @@ class AuthViewModel(
         }
     }
 
+    fun deleteAccount(password: String, onDone: (String?) -> Unit) {
+        viewModelScope.launch {
+            val r = repository.deleteAccount(password)
+            if (r.isSuccess) {
+                presenceRepository.goOffline()
+                _authState.value = AuthState.Idle
+                onDone(null)
+            } else onDone(r.exceptionOrNull()?.message ?: "حصل خطأ")
+        }
+    }
+
     fun logout() {
         presenceRepository.goOffline()
         repository.logout()

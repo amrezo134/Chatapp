@@ -43,7 +43,11 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if request.auth != null && (request.auth.uid == userId || isFriend(userId));
       allow list: if request.auth != null && request.auth.uid == userId;
-      allow write: if request.auth != null && request.auth.uid == userId && usernameChangeOk(userId);
+      allow create, update: if request.auth != null && request.auth.uid == userId && usernameChangeOk(userId) &&
+        !exists(/databases/$(database)/documents/deleted/$(userId));
+      // حذف الحساب: لازم علامة deleted/{uid} تتسجل في نفس العملية
+      allow delete: if request.auth != null && request.auth.uid == userId &&
+        existsAfter(/databases/$(database)/documents/deleted/$(userId));
 
       // الأصحاب: كل واحد بيكتب مستند الصديق عند التاني بعد ما الطلب يتقبل
       match /friends/{otherId} {
@@ -125,6 +129,11 @@ service cloud.firestore {
       return !exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('counted', false) == true;
     }
+    // علامة الحذف: بتتعمل مرة واحدة وبتتسجل باسم صاحب الحساب نفسه، ومتتمسحش ولا تتعدّل
+    match /deleted/{uid} {
+      allow create: if request.auth != null && request.auth.uid == uid;
+      allow read, update, delete: if false;
+    }
     match /meta/stats {
       allow read: if request.auth != null;
       allow create: if request.auth != null &&
@@ -133,8 +142,15 @@ service cloud.firestore {
          (request.resource.data.users == 5 && isNewRegistration()));
       allow update: if request.auth != null &&
         request.resource.data.keys().hasOnly(['users']) &&
-        request.resource.data.users == resource.data.users + 1 &&
-        isNewRegistration();
+        (
+          (request.resource.data.users == resource.data.users + 1 && isNewRegistration()) ||
+          // نقص 1 بس وبس لما حساب بيتحذف (مستند المستخدم موجود قبل ومتمسح بعد + علامة deleted جديدة)
+          (request.resource.data.users == resource.data.users - 1 && resource.data.users > 0 &&
+           exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+           !existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+           !exists(/databases/$(database)/documents/deleted/$(request.auth.uid)) &&
+           existsAfter(/databases/$(database)/documents/deleted/$(request.auth.uid)))
+        );
       allow delete: if false;
     }
 

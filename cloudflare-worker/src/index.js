@@ -84,38 +84,38 @@ export default {
       const errors = [];
 
       if (env.GROQ_API_KEY) {
-        try {
-          const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), 20000);
-          const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-            method: "POST",
-            headers: {
-              "Authorization": `Bearer ${env.GROQ_API_KEY}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              model: "llama-3.3-70b-versatile",
-              messages,
-              temperature: 0.8,
-              max_tokens: 1024,
-            }),
-            signal: ctrl.signal,
-          });
-          clearTimeout(timer);
-          if (!r.ok) {
-            errors.push(`groq HTTP ${r.status}: ${(await r.text()).slice(0, 120)}`);
-          } else {
+        const GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"];
+        for (const model of GROQ_MODELS) {
+          try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 20000);
+            const reqBody = { model, messages, temperature: 0.8, max_tokens: 2048 };
+            if (model.startsWith("openai/gpt-oss")) reqBody.reasoning_effort = "low";
+            const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+              method: "POST",
+              headers: {
+                "Authorization": `Bearer ${env.GROQ_API_KEY}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify(reqBody),
+              signal: ctrl.signal,
+            });
+            clearTimeout(timer);
+            if (!r.ok) {
+              errors.push(`${model} HTTP ${r.status}: ${(await r.text()).slice(0, 100)}`);
+              continue;
+            }
             const j = await r.json();
-            const reply = j?.choices?.[0]?.message?.content || "";
-            if (reply.trim()) {
-              return new Response(JSON.stringify({ reply, provider: "groq" }), {
+            const reply = (j?.choices?.[0]?.message?.content || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+            if (reply) {
+              return new Response(JSON.stringify({ reply, provider: `groq:${model}` }), {
                 headers: { ...cors, "Content-Type": "application/json" },
               });
             }
-            errors.push("groq empty reply");
+            errors.push(`${model} empty reply`);
+          } catch (err) {
+            errors.push(`${model} ${String(err).slice(0, 100)}`);
           }
-        } catch (err) {
-          errors.push(`groq ${String(err).slice(0, 120)}`);
         }
       } else {
         errors.push("groq key not set");

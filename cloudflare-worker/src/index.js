@@ -84,6 +84,8 @@ export default {
       // provider اختياري: "groq" أو "cloudflare" = بيجرب المزود ده بس ومفيش نزول للتاني (للمقارنة)
       const hint = payload.provider === "groq" || payload.provider === "cloudflare" ? payload.provider : "";
       const errors = [];
+      // أرقام الاستخدام الحقيقية من هيدرز Groq (x-ratelimit-*-requests): الحد اليومي والمتبقي للمفتاح كله
+      let groqUsage;
 
       if (hint === "cloudflare") {
         errors.push("groq skipped (cloudflare requested)");
@@ -105,6 +107,11 @@ export default {
               signal: ctrl.signal,
             });
             clearTimeout(timer);
+            const hLimit = Number(r.headers.get("x-ratelimit-limit-requests"));
+            const hRemaining = Number(r.headers.get("x-ratelimit-remaining-requests"));
+            if (hLimit > 0 && !Number.isNaN(hRemaining)) {
+              groqUsage = { limit: hLimit, remaining: hRemaining, reset: r.headers.get("x-ratelimit-reset-requests") || "" };
+            }
             if (!r.ok) {
               errors.push(`${model} HTTP ${r.status}: ${(await r.text()).slice(0, 100)}`);
               continue;
@@ -112,7 +119,7 @@ export default {
             const j = await r.json();
             const reply = (j?.choices?.[0]?.message?.content || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
             if (reply) {
-              return new Response(JSON.stringify({ reply, provider: `groq:${model}` }), {
+              return new Response(JSON.stringify({ reply, provider: `groq:${model}`, usage: groqUsage }), {
                 headers: { ...cors, "Content-Type": "application/json" },
               });
             }
@@ -135,7 +142,7 @@ export default {
           const reply = (typeof out?.response === "string" ? out.response : "") ||
             out?.choices?.[0]?.message?.content || "";
           if (reply.trim()) {
-            return new Response(JSON.stringify({ reply, provider: model }), {
+            return new Response(JSON.stringify({ reply, provider: model, usage: groqUsage }), {
               headers: { ...cors, "Content-Type": "application/json" },
             });
           }
@@ -145,7 +152,7 @@ export default {
         }
       }
 
-      return new Response(JSON.stringify({ error: errors.join(" | ") }), {
+      return new Response(JSON.stringify({ error: errors.join(" | "), usage: groqUsage }), {
         status: 502,
         headers: { ...cors, "Content-Type": "application/json" },
       });

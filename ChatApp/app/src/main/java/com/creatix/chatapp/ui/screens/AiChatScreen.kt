@@ -6,7 +6,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -17,6 +19,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,7 +31,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.creatix.chatapp.data.local.AiConversationEntity
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.creatix.chatapp.ui.theme.ChatAppBrandGradient
 import com.creatix.chatapp.ui.theme.ChatAppSentBubbleGradient
 import com.creatix.chatapp.ui.theme.bubbleReceived
@@ -42,6 +53,26 @@ fun AiChatScreen(
     val messages by viewModel.messages.collectAsState()
     val isSending by viewModel.isSending.collectAsState()
     val provider by viewModel.provider.collectAsState()
+    val usage by viewModel.usage.collectAsState()
+    val conversations by viewModel.conversations.collectAsState()
+    val conversationId by viewModel.conversationId.collectAsState()
+    var showHistory by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { viewModel.init(context) }
+    val currentTitle = conversations.firstOrNull { it.id == conversationId }?.title
+
+    if (showHistory) {
+        BackHandler { showHistory = false }
+        AiHistoryScreen(
+            conversations = conversations,
+            currentId = conversationId,
+            onClose = { showHistory = false },
+            onOpen = { viewModel.openConversation(it); showHistory = false },
+            onNew = { viewModel.newConversation(); showHistory = false },
+            onDelete = { viewModel.deleteConversation(it) }
+        )
+        return
+    }
     var inputText by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -80,7 +111,9 @@ fun AiChatScreen(
                             Spacer(Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    "المساعد الذكي",
+                                    currentTitle ?: "المساعد الذكي",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.titleMedium
@@ -93,6 +126,14 @@ fun AiChatScreen(
                             }
                         }
                     },
+                    actions = {
+                        IconButton(onClick = { viewModel.newConversation() }, enabled = !isSending) {
+                            Icon(Icons.Default.Add, contentDescription = "محادثة جديدة", tint = Color.White)
+                        }
+                        IconButton(onClick = { showHistory = true }) {
+                            Icon(Icons.Default.History, contentDescription = "السجل", tint = Color.White)
+                        }
+                    },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
                 )
             }
@@ -103,22 +144,28 @@ fun AiChatScreen(
                 tonalElevation = 3.dp
             ) {
               Column {
+                UsageBar(usage = usage)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     FilterChip(
-                        selected = provider == "cloudflare",
-                        onClick = { viewModel.selectProvider("cloudflare") },
-                        label = { Text("☁️ Cloudflare") }
+                        selected = provider == "auto",
+                        onClick = { viewModel.selectProvider("auto") },
+                        label = { Text("تلقائي") }
                     )
                     FilterChip(
                         selected = provider == "groq",
                         onClick = { viewModel.selectProvider("groq") },
                         label = { Text("⚡ Groq") }
+                    )
+                    FilterChip(
+                        selected = provider == "cloudflare",
+                        onClick = { viewModel.selectProvider("cloudflare") },
+                        label = { Text("☁️ Cloudflare") }
                     )
                 }
                 Row(
@@ -271,5 +318,134 @@ private fun TypingBubble() {
                 }
             }
         }
+    }
+}
+
+
+@Composable
+private fun UsageBar(usage: com.creatix.chatapp.repository.AiUsage?) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
+        if (usage == null) {
+            Text(
+                "⚡ عداد الاستخدام اليومي هيظهر بعد أول رد من Groq",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            val used = (usage.limit - usage.remaining).coerceAtLeast(0)
+            val fraction = (usage.remaining.toFloat() / usage.limit).coerceIn(0f, 1f)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    "⚡ Groq النهاردة: استخدمت $used من ${usage.limit}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "متبقي ${usage.remaining}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (fraction < 0.1f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                )
+            }
+            Spacer(Modifier.height(3.dp))
+            LinearProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+                color = if (fraction < 0.1f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AiHistoryScreen(
+    conversations: List<AiConversationEntity>,
+    currentId: String?,
+    onClose: () -> Unit,
+    onOpen: (String) -> Unit,
+    onNew: () -> Unit,
+    onDelete: (String) -> Unit
+) {
+    var toDelete by remember { mutableStateOf<AiConversationEntity?>(null) }
+    val fmt = remember { SimpleDateFormat("yyyy/MM/dd  HH:mm", Locale.getDefault()) }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            Box(modifier = Modifier.fillMaxWidth().background(ChatAppBrandGradient)) {
+                TopAppBar(
+                    navigationIcon = {
+                        IconButton(onClick = onClose) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع", tint = Color.White)
+                        }
+                    },
+                    title = { Text("سجل المحادثات", color = Color.White, fontWeight = FontWeight.Bold) },
+                    actions = {
+                        IconButton(onClick = onNew) {
+                            Icon(Icons.Default.Add, contentDescription = "محادثة جديدة", tint = Color.White)
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                )
+            }
+        }
+    ) { padding ->
+        if (conversations.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                Text("مفيش محادثات محفوظة لسه", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(conversations, key = { it.id }) { c ->
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (c.id == currentId) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth().clickable { onOpen(c.id) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    c.title.ifBlank { "محادثة" },
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    fmt.format(Date(c.updatedAt)),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(onClick = { toDelete = c }) {
+                                Icon(Icons.Default.Delete, contentDescription = "حذف")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    toDelete?.let { c ->
+        AlertDialog(
+            onDismissRequest = { toDelete = null },
+            title = { Text("حذف المحادثة؟") },
+            text = { Text("\"${c.title}\" هتتمسح نهائيًا من التليفون.") },
+            confirmButton = {
+                TextButton(onClick = { onDelete(c.id); toDelete = null }) { Text("حذف") }
+            },
+            dismissButton = {
+                TextButton(onClick = { toDelete = null }) { Text("إلغاء") }
+            }
+        )
     }
 }

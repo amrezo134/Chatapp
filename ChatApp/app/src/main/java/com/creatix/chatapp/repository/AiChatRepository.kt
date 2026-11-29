@@ -34,7 +34,10 @@ import java.util.concurrent.TimeUnit
  * train-38762. لو نسيت تناديها، الاحتياطي هيرجع رسالة "مش جاهز لسه" بدل ما يكرش.
  */
 /** رد المساعد + اسم المزود اللي رد فعلاً (للعرض والمقارنة). */
-data class AiReply(val text: String, val provider: String)
+data class AiReply(val text: String, val provider: String, val usage: AiUsage? = null)
+
+/** استخدام Groq الحقيقي من هيدرز الرد: الحد اليومي للطلبات والمتبقي (المفتاح كله، لكل مستخدمي التطبيق). */
+data class AiUsage(val limit: Int, val remaining: Int, val savedAt: Long = System.currentTimeMillis())
 
 object AiChatRepository {
 
@@ -170,7 +173,10 @@ object AiChatRepository {
         val firstUserIdx = mapped.indexOfFirst { it.first == "user" }
         val msgs = if (firstUserIdx >= 0) mapped.drop(firstUserIdx).takeLast(HISTORY_LIMIT) else emptyList()
         if (msgs.isEmpty()) throw Exception("no messages")
+        return callWorker(msgs, SYSTEM_PROMPT, providerHint)
+    }
 
+    private suspend fun callWorker(msgs: List<Pair<String, String>>, system: String, providerHint: String?): AiReply {
         val contents = JSONArray()
         msgs.forEach { (role, text) ->
             contents.put(
@@ -183,7 +189,7 @@ object AiChatRepository {
             .apply { if (providerHint != null) put("provider", providerHint) }
             .put(
                 "systemInstruction",
-                JSONObject().put("parts", JSONArray().put(JSONObject().put("text", SYSTEM_PROMPT)))
+                JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system)))
             )
             .toString()
 
@@ -199,10 +205,33 @@ object AiChatRepository {
             aiHttp.newCall(request).execute().use { resp ->
                 val raw = resp.body?.string().orEmpty()
                 if (!resp.isSuccessful) throw Exception("Worker HTTP ${resp.code}: ${raw.take(300)}")
-                val reply = JSONObject(raw).optString("reply").trim()
+                val json = JSONObject(raw)
+                val reply = json.optString("reply").trim()
                 if (reply.isBlank()) throw Exception("Empty AI reply: ${raw.take(200)}")
-                AiReply(reply, JSONObject(raw).optString("provider", "worker"))
+                val u = json.optJSONObject("usage")
+                val usage = if (u != null && u.optInt("limit") > 0) AiUsage(u.optInt("limit"), u.optInt("remaining")) else null
+                AiReply(reply, json.optString("provider", "worker"), usage)
             }
+        }
+    }
+
+    /** عنوان قصير للمحادثة بيتولد بالـ AI نفسه من أول سؤال وأول رد. null لو فشل (بنكمل بعنوان مؤقت). */
+    suspend fun generateTitle(userText: String, aiText: String): String? {
+        return try {
+            val prompt = "اكتب عنوان قصير جدًا (من 2 لـ 5 كلمات) بيلخص موضوع المحادثة دي، بنفس لغة المستخدم، " +
+                "من غير علامات تنصيص ومن غير نقطة في الآخر، وارجع العنوان بس.\n\n" +
+                "المستخدم: ${userText.take(400)}\nالمساعد: ${aiText.take(400)}"
+            val r = callWorker(
+                listOf("user" to prompt),
+                "You write very short chat titles. Reply with the title only.",
+                null
+            )
+            r.text.lineSequence().firstOrNull { it.isNotBlank() }
+                ?.trim()?.trim('"', '\'', '«', '»', '*', '#', '.', ' ')
+                ?.take(40)?.takeIf { it.isNotBlank() }
+        } catch (e: Exception) {
+            Log.w("AiChat", "title generation failed: ${e.message}")
+            null
         }
     }
 

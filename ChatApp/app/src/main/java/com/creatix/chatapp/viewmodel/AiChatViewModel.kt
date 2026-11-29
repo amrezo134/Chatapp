@@ -1,9 +1,16 @@
 package com.creatix.chatapp.viewmodel
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.creatix.chatapp.data.AiChatMessage
+import com.creatix.chatapp.data.local.AiConversationEntity
+import com.creatix.chatapp.data.local.AiDao
+import com.creatix.chatapp.data.local.AiDatabase
+import com.creatix.chatapp.data.local.AiMessageEntity
 import com.creatix.chatapp.repository.AiChatRepository
+import com.creatix.chatapp.repository.AiUsage
+import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,23 +18,100 @@ import kotlinx.coroutines.launch
 
 class AiChatViewModel : ViewModel() {
 
-    private val _messages = MutableStateFlow<List<AiChatMessage>>(
-        listOf(
-            AiChatMessage(
-                text = "أهلاً! أنا مساعدك الذكي جوه التطبيق، اسألني أي حاجة 👋",
-                isFromUser = false
-            )
-        )
+    private val greeting = AiChatMessage(
+        text = "أهلاً! أنا مساعدك الذكي جوه التطبيق، اسألني أي حاجة 👋",
+        isFromUser = false
     )
+
+    private val _messages = MutableStateFlow<List<AiChatMessage>>(listOf(greeting))
     val messages: StateFlow<List<AiChatMessage>> = _messages.asStateFlow()
 
     private val _isSending = MutableStateFlow(false)
     val isSending: StateFlow<Boolean> = _isSending.asStateFlow()
 
-    // المزود المختار: "groq" أو "cloudflare" (كل واحد بيجرب نفسه بس من غير نزول للتاني)
-    private val _provider = MutableStateFlow("groq")
+    // المزود: "auto" = Groq وبعده Cloudflare تلقائي (الافتراضي)، "groq" أو "cloudflare" = مزود واحد بس من غير نزول للتاني
+    private val _provider = MutableStateFlow("auto")
     val provider: StateFlow<String> = _provider.asStateFlow()
     fun selectProvider(p: String) { _provider.value = p }
+
+    // ---- تاريخ المحادثات (محفوظ على التليفون) ----
+    private val _conversationId = MutableStateFlow<String?>(null)
+    val conversationId: StateFlow<String?> = _conversationId.asStateFlow()
+
+    private val _conversations = MutableStateFlow<List<AiConversationEntity>>(emptyList())
+    val conversations: StateFlow<List<AiConversationEntity>> = _conversations.asStateFlow()
+
+    // ---- عداد الاستخدام اليومي (آخر رقم حقيقي جه من هيدرز Groq، محفوظ عشان يفضل ظاهر) ----
+    private val _usage = MutableStateFlow<AiUsage?>(null)
+    val usage: StateFlow<AiUsage?> = _usage.asStateFlow()
+
+    private var dao: AiDao? = null
+    private var uid: String = ""
+    private var appContext: Context? = null
+
+    /** بتتنادى مرة من الشاشة. آمن تتنادى أكتر من مرة. */
+    fun init(context: Context) {
+        if (dao != null) return
+        appContext = context.applicationContext
+        AiDatabase.init(context)
+        dao = AiDatabase.dao()
+        uid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+        val d = dao ?: return
+        viewModelScope.launch { d.observeConversations(uid).collect { _conversations.value = it } }
+        val prefs = context.applicationContext.getSharedPreferences("ai_usage", Context.MODE_PRIVATE)
+        val limit = prefs.getInt("limit", 0)
+        if (limit > 0) _usage.value = AiUsage(limit, prefs.getInt("remaining", 0), prefs.getLong("savedAt", 0L))
+    }
+
+    private fun saveUsage(u: AiUsage) {
+        _usage.value = u
+        appContext?.getSharedPreferences("ai_usage", Context.MODE_PRIVATE)?.edit()
+            ?.putInt("limit", u.limit)?.putInt("remaining", u.remaining)?.putLong("savedAt", u.savedAt)?.apply()
+    }
+
+    fun newConversation() {
+        if (_isSending.value) return
+        _conversationId.value = null
+        _messages.value = listOf(greeting)
+    }
+
+    fun openConversation(id: String) {
+        if (_isSending.value) return
+        val d = dao ?: return
+        viewModelScope.launch {
+            val msgs = d.getMessages(id).map {
+                AiChatMessage(
+                    id = it.id, text = it.text, isFromUser = it.isFromUser,
+                    isError = it.isError, provider = it.provider, timestamp = it.timestamp
+                )
+            }
+            _conversationId.value = id
+            _messages.value = msgs
+        }
+    }
+
+    fun deleteConversation(id: String) {
+        val d = dao ?: return
+        viewModelScope.launch {
+            d.deleteMessages(id)
+            d.deleteConversation(id, uid)
+            if (_conversationId.value == id) {
+                _conversationId.value = null
+                _messages.value = listOf(greeting)
+            }
+        }
+    }
+
+    private suspend fun persist(cid: String, m: AiChatMessage) {
+        val d = dao ?: return
+        d.insertMessage(
+            AiMessageEntity(
+                id = m.id, conversationId = cid, isFromUser = m.isFromUser, text = m.text,
+                isError = m.isError, provider = m.provider, timestamp = m.timestamp
+            )
+        )
+        d.touch(cid, System.currentTimeMillis())
+    }
 
     fun sendMessage(text: String) {
         val trimmed = text.trim()
@@ -38,22 +122,53 @@ class AiChatViewModel : ViewModel() {
         _isSending.value = true
 
         viewModelScope.launch {
-            val history = _messages.value
-            val result = AiChatRepository.sendMessage(history, _provider.value)
-            result.onSuccess { reply ->
-                _messages.value = _messages.value + AiChatMessage(
-                    text = reply.text,
-                    isFromUser = false,
-                    provider = reply.provider
+            val d = dao
+            // أول رسالة في محادثة جديدة: ننشئ المحادثة بعنوان مؤقت (أول كلمات السؤال)
+            var cid = _conversationId.value
+            var isNew = false
+            if (d != null && cid == null) {
+                cid = System.currentTimeMillis().toString() + "_" + (System.nanoTime() % 100000)
+                val now = System.currentTimeMillis()
+                d.upsertConversation(
+                    AiConversationEntity(
+                        id = cid, ownerUid = uid, title = trimmed.take(30),
+                        titleGenerated = false, createdAt = now, updatedAt = now
+                    )
                 )
+                _conversationId.value = cid
+                isNew = true
+            }
+            if (d != null && cid != null) persist(cid, userMsg)
+
+            val history = _messages.value
+            val hint = _provider.value.takeIf { it != "auto" }
+            val result = AiChatRepository.sendMessage(history, hint)
+            var aiText: String? = null
+            var aiProvider: String? = null
+            result.onSuccess { reply ->
+                val m = AiChatMessage(text = reply.text, isFromUser = false, provider = reply.provider)
+                _messages.value = _messages.value + m
+                reply.usage?.let { saveUsage(it) }
+                if (d != null && cid != null) persist(cid, m)
+                aiText = reply.text
+                aiProvider = reply.provider
             }.onFailure { error ->
-                _messages.value = _messages.value + AiChatMessage(
+                val m = AiChatMessage(
                     text = error.message ?: "حصل خطأ، حاول تاني",
                     isFromUser = false,
                     isError = true
                 )
+                _messages.value = _messages.value + m
+                if (d != null && cid != null) persist(cid, m)
             }
             _isSending.value = false
+
+            // عنوان تلقائي بالـ AI بعد أول رد حقيقي (مش رد البوت الاحتياطي)
+            val reply = aiText
+            if (d != null && cid != null && isNew && reply != null && aiProvider != "keyword-bot") {
+                val title = AiChatRepository.generateTitle(trimmed, reply)
+                if (title != null) d.updateTitle(cid, title, true)
+            }
         }
     }
 }

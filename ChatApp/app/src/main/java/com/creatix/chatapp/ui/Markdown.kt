@@ -23,11 +23,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** تنسيق عدد الأعضاء بالجمع العربي الصح */
-fun memberCountLabel(n: Int): String = when {
+fun memberCountLabel(n: Int): String = memberCountLabel(n.toLong())
+
+fun memberCountLabel(n: Long): String = when {
     n <= 0 -> "لا يوجد أعضاء"
     n == 1 -> "عضو واحد"
     n == 2 -> "عضوان"
-    n in 3..10 -> "$n أعضاء"
+    n in 3L..10L -> "$n أعضاء"
     else -> "$n عضو"
 }
 

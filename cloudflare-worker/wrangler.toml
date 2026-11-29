@@ -13,4 +13,4 @@ bucket_name = "chatapp-media"
 binding = "AI"
 
 [triggers]
-crons = ["*/30 * * * *"]
+crons = ["0 * * * *"]

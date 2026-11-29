@@ -31,10 +31,10 @@ async function googleAccessToken(sa, scope) {
   return j.access_token;
 }
 
-async function countAuthUsers(sa, pid) {
-  // عدد حسابات الدخول الحقيقية (Firebase Authentication) — بيعالج الحذف من الكونسول كمان
+async function listAuthIds(sa, pid) {
   const token = await googleAccessToken(sa, "https://www.googleapis.com/auth/cloud-platform");
-  let n = 0, page = "";
+  const ids = new Set();
+  let page = "";
   for (let i = 0; i < 50; i++) {
     const r = await fetch(
       `https://identitytoolkit.googleapis.com/v1/projects/${pid}/accounts:batchGet?maxResults=1000${page ? "&nextPageToken=" + encodeURIComponent(page) : ""}`,
@@ -42,13 +42,32 @@ async function countAuthUsers(sa, pid) {
     );
     const j = await r.json();
     if (!r.ok) throw new Error(`auth list HTTP ${r.status}: ${JSON.stringify(j).slice(0, 150)}`);
-    n += (j.users || []).length;
+    for (const u of j.users || []) if (!u.disabled) ids.add(u.localId);
     page = j.nextPageToken || "";
     if (!page) break;
   }
-  return n;
+  return ids;
 }
 
+async function listUserDocIds(base, headers) {
+  const ids = [];
+  let page = "";
+  for (let i = 0; i < 50; i++) {
+    const r = await fetch(
+      `${base}/users?pageSize=300&mask.fieldPaths=username${page ? "&pageToken=" + encodeURIComponent(page) : ""}`,
+      { headers }
+    );
+    const j = await r.json();
+    if (!r.ok) throw new Error(`users list HTTP ${r.status}: ${JSON.stringify(j).slice(0, 150)}`);
+    for (const d of j.documents || []) ids.push(d.name.split("/").pop());
+    page = j.nextPageToken || "";
+    if (!page) break;
+  }
+  return ids;
+}
+
+// الأعضاء الحقيقيين = حسابات دخول موجودة فعلًا (Authentication) ولها مستند مستخدم users/{uid}.
+// الجروبات والمساعد الذكي مش حسابات فمش بتتعدّ. حسابات الدخول من غير مستند (تجارب/ناقصة) مش بتتعدّ.
 async function refreshMemberCount(env) {
   if (!env.STATS_SA_JSON) throw new Error("stats service account secret not set");
   const rawSa = env.STATS_SA_JSON.trim();
@@ -56,30 +75,15 @@ async function refreshMemberCount(env) {
   const token = await googleAccessToken(sa, "https://www.googleapis.com/auth/datastore");
   const base = `https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents`;
   const headers = { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" };
-  let n, source = "auth";
-  try {
-    n = await countAuthUsers(sa, sa.project_id);
-  } catch (e) {
-    source = "firestore";
-    const agg = await fetch(`${base}:runAggregationQuery`, {
-      method: "POST", headers,
-      body: JSON.stringify({
-        structuredAggregationQuery: {
-          structuredQuery: { from: [{ collectionId: "users" }] },
-          aggregations: [{ alias: "n", count: {} }],
-        },
-      }),
-    });
-    const aj = await agg.json();
-    n = Number(aj?.[0]?.result?.aggregateFields?.n?.integerValue);
-    if (!agg.ok || Number.isNaN(n)) throw new Error(`count HTTP ${agg.status}: ${JSON.stringify(aj).slice(0, 200)}`);
-  }
+  const authIds = await listAuthIds(sa, sa.project_id);
+  const docIds = await listUserDocIds(base, headers);
+  const n = docIds.filter((id) => authIds.has(id)).length;
   const w = await fetch(`${base}/meta/stats?updateMask.fieldPaths=users`, {
     method: "PATCH", headers,
     body: JSON.stringify({ fields: { users: { integerValue: String(n) } } }),
   });
   if (!w.ok) throw new Error(`write HTTP ${w.status}: ${(await w.text()).slice(0, 200)}`);
-  return { users: n, source };
+  return { users: n, authAccounts: authIds.size, userDocs: docIds.length };
 }
 
 let lastStatsRun = 0;

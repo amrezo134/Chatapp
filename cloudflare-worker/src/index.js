@@ -1,4 +1,70 @@
+// ---------------- عدّاد الأعضاء (meta/stats) بيتحسب من السيرفر نفسه ----------------
+// بيستخدم Service Account (سر على الـ Worker) ويعد مستندات users وبيكتب النتيجة في meta/stats.
+// التطبيقات نفسها ممنوعة تكتب في المستند ده في قواعد Firestore، فمحدش يقدر يزوّر الرقم.
+function b64url(buf) {
+  let str = "";
+  const bytes = buf instanceof ArrayBuffer ? new Uint8Array(buf) : buf;
+  for (const b of bytes) str += String.fromCharCode(b);
+  return btoa(str).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+async function googleAccessToken(sa, scope) {
+  const now = Math.floor(Date.now() / 1000);
+  const enc = new TextEncoder();
+  const header = b64url(enc.encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
+  const claims = b64url(enc.encode(JSON.stringify({
+    iss: sa.client_email, scope, aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600,
+  })));
+  const pem = sa.private_key.replace(/-----[A-Z ]+-----/g, "").replace(/\s+/g, "");
+  const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey(
+    "pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]
+  );
+  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, enc.encode(`${header}.${claims}`));
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: `grant_type=${encodeURIComponent("urn:ietf:params:oauth:grant-type:jwt-bearer")}&assertion=${header}.${claims}.${b64url(sig)}`,
+  });
+  const j = await r.json();
+  if (!j.access_token) throw new Error(`token: ${JSON.stringify(j).slice(0, 150)}`);
+  return j.access_token;
+}
+
+async function refreshMemberCount(env) {
+  if (!env.FCM_SERVICE_ACCOUNT_JSON) throw new Error("service account secret not set");
+  const sa = JSON.parse(env.FCM_SERVICE_ACCOUNT_JSON);
+  const token = await googleAccessToken(sa, "https://www.googleapis.com/auth/datastore");
+  const base = `https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents`;
+  const headers = { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" };
+  const agg = await fetch(`${base}:runAggregationQuery`, {
+    method: "POST", headers,
+    body: JSON.stringify({
+      structuredAggregationQuery: {
+        structuredQuery: { from: [{ collectionId: "users" }] },
+        aggregations: [{ alias: "n", count: {} }],
+      },
+    }),
+  });
+  const aj = await agg.json();
+  const n = Number(aj?.[0]?.result?.aggregateFields?.n?.integerValue);
+  if (!agg.ok || Number.isNaN(n)) throw new Error(`count HTTP ${agg.status}: ${JSON.stringify(aj).slice(0, 200)}`);
+  const w = await fetch(`${base}/meta/stats?updateMask.fieldPaths=users&updateMask.fieldPaths=updatedAt`, {
+    method: "PATCH", headers,
+    body: JSON.stringify({ fields: { users: { integerValue: String(n) }, updatedAt: { integerValue: String(Date.now()) } } }),
+  });
+  if (!w.ok) throw new Error(`write HTTP ${w.status}: ${(await w.text()).slice(0, 200)}`);
+  return n;
+}
+
+let lastStatsRun = 0;
+
 export default {
+  // كل نص ساعة (Cron Trigger مجاني) بنحدّث عدد الأعضاء
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(refreshMemberCount(env).catch((e) => console.log("stats error", String(e))));
+  },
+
   async fetch(request, env) {
     const url = new URL(request.url);
     const cors = {
@@ -9,6 +75,24 @@ export default {
 
     if (request.method === "OPTIONS") {
       return new Response(null, { headers: cors });
+    }
+
+    // تحديث عدد الأعضاء فورًا (آمن: بيعد بس ومحدود بمرة كل دقيقة)
+    if (url.pathname === "/stats/refresh" && request.method === "GET") {
+      if (Date.now() - lastStatsRun < 60000) {
+        return new Response(JSON.stringify({ error: "حاول بعد دقيقة" }), {
+          status: 429, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      lastStatsRun = Date.now();
+      try {
+        const n = await refreshMemberCount(env);
+        return new Response(JSON.stringify({ users: n }), { headers: { ...cors, "Content-Type": "application/json" } });
+      } catch (e) {
+        return new Response(JSON.stringify({ error: String(e).slice(0, 300) }), {
+          status: 502, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
     }
 
     // رفع ملف: POST /upload

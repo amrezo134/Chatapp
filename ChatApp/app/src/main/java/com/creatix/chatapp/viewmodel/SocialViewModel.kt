@@ -56,22 +56,7 @@ class SocialViewModel : ViewModel() {
         db.collection("meta").document("stats").addSnapshotListener { d, e ->
             if (e == null) _memberCount.value = d?.getLong("users")
         }
-        viewModelScope.launch { countMeOnce(myUid) }
         viewModelScope.launch { repo.observePinned().collect { _pinned.value = it } }
-    }
-
-    /** كل مستخدم بيتعدّ مرة واحدة بس في عداد "عدد الأعضاء" (مستند meta/stats) */
-    private suspend fun countMeOnce(myUid: String) {
-        try {
-            val meRef = db.collection("users").document(myUid)
-            if (meRef.get().await().getBoolean("counted") == true) return
-            val batch = db.batch()
-            batch.set(db.collection("meta").document("stats"),
-                mapOf("users" to com.google.firebase.firestore.FieldValue.increment(1)),
-                com.google.firebase.firestore.SetOptions.merge())
-            batch.set(meRef, mapOf("counted" to true), com.google.firebase.firestore.SetOptions.merge())
-            batch.commit().await()
-        } catch (e: Exception) { e.printStackTrace() }
     }
 
     suspend fun refreshMe(myUid: String) {

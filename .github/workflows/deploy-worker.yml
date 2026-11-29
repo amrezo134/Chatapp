@@ -23,5 +23,7 @@ jobs:
           command: deploy
           secrets: |
             GROQ_API_KEY
+            FCM_SERVICE_ACCOUNT_JSON
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          FCM_SERVICE_ACCOUNT_JSON: ${{ secrets.FCM_SERVICE_ACCOUNT_JSON }}

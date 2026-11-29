@@ -119,17 +119,10 @@ service cloud.firestore {
     }
 
     // ---------------- عدّاد الأعضاء (للجروب العام) ----------------
-    // كل مستخدم بيزوّد العدّاد مرة واحدة بس (بيتعلّم بـ users/{uid}.counted)
+    // بيتحسب ويتكتب من الـ Worker بس (Service Account)، التطبيقات تقرا بس، فمحدش يقدر يزوّر الرقم
     match /meta/stats {
       allow read: if request.auth != null;
-      allow create: if request.auth != null &&
-        request.resource.data.keys().hasOnly(['users']) && request.resource.data.users == 1 &&
-        getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('counted', false) == true;
-      allow update: if request.auth != null &&
-        request.resource.data.keys().hasOnly(['users']) &&
-        request.resource.data.users == resource.data.users + 1 &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('counted', false) == false &&
-        getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('counted', false) == true;
+      allow write: if false;
     }
 
     // ---------------- الجروب العام ----------------

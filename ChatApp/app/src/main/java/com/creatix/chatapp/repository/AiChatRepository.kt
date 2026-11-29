@@ -3,23 +3,26 @@ package com.creatix.chatapp.repository
 import android.content.Context
 import android.util.Log
 import com.creatix.chatapp.data.AiChatMessage
-import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.GenerativeBackend
-import com.google.firebase.ai.type.RequestOptions
-import com.google.firebase.ai.type.content
+import com.creatix.chatapp.config.AppConfig
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.QuerySnapshot
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 
 /**
- * مساعد ذكي: Gemini هو الأساسي (Firebase AI Logic - Gemini Developer API، مجاني،
- * مفيش API key جوه التطبيق)، وبوت محلي بالكلمات المفتاحية كاحتياطي لو Gemini
+ * مساعد ذكي: الأساسي عن طريق الـ Cloudflare Worker (Groq ثم Cloudflare Workers AI، مجاني
+ * ومفيش API key جوه التطبيق)، وبوت محلي بالكلمات المفتاحية كاحتياطي لو الـ AI
  * مش متاح لأي سبب (مفيش نت، الخدمة مش متفعلة في الكونسول... إلخ).
  *
  * بيانات البوت الاحتياطي (كلمات مفتاحية -> رد) متخزنة في مشروع Firebase منفصل
@@ -141,55 +144,62 @@ object AiChatRepository {
             .trim()
     }
 
-    // ---------------- Gemini (Firebase AI Logic - Gemini Developer API) ----------------
+    // ---------------- الذكاء الاصطناعي عن طريق الـ Cloudflare Worker بتاعك ----------------
+    // الـ Worker بيجرب Groq (مجاني من غير كارت) وبعدين Cloudflare Workers AI (من غير key).
+    // الـ keys كلها على السيرفر، مفيش أي key جوه التطبيق.
 
-    // سلسلة موديلات مجانية (billing not required حسب دوكيومنت Firebase الحالية):
-    // لو الأساسي مزدحم (ServerException high demand) نجرّب تاني وبعدين ننزل للاحتياطي.
-    // ملحوظة: gemini-2.5-flash اتقفل/deprecated في أواخر 2026 — متحدّثش عليه.
-    private val MODEL_CHAIN = listOf("gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-3.8-flash")
     private const val HISTORY_LIMIT = 20
-    private const val ATTEMPTS_PER_MODEL = 1
-    private const val RETRY_DELAY_MS = 1_500L
-    // السيرفر هو اللي كان بيقطع (Deadline expired)؛ نحط مهلة واضحة 45 ثانية لكل محاولة بدل 180
-    private const val REQUEST_TIMEOUT_MS = 45_000L
+    private const val SYSTEM_PROMPT =
+        "أنت مساعد ذكي ودود جوه تطبيق دردشة اسمه Chatapp. " +
+            "رد بلغة المستخدم (افتراضيًا العربي المصري) بشكل مختصر ومفيد وودود."
+    private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
+    private val aiHttp = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .callTimeout(75, TimeUnit.SECONDS)
+        .build()
 
-    private fun geminiModel(name: String) =
-        Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
-            modelName = name,
-            requestOptions = RequestOptions(timeoutInMillis = REQUEST_TIMEOUT_MS),
-            systemInstruction = content {
-                text(
-                    "أنت مساعد ذكي ودود جوه تطبيق دردشة اسمه Chatapp. " +
-                        "رد بلغة المستخدم (افتراضيًا العربي) بشكل مختصر ومفيد وودود."
-                )
-            }
-        )
-
-    private suspend fun askGemini(history: List<AiChatMessage>, lastUserMsg: String): String {
-        // السياق: آخر 20 رسالة حقيقية، وGemini بيشترط إن أول رسالة في المحادثة تكون من المستخدم
-        val mapped = history.dropLast(1)
+    private suspend fun askAi(history: List<AiChatMessage>): String {
+        // آخر 20 رسالة حقيقية (من غير رسائل الخطأ)، وأول رسالة لازم تكون من المستخدم
+        val mapped = history
             .filter { it.text.isNotBlank() && !it.isError }
-            .map { content(role = if (it.isFromUser) "user" else "model") { text(it.text) } }
-        val firstUserIdx = mapped.indexOfFirst { it.role == "user" }
-        val chatHistory = if (firstUserIdx >= 0) mapped.drop(firstUserIdx).takeLast(HISTORY_LIMIT) else emptyList()
+            .map { (if (it.isFromUser) "user" else "model") to it.text }
+        val firstUserIdx = mapped.indexOfFirst { it.first == "user" }
+        val msgs = if (firstUserIdx >= 0) mapped.drop(firstUserIdx).takeLast(HISTORY_LIMIT) else emptyList()
+        if (msgs.isEmpty()) throw Exception("no messages")
 
-        var lastError: Exception = Exception("no Gemini attempt ran")
-        val trail = StringBuilder()
-        for (modelName in MODEL_CHAIN) {
-            repeat(ATTEMPTS_PER_MODEL) { attempt ->
-                try {
-                    val response = geminiModel(modelName).startChat(chatHistory).sendMessage(lastUserMsg)
-                    return response.text?.trim().takeUnless { it.isNullOrBlank() }
-                        ?: throw Exception("Empty Gemini response")
-                } catch (e: Exception) {
-                    lastError = e
-                    trail.append("$modelName#${attempt + 1}=${e.javaClass.simpleName}:${e.message?.take(60)} | ")
-                    Log.w("AiChat", "Gemini $modelName attempt ${attempt + 1} failed: ${e.javaClass.simpleName}: ${e.message}")
-                    if (attempt + 1 < ATTEMPTS_PER_MODEL) delay(RETRY_DELAY_MS)
-                }
+        val contents = JSONArray()
+        msgs.forEach { (role, text) ->
+            contents.put(
+                JSONObject().put("role", role)
+                    .put("parts", JSONArray().put(JSONObject().put("text", text)))
+            )
+        }
+        val body = JSONObject()
+            .put("contents", contents)
+            .put(
+                "systemInstruction",
+                JSONObject().put("parts", JSONArray().put(JSONObject().put("text", SYSTEM_PROMPT)))
+            )
+            .toString()
+
+        val idToken = FirebaseAuth.getInstance().currentUser
+            ?.getIdToken(false)?.await()?.token ?: ""
+        val request = Request.Builder()
+            .url("${AppConfig.WORKER_BASE_URL}/gemini/chat")
+            .addHeader("Authorization", "Bearer $idToken")
+            .post(body.toRequestBody(JSON_MEDIA))
+            .build()
+
+        return withContext(Dispatchers.IO) {
+            aiHttp.newCall(request).execute().use { resp ->
+                val raw = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) throw Exception("Worker HTTP ${resp.code}: ${raw.take(300)}")
+                val reply = JSONObject(raw).optString("reply").trim()
+                if (reply.isBlank()) throw Exception("Empty AI reply: ${raw.take(200)}")
+                reply
             }
         }
-        throw Exception(trail.toString().trimEnd(' ', '|'), lastError)
     }
 
     /**
@@ -202,21 +212,20 @@ object AiChatRepository {
             return@withContext Result.success(GENERIC_FALLBACK)
         }
         try {
-            Result.success(askGemini(history, lastUserMsg))
+            Result.success(askAi(history))
         } catch (e: Exception) {
             // سجل صامت (logcat) بسبب فشل Gemini عشان نقدر نشخص من غير ما نزعج المستخدم
-            Log.e("AiChat", "Gemini failed (${e.javaClass.simpleName}): ${e.message}", e)
+            Log.e("AiChat", "AI failed (${e.javaClass.simpleName}): ${e.message}", e)
             val name = e.javaClass.simpleName
             val msg = e.message.orEmpty()
-            val quotaHit = name.contains("quota", true) ||
-                msg.contains("429") || msg.contains("quota", true) || msg.contains("rate limit", true)
+            val quotaHit = name.contains("quota", true)
             if (quotaHit) {
                 Result.success("المساعد وصل لحد الاستخدام المجاني دلوقتي ⏳ جرّب تاني بعد شوية.")
             } else {
                 // أي مشكلة تانية في Gemini (مفيش نت، الخدمة مش متفعلة...) → نرجع للبوت المحلي
                 val fallback = localBotReply(lastUserMsg)
                 // مؤقت للتشخيص: بنعرض سبب فشل Gemini فوق رد البوت — يتشال بعد ما نلاقي السبب
-                fallback.map { "[Gemini error: ${e.message}]\n\n$it" }
+                fallback.map { "[AI error: ${e.message}]\n\n$it" }
             }
         }
     }

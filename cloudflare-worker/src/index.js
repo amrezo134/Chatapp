@@ -44,8 +44,7 @@ export default {
       });
     }
 
-    // شات الـ AI (Cloudflare Workers AI): POST /gemini/chat
-    // مفيش أي مزود خارجي ولا API key خالص - كله جوه Cloudflare عن طريق الـ AI binding
+    // شات الـ AI: POST /gemini/chat (الاسم قديم، بس بيشتغل Groq ثم Cloudflare Workers AI)
     if (url.pathname === "/gemini/chat" && request.method === "POST") {
       const authHeader = request.headers.get("Authorization");
       if (!authHeader) {
@@ -81,23 +80,69 @@ export default {
         messages.push({ role, content: text });
       }
 
-      let aiResponse;
-      try {
-        aiResponse = await env.AI.run("@cf/moonshotai/kimi-k2.6", {
-          messages,
-          temperature: 0.8,
-          max_tokens: 1024,
-        });
-      } catch (err) {
-        return new Response(JSON.stringify({ error: String(err) }), {
-          status: 500,
-          headers: { ...cors, "Content-Type": "application/json" },
-        });
+      // 1) Groq (مجاني من غير كارت) لو GROQ_API_KEY متضاف كـ Secret، 2) Cloudflare Workers AI (من غير أي key)
+      const errors = [];
+
+      if (env.GROQ_API_KEY) {
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 20000);
+          const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${env.GROQ_API_KEY}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              model: "llama-3.3-70b-versatile",
+              messages,
+              temperature: 0.8,
+              max_tokens: 1024,
+            }),
+            signal: ctrl.signal,
+          });
+          clearTimeout(timer);
+          if (!r.ok) {
+            errors.push(`groq HTTP ${r.status}: ${(await r.text()).slice(0, 120)}`);
+          } else {
+            const j = await r.json();
+            const reply = j?.choices?.[0]?.message?.content || "";
+            if (reply.trim()) {
+              return new Response(JSON.stringify({ reply, provider: "groq" }), {
+                headers: { ...cors, "Content-Type": "application/json" },
+              });
+            }
+            errors.push("groq empty reply");
+          }
+        } catch (err) {
+          errors.push(`groq ${String(err).slice(0, 120)}`);
+        }
+      } else {
+        errors.push("groq key not set");
       }
 
-      const reply = aiResponse?.response || "";
+      const CF_MODELS = [
+        "@cf/meta/llama-4-scout-17b-16e-instruct",
+        "@cf/meta/llama-3.1-8b-instruct-fp8-fast",
+      ];
+      for (const model of CF_MODELS) {
+        try {
+          const out = await env.AI.run(model, { messages, temperature: 0.8, max_tokens: 1024 });
+          const reply = (typeof out?.response === "string" ? out.response : "") ||
+            out?.choices?.[0]?.message?.content || "";
+          if (reply.trim()) {
+            return new Response(JSON.stringify({ reply, provider: model }), {
+              headers: { ...cors, "Content-Type": "application/json" },
+            });
+          }
+          errors.push(`${model} empty reply`);
+        } catch (err) {
+          errors.push(`${model} ${String(err).slice(0, 120)}`);
+        }
+      }
 
-      return new Response(JSON.stringify({ reply }), {
+      return new Response(JSON.stringify({ error: errors.join(" | ") }), {
+        status: 502,
         headers: { ...cors, "Content-Type": "application/json" },
       });
     }

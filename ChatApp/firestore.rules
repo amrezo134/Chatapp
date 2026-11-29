@@ -119,10 +119,23 @@ service cloud.firestore {
     }
 
     // ---------------- عدّاد الأعضاء (للجروب العام) ----------------
-    // بيتحسب ويتكتب من الـ Worker بس (Service Account)، التطبيقات تقرا بس، فمحدش يقدر يزوّر الرقم
+    // الرقم الأولي 4 (المستخدمين القدام) بيتزرع مرة واحدة بس لو المستند مش موجود.
+    // بعد كده بيزيد 1 بس لما يتعمل حساب جديد (مستند المستخدم بيتعمل في نفس العملية ومعلّم counted).
+    function isNewRegistration() {
+      return !exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('counted', false) == true;
+    }
     match /meta/stats {
       allow read: if request.auth != null;
-      allow write: if false;
+      allow create: if request.auth != null &&
+        request.resource.data.keys().hasOnly(['users']) &&
+        (request.resource.data.users == 4 ||
+         (request.resource.data.users == 5 && isNewRegistration()));
+      allow update: if request.auth != null &&
+        request.resource.data.keys().hasOnly(['users']) &&
+        request.resource.data.users == resource.data.users + 1 &&
+        isNewRegistration();
+      allow delete: if false;
     }
 
     // ---------------- الجروب العام ----------------

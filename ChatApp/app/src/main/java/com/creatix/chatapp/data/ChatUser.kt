@@ -9,5 +9,7 @@ data class ChatUser(
     val online: Boolean = false,
     val lastSeen: Long = 0L,
     val fcmToken: String = "",
-    val username: String = ""
+    val username: String = "",
+    /** بيتحط true مرة واحدة وقت التسجيل (للعدّاد meta/stats) */
+    val counted: Boolean = false
 )

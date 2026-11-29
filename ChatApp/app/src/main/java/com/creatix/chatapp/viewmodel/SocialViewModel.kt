@@ -53,6 +53,13 @@ class SocialViewModel : ViewModel() {
         com.google.firebase.messaging.FirebaseMessaging.getInstance().subscribeToTopic("global_group")
         viewModelScope.launch { refreshMe(myUid) }
         viewModelScope.launch { repo.observeIncomingRequests(myUid).collect { _requests.value = it } }
+        // أول مرة بس: لو العدّاد مش موجود نزرعه بـ 4 (عدد المستخدمين وقت إضافة الميزة). القواعد بتقبل 4 بس.
+        viewModelScope.launch {
+            try {
+                val ref = db.collection("meta").document("stats")
+                if (!ref.get().await().exists()) ref.set(mapOf("users" to 4L)).await()
+            } catch (e: Exception) { /* ممكن حد تاني زرعه، عادي */ }
+        }
         db.collection("meta").document("stats").addSnapshotListener { d, e ->
             if (e == null) _memberCount.value = d?.getLong("users")
         }

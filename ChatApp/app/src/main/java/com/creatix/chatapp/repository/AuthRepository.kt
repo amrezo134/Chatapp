@@ -45,9 +45,25 @@ class AuthRepository {
                 photoUrl = photoUrl,
                 bio = bio,
                 online = true,
-                lastSeen = System.currentTimeMillis()
+                lastSeen = System.currentTimeMillis(),
+                counted = true
             )
-            db.collection("users").document(uid).set(newUser).await()
+            // مستند المستخدم + عدّاد الأعضاء (meta/stats) في عملية واحدة
+            val statsRef = db.collection("meta").document("stats")
+            val statsExists = try { statsRef.get().await().exists() } catch (e: Exception) { true }
+            val batch = db.batch()
+            batch.set(db.collection("users").document(uid), newUser)
+            if (statsExists) {
+                batch.update(statsRef, "users", com.google.firebase.firestore.FieldValue.increment(1))
+            } else {
+                batch.set(statsRef, mapOf("users" to 5L)) // 4 مستخدمين قدام + أنا
+            }
+            try {
+                batch.commit().await()
+            } catch (e: Exception) {
+                // لو العدّاد فشل لأي سبب، التسجيل نفسه لازم يكمل
+                db.collection("users").document(uid).set(newUser.copy(counted = false)).await()
+            }
             saveFcmToken()
             Result.success(Unit)
         } catch (e: Exception) {

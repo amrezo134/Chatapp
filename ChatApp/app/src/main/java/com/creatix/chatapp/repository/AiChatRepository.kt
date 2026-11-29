@@ -8,6 +8,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerativeBackend
+import com.google.firebase.ai.type.RequestOptions
 import com.google.firebase.ai.type.content
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.QuerySnapshot
@@ -145,14 +146,17 @@ object AiChatRepository {
     // سلسلة موديلات مجانية (billing not required حسب دوكيومنت Firebase الحالية):
     // لو الأساسي مزدحم (ServerException high demand) نجرّب تاني وبعدين ننزل للاحتياطي.
     // ملحوظة: gemini-2.5-flash اتقفل/deprecated في أواخر 2026 — متحدّثش عليه.
-    private val MODEL_CHAIN = listOf("gemini-3.8-flash", "gemini-3.5-flash-lite")
+    private val MODEL_CHAIN = listOf("gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-3.8-flash")
     private const val HISTORY_LIMIT = 20
-    private const val ATTEMPTS_PER_MODEL = 2
+    private const val ATTEMPTS_PER_MODEL = 1
     private const val RETRY_DELAY_MS = 1_500L
+    // السيرفر هو اللي كان بيقطع (Deadline expired)؛ نحط مهلة واضحة 45 ثانية لكل محاولة بدل 180
+    private const val REQUEST_TIMEOUT_MS = 45_000L
 
     private fun geminiModel(name: String) =
         Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
             modelName = name,
+            requestOptions = RequestOptions(timeoutInMillis = REQUEST_TIMEOUT_MS),
             systemInstruction = content {
                 text(
                     "أنت مساعد ذكي ودود جوه تطبيق دردشة اسمه Chatapp. " +
@@ -170,6 +174,7 @@ object AiChatRepository {
         val chatHistory = if (firstUserIdx >= 0) mapped.drop(firstUserIdx).takeLast(HISTORY_LIMIT) else emptyList()
 
         var lastError: Exception = Exception("no Gemini attempt ran")
+        val trail = StringBuilder()
         for (modelName in MODEL_CHAIN) {
             repeat(ATTEMPTS_PER_MODEL) { attempt ->
                 try {
@@ -178,12 +183,13 @@ object AiChatRepository {
                         ?: throw Exception("Empty Gemini response")
                 } catch (e: Exception) {
                     lastError = e
+                    trail.append("$modelName#${attempt + 1}=${e.javaClass.simpleName}:${e.message?.take(60)} | ")
                     Log.w("AiChat", "Gemini $modelName attempt ${attempt + 1} failed: ${e.javaClass.simpleName}: ${e.message}")
                     if (attempt + 1 < ATTEMPTS_PER_MODEL) delay(RETRY_DELAY_MS)
                 }
             }
         }
-        throw lastError
+        throw Exception(trail.toString().trimEnd(' ', '|'), lastError)
     }
 
     /**
@@ -210,7 +216,7 @@ object AiChatRepository {
                 // أي مشكلة تانية في Gemini (مفيش نت، الخدمة مش متفعلة...) → نرجع للبوت المحلي
                 val fallback = localBotReply(lastUserMsg)
                 // مؤقت للتشخيص: بنعرض سبب فشل Gemini فوق رد البوت — يتشال بعد ما نلاقي السبب
-                fallback.map { "[Gemini error: ${e.javaClass.simpleName}: ${e.message}]\n\n$it" }
+                fallback.map { "[Gemini error: ${e.message}]\n\n$it" }
             }
         }
     }

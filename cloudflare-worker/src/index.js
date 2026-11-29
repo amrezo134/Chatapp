@@ -4,7 +4,7 @@ export default {
     const cors = {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type,Authorization,X-File-Name,X-File-Type",
+      "Access-Control-Allow-Headers": "Content-Type,Authorization,X-File-Name,X-File-Type,X-Lang",
     };
 
     if (request.method === "OPTIONS") {
@@ -44,6 +44,56 @@ export default {
       });
     }
 
+    // تحويل الصوت لنص (Groq Whisper، مجاني): POST /ai/transcribe والجسم هو ملف الصوت نفسه
+    if (url.pathname === "/ai/transcribe" && request.method === "POST") {
+      const authHeader = request.headers.get("Authorization");
+      if (!authHeader) {
+        return new Response("Unauthorized", { status: 401, headers: cors });
+      }
+      if (!env.GROQ_API_KEY) {
+        return new Response(JSON.stringify({ error: "groq key not set" }), {
+          status: 500, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      const audio = await request.arrayBuffer();
+      const MAX_AUDIO = 24 * 1024 * 1024; // حد Groq المجاني 25MB
+      if (audio.byteLength === 0 || audio.byteLength > MAX_AUDIO) {
+        return new Response(JSON.stringify({ error: "حجم الصوت غير مناسب (أقصى حد 24 ميجا)" }), {
+          status: 413, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      const fileName = request.headers.get("X-File-Name") || "voice.m4a";
+      const fileType = request.headers.get("X-File-Type") || "audio/mp4";
+      const lang = (request.headers.get("X-Lang") || "ar").slice(0, 5);
+      const form = new FormData();
+      form.append("file", new File([audio], fileName, { type: fileType }));
+      form.append("model", "whisper-large-v3");
+      form.append("response_format", "json");
+      form.append("temperature", "0");
+      if (lang !== "auto") form.append("language", lang);
+      try {
+        const r = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+          method: "POST",
+          headers: { "Authorization": `Bearer ${env.GROQ_API_KEY}` },
+          body: form,
+        });
+        const raw = await r.text();
+        if (!r.ok) {
+          return new Response(JSON.stringify({ error: `whisper HTTP ${r.status}: ${raw.slice(0, 150)}` }), {
+            status: 502, headers: { ...cors, "Content-Type": "application/json" },
+          });
+        }
+        const j = JSON.parse(raw);
+        return new Response(JSON.stringify({ text: (j.text || "").trim() }), {
+          headers: { ...cors, "Content-Type": "application/json" },
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ error: String(err).slice(0, 150) }), {
+          status: 502, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+    }
+
     // شات الـ AI: POST /gemini/chat (الاسم قديم، بس بيشتغل Groq ثم Cloudflare Workers AI)
     if (url.pathname === "/gemini/chat" && request.method === "POST") {
       const authHeader = request.headers.get("Authorization");
@@ -74,10 +124,26 @@ export default {
         messages.push({ role: "system", content: systemText });
       }
 
+      // صور: لو في جزء inlineData بنبعته لموديل الرؤية (qwen على Groq بس)
+      let hasImage = false;
       for (const c of contents) {
         const role = c.role === "model" ? "assistant" : "user";
-        const text = Array.isArray(c.parts) ? c.parts.map((p) => p.text || "").join("") : "";
-        messages.push({ role, content: text });
+        const parts = Array.isArray(c.parts) ? c.parts : [];
+        const text = parts.map((p) => p.text || "").join("");
+        const imgs = parts.filter((p) => p.inlineData && p.inlineData.data);
+        if (imgs.length > 0 && role === "user") {
+          hasImage = true;
+          const content = [{ type: "text", text: text || "ايه الموجود في الصورة؟" }];
+          for (const im of imgs.slice(0, 3)) {
+            content.push({
+              type: "image_url",
+              image_url: { url: `data:${im.inlineData.mimeType || "image/jpeg"};base64,${im.inlineData.data}` },
+            });
+          }
+          messages.push({ role, content });
+        } else {
+          messages.push({ role, content: text });
+        }
       }
 
       // 1) Groq (مجاني من غير كارت) لو GROQ_API_KEY متضاف كـ Secret، 2) Cloudflare Workers AI (من غير أي key)
@@ -90,7 +156,7 @@ export default {
       if (hint === "cloudflare") {
         errors.push("groq skipped (cloudflare requested)");
       } else if (env.GROQ_API_KEY) {
-        const GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"];
+        const GROQ_MODELS = hasImage ? ["qwen/qwen3.8-27b"] : ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"];
         for (const model of GROQ_MODELS) {
           try {
             const ctrl = new AbortController();
@@ -132,11 +198,12 @@ export default {
         errors.push("groq key not set");
       }
 
+      if (hasImage && errors.length === 0) errors.push("الصور شغالة مع Groq بس");
       const CF_MODELS = [
         "@cf/meta/llama-4-scout-17b-16e-instruct",
         "@cf/meta/llama-3.1-8b-instruct-fp8-fast",
       ];
-      for (const model of (hint === "groq" ? [] : CF_MODELS)) {
+      for (const model of ((hint === "groq" || hasImage) ? [] : CF_MODELS)) {
         try {
           const out = await env.AI.run(model, { messages, temperature: 0.8, max_tokens: 1024 });
           const reply = (typeof out?.response === "string" ? out.response : "") ||

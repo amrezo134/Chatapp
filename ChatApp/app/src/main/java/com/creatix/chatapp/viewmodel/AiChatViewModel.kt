@@ -113,11 +113,64 @@ class AiChatViewModel : ViewModel() {
         d.touch(cid, System.currentTimeMillis())
     }
 
-    fun sendMessage(text: String) {
-        val trimmed = text.trim()
-        if (trimmed.isBlank() || _isSending.value) return
+    // ---- صورة مرفقة جاهزة للإرسال (JPEG مصغّر، base64) ----
+    private val _pendingImage = MutableStateFlow<String?>(null)
+    val pendingImage: StateFlow<String?> = _pendingImage.asStateFlow()
+    fun clearImage() { _pendingImage.value = null }
 
-        val userMsg = AiChatMessage(text = trimmed, isFromUser = true)
+    /** بيصغّر الصورة (أقصى 1024px، JPEG) عشان تقلل التوكنز وحجم الطلب */
+    fun attachImage(context: Context, uri: android.net.Uri) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@launch
+                val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@launch
+                val scale = 1024f / maxOf(bmp.width, bmp.height).coerceAtLeast(1)
+                val out = if (scale < 1f)
+                    android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt().coerceAtLeast(1), (bmp.height * scale).toInt().coerceAtLeast(1), true)
+                else bmp
+                val bos = java.io.ByteArrayOutputStream()
+                out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, bos)
+                _pendingImage.value = android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP)
+            } catch (e: Exception) { e.printStackTrace() }
+        }
+    }
+
+    // ---- تسجيل صوتي وتحويله لنص ----
+    private val _isTranscribing = MutableStateFlow(false)
+    val isTranscribing: StateFlow<Boolean> = _isTranscribing.asStateFlow()
+    private val _transcript = MutableStateFlow<String?>(null)
+    val transcript: StateFlow<String?> = _transcript.asStateFlow()
+    fun consumeTranscript() { _transcript.value = null }
+    private val _notice = MutableStateFlow<String?>(null)
+    val notice: StateFlow<String?> = _notice.asStateFlow()
+    fun consumeNotice() { _notice.value = null }
+
+    fun transcribe(file: java.io.File) {
+        _isTranscribing.value = true
+        viewModelScope.launch {
+            try {
+                val t = AiChatRepository.transcribe(file)
+                if (t.isBlank()) _notice.value = "ما سمعتش كلام واضح، جرب تاني" else _transcript.value = t
+            } catch (e: Exception) {
+                _notice.value = "ما قدرتش أحوّل الصوت لنص، جرب تاني"
+            } finally {
+                _isTranscribing.value = false
+                file.delete()
+            }
+        }
+    }
+
+    fun sendMessage(text: String) {
+        val image = _pendingImage.value
+        val typed = text.trim()
+        val trimmed = if (typed.isBlank() && image != null) "ايه الموجود في الصورة دي؟" else typed
+        if (trimmed.isBlank() || _isSending.value) return
+        _pendingImage.value = null
+
+        val userMsg = AiChatMessage(
+            text = if (image != null) "📷 $trimmed" else trimmed,
+            isFromUser = true, imageBase64 = image
+        )
         _messages.value = _messages.value + userMsg
         _isSending.value = true
 

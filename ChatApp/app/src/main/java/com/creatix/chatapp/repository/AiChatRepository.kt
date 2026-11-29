@@ -171,18 +171,47 @@ object AiChatRepository {
             .filter { it.text.isNotBlank() && !it.isError }
             .map { (if (it.isFromUser) "user" else "model") to it.text }
         val firstUserIdx = mapped.indexOfFirst { it.first == "user" }
-        val msgs = if (firstUserIdx >= 0) mapped.drop(firstUserIdx).takeLast(HISTORY_LIMIT) else emptyList()
+        // لو في صورة في آخر رسالة: سياق أقصر (الصورة بـ 2048 توكن والحد 8000 توكن/دقيقة)
+        val image = history.lastOrNull()?.takeIf { it.isFromUser }?.imageBase64
+        val limit = if (image != null) 6 else HISTORY_LIMIT
+        val msgs = if (firstUserIdx >= 0) mapped.drop(firstUserIdx).takeLast(limit) else emptyList()
         if (msgs.isEmpty()) throw Exception("no messages")
-        return callWorker(msgs, SYSTEM_PROMPT, providerHint)
+        return callWorker(msgs, SYSTEM_PROMPT, providerHint, image)
     }
 
-    private suspend fun callWorker(msgs: List<Pair<String, String>>, system: String, providerHint: String?): AiReply {
+    /** تحويل مقطع صوتي لنص (Groq Whisper عن طريق الـ Worker، مجاني). بيرجع النص أو يرمي خطأ. */
+    suspend fun transcribe(file: java.io.File, mimeType: String = "audio/mp4"): String {
+        val idToken = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token ?: ""
+        val request = Request.Builder()
+            .url("${AppConfig.WORKER_BASE_URL}/ai/transcribe")
+            .addHeader("Authorization", "Bearer $idToken")
+            .addHeader("X-File-Name", file.name)
+            .addHeader("X-File-Type", mimeType)
+            .post(file.readBytes().toRequestBody(mimeType.toMediaType()))
+            .build()
+        return withContext(Dispatchers.IO) {
+            aiHttp.newCall(request).execute().use { resp ->
+                val raw = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) throw Exception("Transcribe HTTP ${resp.code}: ${raw.take(200)}")
+                JSONObject(raw).optString("text").trim()
+            }
+        }
+    }
+
+    private suspend fun callWorker(
+        msgs: List<Pair<String, String>>,
+        system: String,
+        providerHint: String?,
+        imageBase64: String? = null
+    ): AiReply {
         val contents = JSONArray()
-        msgs.forEach { (role, text) ->
-            contents.put(
-                JSONObject().put("role", role)
-                    .put("parts", JSONArray().put(JSONObject().put("text", text)))
-            )
+        msgs.forEachIndexed { i, (role, text) ->
+            val parts = JSONArray().put(JSONObject().put("text", text))
+            if (imageBase64 != null && i == msgs.lastIndex && role == "user") {
+                parts.put(JSONObject().put("inlineData",
+                    JSONObject().put("mimeType", "image/jpeg").put("data", imageBase64)))
+            }
+            contents.put(JSONObject().put("role", role).put("parts", parts))
         }
         val body = JSONObject()
             .put("contents", contents)
@@ -242,7 +271,7 @@ object AiChatRepository {
     suspend fun sendMessage(history: List<AiChatMessage>, providerHint: String? = null): Result<AiReply> =
         withContext(Dispatchers.IO) {
             val lastUserMsg = history.lastOrNull { it.isFromUser }?.text.orEmpty()
-            if (lastUserMsg.isBlank()) {
+            if (lastUserMsg.isBlank() && history.lastOrNull()?.imageBase64 == null) {
                 return@withContext Result.success(AiReply(GENERIC_FALLBACK, "keyword-bot"))
             }
             try {

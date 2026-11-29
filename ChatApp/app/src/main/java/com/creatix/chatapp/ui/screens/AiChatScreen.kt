@@ -22,6 +22,9 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -74,6 +77,57 @@ fun AiChatScreen(
         return
     }
     var inputText by remember { mutableStateOf("") }
+    val pendingImage by viewModel.pendingImage.collectAsState()
+    val isTranscribing by viewModel.isTranscribing.collectAsState()
+    val transcript by viewModel.transcript.collectAsState()
+    val notice by viewModel.notice.collectAsState()
+    val ctx = LocalContext.current
+    var recording by remember { mutableStateOf(false) }
+    var recorder by remember { mutableStateOf<android.media.MediaRecorder?>(null) }
+    var recFile by remember { mutableStateOf<java.io.File?>(null) }
+
+    LaunchedEffect(transcript) {
+        transcript?.let { inputText = if (inputText.isBlank()) it else "$inputText $it"; viewModel.consumeTranscript() }
+    }
+    LaunchedEffect(notice) {
+        notice?.let { android.widget.Toast.makeText(ctx, it, android.widget.Toast.LENGTH_SHORT).show(); viewModel.consumeNotice() }
+    }
+    DisposableEffect(Unit) {
+        onDispose { try { recorder?.release() } catch (_: Exception) {} }
+    }
+
+    val pickImage = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
+    ) { uri -> if (uri != null) viewModel.attachImage(ctx, uri) }
+
+    fun startRecording() {
+        try {
+            val f = java.io.File(ctx.cacheDir, "ai_voice_${System.currentTimeMillis()}.m4a")
+            val r = android.media.MediaRecorder().apply {
+                setAudioSource(android.media.MediaRecorder.AudioSource.MIC)
+                setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4)
+                setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC)
+                setAudioSamplingRate(16000)
+                setAudioEncodingBitRate(32000)
+                setMaxDuration(120_000)
+                setOutputFile(f.absolutePath)
+                prepare(); start()
+            }
+            recorder = r; recFile = f; recording = true
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(ctx, "ما قدرتش أبدأ التسجيل", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+    fun stopRecording() {
+        val r = recorder; val f = recFile
+        recording = false; recorder = null
+        try { r?.stop() } catch (_: Exception) { f?.delete(); return }
+        try { r?.release() } catch (_: Exception) {}
+        if (f != null && f.length() > 1000) viewModel.transcribe(f)
+    }
+    val micPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted -> if (granted) startRecording() }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
@@ -169,12 +223,51 @@ fun AiChatScreen(
                         label = { Text("☁️ Cloudflare") }
                     )
                 }
+                if (pendingImage != null || isTranscribing || recording) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            when {
+                                recording -> "🔴 بسجّل... اضغط على الميكروفون تاني عشان توقف"
+                                isTranscribing -> "⏳ بحوّل الصوت لنص..."
+                                else -> "📷 صورة جاهزة للإرسال"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (pendingImage != null) TextButton(onClick = { viewModel.clearImage() }) { Text("إلغاء") }
+                    }
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    IconButton(
+                        enabled = !isSending && !recording,
+                        onClick = {
+                            pickImage.launch(androidx.activity.result.PickVisualMediaRequest(
+                                androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }
+                    ) { Icon(Icons.Default.Image, contentDescription = "إرفاق صورة") }
+                    IconButton(
+                        enabled = !isSending && !isTranscribing,
+                        onClick = {
+                            if (recording) stopRecording()
+                            else if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO)
+                                == android.content.pm.PackageManager.PERMISSION_GRANTED) startRecording()
+                            else micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+                        }
+                    ) {
+                        Icon(
+                            if (recording) Icons.Default.Stop else Icons.Default.Mic,
+                            contentDescription = "تسجيل صوتي",
+                            tint = if (recording) MaterialTheme.colorScheme.error else LocalContentColor.current
+                        )
+                    }
                     OutlinedTextField(
                         value = inputText,
                         onValueChange = { inputText = it },
@@ -190,7 +283,7 @@ fun AiChatScreen(
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(Modifier.width(8.dp))
-                    val canSend = inputText.isNotBlank() && !isSending
+                    val canSend = (inputText.isNotBlank() || pendingImage != null) && !isSending && !recording
                     Box(
                         modifier = Modifier
                             .size(48.dp)

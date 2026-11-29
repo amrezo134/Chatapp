@@ -42,7 +42,8 @@ service cloud.firestore {
     // مفيش حد يقدر يعمل list لكل المستخدمين. القراية بتاعتي أنا وأصحابي بس.
     match /users/{userId} {
       allow get: if request.auth != null && (request.auth.uid == userId || isFriend(userId));
-      allow list: if request.auth != null && request.auth.uid == userId;
+      // list: أنا بس، والأدمن (لعدّ الأعضاء وتصحيح العدّاد بعد أي حذف)
+      allow list: if request.auth != null && (request.auth.uid == userId || isAdmin());
       allow create, update: if request.auth != null && request.auth.uid == userId && usernameChangeOk(userId) &&
         !exists(/databases/$(database)/documents/deleted/$(userId));
       // حذف الحساب: لازم علامة deleted/{uid} تتسجل في نفس العملية
@@ -136,6 +137,9 @@ service cloud.firestore {
     }
     match /meta/stats {
       allow read: if request.auth != null;
+      // الأدمن بيصحّح الرقم بعدّ مستندات users الحقيقية (بيعالج أي حذف حصل من الكونسول)
+      allow write: if isAdmin() && request.resource.data.keys().hasOnly(['users']) &&
+        request.resource.data.users is int && request.resource.data.users >= 0;
       allow create: if request.auth != null &&
         request.resource.data.keys().hasOnly(['users']) &&
         (request.resource.data.users == 4 ||

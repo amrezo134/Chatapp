@@ -60,6 +60,17 @@ class SocialViewModel : ViewModel() {
                 if (!ref.get().await().exists()) ref.set(mapOf("users" to 4L)).await()
             } catch (e: Exception) { /* ممكن حد تاني زرعه، عادي */ }
         }
+        // الأدمن بس: بيعدّ مستندات users الحقيقية ويصحّح العدّاد (مرة كل ما الأدمن يفتح التطبيق)
+        val adminEmail = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email?.lowercase()
+        if (adminEmail == SocialRepository.ADMIN_EMAIL) {
+            viewModelScope.launch {
+                try {
+                    val n = db.collection("users").count()
+                        .get(com.google.firebase.firestore.AggregateSource.SERVER).await().count
+                    db.collection("meta").document("stats").set(mapOf("users" to n)).await()
+                } catch (e: Exception) { e.printStackTrace() }
+            }
+        }
         db.collection("meta").document("stats").addSnapshotListener { d, e ->
             if (e == null) _memberCount.value = d?.getLong("users")
         }

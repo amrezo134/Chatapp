@@ -221,7 +221,7 @@ fun GroupChatScreen(
                         Column {
                             Text("الجروب العام", color = Color.White, fontWeight = FontWeight.SemiBold)
                             memberCount?.let {
-                                Text("$it عضو", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
+                                Text(com.creatix.chatapp.ui.memberCountLabel(it), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     },

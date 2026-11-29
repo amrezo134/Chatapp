@@ -196,7 +196,7 @@ fun GroupInfoScreen(
                     Text(group.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        "${group.memberIds.size} عضو",
+                        com.creatix.chatapp.ui.memberCountLabel(group.memberIds.size),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

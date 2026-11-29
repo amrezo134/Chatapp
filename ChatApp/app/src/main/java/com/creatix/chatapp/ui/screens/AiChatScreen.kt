@@ -344,7 +344,7 @@ private fun AiMessageBubble(text: String, isFromUser: Boolean, isError: Boolean,
         Column(horizontalAlignment = if (isFromUser) Alignment.End else Alignment.Start) {
             Box(
                 modifier = Modifier
-                    .widthIn(max = 280.dp)
+                    .widthIn(max = if (isFromUser) 280.dp else 330.dp)
                     .clip(
                         RoundedCornerShape(
                             topStart = 18.dp,
@@ -362,13 +362,11 @@ private fun AiMessageBubble(text: String, isFromUser: Boolean, isError: Boolean,
                     )
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
-                Text(
-                    text,
-                    color = if (isFromUser) Color.White
-                        else if (isError) MaterialTheme.colorScheme.onErrorContainer
-                        else MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                val tc = if (isFromUser) Color.White
+                    else if (isError) MaterialTheme.colorScheme.onErrorContainer
+                    else MaterialTheme.colorScheme.onSurface
+                if (isFromUser || isError) Text(text, color = tc, style = MaterialTheme.typography.bodyMedium)
+                else com.creatix.chatapp.ui.MarkdownText(text, tc)
             }
             if (!isFromUser && provider != null) {
                 Text(

@@ -234,7 +234,7 @@ fun CustomGroupChatScreen(
                             Column {
                                 Text(group.name, color = Color.White, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    "${group.memberIds.size} عضو",
+                                    com.creatix.chatapp.ui.memberCountLabel(group.memberIds.size),
                                     fontSize = 12.sp,
                                     color = Color.White.copy(alpha = 0.8f)
                                 )

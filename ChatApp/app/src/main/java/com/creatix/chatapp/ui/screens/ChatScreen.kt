@@ -43,6 +43,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -101,6 +102,9 @@ fun ChatScreen(
     val myCustomGroups by chatViewModel.myCustomGroups.collectAsState()
     val myDisplayName by chatViewModel.myDisplayName.collectAsState()
     var text by remember { mutableStateOf("") }
+    var tfv by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue("")) }
+    var composerFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(text) { if (tfv.text != text) tfv = androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(text.length)) }
     var replyingTo by remember { mutableStateOf<Message?>(null) }
     var editingMessage by remember { mutableStateOf<Message?>(null) }
     var forwardTarget by remember { mutableStateOf<Message?>(null) }
@@ -492,10 +496,12 @@ fun ChatScreen(
                             Text("بيسجّل صوت...", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
+                        Column(modifier = Modifier.weight(1f)) {
+                        if (composerFocused) com.creatix.chatapp.ui.FormatToolbar(tfv) { tfv = it; text = it.text }
                         OutlinedTextField(
-                            value = text,
-                            onValueChange = { text = it },
-                            modifier = Modifier.weight(1f),
+                            value = tfv,
+                            onValueChange = { tfv = it; text = it.text },
+                            modifier = Modifier.fillMaxWidth().onFocusChanged { composerFocused = it.isFocused },
                             placeholder = { Text("اكتب رسالة...") },
                             shape = RoundedCornerShape(24.dp),
                             maxLines = 4,
@@ -506,6 +512,7 @@ fun ChatScreen(
                                 focusedBorderColor = Color.Transparent
                             )
                         )
+                        }
                     }
                     Spacer(Modifier.width(8.dp))
                     val canSend = text.isNotBlank()
@@ -1126,7 +1133,7 @@ private fun MessageBubble(
                 }
                 if (message.text.isNotBlank()) {
                     Text(
-                        text = message.text,
+                        text = com.creatix.chatapp.ui.formatChat(message.text),
                         color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.bodyMedium
                     )

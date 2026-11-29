@@ -66,6 +66,9 @@ fun ChatListScreen(
     var showUsernameDialog by remember { mutableStateOf(false) }
     var showAddFriend by remember { mutableStateOf(false) }
     var blockTarget by remember { mutableStateOf<ChatUser?>(null) }
+    var groupMuteTarget by remember { mutableStateOf<ChatGroup?>(null) }
+    val appCtx = androidx.compose.ui.platform.LocalContext.current
+    val mutedKeys = com.creatix.chatapp.util.MuteStore.muted
     val myUidNow = authViewModel.currentUid
     LaunchedEffect(myUidNow) { myUidNow?.let { socialVm.start(it) } }
     LaunchedEffect(socialMsg) {
@@ -109,14 +112,40 @@ fun ChatListScreen(
     }
     if (showAddFriend) AddFriendDialog(vm = socialVm, onDismiss = { showAddFriend = false })
     blockTarget?.let { t ->
+        val key = com.creatix.chatapp.util.MuteStore.userKey(t.uid)
+        val isMuted = key in mutedKeys
         AlertDialog(
             onDismissRequest = { blockTarget = null },
-            title = { Text("حظر ${t.displayName}؟") },
-            text = { Text("هيتشال من أصحابك ومش هيقدر يبعتلك رسايل أو طلبات تاني.") },
+            title = { Text(t.displayName) },
+            text = { Text("كتم المحادثة بيوقف الإشعارات بس، والرسايل بتوصل عادي. الحظر هيشيله من أصحابك.") },
             confirmButton = {
-                TextButton(onClick = { myUidNow?.let { socialVm.block(it, t.uid) }; blockTarget = null }) { Text("حظر") }
+                TextButton(onClick = { com.creatix.chatapp.util.MuteStore.setMuted(appCtx, key, !isMuted); blockTarget = null }) {
+                    Text(if (isMuted) "إلغاء الكتم" else "كتم الإشعارات")
+                }
             },
-            dismissButton = { TextButton(onClick = { blockTarget = null }) { Text("إلغاء") } }
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { myUidNow?.let { socialVm.block(it, t.uid) }; blockTarget = null }) {
+                        Text("حظر", color = MaterialTheme.colorScheme.error)
+                    }
+                    TextButton(onClick = { blockTarget = null }) { Text("إلغاء") }
+                }
+            }
+        )
+    }
+    groupMuteTarget?.let { g ->
+        val key = com.creatix.chatapp.util.MuteStore.groupKey("cg_${g.id}")
+        val isMuted = key in mutedKeys
+        AlertDialog(
+            onDismissRequest = { groupMuteTarget = null },
+            title = { Text(g.name) },
+            text = { Text("كتم الجروب بيوقف الإشعارات بس، والرسايل بتوصل عادي.") },
+            confirmButton = {
+                TextButton(onClick = { com.creatix.chatapp.util.MuteStore.setMuted(appCtx, key, !isMuted); groupMuteTarget = null }) {
+                    Text(if (isMuted) "إلغاء الكتم" else "كتم الإشعارات")
+                }
+            },
+            dismissButton = { TextButton(onClick = { groupMuteTarget = null }) { Text("إلغاء") } }
         )
     }
 
@@ -238,7 +267,9 @@ fun ChatListScreen(
                         CustomGroupRow(
                             group = group,
                             unreadCount = customGroupUnreadCounts[group.id] ?: 0,
-                            onClick = { onOpenCustomGroup(group) }
+                            onClick = { onOpenCustomGroup(group) },
+                            onLongClick = { groupMuteTarget = group },
+                            muted = com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in mutedKeys
                         )
                     }
                     item {
@@ -271,7 +302,8 @@ fun ChatListScreen(
                             animatedVisibilityScope = animatedVisibilityScope,
                             onOpenProfilePhoto = onOpenProfilePhoto,
                             onClick = { onOpenChat(user) },
-                            onLongClick = { blockTarget = user }
+                            onLongClick = { blockTarget = user },
+                            muted = com.creatix.chatapp.util.MuteStore.userKey(user.uid) in mutedKeys
                         )
                     }
                 }
@@ -315,7 +347,8 @@ private fun UserRow(
     animatedVisibilityScope: AnimatedVisibilityScope,
     onOpenProfilePhoto: (ChatUser) -> Unit,
     onClick: () -> Unit,
-    onLongClick: () -> Unit = {}
+    onLongClick: () -> Unit = {},
+    muted: Boolean = false
 ) {
     Row(
         modifier = Modifier
@@ -374,7 +407,7 @@ private fun UserRow(
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                user.displayName.ifBlank { user.email },
+                user.displayName.ifBlank { user.email } + if (muted) "  🔕" else "",
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -427,11 +460,12 @@ private fun UserRow(
 }
 
 @Composable
-private fun CustomGroupRow(group: ChatGroup, unreadCount: Int, onClick: () -> Unit) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun CustomGroupRow(group: ChatGroup, unreadCount: Int, onClick: () -> Unit, onLongClick: () -> Unit = {}, muted: Boolean = false) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -458,7 +492,7 @@ private fun CustomGroupRow(group: ChatGroup, unreadCount: Int, onClick: () -> Un
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                group.name,
+                group.name + if (muted) "  🔕" else "",
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

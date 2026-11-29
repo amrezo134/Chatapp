@@ -129,15 +129,13 @@ object FcmPushSender {
 
         val payload = JSONObject().put("message", JSONObject().apply {
             put("token", targetToken)
-            put("notification", JSONObject().apply {
+            // data بس (من غير notification) عشان التطبيق هو اللي يعرض الإشعار ويقدر يطبق الكتم
+            put("data", JSONObject().apply {
                 put("title", title)
                 put("body", body)
+                put("senderId", senderId)
             })
-            put("data", JSONObject().put("senderId", senderId))
-            put("android", JSONObject().apply {
-                put("priority", "high")
-                put("notification", JSONObject().put("channel_id", "chat_messages_channel"))
-            })
+            put("android", JSONObject().put("priority", "high"))
         })
 
         val conn = (url.openConnection() as HttpURLConnection).apply {

@@ -91,6 +91,12 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         val fromUid = message.data["fromUid"]
         if (fromUid != null && fromUid == FirebaseAuth.getInstance().currentUser?.uid) return
 
+        // كتم: لو المحادثة (شخص أو جروب) مكتومة على الجهاز ده، ماتعرضش إشعار
+        val groupKey = message.data["groupKey"]
+        val muteKey = if (!groupKey.isNullOrBlank()) com.creatix.chatapp.util.MuteStore.groupKey(groupKey)
+            else if (senderUid.isNotBlank()) com.creatix.chatapp.util.MuteStore.userKey(senderUid) else null
+        if (muteKey != null && com.creatix.chatapp.util.MuteStore.isMuted(applicationContext, muteKey)) return
+
         try {
             showNotification(title, body, senderUid)
         } catch (e: Exception) {

@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -335,8 +336,10 @@ fun AiChatScreen(
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun AiMessageBubble(text: String, isFromUser: Boolean, isError: Boolean, provider: String?) {
+    val copyCtx = LocalContext.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (isFromUser) Arrangement.End else Arrangement.Start
@@ -360,6 +363,11 @@ private fun AiMessageBubble(text: String, isFromUser: Boolean, isError: Boolean,
                             else MaterialTheme.colorScheme.bubbleReceived
                         )
                     )
+                    .combinedClickable(onClick = {}, onLongClick = {
+                        val cm = copyCtx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("message", text))
+                        android.widget.Toast.makeText(copyCtx, "اتنسخت الرسالة", android.widget.Toast.LENGTH_SHORT).show()
+                    })
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
                 val tc = if (isFromUser) Color.White

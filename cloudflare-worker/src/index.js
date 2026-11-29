@@ -81,9 +81,13 @@ export default {
       }
 
       // 1) Groq (مجاني من غير كارت) لو GROQ_API_KEY متضاف كـ Secret، 2) Cloudflare Workers AI (من غير أي key)
+      // provider اختياري: "groq" أو "cloudflare" = بيجرب المزود ده بس ومفيش نزول للتاني (للمقارنة)
+      const hint = payload.provider === "groq" || payload.provider === "cloudflare" ? payload.provider : "";
       const errors = [];
 
-      if (env.GROQ_API_KEY) {
+      if (hint === "cloudflare") {
+        errors.push("groq skipped (cloudflare requested)");
+      } else if (env.GROQ_API_KEY) {
         const GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"];
         for (const model of GROQ_MODELS) {
           try {
@@ -125,7 +129,7 @@ export default {
         "@cf/meta/llama-4-scout-17b-16e-instruct",
         "@cf/meta/llama-3.1-8b-instruct-fp8-fast",
       ];
-      for (const model of CF_MODELS) {
+      for (const model of (hint === "groq" ? [] : CF_MODELS)) {
         try {
           const out = await env.AI.run(model, { messages, temperature: 0.8, max_tokens: 1024 });
           const reply = (typeof out?.response === "string" ? out.response : "") ||

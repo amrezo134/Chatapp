@@ -33,6 +33,9 @@ import java.util.concurrent.TimeUnit
  * onCreate بتاع MainActivity) قبل ما تستخدم شاشة البوت، عشان يوصل قاعدة
  * train-38762. لو نسيت تناديها، الاحتياطي هيرجع رسالة "مش جاهز لسه" بدل ما يكرش.
  */
+/** رد المساعد + اسم المزود اللي رد فعلاً (للعرض والمقارنة). */
+data class AiReply(val text: String, val provider: String)
+
 object AiChatRepository {
 
     private data class KnowledgeEntry(val keywords: List<String>, val reply: String)
@@ -159,7 +162,7 @@ object AiChatRepository {
         .callTimeout(75, TimeUnit.SECONDS)
         .build()
 
-    private suspend fun askAi(history: List<AiChatMessage>): String {
+    private suspend fun askAi(history: List<AiChatMessage>, providerHint: String?): AiReply {
         // آخر 20 رسالة حقيقية (من غير رسائل الخطأ)، وأول رسالة لازم تكون من المستخدم
         val mapped = history
             .filter { it.text.isNotBlank() && !it.isError }
@@ -177,6 +180,7 @@ object AiChatRepository {
         }
         val body = JSONObject()
             .put("contents", contents)
+            .apply { if (providerHint != null) put("provider", providerHint) }
             .put(
                 "systemInstruction",
                 JSONObject().put("parts", JSONArray().put(JSONObject().put("text", SYSTEM_PROMPT)))
@@ -197,7 +201,7 @@ object AiChatRepository {
                 if (!resp.isSuccessful) throw Exception("Worker HTTP ${resp.code}: ${raw.take(300)}")
                 val reply = JSONObject(raw).optString("reply").trim()
                 if (reply.isBlank()) throw Exception("Empty AI reply: ${raw.take(200)}")
-                reply
+                AiReply(reply, JSONObject(raw).optString("provider", "worker"))
             }
         }
     }
@@ -206,29 +210,22 @@ object AiChatRepository {
      * نفس توقيع الدالة القديمة بالظبط عشان AiChatViewModel يفضل شغال من غير أي تعديل.
      * history: كل الرسائل لحد دلوقتي — Gemini بياخدها كلها كسياق محادثة.
      */
-    suspend fun sendMessage(history: List<AiChatMessage>): Result<String> = withContext(Dispatchers.IO) {
-        val lastUserMsg = history.lastOrNull { it.isFromUser }?.text.orEmpty()
-        if (lastUserMsg.isBlank()) {
-            return@withContext Result.success(GENERIC_FALLBACK)
-        }
-        try {
-            Result.success(askAi(history))
-        } catch (e: Exception) {
-            // سجل صامت (logcat) بسبب فشل Gemini عشان نقدر نشخص من غير ما نزعج المستخدم
-            Log.e("AiChat", "AI failed (${e.javaClass.simpleName}): ${e.message}", e)
-            val name = e.javaClass.simpleName
-            val msg = e.message.orEmpty()
-            val quotaHit = name.contains("quota", true)
-            if (quotaHit) {
-                Result.success("المساعد وصل لحد الاستخدام المجاني دلوقتي ⏳ جرّب تاني بعد شوية.")
-            } else {
-                // أي مشكلة تانية في Gemini (مفيش نت، الخدمة مش متفعلة...) → نرجع للبوت المحلي
+    suspend fun sendMessage(history: List<AiChatMessage>, providerHint: String? = null): Result<AiReply> =
+        withContext(Dispatchers.IO) {
+            val lastUserMsg = history.lastOrNull { it.isFromUser }?.text.orEmpty()
+            if (lastUserMsg.isBlank()) {
+                return@withContext Result.success(AiReply(GENERIC_FALLBACK, "keyword-bot"))
+            }
+            try {
+                Result.success(askAi(history, providerHint))
+            } catch (e: Exception) {
+                Log.e("AiChat", "AI failed (${e.javaClass.simpleName}): ${e.message}", e)
+                // أي مشكلة → البوت المحلي بالكلمات المفتاحية
                 val fallback = localBotReply(lastUserMsg)
-                // مؤقت للتشخيص: بنعرض سبب فشل Gemini فوق رد البوت — يتشال بعد ما نلاقي السبب
-                fallback.map { "[AI error: ${e.message}]\n\n$it" }
+                // مؤقت للتشخيص: بنعرض سبب الفشل فوق رد البوت — يتشال بعد ما نتأكد
+                fallback.map { AiReply("[AI error: ${e.message}]\n\n$it", "keyword-bot") }
             }
         }
-    }
 
     /** البوت المحلي القديم (كلمات مفتاحية من train-38762) — احتياطي لو Gemini مش متاح. */
     private suspend fun localBotReply(lastUserMsg: String): Result<String> {

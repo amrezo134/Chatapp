@@ -24,6 +24,11 @@ class AiChatViewModel : ViewModel() {
     private val _isSending = MutableStateFlow(false)
     val isSending: StateFlow<Boolean> = _isSending.asStateFlow()
 
+    // المزود المختار: "groq" أو "cloudflare" (كل واحد بيجرب نفسه بس من غير نزول للتاني)
+    private val _provider = MutableStateFlow("groq")
+    val provider: StateFlow<String> = _provider.asStateFlow()
+    fun selectProvider(p: String) { _provider.value = p }
+
     fun sendMessage(text: String) {
         val trimmed = text.trim()
         if (trimmed.isBlank() || _isSending.value) return
@@ -34,9 +39,13 @@ class AiChatViewModel : ViewModel() {
 
         viewModelScope.launch {
             val history = _messages.value
-            val result = AiChatRepository.sendMessage(history)
+            val result = AiChatRepository.sendMessage(history, _provider.value)
             result.onSuccess { reply ->
-                _messages.value = _messages.value + AiChatMessage(text = reply, isFromUser = false)
+                _messages.value = _messages.value + AiChatMessage(
+                    text = reply.text,
+                    isFromUser = false,
+                    provider = reply.provider
+                )
             }.onFailure { error ->
                 _messages.value = _messages.value + AiChatMessage(
                     text = error.message ?: "حصل خطأ، حاول تاني",

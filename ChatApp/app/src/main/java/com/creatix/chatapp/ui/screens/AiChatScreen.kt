@@ -41,6 +41,7 @@ fun AiChatScreen(
 ) {
     val messages by viewModel.messages.collectAsState()
     val isSending by viewModel.isSending.collectAsState()
+    val provider by viewModel.provider.collectAsState()
     var inputText by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -101,6 +102,25 @@ fun AiChatScreen(
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 3.dp
             ) {
+              Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilterChip(
+                        selected = provider == "cloudflare",
+                        onClick = { viewModel.selectProvider("cloudflare") },
+                        label = { Text("☁️ Cloudflare") }
+                    )
+                    FilterChip(
+                        selected = provider == "groq",
+                        onClick = { viewModel.selectProvider("groq") },
+                        label = { Text("⚡ Groq") }
+                    )
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -144,6 +164,7 @@ fun AiChatScreen(
                         }
                     }
                 }
+              }
             }
         }
     ) { padding ->
@@ -160,7 +181,8 @@ fun AiChatScreen(
                 AiMessageBubble(
                     text = message.text,
                     isFromUser = message.isFromUser,
-                    isError = message.isError
+                    isError = message.isError,
+                    provider = message.provider
                 )
             }
             if (isSending) {
@@ -173,38 +195,48 @@ fun AiChatScreen(
 }
 
 @Composable
-private fun AiMessageBubble(text: String, isFromUser: Boolean, isError: Boolean) {
+private fun AiMessageBubble(text: String, isFromUser: Boolean, isError: Boolean, provider: String?) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (isFromUser) Arrangement.End else Arrangement.Start
     ) {
-        Box(
-            modifier = Modifier
-                .widthIn(max = 280.dp)
-                .clip(
-                    RoundedCornerShape(
-                        topStart = 18.dp,
-                        topEnd = 18.dp,
-                        bottomStart = if (isFromUser) 18.dp else 4.dp,
-                        bottomEnd = if (isFromUser) 4.dp else 18.dp
+        Column(horizontalAlignment = if (isFromUser) Alignment.End else Alignment.Start) {
+            Box(
+                modifier = Modifier
+                    .widthIn(max = 280.dp)
+                    .clip(
+                        RoundedCornerShape(
+                            topStart = 18.dp,
+                            topEnd = 18.dp,
+                            bottomStart = if (isFromUser) 18.dp else 4.dp,
+                            bottomEnd = if (isFromUser) 4.dp else 18.dp
+                        )
                     )
-                )
-                .then(
-                    if (isFromUser) Modifier.background(ChatAppSentBubbleGradient)
-                    else Modifier.background(
-                        if (isError) MaterialTheme.colorScheme.errorContainer
-                        else MaterialTheme.colorScheme.bubbleReceived
+                    .then(
+                        if (isFromUser) Modifier.background(ChatAppSentBubbleGradient)
+                        else Modifier.background(
+                            if (isError) MaterialTheme.colorScheme.errorContainer
+                            else MaterialTheme.colorScheme.bubbleReceived
+                        )
                     )
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    text,
+                    color = if (isFromUser) Color.White
+                        else if (isError) MaterialTheme.colorScheme.onErrorContainer
+                        else MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodyMedium
                 )
-                .padding(horizontal = 14.dp, vertical = 10.dp)
-        ) {
-            Text(
-                text,
-                color = if (isFromUser) Color.White
-                    else if (isError) MaterialTheme.colorScheme.onErrorContainer
-                    else MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.bodyMedium
-            )
+            }
+            if (!isFromUser && provider != null) {
+                Text(
+                    "via $provider",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(start = 6.dp, top = 2.dp)
+                )
+            }
         }
     }
 }

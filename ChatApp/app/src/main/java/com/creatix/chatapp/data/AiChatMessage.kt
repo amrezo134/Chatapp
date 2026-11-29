@@ -5,5 +5,6 @@ data class AiChatMessage(
     val text: String = "",
     val isFromUser: Boolean = true,
     val isError: Boolean = false,
+    val provider: String? = null,
     val timestamp: Long = System.currentTimeMillis()
 )

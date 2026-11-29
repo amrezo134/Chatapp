@@ -45,7 +45,7 @@ class AuthViewModel(
         }
     }
 
-    fun register(email: String, password: String, displayName: String, photoUrl: String = "", bio: String = "") {
+    fun register(email: String, password: String, displayName: String, photoUrl: String = "", bio: String = "", username: String = "") {
         if (email.isBlank() || password.length < 6 || displayName.isBlank()) {
             _authState.value = AuthState.Error("تأكد إن الاسم مكتوب والباسورد 6 حروف على الأقل")
             return
@@ -56,6 +56,12 @@ class AuthViewModel(
             _authState.value = result.fold(
                 onSuccess = {
                     presenceRepository.goOnline()
+                    // لو اليوزرنيم اتاخد، الحساب بيتعمل عادي وبيظهرله بانر يختار يوزرنيم تاني
+                    val uid = currentUid
+                    if (uid != null && username.isNotBlank()) {
+                        com.creatix.chatapp.repository.SocialRepository()
+                            .claimUsername(uid, username, displayName.trim(), photoUrl.trim())
+                    }
                     AuthState.Success
                 },
                 onFailure = { AuthState.Error(it.message ?: "حصل خطأ في إنشاء الحساب") }

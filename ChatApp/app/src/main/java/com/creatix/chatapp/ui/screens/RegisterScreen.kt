@@ -63,6 +63,7 @@ fun RegisterScreen(
     var photoUrl by remember { mutableStateOf("") }
     var isUploadingPhoto by remember { mutableStateOf(false) }
     var bio by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
     val state by viewModel.authState.collectAsState()
     var visible by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -156,6 +157,18 @@ fun RegisterScreen(
                             onValueChange = { name = it },
                             label = { Text("الاسم") },
                             leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(14.dp))
+
+                        OutlinedTextField(
+                            value = username,
+                            onValueChange = { username = it.lowercase().filter { c -> c.isLetterOrDigit() && c.code < 128 || c == '_' || c == '.' }.take(20) },
+                            label = { Text("اليوزرنيم (دايم ومينفعش يتغير)") },
+                            supportingText = { Text("3 لـ 20 حرف إنجليزي صغير وأرقام و _ و . ، الناس بيضيفوك بيه") },
+                            leadingIcon = { Icon(Icons.Default.AlternateEmail, contentDescription = null) },
                             singleLine = true,
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth()
@@ -259,7 +272,7 @@ fun RegisterScreen(
                         Spacer(Modifier.height(20.dp))
 
                         Button(
-                            onClick = { viewModel.register(email, password, name, photoUrl, bio) },
+                            onClick = { viewModel.register(email, password, name, photoUrl, bio, username) },
                             enabled = !isLoading && !isUploadingPhoto,
                             shape = RoundedCornerShape(16.dp),
                             contentPadding = PaddingValues(),

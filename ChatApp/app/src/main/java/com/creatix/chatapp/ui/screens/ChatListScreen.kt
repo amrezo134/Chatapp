@@ -9,6 +9,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -56,6 +58,19 @@ fun ChatListScreen(
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope
 ) {
+    val socialVm: com.creatix.chatapp.viewmodel.SocialViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val hasUsername by socialVm.hasUsername.collectAsState()
+    val requests by socialVm.requests.collectAsState()
+    val socialMsg by socialVm.message.collectAsState()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var showUsernameDialog by remember { mutableStateOf(false) }
+    var showAddFriend by remember { mutableStateOf(false) }
+    var blockTarget by remember { mutableStateOf<ChatUser?>(null) }
+    val myUidNow = authViewModel.currentUid
+    LaunchedEffect(myUidNow) { myUidNow?.let { socialVm.start(it) } }
+    LaunchedEffect(socialMsg) {
+        socialMsg?.let { android.widget.Toast.makeText(ctx, it, android.widget.Toast.LENGTH_SHORT).show(); socialVm.clearMessage() }
+    }
     val users by chatViewModel.filteredUsers.collectAsState()
     val searchQuery by chatViewModel.searchQuery.collectAsState()
     val presenceMap by chatViewModel.presenceMap.collectAsState()
@@ -84,6 +99,25 @@ fun ChatListScreen(
     LaunchedEffect(myCustomGroups) {
         val myUid = authViewModel.currentUid ?: return@LaunchedEffect
         if (myCustomGroups.isNotEmpty()) chatViewModel.observeCustomGroupListExtras(myUid, myCustomGroups)
+    }
+
+    if (showUsernameDialog) {
+        CreateUsernameDialog(
+            onDismiss = { showUsernameDialog = false },
+            onConfirm = { name -> showUsernameDialog = false; myUidNow?.let { socialVm.claim(it, name) } }
+        )
+    }
+    if (showAddFriend) AddFriendDialog(vm = socialVm, onDismiss = { showAddFriend = false })
+    blockTarget?.let { t ->
+        AlertDialog(
+            onDismissRequest = { blockTarget = null },
+            title = { Text("حظر ${t.displayName}؟") },
+            text = { Text("هيتشال من أصحابك ومش هيقدر يبعتلك رسايل أو طلبات تاني.") },
+            confirmButton = {
+                TextButton(onClick = { myUidNow?.let { socialVm.block(it, t.uid) }; blockTarget = null }) { Text("حظر") }
+            },
+            dismissButton = { TextButton(onClick = { blockTarget = null }) { Text("إلغاء") } }
+        )
     }
 
     Scaffold(
@@ -142,6 +176,9 @@ fun ChatListScreen(
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     actions = {
+                        IconButton(onClick = { showAddFriend = true }) {
+                            Icon(Icons.Default.PersonAdd, contentDescription = "إضافة صاحب", tint = Color.White)
+                        }
                         IconButton(onClick = onOpenCreateGroup) {
                             Icon(Icons.Default.GroupAdd, contentDescription = "إنشاء جروب جديد", tint = Color.White)
                         }
@@ -180,6 +217,19 @@ fun ChatListScreen(
             )
 
             LazyColumn(modifier = Modifier.weight(1f)) {
+                if (hasUsername == false) {
+                    item { UsernameBanner(onClick = { showUsernameDialog = true }) }
+                }
+                if (requests.isNotEmpty() && searchQuery.isBlank()) {
+                    item { SectionLabel("طلبات صداقة (${requests.size})") }
+                    items(requests, key = { "req_${it.id}" }) { req ->
+                        RequestRow(
+                            req = req,
+                            onAccept = { myUidNow?.let { socialVm.accept(it, req) } },
+                            onDecline = { socialVm.decline(req) }
+                        )
+                    }
+                }
                 if (myCustomGroups.isNotEmpty() && searchQuery.isBlank()) {
                     item {
                         SectionLabel("الجروبات بتاعتي")
@@ -203,7 +253,7 @@ fun ChatListScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                if (searchQuery.isBlank()) "مفيش مستخدمين تانيين لسه" else "مفيش نتايج بالاسم ده",
+                                if (searchQuery.isBlank()) "لسه معندكش أصحاب. اضغط على أيقونة الإضافة وابحث بيوزرنيم صاحبك" else "مفيش نتايج بالاسم ده",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -220,7 +270,8 @@ fun ChatListScreen(
                             sharedTransitionScope = sharedTransitionScope,
                             animatedVisibilityScope = animatedVisibilityScope,
                             onOpenProfilePhoto = onOpenProfilePhoto,
-                            onClick = { onOpenChat(user) }
+                            onClick = { onOpenChat(user) },
+                            onLongClick = { blockTarget = user }
                         )
                     }
                 }
@@ -253,7 +304,7 @@ private fun AnimatedListRow(index: Int, content: @Composable () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalSharedTransitionApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun UserRow(
     user: ChatUser,
@@ -263,12 +314,13 @@ private fun UserRow(
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
     onOpenProfilePhoto: (ChatUser) -> Unit,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongClick: () -> Unit = {}
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

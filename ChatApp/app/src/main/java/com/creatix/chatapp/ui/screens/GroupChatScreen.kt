@@ -60,6 +60,17 @@ fun GroupChatScreen(
     onBack: () -> Unit
 ) {
     val myUid = authViewModel.currentUid ?: return
+    val socialVm: com.creatix.chatapp.viewmodel.SocialViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val memberCount by socialVm.memberCount.collectAsState()
+    val pinned by socialVm.pinned.collectAsState()
+    val toastContext = androidx.compose.ui.platform.LocalContext.current
+    val isAdmin = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email
+        ?.lowercase() == com.creatix.chatapp.repository.SocialRepository.ADMIN_EMAIL
+    LaunchedEffect(myUid) { socialVm.start(myUid) }
+    val socialMsg by socialVm.message.collectAsState()
+    LaunchedEffect(socialMsg) {
+        socialMsg?.let { android.widget.Toast.makeText(toastContext, it, android.widget.Toast.LENGTH_SHORT).show(); socialVm.clearMessage() }
+    }
     val context = LocalContext.current
     LaunchedEffect(myUid) { chatViewModel.loadQuickReactionEmojis(myUid) }
     val quickEmojis by chatViewModel.quickReactionEmojis.collectAsState()
@@ -206,7 +217,14 @@ fun GroupChatScreen(
         topBar = {
             Box(modifier = Modifier.fillMaxWidth().background(ChatAppBrandGradient)) {
                 TopAppBar(
-                    title = { Text("الجروب العام", color = Color.White, fontWeight = FontWeight.SemiBold) },
+                    title = {
+                        Column {
+                            Text("الجروب العام", color = Color.White, fontWeight = FontWeight.SemiBold)
+                            memberCount?.let {
+                                Text("$it عضو", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     navigationIcon = {
                         IconButton(onClick = onBack) {
@@ -396,9 +414,24 @@ fun GroupChatScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+            pinned?.let { p ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("📌", modifier = Modifier.padding(end = 8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text((p["senderName"] as? String).orEmpty(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Text((p["text"] as? String).orEmpty(), maxLines = 2, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (isAdmin) TextButton(onClick = { socialVm.unpin() }) { Text("إلغاء") }
+                }
+            }
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 items(messages, key = { it.id.ifBlank { it.timestamp.toString() } }) { message ->
@@ -420,9 +453,13 @@ fun GroupChatScreen(
                         onOpenImage = { url -> viewingImageUrl = url },
                         onOpenVideo = { url -> viewingVideoUrl = url },
                         onOpenDocument = { url, name -> viewingDocument = url to name },
+                        onPin = if (isAdmin && message.text.isNotBlank()) {
+                            { socialVm.pin(message.id, message.text, message.senderName) }
+                        } else null,
                         quickEmojis = quickEmojis
                     )
                 }
+            }
             }
 
             val typingText = when (typingNames.size) {
@@ -559,6 +596,7 @@ private fun GroupMessageBubble(
     onOpenImage: (String) -> Unit = {},
     onOpenVideo: (String) -> Unit = {},
     onOpenDocument: (String, String) -> Unit = { _, _ -> },
+    onPin: (() -> Unit)? = null,
     quickEmojis: List<String> = QUICK_REACTION_EMOJIS
 ) {
     var menuExpanded by remember(message.id) { mutableStateOf(false) }
@@ -607,6 +645,7 @@ private fun GroupMessageBubble(
                 onForward = onForward,
                 onEdit = onEdit,
                 onDelete = onDelete,
+                onPin = onPin,
                 onReact = onReact,
                 onMoreReactions = { showFullEmojiPicker = true },
                 quickEmojis = quickEmojis

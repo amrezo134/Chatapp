@@ -158,4 +158,46 @@ object FcmPushSender {
         }
         conn.disconnect()
     }
+
+    /**
+     * إشعار لـ topic (الجروب العام أو جروب مخصص): من غير ما نقرا توكنات أي حد.
+     * رسالة data بس، والتطبيق نفسه بيعرض الإشعار ويتجاهل رسايل اللي بعتها.
+     */
+    suspend fun sendToTopic(
+        context: Context,
+        projectId: String,
+        topic: String,
+        title: String,
+        body: String,
+        senderId: String
+    ): Unit = withContext(Dispatchers.IO) {
+        val accessToken = getAccessToken(context)
+        val url = URL("https://fcm.googleapis.com/v1/projects/$projectId/messages:send")
+        val payload = JSONObject().put("message", JSONObject().apply {
+            put("topic", topic)
+            put("data", JSONObject().apply {
+                put("title", title)
+                put("body", body)
+                put("fromUid", senderId)
+                put("groupKey", topic)
+            })
+            put("android", JSONObject().put("priority", "high"))
+        })
+        val conn = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            setRequestProperty("Authorization", "Bearer $accessToken")
+            connectTimeout = 15_000
+            readTimeout = 15_000
+        }
+        OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(payload.toString()) }
+        val code = conn.responseCode
+        if (code !in 200..299) {
+            val err = conn.errorStream?.bufferedReader()?.use { it.readText() }
+            conn.disconnect()
+            throw IllegalStateException("فشل إرسال إشعار الجروب ($code): $err")
+        }
+        conn.disconnect()
+    }
 }

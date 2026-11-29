@@ -172,18 +172,7 @@ class ChatRepository {
     }
 
     /** يجيب بيانات كل اليوزرز (لعمل شات جديد) */
-    fun observeUsers(currentUid: String): Flow<List<ChatUser>> = callbackFlow {
-        val listener = db.collection("users")
-            .addSnapshotListener { snapshot, error ->
-                if (error != null) { close(error); return@addSnapshotListener }
-                val users = snapshot?.documents
-                    ?.mapNotNull { it.toObject(ChatUser::class.java) }
-                    ?.filter { it.uid != currentUid }
-                    ?: emptyList()
-                trySend(users)
-            }
-        awaitClose { listener.remove() }
-    }
+    fun observeUsers(currentUid: String): Flow<List<ChatUser>> = SocialRepository().observeFriends(currentUid)
 
     /**
      * بث لحظي (real-time) للرسائل بتاعة شات معين.
@@ -292,6 +281,19 @@ class ChatRepository {
             e.printStackTrace()
         }
     }
+    /** بيمنع الإرسال لو المستخدم لسه معملش يوزرنيم (بيقدر يقرا بس) */
+    private suspend fun canSend(context: Context, uid: String): Boolean {
+        val has = try {
+            !db.collection("users").document(uid).get().await().getString("username").isNullOrBlank()
+        } catch (e: Exception) { true } // لو مفيش نت، القواعد على السيرفر هي اللي بتحكم
+        if (!has) {
+            withContext(Dispatchers.Main) {
+                android.widget.Toast.makeText(context, "اعمل يوزرنيم الأول عشان تقدر تبعت رسايل", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+        return has
+    }
+
     /** إرسال رسالة (لازم مستند الشات يتعمل الأول عشان قواعد الأمان) - بتدعم النص والمرفقات كلها */
     suspend fun sendMessage(
         context: Context,
@@ -312,6 +314,7 @@ class ChatRepository {
         eventTitle: String = "",
         eventTimestamp: Long = 0L
     ) {
+        if (!canSend(context, senderId)) return
         val chatId = chatIdFor(senderId, receiverId)
         val chatRef = db.collection("chats").document(chatId)
         val messageTimestamp = System.currentTimeMillis()
@@ -654,6 +657,7 @@ class ChatRepository {
         fileType: String = "",
         durationMs: Long = 0L
     ) {
+        if (!canSend(context, senderId)) return
         val groupRef = db.collection("groups").document(GLOBAL_GROUP_ID)
         val previewText = when {
             text.isNotBlank() -> text
@@ -726,35 +730,15 @@ class ChatRepository {
      */
     private suspend fun notifyGroupMembers(context: Context, senderId: String, senderName: String, text: String) {
         try {
-            val usersSnapshot = db.collection("users").get().await()
-            val projectId = context.getString(R.string.project_id)
-
-            coroutineScope {
-                usersSnapshot.documents
-                    .filter { it.id != senderId }
-                    .mapNotNull { doc ->
-                        val token = doc.getString("fcmToken")
-                        if (token.isNullOrBlank()) null else token
-                    }
-                    .map { token ->
-                        async {
-                            try {
-                                FcmPushSender.sendNotification(
-                                    context = context,
-                                    projectId = projectId,
-                                    targetToken = token,
-                                    title = "الجروب العام - $senderName",
-                                    body = text,
-                                    senderId = senderId
-                                )
-                            } catch (e: Exception) {
-                                logDebug("group_notify_error", e.message ?: e.toString())
-                            }
-                        }
-                    }
-                    .awaitAll()
-            }
-            logDebug("success", "group notification sent by $senderId")
+            FcmPushSender.sendToTopic(
+                context = context,
+                projectId = context.getString(R.string.project_id),
+                topic = "global_group",
+                title = "الجروب العام - $senderName",
+                body = text,
+                senderId = senderId
+            )
+            logDebug("success", "group topic notification sent by $senderId")
         } catch (e: Exception) {
             logDebug("error", e.message ?: e.toString())
         }
@@ -774,6 +758,10 @@ class ChatRepository {
                     ?.mapNotNull { it.toObject(ChatGroup::class.java) }
                     ?.sortedByDescending { it.lastTimestamp }
                     ?: emptyList()
+                // اشتراك في إشعارات كل جروب أنا عضو فيه (من غير ما نكشف توكنات حد)
+                groups.forEach {
+                    com.google.firebase.messaging.FirebaseMessaging.getInstance().subscribeToTopic("cg_${it.id}")
+                }
                 trySend(groups)
             }
         awaitClose { listener.remove() }
@@ -852,6 +840,7 @@ class ChatRepository {
         fileType: String = "",
         durationMs: Long = 0L
     ) {
+        if (!canSend(context, senderId)) return
         val groupRef = db.collection("custom_groups").document(groupId)
         val previewText = when {
             text.isNotBlank() -> text
@@ -929,36 +918,16 @@ class ChatRepository {
         text: String
     ) {
         try {
-            val groupDoc = db.collection("custom_groups").document(groupId).get().await()
-            val group = groupDoc.toObject(ChatGroup::class.java) ?: return
-            val projectId = context.getString(R.string.project_id)
-
-            coroutineScope {
-                group.memberIds
-                    .filter { it != senderId }
-                    .map { uid ->
-                        async {
-                            try {
-                                val userDoc = db.collection("users").document(uid).get().await()
-                                val token = userDoc.getString("fcmToken")
-                                if (!token.isNullOrBlank()) {
-                                    FcmPushSender.sendNotification(
-                                        context = context,
-                                        projectId = projectId,
-                                        targetToken = token,
-                                        title = "${group.name} - $senderName",
-                                        body = text,
-                                        senderId = senderId
-                                    )
-                                }
-                            } catch (e: Exception) {
-                                logDebug("custom_group_notify_error", e.message ?: e.toString())
-                            }
-                        }
-                    }
-                    .awaitAll()
-            }
-            logDebug("success", "custom group notification sent by $senderId")
+            val groupName = db.collection("custom_groups").document(groupId).get().await().getString("name") ?: "جروب"
+            FcmPushSender.sendToTopic(
+                context = context,
+                projectId = context.getString(R.string.project_id),
+                topic = "cg_$groupId",
+                title = "$groupName - $senderName",
+                body = text,
+                senderId = senderId
+            )
+            logDebug("success", "custom group topic notification sent by $senderId")
         } catch (e: Exception) {
             logDebug("error", e.message ?: e.toString())
         }

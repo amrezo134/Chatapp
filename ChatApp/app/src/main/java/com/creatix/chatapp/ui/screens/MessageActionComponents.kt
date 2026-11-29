@@ -52,6 +52,7 @@ fun MessageActionsMenu(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onReply: (() -> Unit)? = null,
+    onPin: (() -> Unit)? = null,
     onReact: ((String) -> Unit)? = null,
     onMoreReactions: (() -> Unit)? = null,
     quickEmojis: List<String> = QUICK_REACTION_EMOJIS
@@ -119,6 +120,15 @@ fun MessageActionsMenu(
                 onForward()
             }
         )
+        if (onPin != null) {
+            DropdownMenuItem(
+                text = { Text("📌 تثبيت") },
+                onClick = {
+                    onDismiss()
+                    onPin()
+                }
+            )
+        }
         if (canEdit) {
             DropdownMenuItem(
                 text = { Text("تعديل") },

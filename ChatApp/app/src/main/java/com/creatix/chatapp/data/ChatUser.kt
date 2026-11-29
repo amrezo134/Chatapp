@@ -8,5 +8,6 @@ data class ChatUser(
     val bio: String = "",
     val online: Boolean = false,
     val lastSeen: Long = 0L,
-    val fcmToken: String = ""
+    val fcmToken: String = "",
+    val username: String = ""
 )

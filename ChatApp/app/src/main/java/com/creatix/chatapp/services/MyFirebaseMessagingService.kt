@@ -87,6 +87,9 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             ?: message.data["body"]
             ?: ""
         val senderUid = message.data["senderId"] ?: ""
+        // إشعارات الجروبات: ماتعرضش للي بعت الرسالة نفسه
+        val fromUid = message.data["fromUid"]
+        if (fromUid != null && fromUid == FirebaseAuth.getInstance().currentUser?.uid) return
 
         try {
             showNotification(title, body, senderUid)

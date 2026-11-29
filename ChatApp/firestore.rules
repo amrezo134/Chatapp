@@ -2,6 +2,24 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // ---------------- دوال مساعدة ----------------
+
+    // الأدمن (عمرو) بالإيميل بتاع حسابه
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email != null &&
+        request.auth.token.email.lower() == 'amrezo134@chat.com';
+    }
+
+    // المستخدم الحالي عامل يوزرنيم؟ (من غيره يقدر يقرا بس)
+    function hasUsername() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('username', '') != '';
+    }
+
+    // أنا وuid التاني أصحاب؟ (مستند الصداقة بتاعي موجود)
+    function isFriend(other) {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)/friends/$(other));
+    }
+
     // إقرار الاستلام: المستلم يقدر يضيف نفسه بس لقايمة deliveredTo (ممنوع يشيل أو يضيف حد تاني)
     function ackAddsOnlySelf() {
       let oldAcks = resource.data.get('deliveredTo', []);
@@ -11,15 +29,124 @@ service cloud.firestore {
         && request.auth.uid in newAcks;
     }
 
-    match /users/{userId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null && request.auth.uid == userId;
+    // اليوزرنيم دايم: ينفع يتحط مرة واحدة بس، ولازم يكون محجوز باسمي في usernames
+    function usernameChangeOk(userId) {
+      let oldName = resource == null ? '' : resource.data.get('username', '');
+      let newName = request.resource.data.get('username', '');
+      return newName == oldName ||
+        (oldName == '' && newName.matches('^[a-z0-9_.]{3,20}$') &&
+         getAfter(/databases/$(database)/documents/usernames/$(newName)).data.uid == userId);
     }
 
+    // ---------------- المستخدمين ----------------
+    // مفيش حد يقدر يعمل list لكل المستخدمين. القراية بتاعتي أنا وأصحابي بس.
+    match /users/{userId} {
+      allow get: if request.auth != null && (request.auth.uid == userId || isFriend(userId));
+      allow list: if request.auth != null && request.auth.uid == userId;
+      allow write: if request.auth != null && request.auth.uid == userId && usernameChangeOk(userId);
+
+      // الأصحاب: كل واحد بيكتب مستند الصديق عند التاني بعد ما الطلب يتقبل
+      match /friends/{otherId} {
+        allow read: if request.auth != null && request.auth.uid == userId;
+        allow create: if request.auth != null && userId != otherId &&
+          (request.auth.uid == userId || request.auth.uid == otherId) &&
+          (
+            // طلب صداقة متقبل بين الاتنين (في أي اتجاه)
+            getAfter(/databases/$(database)/documents/requests/$(userId + '_' + otherId)).data.get('status', '') == 'accepted' ||
+            getAfter(/databases/$(database)/documents/requests/$(otherId + '_' + userId)).data.get('status', '') == 'accepted' ||
+            // ترحيل المستخدمين القدام: بينهم شات موجود من قبل (يتشال بعد فترة الانتقال)
+            exists(/databases/$(database)/documents/chats/$(userId < otherId ? userId + '_' + otherId : otherId + '_' + userId))
+          ) &&
+          !exists(/databases/$(database)/documents/users/$(userId)/blocked/$(otherId)) &&
+          !exists(/databases/$(database)/documents/users/$(otherId)/blocked/$(userId));
+        // أي طرف يقدر يمسح الصداقة (للحظر / إلغاء الصداقة)
+        allow delete: if request.auth != null && (request.auth.uid == userId || request.auth.uid == otherId);
+      }
+
+      // قايمة المحظورين: بتاعتي أنا بس
+      match /blocked/{otherId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+
+    // ---------------- اليوزرنيم (لازم يكون فريد ودايم) ----------------
+    match /usernames/{name} {
+      allow get: if request.auth != null;
+      allow list: if false;
+      allow create: if request.auth != null &&
+        name.matches('^[a-z0-9_.]{3,20}$') &&
+        request.resource.data.keys().hasOnly(['uid', 'displayName', 'photoUrl']) &&
+        request.resource.data.uid == request.auth.uid &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('username', '') == '';
+      // صاحب اليوزرنيم يقدر يحدّث الاسم والصورة المعروضين بس
+      allow update: if request.auth != null && resource.data.uid == request.auth.uid &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.keys().hasOnly(['uid', 'displayName', 'photoUrl']);
+      allow delete: if false;
+    }
+
+    // ---------------- طلبات الصداقة ----------------
+    match /requests/{requestId} {
+      allow read: if request.auth != null &&
+        (request.auth.uid == resource.data.from || request.auth.uid == resource.data.to);
+
+      // إرسال طلب جديد: من حسابي، لحد مش حاظرني، وأنا عامل يوزرنيم
+      allow create: if request.auth != null &&
+        requestId == request.auth.uid + '_' + request.resource.data.to &&
+        request.resource.data.from == request.auth.uid &&
+        request.resource.data.to != request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        hasUsername() &&
+        !exists(/databases/$(database)/documents/users/$(request.resource.data.to)/blocked/$(request.auth.uid)) &&
+        !exists(/databases/$(database)/documents/users/$(request.auth.uid)/blocked/$(request.resource.data.to));
+
+      allow update: if request.auth != null && (
+        // المستقبل بس بيقبل أو يرفض الطلب المعلق
+        (request.auth.uid == resource.data.to &&
+          resource.data.status == 'pending' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'declinedAt']) &&
+          request.resource.data.status in ['accepted', 'declined']) ||
+        // المرسل يقدر يبعت تاني بس بعد 7 أيام من الرفض
+        (request.auth.uid == resource.data.from &&
+          resource.data.status == 'declined' &&
+          request.resource.data.status == 'pending' &&
+          request.resource.data.from == resource.data.from &&
+          request.resource.data.to == resource.data.to &&
+          request.time.toMillis() > resource.data.get('declinedAt', 0) + 604800000 &&
+          !exists(/databases/$(database)/documents/users/$(resource.data.to)/blocked/$(request.auth.uid)))
+      );
+      allow delete: if false;
+    }
+
+    // ---------------- عدّاد الأعضاء (للجروب العام) ----------------
+    // كل مستخدم بيزوّد العدّاد مرة واحدة بس (بيتعلّم بـ users/{uid}.counted)
+    match /meta/stats {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null &&
+        request.resource.data.keys().hasOnly(['users']) && request.resource.data.users == 1 &&
+        getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('counted', false) == true;
+      allow update: if request.auth != null &&
+        request.resource.data.keys().hasOnly(['users']) &&
+        request.resource.data.users == resource.data.users + 1 &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('counted', false) == false &&
+        getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('counted', false) == true;
+    }
+
+    // ---------------- الجروب العام ----------------
     match /groups/{groupId} {
-      allow read, write: if request.auth != null;
+      allow read: if request.auth != null;
+      // أي حد يكتب (بيكتب... / آخر رسالة)، بس التثبيت (pinned) للأدمن بس
+      allow create, update: if request.auth != null &&
+        (isAdmin() ||
+         request.resource.data.get('pinned', null) == (resource == null ? null : resource.data.get('pinned', null)));
+      allow delete: if false;
+
       match /messages/{messageId} {
-        allow read, create: if request.auth != null;
+        allow read: if request.auth != null;
+        // الكتابة لازم يوزرنيم + الرسالة باسمي
+        allow create: if request.auth != null &&
+          request.auth.uid == request.resource.data.senderId &&
+          hasUsername();
         // صاحب الرسالة بس يقدر يعدّلها (نص + edited) أو يحذفها حذف ناعم (text/deleted/file*)
         allow update: if request.auth != null &&
           (
@@ -44,7 +171,7 @@ service cloud.firestore {
       }
     }
 
-    // NEW: الجروبات المخصصة (اللي المستخدم بيعملها بنفسه ويختار أعضاءها)
+    // ---------------- الجروبات المخصصة ----------------
     match /custom_groups/{groupId} {
       allow read: if request.auth != null &&
         request.auth.uid in resource.data.memberIds;
@@ -80,6 +207,7 @@ service cloud.firestore {
           request.auth.uid in get(/databases/$(database)/documents/custom_groups/$(groupId)).data.memberIds;
         allow create: if request.auth != null &&
           request.auth.uid == request.resource.data.senderId &&
+          hasUsername() &&
           request.auth.uid in get(/databases/$(database)/documents/custom_groups/$(groupId)).data.memberIds;
         // صاحب الرسالة بس يقدر يعدّلها أو يحذفها حذف ناعم
         allow update: if request.auth != null &&
@@ -108,23 +236,37 @@ service cloud.firestore {
       }
     }
 
+    // ---------------- الشات الخاص ----------------
     match /chats/{chatId} {
-      allow read, write: if request.auth != null &&
+      // محدش يقدر يغيّر قايمة الـ participants بعد الإنشاء
+      allow read: if request.auth != null &&
+        request.auth.uid in resource.data.participants;
+      allow update: if request.auth != null &&
+        request.auth.uid in resource.data.participants &&
+        request.resource.data.participants == resource.data.participants;
+      allow delete: if request.auth != null &&
         request.auth.uid in resource.data.participants;
 
+      // إنشاء شات جديد: بين اتنين أصحاب بس
       allow create: if request.auth != null &&
-        request.auth.uid in request.resource.data.participants;
+        request.resource.data.participants.size() == 2 &&
+        request.auth.uid in request.resource.data.participants &&
+        isFriend(request.resource.data.participants[0] == request.auth.uid
+          ? request.resource.data.participants[1] : request.resource.data.participants[0]);
 
       match /messages/{messageId} {
         allow read: if request.auth != null &&
           request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
 
+        // الإرسال: عامل يوزرنيم + اللي بيستقبل صاحبي (والحظر بيمسح الصداقة فبيمنع الإرسال)
         allow create: if request.auth != null &&
           request.auth.uid == request.resource.data.senderId &&
           request.resource.data.senderId in
             get(/databases/$(database)/documents/chats/$(chatId)).data.participants &&
           request.resource.data.receiverId in
-            get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+            get(/databases/$(database)/documents/chats/$(chatId)).data.participants &&
+          hasUsername() &&
+          isFriend(request.resource.data.receiverId);
 
         // وضع "الحذف بعد الاستلام": المستلم يقدر يمسح نسخة السيرفر، بس بعد ما يكون أكد الاستلام بنفسه
         allow delete: if request.auth != null &&

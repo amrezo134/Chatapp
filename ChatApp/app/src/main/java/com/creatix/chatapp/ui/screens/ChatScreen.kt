@@ -375,7 +375,7 @@ fun ChatScreen(
             }
         },
         bottomBar = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth().imePadding().navigationBarsPadding()) {
                 val currentEdit = editingMessage
                 if (currentEdit != null) {
                     Row(

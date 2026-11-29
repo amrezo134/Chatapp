@@ -82,7 +82,7 @@ fun CreateGroupScreen(
             }
         },
         bottomBar = {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.navigationBarsPadding().imePadding().padding(16.dp)) {
                 if (createState is CreateGroupState.Error) {
                     Text(
                         (createState as CreateGroupState.Error).message,

@@ -140,10 +140,11 @@ fun AiChatScreen(
         },
         bottomBar = {
             Surface(
+                modifier = Modifier.imePadding(),
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 3.dp
             ) {
-              Column {
+              Column(modifier = Modifier.navigationBarsPadding()) {
                 UsageBar(usage = usage)
                 Row(
                     modifier = Modifier

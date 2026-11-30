@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.creatix.chatapp.data.Sticker
+import com.creatix.chatapp.data.StickerLibrary
 import com.creatix.chatapp.data.StickerStore
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
@@ -42,11 +43,9 @@ import java.io.ByteArrayOutputStream
  * قص الخلفية بيستخدم ML Kit Subject Segmentation — بيشتغل على الجهاز، مجاني، من غير كارت.
  * أول استخدام بينزّل الموديل عن طريق Google Play services (شوية ميجا)، وبعد كده بيشتغل أوفلاين.
  *
- * @param upload بترفع البايتس على R2 وترجع اللينك (بنستخدم نفس رفع الشات).
  */
 @Composable
 fun StickerMakerScreen(
-    upload: suspend (ByteArray, String, String) -> String,
     onClose: () -> Unit,
     onSaved: (Sticker) -> Unit
 ) {
@@ -118,7 +117,16 @@ fun StickerMakerScreen(
         }
     }
 
-    fun save() {
+    var askPublish by remember { mutableStateOf(false) }
+
+    fun pngBytes(bmp: Bitmap): ByteArray {
+        val out = ByteArrayOutputStream()
+        bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+        return out.toByteArray()
+    }
+
+    // خاص: بيتحفظ على التليفون بس، ومفيش أي رفع (بيترفع أول مرة بس تبعته في شات)
+    fun savePrivate() {
         val bmp = shown
         val vid = videoBytes
         if (bmp == null && vid == null) return
@@ -126,24 +134,59 @@ fun StickerMakerScreen(
             busy = true
             message = null
             try {
-                val stamp = System.currentTimeMillis()
-                val sticker = if (bmp != null) {
-                    val out = ByteArrayOutputStream()
-                    bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
-                    val url = upload(out.toByteArray(), "sticker_$stamp.png", "image/png")
-                    Sticker(id = stamp.toString(), url = url, isVideo = false, hasSound = false)
-                } else {
-                    val url = upload(vid!!, "sticker_$stamp.mp4", "video/mp4")
-                    Sticker(id = stamp.toString(), url = url, isVideo = true, hasSound = true)
+                val st = withContext(Dispatchers.IO) {
+                    if (bmp != null) StickerStore.addPrivate(context, pngBytes(bmp), isVideo = false, hasSound = false)
+                    else StickerStore.addPrivate(context, vid!!, isVideo = true, hasSound = true)
                 }
-                StickerStore.add(context, sticker)
-                onSaved(sticker)
+                onSaved(st)
             } catch (e: Exception) {
-                message = "الرفع فشل: ${e.message ?: "جرب تاني"}"
+                message = "ما قدرتش أحفظ الملصق: ${e.message ?: "جرب تاني"}"
             } finally {
                 busy = false
             }
         }
+    }
+
+    // عام: بيتنشر في المكتبة عن طريق الـ Worker (بيتحلل بـ Groq مرة واحدة)، وبيتحفظ عندك كمان
+    fun publishPublic() {
+        val bmp = shown ?: return
+        scope.launch {
+            busy = true
+            message = null
+            try {
+                val lib = StickerLibrary.publish(withContext(Dispatchers.IO) { pngBytes(bmp) })
+                val st = Sticker(id = lib.id, url = lib.url)
+                StickerStore.add(context, st)
+                onSaved(st)
+            } catch (e: Exception) {
+                message = e.message ?: "النشر فشل، جرب تاني"
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun save() {
+        if (shown != null) askPublish = true else savePrivate()
+    }
+
+    if (askPublish) {
+        AlertDialog(
+            onDismissRequest = { askPublish = false },
+            title = { Text("تنشر الملصق في المكتبة العامة؟") },
+            text = {
+                Text(
+                    "العام: أي حد في التطبيق يقدر يلاقيه ويستخدمه، وبيتحلل بالذكاء الاصطناعي عشان البحث (حد أقصى ١٠ ملصقات في اليوم).\n\n" +
+                        "ليا بس: بيتحفظ على تليفونك بس ومبيتبعتش لأي حد غير لما تبعته."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { askPublish = false; publishPublic() }) { Text("انشره في المكتبة") }
+            },
+            dismissButton = {
+                TextButton(onClick = { askPublish = false; savePrivate() }) { Text("احتفظ بيه ليا بس") }
+            }
+        )
     }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {

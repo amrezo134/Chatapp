@@ -178,6 +178,16 @@ fun ProfileScreen(
                 style = MaterialTheme.typography.headlineSmall
             )
 
+            val myUsername = myProfile?.username.orEmpty()
+            if (myUsername.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "@$myUsername",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
             Spacer(Modifier.height(24.dp))
 
             // ---- بطاقة النسخ الاحتياطي (Google Drive) ----

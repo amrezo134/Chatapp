@@ -1,4 +1,5 @@
 import { buildRtcToken } from "./agora.js";
+import { handleSticker } from "./sticker.js";
 
 // ---------------- عدّاد الأعضاء (meta/stats) بيتحسب من السيرفر نفسه ----------------
 // بيستخدم Service Account (سر على الـ Worker) ويعد مستندات users وبيكتب النتيجة في meta/stats.
@@ -202,6 +203,12 @@ export default {
 
     if (request.method === "OPTIONS") {
       return new Response(null, { headers: cors });
+    }
+
+    // مكتبة الملصقات العامة (قايمة، نشر، بلاغ، حذف، كلمات قريبة)
+    if (url.pathname.startsWith("/sticker/")) {
+      const res = await handleSticker(request, env, url, cors, { verifyFirebaseToken, googleAccessToken });
+      if (res) return res;
     }
 
     // أحدث نسخة من التطبيق: بيرجع رقم النسخة ولينك الـ APK والبصمة، للتحديث من جوه التطبيق

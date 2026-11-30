@@ -596,12 +596,19 @@ fun GroupChatScreen(
             stickers = stickers,
             onPick = { st ->
                 showStickerTray = false
-                chatViewModel.sendGroupMessage(
-                    context, myUid, myName, "",
-                    fileUrl = st.url,
-                    fileName = if (st.isVideo) "sticker.mp4" else "sticker.png",
-                    fileType = "sticker"
-                )
+                coroutineScope.launch {
+                    try {
+                        val url = StickerStore.ensureUrl(context, st) { b, n, m -> chatViewModel.uploadFile(context, b, n, m) }
+                    chatViewModel.sendGroupMessage(
+                        context, myUid, myName, "",
+                        fileUrl = url,
+                        fileName = if (st.isVideo) "sticker.mp4" else "sticker.png",
+                        fileType = "sticker"
+                    )
+                    } catch (e: Exception) {
+                        uploadError = e.message ?: "فشل إرسال الملصق"
+                    }
+                }
             },
             onNew = { showStickerTray = false; showStickerMaker = true },
             onDelete = { st -> StickerStore.remove(context, st.id); stickers = StickerStore.load(context) },
@@ -610,7 +617,6 @@ fun GroupChatScreen(
     }
     if (showStickerMaker) {
         StickerMakerScreen(
-            upload = { bytes, name, mime -> chatViewModel.uploadFile(context, bytes, name, mime) },
             onClose = { showStickerMaker = false },
             onSaved = {
                 stickers = StickerStore.load(context)

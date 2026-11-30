@@ -13,6 +13,10 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +41,13 @@ fun StickerTray(
     onDelete: (Sticker) -> Unit,
     onClose: () -> Unit
 ) {
+    var showLibrary by remember { mutableStateOf(false) }
+    if (showLibrary) {
+        StickerLibraryDialog(
+            onPick = { showLibrary = false; onPick(it) },
+            onClose = { showLibrary = false }
+        )
+    }
     Dialog(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -101,7 +112,7 @@ fun StickerTray(
                                     Text("🎬", style = MaterialTheme.typography.headlineSmall)
                                 } else {
                                     AsyncImage(
-                                        model = st.url,
+                                        model = if (st.url.isNotBlank()) st.url else java.io.File(st.localPath),
                                         contentDescription = "ملصق",
                                         contentScale = ContentScale.Fit,
                                         modifier = Modifier.fillMaxSize().padding(4.dp)
@@ -120,6 +131,10 @@ fun StickerTray(
                 }
 
                 Spacer(Modifier.height(10.dp))
+                OutlinedButton(onClick = { showLibrary = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("المكتبة العامة (بحث)")
+                }
+                Spacer(Modifier.height(6.dp))
                 Button(onClick = onNew, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))

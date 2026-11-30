@@ -10,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,7 +31,19 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.material.icons.automirrored.filled.Reply
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import com.creatix.chatapp.data.AiChatMessage
+import com.creatix.chatapp.data.AiQuote
+import kotlin.math.roundToInt
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -61,6 +74,8 @@ fun AiChatScreen(
     val conversations by viewModel.conversations.collectAsState()
     val conversationId by viewModel.conversationId.collectAsState()
     var showHistory by remember { mutableStateOf(false) }
+    // الرسالة اللي بترد عليها دلوقتي (بتتحط من السحب أو من قائمة الضغط المطول)
+    var replyTo by remember { mutableStateOf<AiChatMessage?>(null) }
     val context = LocalContext.current
     LaunchedEffect(Unit) { viewModel.init(context) }
     val currentTitle = conversations.firstOrNull { it.id == conversationId }?.title
@@ -71,8 +86,8 @@ fun AiChatScreen(
             conversations = conversations,
             currentId = conversationId,
             onClose = { showHistory = false },
-            onOpen = { viewModel.openConversation(it); showHistory = false },
-            onNew = { viewModel.newConversation(); showHistory = false },
+            onOpen = { viewModel.openConversation(it); showHistory = false; replyTo = null },
+            onNew = { viewModel.newConversation(); showHistory = false; replyTo = null },
             onDelete = { viewModel.deleteConversation(it) }
         )
         return
@@ -201,6 +216,49 @@ fun AiChatScreen(
             ) {
               Column(modifier = Modifier.navigationBarsPadding()) {
                 UsageBar(usage = usage)
+                replyTo?.let { q ->
+                    val qBody = AiQuote.split(q.text).second
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 2.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(start = 10.dp, end = 2.dp, top = 4.dp, bottom = 4.dp)
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.Reply,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    if (q.isFromUser) "بترد على سؤالك" else "بترد على رد المساعد",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    qBody.lineSequence().firstOrNull().orEmpty(),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            IconButton(onClick = { replyTo = null }, modifier = Modifier.size(34.dp)) {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "إلغاء الرد",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
                 if (pendingImage != null || isTranscribing || recording) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
@@ -273,8 +331,9 @@ fun AiChatScreen(
                         IconButton(
                             onClick = {
                                 if (canSend) {
-                                    viewModel.sendMessage(inputText)
+                                    viewModel.sendMessage(inputText, replyTo?.let { AiQuote.split(it.text).second })
                                     inputText = ""
+                                    replyTo = null
                                 }
                             },
                             enabled = canSend
@@ -298,10 +357,17 @@ fun AiChatScreen(
         ) {
             items(messages, key = { it.id }) { message ->
                 AiMessageBubble(
-                    text = message.text,
-                    isFromUser = message.isFromUser,
-                    isError = message.isError,
-                    provider = message.provider
+                    message = message,
+                    onCopy = {
+                        val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("message", AiQuote.split(message.text).second))
+                        android.widget.Toast.makeText(context, "اتنسخت الرسالة", android.widget.Toast.LENGTH_SHORT).show()
+                    },
+                    onReply = { replyTo = message },
+                    onDelete = {
+                        viewModel.deleteMessage(message.id)
+                        android.widget.Toast.makeText(context, "اتمسحت الرسالة", android.widget.Toast.LENGTH_SHORT).show()
+                    }
                 )
             }
             if (isSending) {
@@ -315,51 +381,144 @@ fun AiChatScreen(
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun AiMessageBubble(text: String, isFromUser: Boolean, isError: Boolean, provider: String?) {
-    val copyCtx = LocalContext.current
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (isFromUser) Arrangement.End else Arrangement.Start
-    ) {
-        Column(horizontalAlignment = if (isFromUser) Alignment.End else Alignment.Start) {
-            Box(
+private fun AiMessageBubble(
+    message: AiChatMessage,
+    onCopy: () -> Unit,
+    onReply: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val isFromUser = message.isFromUser
+    val isError = message.isError
+    val provider = message.provider
+    val (quoted, body) = AiQuote.split(message.text)
+    var menuOpen by remember { mutableStateOf(false) }
+
+    // اتجاه سحب الرد: دايمًا ناحية نص الشاشة (جوه) مش ناحية الحيطة.
+    // في العربي (RTL) ردود المساعد بتبقى على اليمين فالسحب بيبقى شمال، وفي الإنجليزي العكس.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val bubbleOnRight = if (rtl) !isFromUser else isFromUser
+    val inward = if (bubbleOnRight) -1f else 1f
+    val maxPx = with(LocalDensity.current) { 96.dp.toPx() }
+    val thresholdPx = with(LocalDensity.current) { 64.dp.toPx() }
+    var drag by remember(message.id) { mutableFloatStateOf(0f) }
+    val shift by animateFloatAsState(targetValue = drag, animationSpec = tween(90), label = "replySwipe")
+
+    Box(modifier = Modifier.fillMaxWidth()) {
+        // سهم صغير بيبان في المساحة اللي الرسالة بتسيبها وانت بتسحب
+        Icon(
+            Icons.AutoMirrored.Filled.Reply,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .align(if (bubbleOnRight) Alignment.CenterEnd else Alignment.CenterStart)
+                .padding(horizontal = 12.dp)
+                .size(18.dp)
+                .alpha((shift / thresholdPx).coerceIn(0f, 1f))
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = if (isFromUser) Arrangement.End else Arrangement.Start
+        ) {
+            Column(
+                horizontalAlignment = if (isFromUser) Alignment.End else Alignment.Start,
                 modifier = Modifier
-                    .widthIn(max = if (isFromUser) 280.dp else 330.dp)
-                    .clip(
-                        RoundedCornerShape(
-                            topStart = 18.dp,
-                            topEnd = 18.dp,
-                            bottomStart = if (isFromUser) 18.dp else 4.dp,
-                            bottomEnd = if (isFromUser) 4.dp else 18.dp
+                    .offset { IntOffset((shift * inward).roundToInt(), 0) }
+                    .pointerInput(message.id) {
+                        detectHorizontalDragGestures(
+                            onHorizontalDrag = { change, amount ->
+                                change.consume()
+                                drag = (drag + amount * inward).coerceIn(0f, maxPx)
+                            },
+                            onDragEnd = {
+                                if (drag >= thresholdPx) onReply()
+                                drag = 0f
+                            },
+                            onDragCancel = { drag = 0f }
                         )
-                    )
-                    .then(
-                        if (isFromUser) Modifier.background(ChatAppSentBubbleGradient)
-                        else Modifier.background(
-                            if (isError) MaterialTheme.colorScheme.errorContainer
-                            else MaterialTheme.colorScheme.bubbleReceived
-                        )
-                    )
-                    .combinedClickable(onClick = {}, onLongClick = {
-                        val cm = copyCtx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                        cm.setPrimaryClip(android.content.ClipData.newPlainText("message", text))
-                        android.widget.Toast.makeText(copyCtx, "اتنسخت الرسالة", android.widget.Toast.LENGTH_SHORT).show()
-                    })
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    }
             ) {
-                val tc = if (isFromUser) Color.White
-                    else if (isError) MaterialTheme.colorScheme.onErrorContainer
-                    else MaterialTheme.colorScheme.onSurface
-                if (isFromUser || isError) Text(text, color = tc, style = MaterialTheme.typography.bodyMedium)
-                else com.creatix.chatapp.ui.MarkdownText(text, tc)
-            }
-            if (!isFromUser && provider != null) {
-                Text(
-                    "via $provider",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(start = 6.dp, top = 2.dp)
-                )
+                Box {
+                    Box(
+                        modifier = Modifier
+                            .widthIn(max = if (isFromUser) 280.dp else 330.dp)
+                            .clip(
+                                RoundedCornerShape(
+                                    topStart = 18.dp,
+                                    topEnd = 18.dp,
+                                    bottomStart = if (isFromUser) 18.dp else 4.dp,
+                                    bottomEnd = if (isFromUser) 4.dp else 18.dp
+                                )
+                            )
+                            .then(
+                                if (isFromUser) Modifier.background(ChatAppSentBubbleGradient)
+                                else Modifier.background(
+                                    if (isError) MaterialTheme.colorScheme.errorContainer
+                                    else MaterialTheme.colorScheme.bubbleReceived
+                                )
+                            )
+                            .combinedClickable(onClick = {}, onLongClick = { menuOpen = true })
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        val tc = if (isFromUser) Color.White
+                            else if (isError) MaterialTheme.colorScheme.onErrorContainer
+                            else MaterialTheme.colorScheme.onSurface
+                        Column {
+                            if (quoted != null) {
+                                Row(
+                                    modifier = Modifier
+                                        .widthIn(max = 280.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(tc.copy(alpha = 0.16f))
+                                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.Reply,
+                                        contentDescription = null,
+                                        tint = tc.copy(alpha = 0.8f),
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        quoted,
+                                        color = tc.copy(alpha = 0.9f),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Spacer(Modifier.height(6.dp))
+                            }
+                            if (isFromUser || isError) Text(body, color = tc, style = MaterialTheme.typography.bodyMedium)
+                            else com.creatix.chatapp.ui.MarkdownText(body, tc)
+                        }
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("نسخ") },
+                            leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
+                            onClick = { menuOpen = false; onCopy() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("رد") },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.Reply, contentDescription = null) },
+                            onClick = { menuOpen = false; onReply() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("حذف") },
+                            leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                            onClick = { menuOpen = false; onDelete() }
+                        )
+                    }
+                }
+                if (!isFromUser && provider != null) {
+                    Text(
+                        "via $provider",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(start = 6.dp, top = 2.dp)
+                    )
+                }
             }
         }
     }

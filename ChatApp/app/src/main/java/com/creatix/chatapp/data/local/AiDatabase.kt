@@ -76,6 +76,10 @@ interface AiDao {
     @Query("DELETE FROM ai_messages WHERE conversationId = :cid")
     suspend fun deleteMessages(cid: String)
 
+    /** حذف رسالة واحدة (محلي بس) */
+    @Query("DELETE FROM ai_messages WHERE id = :id")
+    suspend fun deleteMessage(id: String)
+
     @Query("DELETE FROM ai_conversations WHERE id = :id AND ownerUid = :uid")
     suspend fun deleteConversation(id: String, uid: String)
 }

@@ -105,6 +105,13 @@ class AiChatViewModel : ViewModel() {
         }
     }
 
+    /** حذف رسالة واحدة من الشاشة ومن الداتابيز المحلية (مش بيأثر على حاجة على السيرفر) */
+    fun deleteMessage(id: String) {
+        _messages.value = _messages.value.filterNot { it.id == id }
+        val d = dao ?: return
+        viewModelScope.launch { d.deleteMessage(id) }
+    }
+
     private suspend fun persist(cid: String, m: AiChatMessage) {
         val d = dao ?: return
         d.insertMessage(
@@ -163,15 +170,16 @@ class AiChatViewModel : ViewModel() {
         }
     }
 
-    fun sendMessage(text: String) {
+    fun sendMessage(text: String, quote: String? = null) {
         val image = _pendingImage.value
         val typed = text.trim()
         val trimmed = if (typed.isBlank() && image != null) "ايه الموجود في الصورة دي؟" else typed
         if (trimmed.isBlank() || _isSending.value) return
         _pendingImage.value = null
 
+        val shown = if (image != null) "📷 $trimmed" else trimmed
         val userMsg = AiChatMessage(
-            text = if (image != null) "📷 $trimmed" else trimmed,
+            text = if (quote.isNullOrBlank()) shown else com.creatix.chatapp.data.AiQuote.encode(quote, shown),
             isFromUser = true, imageBase64 = image
         )
         _messages.value = _messages.value + userMsg

@@ -265,9 +265,11 @@ service cloud.firestore {
       // محدش يقدر يغيّر قايمة الـ participants بعد الإنشاء
       allow read: if request.auth != null &&
         request.auth.uid in resource.data.participants;
+      // نفس الشخصين بأي ترتيب (التطبيقات القديمة بتكتب [أنا، هو] وده بيغيّر الترتيب)
       allow update: if request.auth != null &&
         request.auth.uid in resource.data.participants &&
-        request.resource.data.participants == resource.data.participants;
+        request.resource.data.participants.size() == 2 &&
+        request.resource.data.participants.hasAll(resource.data.participants);
       allow delete: if request.auth != null &&
         request.auth.uid in resource.data.participants;
 

@@ -334,14 +334,21 @@ class ChatRepository {
             else -> text
         }
 
-        chatRef.set(
-            mapOf(
-                "participants" to listOf(senderId, receiverId),
-                "lastMessage" to previewText,
-                "lastTimestamp" to messageTimestamp
-            ),
-            SetOptions.merge()
-        ).await()
+        // لو الشات موجود: بنحدّث آخر رسالة بس من غير ما نلمس participants. الترتيب المكتوب في المستند
+        // لازم يفضل زي ما هو (القواعد بتمنع تغيير القايمة، وترتيب [أنا، هو] غير [هو، أنا] بتتحسب تغيير).
+        // لو مش موجود (أول رسالة) بنعمله بالـ participants.
+        try {
+            chatRef.update(mapOf("lastMessage" to previewText, "lastTimestamp" to messageTimestamp)).await()
+        } catch (e: Exception) {
+            chatRef.set(
+                mapOf(
+                    "participants" to listOf(senderId, receiverId),
+                    "lastMessage" to previewText,
+                    "lastTimestamp" to messageTimestamp
+                ),
+                SetOptions.merge()
+            ).await()
+        }
 
         val docRef = chatRef.collection("messages").document()
         val message = Message(

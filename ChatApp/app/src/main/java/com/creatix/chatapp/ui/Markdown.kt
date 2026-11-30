@@ -38,7 +38,7 @@ private sealed class MdBlock {
     data class Heading(val level: Int, val text: String) : MdBlock()
     data class Para(val text: String) : MdBlock()
     data class Item(val marker: String, val text: String, val indent: Int) : MdBlock()
-    data class Code(val text: String) : MdBlock()
+    data class Code(val text: String, val lang: String = "") : MdBlock()
     data class Quote(val text: String) : MdBlock()
     data class Table(val rows: List<List<String>>) : MdBlock()
     object Rule : MdBlock()
@@ -91,10 +91,11 @@ private fun parseBlocks(src0: String): List<MdBlock> {
         when {
             t.startsWith("```") -> {
                 flush()
+                val info = t.removePrefix("```").trim().take(20)
                 val sb = StringBuilder()
                 i++
                 while (i < lines.size && !lines[i].trim().startsWith("```")) { sb.appendLine(lines[i]); i++ }
-                out += MdBlock.Code(sb.toString().trimEnd())
+                out += MdBlock.Code(sb.toString().trimEnd(), info)
             }
             t.isEmpty() -> flush()
             Regex("^#{1,6}\\s+.*").matches(t) -> {
@@ -194,10 +195,7 @@ fun MarkdownText(text: String, color: Color, modifier: Modifier = Modifier) {
                     Spacer(Modifier.width(6.dp))
                     Text(inline(b.text, codeBg), color = color, style = body, modifier = Modifier.weight(1f, fill = false))
                 }
-                is MdBlock.Code -> Text(
-                    b.text, color = color, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(codeBg).padding(8.dp)
-                )
+                is MdBlock.Code -> CodeBlock(code = b.text, lang = b.lang)
                 is MdBlock.Quote -> Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
                     Box(Modifier.width(3.dp).fillMaxHeight().background(color.copy(alpha = 0.5f)))
                     Spacer(Modifier.width(8.dp))

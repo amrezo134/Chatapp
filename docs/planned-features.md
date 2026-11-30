@@ -98,3 +98,28 @@ security rules, so the rules below are only about what the **app** writes.
    or in `adminIds`; `text` ≤ 300 chars; `hour` 0–23, `minute` 0–59.
 4. `custom_groups/{gid}` — allow updating only the `pinned` field, and only for owner/admins;
    members keep read access.
+
+## In-app updater (implemented on the branch, not built)
+
+- Worker route `GET /app/latest`: newest GitHub Release, cached 10 minutes, returns
+  `versionCode`, `versionName`, `apkUrl`, `size`, `sha256`, `notes`.
+- App (`update/UpdateChecker.kt`, `update/UpdatePrompt.kt`): checks once on open, dialog with
+  "تحديث الآن / لاحقًا", downloads with the system DownloadManager, verifies SHA-256, then opens
+  the system installer through a FileProvider. First time it walks the user to the
+  "allow installs from this app" toggle and continues when they come back.
+- Manifest: `REQUEST_INSTALL_PACKAGES` + `androidx.core.content.FileProvider` with `res/xml/file_paths.xml`.
+
+### Release process (must follow, or the updater stays blind)
+
+Every release needs two hidden markers in its notes:
+
+```
+<!-- versionCode: 3 -->
+<!-- sha256: <sha256 of the uploaded apk> -->
+```
+
+- `versionCode` must be greater than the installed one (bump `versionCode` / `versionName` in
+  `ChatApp/app/build.gradle.kts` before building).
+- `Release_v2.1` already carries `versionCode: 2`, so the build he has installed reports "no update".
+- The Worker route must be deployed (Deploy Cloudflare Worker workflow) before the first build that
+  contains the updater, otherwise the app just sees no update and stays quiet.

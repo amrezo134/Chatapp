@@ -38,6 +38,7 @@ import com.creatix.chatapp.data.backup.DriveBackupManager
 import com.creatix.chatapp.repository.ChatRepository
 import kotlinx.coroutines.launch
 import com.creatix.chatapp.navigation.AppNavigation
+import com.creatix.chatapp.update.UpdatePrompt
 import com.creatix.chatapp.services.MyFirebaseMessagingService
 import com.creatix.chatapp.viewmodel.AuthViewModel
 import com.creatix.chatapp.repository.AiChatRepository
@@ -198,6 +199,9 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     }
+
+                    // فحص التحديث أول ما التطبيق يفتح (من GitHub Releases عن طريق الـ Worker)
+                    UpdatePrompt()
 
                     AppNavigation(
                         authViewModel = authViewModel,

@@ -143,6 +143,47 @@ async function refreshMemberCount(env) {
   return { users: n, authAccounts: authIds.size, userDocs: docIds.length };
 }
 
+// ---------------- أحدث نسخة من التطبيق (للتحديث من جوه التطبيق من غير Google Play) ----------------
+// بنسأل GitHub عن آخر Release وبنكاش النتيجة ١٠ دقايق، عشان كل فتح تطبيق ميعملش طلب على GitHub
+// (الحد من غير توكن ٦٠ طلب في الساعة).
+const RELEASE_REPO = "amrezo134/Chatapp";
+let latestReleaseCache = { at: 0, data: null };
+
+async function fetchLatestRelease(env) {
+  const now = Date.now();
+  if (latestReleaseCache.data && now - latestReleaseCache.at < 10 * 60 * 1000) {
+    return latestReleaseCache.data;
+  }
+  const headers = { "Accept": "application/vnd.github+json", "User-Agent": "Chatapp-Worker" };
+  if (env.GITHUB_TOKEN) headers["Authorization"] = `Bearer ${env.GITHUB_TOKEN}`;
+  const r = await fetch(`https://api.github.com/repos/${RELEASE_REPO}/releases/latest`, { headers });
+  if (!r.ok) throw new Error(`github ${r.status}`);
+  const j = await r.json();
+  const apk = (j.assets || []).find((a) => String(a.name || "").toLowerCase().endsWith(".apk"));
+  if (!apk) throw new Error("no apk in latest release");
+  const body = String(j.body || "");
+  // الأسطر دي بتتكتب في وصف الـ Release: <!-- versionCode: 3 --> و <!-- sha256: ... -->
+  const vc = Number((body.match(/versionCode\s*:\s*(\d+)/i) || [])[1] || 0);
+  const sha = ((body.match(/sha256\s*:\s*([0-9a-f]{64})/i) || [])[1] || "").toLowerCase();
+  const notes = body
+    .split("\n")
+    .filter((l) => l.trim() && !/versionCode\s*:/i.test(l) && !/sha256\s*:/i.test(l) && !/^\s*<!--/.test(l))
+    .slice(0, 8)
+    .join("\n")
+    .slice(0, 700);
+  const data = {
+    versionCode: vc,
+    versionName: String(j.tag_name || "").replace(/^Release_v/i, "") || String(j.name || ""),
+    apkUrl: apk.browser_download_url,
+    size: apk.size || 0,
+    sha256: sha,
+    notes,
+    publishedAt: j.published_at || "",
+  };
+  latestReleaseCache = { at: now, data };
+  return data;
+}
+
 let lastStatsRun = 0;
 
 export default {
@@ -161,6 +202,20 @@ export default {
 
     if (request.method === "OPTIONS") {
       return new Response(null, { headers: cors });
+    }
+
+    // أحدث نسخة من التطبيق: بيرجع رقم النسخة ولينك الـ APK والبصمة، للتحديث من جوه التطبيق
+    if (url.pathname === "/app/latest" && request.method === "GET") {
+      try {
+        const data = await fetchLatestRelease(env);
+        return new Response(JSON.stringify(data), {
+          headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "public, max-age=600" },
+        });
+      } catch (e) {
+        return new Response(JSON.stringify({ error: String(e).slice(0, 200) }), {
+          status: 502, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
     }
 
     // تحديث عدد الأعضاء فورًا (آمن: بيعد بس ومحدود بمرة كل دقيقة)

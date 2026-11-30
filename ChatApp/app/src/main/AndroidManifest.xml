@@ -15,6 +15,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <!-- التحديث من جوه التطبيق (مش من Google Play): محتاجين إذن التثبيت، والمستخدم بيديه مرة واحدة -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
 
     
@@ -24,6 +26,17 @@
         android:label="Creatix Chat"
         android:theme="@style/Theme.ChatApp"
         android:supportsRtl="true">
+
+        <!-- بنشارك ملف الـ APK اللي اتنزّل مع مُثبّت النظام من غير ما نفتح ملفات التطبيق -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <activity
             android:name=".MainActivity"

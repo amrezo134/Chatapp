@@ -37,7 +37,13 @@ import java.util.concurrent.TimeUnit
 data class AiReply(val text: String, val provider: String, val usage: AiUsage? = null)
 
 /** استخدام Groq الحقيقي من هيدرز الرد: الحد اليومي للطلبات والمتبقي (المفتاح كله، لكل مستخدمي التطبيق). */
-data class AiUsage(val limit: Int, val remaining: Int, val savedAt: Long = System.currentTimeMillis())
+data class AiUsage(
+    val limit: Int,
+    val remaining: Int,
+    /** مدة لحد ما الحد يرجع زي ما Groq بيبعتها، مثال: "2m59.56s" */
+    val reset: String = "",
+    val savedAt: Long = System.currentTimeMillis()
+)
 
 object AiChatRepository {
 
@@ -238,7 +244,7 @@ object AiChatRepository {
                 val reply = json.optString("reply").trim()
                 if (reply.isBlank()) throw Exception("Empty AI reply: ${raw.take(200)}")
                 val u = json.optJSONObject("usage")
-                val usage = if (u != null && u.optInt("limit") > 0) AiUsage(u.optInt("limit"), u.optInt("remaining")) else null
+                val usage = if (u != null && u.optInt("limit") > 0) AiUsage(u.optInt("limit"), u.optInt("remaining"), u.optString("reset")) else null
                 AiReply(reply, json.optString("provider", "worker"), usage)
             }
         }

@@ -401,36 +401,65 @@ private fun TypingBubble() {
 
 @Composable
 private fun UsageBar(usage: com.creatix.chatapp.repository.AiUsage?) {
+    // مفيش رقم حقيقي من Groq؟ مفيش بار خالص — بدل ما نعرض رقم من عندنا
+    if (usage == null || usage.limit <= 0) return
+
+    val remaining = usage.remaining.coerceIn(0, usage.limit)
+    val fraction = remaining.toFloat() / usage.limit
+    val low = fraction < 0.1f
+
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
-        if (usage == null) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
-                "⚡ عداد الاستخدام اليومي هيظهر بعد أول رد من Groq",
+                "⚡ Groq: متبقي $remaining من ${usage.limit} طلب",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        } else {
-            val used = (usage.limit - usage.remaining).coerceAtLeast(0)
-            val fraction = (usage.remaining.toFloat() / usage.limit).coerceIn(0f, 1f)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(
-                    "⚡ Groq النهاردة: استخدمت $used من ${usage.limit}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    "متبقي ${usage.remaining}",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = if (fraction < 0.1f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                )
-            }
-            Spacer(Modifier.height(3.dp))
-            LinearProgressIndicator(
-                progress = { fraction },
-                modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
-                color = if (fraction < 0.1f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+            Text(
+                lastSeenLabel(usage.savedAt),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        Spacer(Modifier.height(3.dp))
+        LinearProgressIndicator(
+            progress = { fraction },
+            modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+            color = if (low) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+        )
+        val reset = resetLabel(usage.reset)
+        if (reset != null) {
+            Spacer(Modifier.height(3.dp))
+            Text(
+                "الحد بيرجع بعد $reset",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/** "2m59.56s" -> "3 دقيقة" (نفس الصيغة اللي Groq بيبعتها في هيدر x-ratelimit-reset-requests) */
+private fun resetLabel(raw: String): String? {
+    if (raw.isBlank()) return null
+    fun num(unit: String): Double =
+        Regex("(\\d+(?:\\.\\d+)?)" + unit).find(raw)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
+    val total = num("h") * 3600 + num("m") * 60 + num("s")
+    if (total <= 0) return null
+    return when {
+        total < 60 -> "${total.toInt()} ثانية"
+        total < 3600 -> "${(total / 60).toInt()} دقيقة"
+        else -> "${(total / 3600).toInt()} ساعة و ${((total % 3600) / 60).toInt()} دقيقة"
+    }
+}
+
+/** آخر مرة جالنا فيها رقم حقيقي من Groq */
+private fun lastSeenLabel(savedAt: Long): String {
+    val mins = ((System.currentTimeMillis() - savedAt) / 60_000).coerceAtLeast(0)
+    return when {
+        mins < 1 -> "آخر رد حالًا"
+        mins < 60 -> "آخر رد من $mins دقيقة"
+        else -> "آخر رد من ${mins / 60} ساعة"
     }
 }
 

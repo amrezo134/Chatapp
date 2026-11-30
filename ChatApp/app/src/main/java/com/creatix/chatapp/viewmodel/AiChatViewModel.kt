@@ -60,13 +60,16 @@ class AiChatViewModel : ViewModel() {
         viewModelScope.launch { d.observeConversations(uid).collect { _conversations.value = it } }
         val prefs = context.applicationContext.getSharedPreferences("ai_usage", Context.MODE_PRIVATE)
         val limit = prefs.getInt("limit", 0)
-        if (limit > 0) _usage.value = AiUsage(limit, prefs.getInt("remaining", 0), prefs.getLong("savedAt", 0L))
+        if (limit > 0) _usage.value = AiUsage(
+            limit, prefs.getInt("remaining", 0), prefs.getString("reset", "").orEmpty(), prefs.getLong("savedAt", 0L)
+        )
     }
 
     private fun saveUsage(u: AiUsage) {
         _usage.value = u
         appContext?.getSharedPreferences("ai_usage", Context.MODE_PRIVATE)?.edit()
-            ?.putInt("limit", u.limit)?.putInt("remaining", u.remaining)?.putLong("savedAt", u.savedAt)?.apply()
+            ?.putInt("limit", u.limit)?.putInt("remaining", u.remaining)
+            ?.putString("reset", u.reset)?.putLong("savedAt", u.savedAt)?.apply()
     }
 
     fun newConversation() {

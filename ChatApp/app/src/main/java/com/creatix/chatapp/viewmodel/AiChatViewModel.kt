@@ -126,7 +126,7 @@ class AiChatViewModel : ViewModel() {
     // ---- صورة مرفقة جاهزة للإرسال (JPEG مصغّر، base64) ----
     private val _pendingImage = MutableStateFlow<String?>(null)
     val pendingImage: StateFlow<String?> = _pendingImage.asStateFlow()
-    fun clearImage() { _pendingImage.value = null; pendingStickerNote = null }
+    fun clearImage() { _pendingImage.value = null }
 
     /** بيصغّر الصورة (أقصى 1024px، JPEG) عشان تقلل التوكنز وحجم الطلب */
     fun attachImage(context: Context, uri: android.net.Uri) {
@@ -151,54 +151,6 @@ class AiChatViewModel : ViewModel() {
         val bos = java.io.ByteArrayOutputStream()
         flat.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, bos)
         return android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP)
-    }
-
-    // ---- ملصق مختار من الصندوق: صورة، أو فيديو (لقطة + تفريغ الصوت) ----
-    private var pendingStickerNote: String? = null
-    private val _stickerLoading = MutableStateFlow(false)
-    val stickerLoading: StateFlow<Boolean> = _stickerLoading.asStateFlow()
-
-    fun attachSticker(context: Context, sticker: com.creatix.chatapp.data.Sticker) {
-        _stickerLoading.value = true
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            var tmp: java.io.File? = null
-            try {
-                val client = okhttp3.OkHttpClient()
-                val bytes = client.newCall(okhttp3.Request.Builder().url(sticker.url).build()).execute().use { r ->
-                    if (!r.isSuccessful) throw Exception("HTTP ${r.code}")
-                    r.body?.bytes() ?: throw Exception("empty")
-                }
-                if (!sticker.isVideo) {
-                    val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                        ?: throw Exception("decode")
-                    pendingStickerNote = "ده ملصق (ستيكر) بعتهولك."
-                    _pendingImage.value = bitmapToJpegBase64(bmp)
-                } else {
-                    val f = java.io.File(context.cacheDir, "ai_sticker_${System.currentTimeMillis()}.mp4")
-                    tmp = f
-                    f.writeBytes(bytes)
-                    val mmr = android.media.MediaMetadataRetriever()
-                    val frame = try {
-                        mmr.setDataSource(f.absolutePath)
-                        mmr.getFrameAtTime(1_000_000L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                            ?: mmr.getFrameAtTime(0L)
-                    } finally { try { mmr.release() } catch (_: Exception) {} }
-                    if (frame == null) throw Exception("no frame")
-                    var spoken = ""
-                    if (f.length() < 24L * 1024 * 1024) {
-                        spoken = try { AiChatRepository.transcribe(f, "video/mp4") } catch (_: Exception) { "" }
-                    }
-                    pendingStickerNote = "ده ملصق صوتي (فيديو قصير)، الصورة دي لقطة منه." +
-                        if (spoken.isNotBlank()) " الكلام اللي اتقال فيه: \"$spoken\"" else " مفيش كلام واضح في صوته."
-                    _pendingImage.value = bitmapToJpegBase64(frame)
-                }
-            } catch (e: Exception) {
-                _notice.value = "ما قدرتش أحمّل الملصق، جرب تاني"
-            } finally {
-                tmp?.delete()
-                _stickerLoading.value = false
-            }
-        }
     }
 
     // ---- تسجيل صوتي وتحويله لنص ----
@@ -229,13 +181,9 @@ class AiChatViewModel : ViewModel() {
     fun sendMessage(text: String, quote: String? = null) {
         val image = _pendingImage.value
         val typed = text.trim()
-        val note = pendingStickerNote
-        val trimmed = if (typed.isBlank() && image != null) {
-            if (note != null) "$note ايه اللي فيه؟" else "ايه الموجود في الصورة دي؟"
-        } else if (note != null && image != null) "$note $typed" else typed
+        val trimmed = if (typed.isBlank() && image != null) "ايه الموجود في الصورة دي؟" else typed
         if (trimmed.isBlank() || _isSending.value) return
         _pendingImage.value = null
-        pendingStickerNote = null
 
         val shown = if (image != null) "📷 $trimmed" else trimmed
         val userMsg = AiChatMessage(

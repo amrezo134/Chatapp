@@ -651,7 +651,7 @@ fun ChatScreen(
             contentPadding = PaddingValues(vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            itemsIndexed(messages, key = { _, message -> message.id.ifBlank { message.timestamp.toString() } }) { _, message ->
+            itemsIndexed(messages, key = { index, message -> message.id.ifBlank { "t${message.timestamp}_$index" } }) { _, message ->
                 var shown by remember(message.id) { mutableStateOf(false) }
                 LaunchedEffect(message.id) { shown = true }
                 AnimatedVisibility(

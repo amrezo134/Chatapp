@@ -83,7 +83,7 @@ fun StickerMakerScreen(
             try {
                 val res = withContext(Dispatchers.IO) { readShortVideo(context, uri) }
                 if (res == null) {
-                    message = "الفيديو لازم يكون ٣ ثواني أو أقل، وحجمه معقول"
+                    message = "الفيديو لازم يكون ١٠ ثواني أو أقل، وحجمه أقل من ٢٠ ميجا"
                 } else {
                     videoBytes = res.first
                     videoMs = res.second
@@ -163,7 +163,7 @@ fun StickerMakerScreen(
                 Text("ملصق جديد", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "من صورة (تقدر تقص الخلفية) أو من فيديو قصير بصوت.",
+                    "من صورة (تقدر تقص الخلفية) أو من فيديو لحد ١٠ ثواني بصوت.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -287,9 +287,9 @@ private fun readShortVideo(context: android.content.Context, uri: Uri): Pair<Byt
         } finally {
             try { retriever.release() } catch (_: Exception) { }
         }
-        if (ms <= 0L || ms > 3500L) return null
+        if (ms <= 0L || ms > 10_000L) return null
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
-        if (bytes.size > 12 * 1024 * 1024) return null
+        if (bytes.size > 20 * 1024 * 1024) return null
         bytes to ms
     } catch (e: Exception) {
         null

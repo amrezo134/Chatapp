@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Send
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.creatix.chatapp.data.StickerStore
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
@@ -102,6 +104,11 @@ fun GroupChatScreen(
     var uploadingCount by remember { mutableStateOf(0) }
     var mediaRecorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var audioFile by remember { mutableStateOf<File?>(null) }
+
+    // ---- الملصقات ----
+    var showStickerTray by remember { mutableStateOf(false) }
+    var showStickerMaker by remember { mutableStateOf(false) }
+    var stickers by remember { mutableStateOf(StickerStore.load(context)) }
 
     // بيرفع الملف على Cloudflare وبيبعت الرسالة للجروب العام، وبيظهر رسالة خطأ لو فشل (كل ملف كرسالة مستقلة)
     fun uploadAndSend(bytes: ByteArray, fileName: String, mimeType: String, fileType: String) {
@@ -297,6 +304,9 @@ fun GroupChatScreen(
                         .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    IconButton(onClick = { showStickerTray = true }) {
+                        Icon(Icons.Default.EmojiEmotions, contentDescription = "ملصقات")
+                    }
                     IconButton(onClick = { showAttachmentMenu = true }) {
                         Icon(Icons.Default.AttachFile, contentDescription = "إرفاق")
                     }
@@ -580,6 +590,35 @@ fun GroupChatScreen(
         )
     }
 
+
+    if (showStickerTray) {
+        StickerTray(
+            stickers = stickers,
+            onPick = { st ->
+                showStickerTray = false
+                chatViewModel.sendGroupMessage(
+                    context, myUid, myName, "",
+                    fileUrl = st.url,
+                    fileName = if (st.isVideo) "sticker.mp4" else "sticker.png",
+                    fileType = "sticker"
+                )
+            },
+            onNew = { showStickerTray = false; showStickerMaker = true },
+            onDelete = { st -> StickerStore.remove(context, st.id); stickers = StickerStore.load(context) },
+            onClose = { showStickerTray = false }
+        )
+    }
+    if (showStickerMaker) {
+        StickerMakerScreen(
+            upload = { bytes, name, mime -> chatViewModel.uploadFile(context, bytes, name, mime) },
+            onClose = { showStickerMaker = false },
+            onSaved = {
+                stickers = StickerStore.load(context)
+                showStickerMaker = false
+                showStickerTray = true
+            }
+        )
+    }
     val currentViewingImage = viewingImageUrl
     if (currentViewingImage != null) {
         ImageViewerDialog(url = currentViewingImage, onDismiss = { viewingImageUrl = null })

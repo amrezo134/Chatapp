@@ -80,6 +80,13 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
 
+        // مكالمات: رن / رفض / إنهاء (مش رسايل شات)
+        val callType = message.data["type"].orEmpty()
+        if (callType == "call" || callType == "call_decline" || callType == "call_end" || callType == "call_cancel") {
+            handleCallEvent(callType, message.data)
+            return
+        }
+
         val title = message.notification?.title
             ?: message.data["title"]
             ?: "رسالة جديدة"
@@ -101,6 +108,36 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             showNotification(title, body, senderUid)
         } catch (e: Exception) {
             Log.e("FCM", "showNotification failed: ${e.javaClass.simpleName} - ${e.message}", e)
+        }
+    }
+
+
+    /** أحداث المكالمة الجاية من الطرف التاني */
+    private fun handleCallEvent(type: String, data: Map<String, String>) {
+        val channel = data["channel"].orEmpty()
+        val myUid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+        when (type) {
+            "call" -> {
+                val fromUid = data["from"].orEmpty()
+                if (fromUid.isBlank() || fromUid == myUid) return
+                val phase = com.creatix.chatapp.call.CallManager.state.value.phase
+                if (phase == com.creatix.chatapp.call.CallManager.Phase.RINGING ||
+                    phase == com.creatix.chatapp.call.CallManager.Phase.CONNECTING ||
+                    phase == com.creatix.chatapp.call.CallManager.Phase.CONNECTED
+                ) {
+                    // مشغول في مكالمة تانية
+                    com.creatix.chatapp.call.CallManager.sendBusy(applicationContext, fromUid, channel)
+                    return
+                }
+                val name = data["fromName"].orEmpty()
+                val video = data["video"] == "1"
+                com.creatix.chatapp.call.CallManager.prepareIncoming(applicationContext, channel, fromUid, name, video)
+                com.creatix.chatapp.call.CallNotifications.showIncoming(applicationContext, channel, fromUid, name, video)
+            }
+            else -> {
+                com.creatix.chatapp.call.CallManager.onPeerEvent(applicationContext, type, channel)
+                com.creatix.chatapp.call.CallNotifications.cancel(applicationContext)
+            }
         }
     }
 

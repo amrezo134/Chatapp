@@ -32,8 +32,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import android.widget.Toast
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Reply
@@ -63,6 +66,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.creatix.chatapp.call.CallActivity
 import com.creatix.chatapp.data.ChatUser
 import com.creatix.chatapp.data.Message
 import com.creatix.chatapp.data.chatIdFor
@@ -368,6 +372,18 @@ fun ChatScreen(
                                     )
                                 }
                             }
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = {
+                            startCall(context, otherUser, video = false)
+                        }) {
+                            Icon(Icons.Default.Call, contentDescription = "مكالمة صوتية", tint = Color.White)
+                        }
+                        IconButton(onClick = {
+                            startCall(context, otherUser, video = true)
+                        }) {
+                            Icon(Icons.Default.Videocam, contentDescription = "مكالمة فيديو", tint = Color.White)
                         }
                     },
                     navigationIcon = {
@@ -1167,4 +1183,23 @@ private fun MessageBubble(
             )
         }
     }
+}
+
+
+/** بيبدأ مكالمة صوت أو فيديو مع الشخص اللي في الشات */
+private fun startCall(context: android.content.Context, otherUser: ChatUser, video: Boolean) {
+    if (otherUser.uid.isBlank()) return
+    if (otherUser.fcmToken.isBlank()) {
+        Toast.makeText(context, "الطرف التاني مش متاح للمكالمات دلوقتي", Toast.LENGTH_SHORT).show()
+        return
+    }
+    context.startActivity(
+        CallActivity.outgoingIntent(
+            context = context,
+            peerUid = otherUser.uid,
+            peerName = otherUser.displayName.ifBlank { otherUser.email },
+            peerToken = otherUser.fcmToken,
+            video = video
+        )
+    )
 }

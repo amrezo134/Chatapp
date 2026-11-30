@@ -158,6 +158,46 @@ object FcmPushSender {
     }
 
     /**
+     * رسالة data خام لتوكن معين (بتستخدمها المكالمات: رن / رفض / إنهاء).
+     * كل القيم لازم تكون نصوص.
+     */
+    suspend fun sendData(
+        context: Context,
+        projectId: String,
+        targetToken: String,
+        data: Map<String, String>
+    ): Unit = withContext(Dispatchers.IO) {
+        if (targetToken.isBlank()) return@withContext
+
+        val accessToken = getAccessToken(context)
+        val url = URL("https://fcm.googleapis.com/v1/projects/$projectId/messages:send")
+
+        val payload = JSONObject().put("message", JSONObject().apply {
+            put("token", targetToken)
+            put("data", JSONObject(data as Map<*, *>))
+            put("android", JSONObject().put("priority", "high"))
+        })
+
+        val conn = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            setRequestProperty("Authorization", "Bearer $accessToken")
+            connectTimeout = 15_000
+            readTimeout = 15_000
+        }
+        OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(payload.toString()) }
+
+        val responseCode = conn.responseCode
+        if (responseCode !in 200..299) {
+            val err = conn.errorStream?.bufferedReader()?.use { it.readText() }
+            conn.disconnect()
+            throw IllegalStateException("فشل إرسال رسالة المكالمة ($responseCode): $err")
+        }
+        conn.disconnect()
+    }
+
+    /**
      * إشعار لـ topic (الجروب العام أو جروب مخصص): من غير ما نقرا توكنات أي حد.
      * رسالة data بس، والتطبيق نفسه بيعرض الإشعار ويتجاهل رسايل اللي بعتها.
      */

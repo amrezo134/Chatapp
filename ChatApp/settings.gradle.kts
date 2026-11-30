@@ -10,6 +10,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // مكتبة مكالمات Agora (صوت وفيديو)
+        maven { url = uri("https://download.agora.io/maven/") }
     }
 }
 

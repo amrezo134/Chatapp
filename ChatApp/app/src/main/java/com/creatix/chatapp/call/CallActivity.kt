@@ -1,0 +1,370 @@
+package com.creatix.chatapp.call
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.view.SurfaceView
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CallEnd
+import androidx.compose.material.icons.filled.Cameraswitch
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.VideocamOff
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import com.creatix.chatapp.ui.theme.ChatAppTheme
+import kotlinx.coroutines.delay
+
+/**
+ * شاشة المكالمة: واردة أو صادرة، صوت أو فيديو.
+ */
+class CallActivity : ComponentActivity() {
+
+    private var permissionLauncher: (() -> Unit)? = null
+
+    private val requestPermissions = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        if (result.values.all { it }) permissionLauncher?.invoke()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        val mode = intent.getStringExtra(EXTRA_MODE) ?: MODE_INCOMING
+        if (mode == MODE_OUTGOING) {
+            CallManager.startOutgoing(
+                context = this,
+                peerUid = intent.getStringExtra(EXTRA_PEER_UID).orEmpty(),
+                peerName = intent.getStringExtra(EXTRA_PEER_NAME).orEmpty(),
+                peerToken = intent.getStringExtra(EXTRA_PEER_TOKEN).orEmpty(),
+                video = intent.getBooleanExtra(EXTRA_VIDEO, false)
+            )
+        } else {
+            CallNotifications.cancel(this)
+        }
+
+        setContent {
+            ChatAppTheme {
+                val state by CallManager.state.collectAsState()
+                CallScreen(
+                    state = state,
+                    onAccept = { requestPermissionsAndAccept(state.video) },
+                    onDecline = {
+                        CallManager.decline(this)
+                        CallNotifications.cancel(this)
+                        finish()
+                    },
+                    onEnd = {
+                        CallManager.hangup(this)
+                        finish()
+                    }
+                )
+
+                LaunchedEffect(state.phase) {
+                    when (state.phase) {
+                        CallManager.Phase.CONNECTED -> CallService.start(this@CallActivity)
+                        CallManager.Phase.ENDED -> {
+                            CallService.stop(this@CallActivity)
+                            delay(1400)
+                            finish()
+                        }
+                        CallManager.Phase.IDLE -> finish()
+                        else -> {}
+                    }
+                }
+            }
+        }
+    }
+
+    private fun requestPermissionsAndAccept(video: Boolean) {
+        val needed = buildList {
+            add(Manifest.permission.RECORD_AUDIO)
+            if (video) add(Manifest.permission.CAMERA)
+        }
+        val missing = needed.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) {
+            CallManager.accept(this)
+        } else {
+            permissionLauncher = { CallManager.accept(this) }
+            requestPermissions.launch(missing.toTypedArray())
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        val phase = CallManager.state.value.phase
+        if (isFinishing && (phase == CallManager.Phase.RINGING ||
+                phase == CallManager.Phase.CONNECTING ||
+                phase == CallManager.Phase.CONNECTED)
+        ) {
+            CallManager.hangup(this)
+        }
+        CallNotifications.cancel(this)
+        CallManager.reset()
+    }
+
+    companion object {
+        private const val EXTRA_MODE = "mode"
+        private const val MODE_INCOMING = "incoming"
+        private const val MODE_OUTGOING = "outgoing"
+        private const val EXTRA_PEER_UID = "peerUid"
+        private const val EXTRA_PEER_NAME = "peerName"
+        private const val EXTRA_PEER_TOKEN = "peerToken"
+        private const val EXTRA_VIDEO = "video"
+
+        fun outgoingIntent(
+            context: Context,
+            peerUid: String,
+            peerName: String,
+            peerToken: String,
+            video: Boolean
+        ): Intent = Intent(context, CallActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(EXTRA_MODE, MODE_OUTGOING)
+            putExtra(EXTRA_PEER_UID, peerUid)
+            putExtra(EXTRA_PEER_NAME, peerName)
+            putExtra(EXTRA_PEER_TOKEN, peerToken)
+            putExtra(EXTRA_VIDEO, video)
+        }
+
+        fun incomingIntent(context: Context): Intent = Intent(context, CallActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(EXTRA_MODE, MODE_INCOMING)
+        }
+    }
+}
+
+@Composable
+private fun CallScreen(
+    state: CallManager.CallState,
+    onAccept: () -> Unit,
+    onDecline: () -> Unit,
+    onEnd: () -> Unit
+) {
+    var elapsed by remember { mutableStateOf(0L) }
+
+    LaunchedEffect(state.phase, state.startedAt) {
+        if (state.phase == CallManager.Phase.CONNECTED && state.startedAt > 0) {
+            while (true) {
+                elapsed = (System.currentTimeMillis() - state.startedAt) / 1000
+                delay(500)
+            }
+        } else {
+            elapsed = 0
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF0B0F14))) {
+        val showRemoteVideo = state.video && state.phase == CallManager.Phase.CONNECTED
+
+        if (showRemoteVideo) {
+            AndroidView(
+                factory = { ctx -> SurfaceView(ctx).also { CallManager.attachRemoteView(it) } },
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(104.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        (state.peerName.firstOrNull() ?: '?').toString(),
+                        color = Color.White,
+                        fontSize = 42.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    state.peerName.ifBlank { "مكالمة" },
+                    color = Color.White,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    statusText(state, elapsed),
+                    color = Color.White.copy(alpha = 0.8f),
+                    fontSize = 15.sp
+                )
+            }
+        }
+
+        if (state.video && state.cameraOn && state.phase != CallManager.Phase.IDLE &&
+            state.phase != CallManager.Phase.ENDED
+        ) {
+            AndroidView(
+                factory = { ctx -> SurfaceView(ctx).also { CallManager.attachLocalView(it) } },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 48.dp, end = 16.dp)
+                    .width(104.dp)
+                    .height(150.dp)
+                    .clip(RoundedCornerShape(14.dp))
+            )
+        }
+
+        if (showRemoteVideo) {
+            Text(
+                statusText(state, elapsed),
+                color = Color.White.copy(alpha = 0.9f),
+                fontSize = 15.sp,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 56.dp)
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(bottom = 48.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (state.incoming && state.phase == CallManager.Phase.RINGING) {
+                CallButton(
+                    icon = Icons.Filled.Call,
+                    label = "رد",
+                    background = Color(0xFF2E7D32),
+                    onClick = onAccept
+                )
+                Spacer(Modifier.width(28.dp))
+                CallButton(
+                    icon = Icons.Filled.CallEnd,
+                    label = "رفض",
+                    background = Color(0xFFC62828),
+                    onClick = onDecline
+                )
+            } else {
+                CallButton(
+                    icon = if (state.muted) Icons.Filled.MicOff else Icons.Filled.Mic,
+                    label = if (state.muted) "إلغاء الكتم" else "كتم",
+                    background = if (state.muted) Color(0xFF455A64) else Color.White.copy(alpha = 0.16f),
+                    onClick = { CallManager.toggleMute() }
+                )
+                Spacer(Modifier.width(12.dp))
+                CallButton(
+                    icon = Icons.Filled.VolumeUp,
+                    label = "السماعة",
+                    background = if (state.speaker) Color(0xFF1565C0) else Color.White.copy(alpha = 0.16f),
+                    onClick = { CallManager.toggleSpeaker() }
+                )
+                if (state.video) {
+                    Spacer(Modifier.width(12.dp))
+                    CallButton(
+                        icon = if (state.cameraOn) Icons.Filled.Videocam else Icons.Filled.VideocamOff,
+                        label = "الكاميرا",
+                        background = if (state.cameraOn) Color.White.copy(alpha = 0.16f) else Color(0xFF455A64),
+                        onClick = { CallManager.toggleCamera() }
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    CallButton(
+                        icon = Icons.Filled.Cameraswitch,
+                        label = "تبديل",
+                        background = Color.White.copy(alpha = 0.16f),
+                        onClick = { CallManager.switchCamera() }
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                CallButton(
+                    icon = Icons.Filled.CallEnd,
+                    label = "إنهاء",
+                    background = Color(0xFFC62828),
+                    onClick = onEnd
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CallButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    background: Color,
+    onClick: () -> Unit
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        FilledIconButton(
+            onClick = onClick,
+            modifier = Modifier.size(60.dp),
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = background)
+        ) {
+            Icon(icon, contentDescription = label, tint = Color.White)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(label, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+    }
+}
+
+private fun statusText(state: CallManager.CallState, elapsed: Long): String = when (state.phase) {
+    CallManager.Phase.RINGING ->
+        if (state.incoming) (if (state.video) "مكالمة فيديو واردة" else "مكالمة صوتية واردة") else "بيتصل..."
+    CallManager.Phase.CONNECTING -> "جاري الاتصال..."
+    CallManager.Phase.CONNECTED -> {
+        val m = elapsed / 60
+        val s = elapsed % 60
+        String.format("%02d:%02d", m, s)
+    }
+    CallManager.Phase.ENDED -> state.message.ifBlank { "انتهت المكالمة" }
+    else -> ""
+}

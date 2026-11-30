@@ -9,5 +9,10 @@ bucket_name = "chatapp-media"
 # GEMINI_API_KEY متضبطش هنا في الملف ده خالص (عشان الملف ده بيترفع على GitHub).
 # لازم تضيفه كـ Secret بعد النشر بالأمر:
 #   wrangler secret put GEMINI_API_KEY
+[vars]
+# معرّف مشروع Firebase (مش سر) — بيتأكد منه الـ Worker في توكن الدخول
+FIREBASE_PROJECT_ID = "chatapp-dc50b"
+# AGORA_APP_ID بيتضاف هنا لما يتبعت (مش سر)
+
 [triggers]
 crons = ["0 * * * *"]

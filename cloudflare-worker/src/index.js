@@ -1,3 +1,5 @@
+import { buildRtcToken } from "./agora.js";
+
 // ---------------- عدّاد الأعضاء (meta/stats) بيتحسب من السيرفر نفسه ----------------
 // بيستخدم Service Account (سر على الـ Worker) ويعد مستندات users وبيكتب النتيجة في meta/stats.
 // التطبيقات نفسها ممنوعة تكتب في المستند ده في قواعد Firestore، فمحدش يقدر يزوّر الرقم.
@@ -6,6 +8,61 @@ function b64url(buf) {
   const bytes = buf instanceof ArrayBuffer ? new Uint8Array(buf) : buf;
   for (const b of bytes) str += String.fromCharCode(b);
   return btoa(str).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+// ---------------- مكالمات: التحقق من توكن Firebase ----------------
+// التطبيق بيبعت توكن الدخول بتاعه (Firebase ID token)، والـ Worker بيتأكد من توقيعه
+// بمفاتيح جوجل العامة قبل ما يطلع توكن مكالمة. من غير كده أي حد يقدر يستهلك دقايق المكالمات.
+const enc = new TextEncoder();
+
+function b64urlBytes(s) {
+  const t = String(s).replace(/-/g, "+").replace(/_/g, "/");
+  const bin = atob(t + "=".repeat((4 - (t.length % 4)) % 4));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+let firebaseKeysCache = { keys: null, exp: 0 };
+
+async function firebaseKeys() {
+  if (firebaseKeysCache.keys && Date.now() < firebaseKeysCache.exp) return firebaseKeysCache.keys;
+  const r = await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com");
+  if (!r.ok) throw new Error(`jwks HTTP ${r.status}`);
+  const j = await r.json();
+  firebaseKeysCache = { keys: j.keys || [], exp: Date.now() + 3600000 };
+  return firebaseKeysCache.keys;
+}
+
+async function verifyFirebaseToken(idToken, projectId) {
+  const parts = String(idToken || "").split(".");
+  if (parts.length !== 3) throw new Error("bad token shape");
+  const header = JSON.parse(new TextDecoder().decode(b64urlBytes(parts[0])));
+  const payload = JSON.parse(new TextDecoder().decode(b64urlBytes(parts[1])));
+  if (header.alg !== "RS256") throw new Error("bad alg");
+  const now = Math.floor(Date.now() / 1000);
+  if (payload.aud !== projectId) throw new Error("bad aud");
+  if (payload.iss !== `https://securetoken.google.com/${projectId}`) throw new Error("bad iss");
+  if (!payload.sub || typeof payload.sub !== "string") throw new Error("no sub");
+  if (Number(payload.exp || 0) < now) throw new Error("expired");
+  const keys = await firebaseKeys();
+  const jwk = keys.find((k) => k.kid === header.kid);
+  if (!jwk) throw new Error("unknown kid");
+  const key = await crypto.subtle.importKey(
+    "jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]
+  );
+  const ok = await crypto.subtle.verify(
+    "RSASSA-PKCS1-v1_5", key, b64urlBytes(parts[2]), enc.encode(`${parts[0]}.${parts[1]}`)
+  );
+  if (!ok) throw new Error("bad signature");
+  return payload;
+}
+
+// رقم المستخدم في Agora (uint32) مشتق من uid بتاع Firebase، فثابت لنفس المستخدم
+async function agoraUid(firebaseUid) {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(`agora:${firebaseUid}`)));
+  const n = ((d[0] << 24) | (d[1] << 16) | (d[2] << 8) | d[3]) >>> 0;
+  return n === 0 ? 1 : n;
 }
 
 async function googleAccessToken(sa, scope) {
@@ -307,6 +364,71 @@ export default {
         status: 502,
         headers: { ...cors, "Content-Type": "application/json" },
       });
+    }
+
+    // توكن مكالمة صوت/فيديو: POST /call/token
+    // الجسم: {"to":"<uid الطرف التاني>"} — والهيدر: Authorization: Bearer <Firebase ID token>
+    if (url.pathname === "/call/token" && request.method === "POST") {
+      const auth = request.headers.get("Authorization") || "";
+      const idToken = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+      if (!idToken) {
+        return new Response(JSON.stringify({ error: "unauthorized" }), {
+          status: 401, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+
+      const projectId = env.FIREBASE_PROJECT_ID || "chatapp-dc50b";
+      let me;
+      try {
+        me = (await verifyFirebaseToken(idToken, projectId)).sub;
+      } catch (e) {
+        return new Response(JSON.stringify({ error: "unauthorized" }), {
+          status: 401, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+
+      if (!env.AGORA_APP_ID || !env.AGORA_APP_CERTIFICATE) {
+        return new Response(JSON.stringify({ error: "agora not configured" }), {
+          status: 500, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return new Response(JSON.stringify({ error: "JSON غير صالح" }), {
+          status: 400, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+
+      const peer = String((body && body.to) || "").trim();
+      if (!/^[A-Za-z0-9_-]{6,64}$/.test(peer) || peer === me) {
+        return new Response(JSON.stringify({ error: "طرف غير صالح" }), {
+          status: 400, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+
+      // نفس اسم القناة عند الطرفين: call_<uid أصغر>_<uid أكبر>
+      const channel = `call_${[me, peer].sort().join("_")}`;
+      if (channel.length > 64) {
+        return new Response(JSON.stringify({ error: "channel too long" }), {
+          status: 400, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+
+      try {
+        const uid = await agoraUid(me);
+        const expiresIn = 21600; // 6 ساعات: أطول من أي مكالمة، وأقل من حد Agora (24 ساعة)
+        const token = await buildRtcToken(env.AGORA_APP_ID, env.AGORA_APP_CERTIFICATE, channel, uid, expiresIn);
+        return new Response(JSON.stringify({ appId: env.AGORA_APP_ID, channel, uid, token, expiresIn }), {
+          headers: { ...cors, "Content-Type": "application/json" },
+        });
+      } catch (e) {
+        return new Response(JSON.stringify({ error: String(e).slice(0, 150) }), {
+          status: 502, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
     }
 
     // جلب ملف: GET /file/xxxx

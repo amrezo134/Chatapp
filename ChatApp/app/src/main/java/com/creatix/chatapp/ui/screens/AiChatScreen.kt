@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
@@ -97,7 +98,10 @@ fun AiChatScreen(
     val isTranscribing by viewModel.isTranscribing.collectAsState()
     val transcript by viewModel.transcript.collectAsState()
     val notice by viewModel.notice.collectAsState()
+    val stickerLoading by viewModel.stickerLoading.collectAsState()
+    var showStickers by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
+    var myStickers by remember { mutableStateOf(com.creatix.chatapp.data.StickerStore.load(ctx)) }
     var recording by remember { mutableStateOf(false) }
     var recorder by remember { mutableStateOf<android.media.MediaRecorder?>(null) }
     var recFile by remember { mutableStateOf<java.io.File?>(null) }
@@ -110,6 +114,16 @@ fun AiChatScreen(
     }
     DisposableEffect(Unit) {
         onDispose { try { recorder?.release() } catch (_: Exception) {} }
+    }
+
+    if (showStickers) {
+        StickerTray(
+            stickers = myStickers,
+            onPick = { st -> showStickers = false; viewModel.attachSticker(ctx, st) },
+            onNew = { showStickers = false; android.widget.Toast.makeText(ctx, "اعمل الملصقات من أي شات عادي أو جروب", android.widget.Toast.LENGTH_LONG).show() },
+            onDelete = { st -> com.creatix.chatapp.data.StickerStore.remove(ctx, st.id); myStickers = com.creatix.chatapp.data.StickerStore.load(ctx) },
+            onClose = { showStickers = false }
+        )
     }
 
     val pickImage = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -259,7 +273,7 @@ fun AiChatScreen(
                         }
                     }
                 }
-                if (pendingImage != null || isTranscribing || recording) {
+                if (pendingImage != null || isTranscribing || recording || stickerLoading) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -268,6 +282,7 @@ fun AiChatScreen(
                             when {
                                 recording -> "🔴 بسجّل... اضغط على الميكروفون تاني عشان توقف"
                                 isTranscribing -> "⏳ بحوّل الصوت لنص..."
+                                stickerLoading -> "⏳ بجهّز الملصق..."
                                 else -> "📷 صورة جاهزة للإرسال"
                             },
                             style = MaterialTheme.typography.labelMedium,
@@ -289,6 +304,10 @@ fun AiChatScreen(
                                 androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
                         }
                     ) { Icon(Icons.Default.Image, contentDescription = "إرفاق صورة") }
+                    IconButton(
+                        enabled = !isSending && !recording && !stickerLoading,
+                        onClick = { myStickers = com.creatix.chatapp.data.StickerStore.load(ctx); showStickers = true }
+                    ) { Icon(Icons.Default.EmojiEmotions, contentDescription = "ملصقات") }
                     IconButton(
                         enabled = !isSending && !isTranscribing,
                         onClick = {

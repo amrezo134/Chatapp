@@ -22,6 +22,11 @@ class ChatViewModel(
     private val presenceRepository: PresenceRepository = PresenceRepository()
 ) : ViewModel() {
 
+    /** أي فشل في الإرسال (نت، صلاحيات..) يتسجل بدل ما يقفل التطبيق */
+    private val sendErrorHandler = kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
+        android.util.Log.e("ChatViewModel", "send failed", e)
+    }
+
     private val _users = MutableStateFlow<List<ChatUser>>(emptyList())
     val users: StateFlow<List<ChatUser>> = _users
 
@@ -234,7 +239,7 @@ class ChatViewModel(
         durationMs: Long = 0L
     ) {
         if (text.isBlank() && fileUrl.isBlank()) return
-        viewModelScope.launch {
+        viewModelScope.launch(sendErrorHandler) {
             repository.sendMessage(
                 context.applicationContext,
                 senderId,
@@ -257,7 +262,7 @@ class ChatViewModel(
 
     /** إرسال رسالة "مشاركة جهة اتصال" */
     fun sendContactMessage(context: Context, senderId: String, otherUid: String, contactName: String, contactPhone: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(sendErrorHandler) {
             repository.sendMessage(
                 context.applicationContext, senderId, otherUid, text = "",
                 contactName = contactName, contactPhone = contactPhone
@@ -267,7 +272,7 @@ class ChatViewModel(
 
     /** إرسال رسالة "استطلاع رأي" */
     fun sendPollMessage(context: Context, senderId: String, otherUid: String, question: String, options: List<String>) {
-        viewModelScope.launch {
+        viewModelScope.launch(sendErrorHandler) {
             repository.sendMessage(
                 context.applicationContext, senderId, otherUid, text = "",
                 pollQuestion = question, pollOptions = options
@@ -277,7 +282,7 @@ class ChatViewModel(
 
     /** إرسال رسالة "مناسبة" */
     fun sendEventMessage(context: Context, senderId: String, otherUid: String, eventTitle: String, eventTimestamp: Long) {
-        viewModelScope.launch {
+        viewModelScope.launch(sendErrorHandler) {
             repository.sendMessage(
                 context.applicationContext, senderId, otherUid, text = "",
                 eventTitle = eventTitle, eventTimestamp = eventTimestamp
@@ -358,7 +363,7 @@ class ChatViewModel(
         durationMs: Long = 0L
     ) {
         if (text.isBlank() && fileUrl.isBlank()) return
-        viewModelScope.launch {
+        viewModelScope.launch(sendErrorHandler) {
             repository.sendGroupMessage(
                 context.applicationContext, senderId, senderName, text.trim(),
                 forwarded = forwarded,
@@ -526,7 +531,7 @@ class ChatViewModel(
         durationMs: Long = 0L
     ) {
         if (text.isBlank() && fileUrl.isBlank()) return
-        viewModelScope.launch {
+        viewModelScope.launch(sendErrorHandler) {
             repository.sendCustomGroupMessage(
                 context.applicationContext, groupId, senderId, senderName, text.trim(),
                 forwarded = forwarded,

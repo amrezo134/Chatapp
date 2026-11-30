@@ -220,9 +220,7 @@ fun GroupChatScreen(
         }
     }
 
-    LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
-    }
+    com.creatix.chatapp.ui.AutoScrollToBottom(listState, messages.size)
 
     Scaffold(
         topBar = {
@@ -488,6 +486,8 @@ fun GroupChatScreen(
             }
             }
 
+            com.creatix.chatapp.ui.ScrollToBottomButton(listState, Modifier.align(Alignment.BottomEnd).padding(bottom = 22.dp))
+
             val typingText = when (typingNames.size) {
                 0 -> null
                 1 -> "${typingNames[0]} بيكتب دلوقتي..."
@@ -605,7 +605,8 @@ fun GroupChatScreen(
                         fileName = if (st.isVideo) "sticker.mp4" else "sticker.png",
                         fileType = "sticker"
                     )
-                    } catch (e: Exception) {
+                    } catch (e: Throwable) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
                         uploadError = e.message ?: "فشل إرسال الملصق"
                     }
                 }

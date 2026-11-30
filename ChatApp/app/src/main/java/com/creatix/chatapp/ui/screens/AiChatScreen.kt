@@ -149,11 +149,7 @@ fun AiChatScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(messages.size, isSending) {
-        if (messages.isNotEmpty()) {
-            scope.launch { listState.animateScrollToItem(messages.size - 1 + if (isSending) 1 else 0) }
-        }
-    }
+    com.creatix.chatapp.ui.AutoScrollToBottom(listState, messages.size + if (isSending) 1 else 0)
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -348,11 +344,11 @@ fun AiChatScreen(
             }
         }
     ) { padding ->
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
                 .padding(horizontal = 12.dp),
             contentPadding = PaddingValues(vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -377,6 +373,8 @@ fun AiChatScreen(
                     TypingBubble()
                 }
             }
+        }
+        com.creatix.chatapp.ui.ScrollToBottomButton(listState, Modifier.align(Alignment.BottomEnd))
         }
     }
 }

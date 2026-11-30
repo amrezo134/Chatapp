@@ -309,9 +309,7 @@ fun ChatScreen(
         }
     }
 
-    LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
-    }
+    com.creatix.chatapp.ui.AutoScrollToBottom(listState, messages.size)
 
     Scaffold(
         topBar = {
@@ -643,12 +641,12 @@ fun ChatScreen(
             }
         }
     ) { padding ->
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
-                .padding(padding)
                 .padding(horizontal = 10.dp),
             contentPadding = PaddingValues(vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -691,6 +689,8 @@ fun ChatScreen(
                 }
             }
         }
+        com.creatix.chatapp.ui.ScrollToBottomButton(listState, Modifier.align(Alignment.BottomEnd))
+        }
     }
 
     if (showStickerTray) {
@@ -710,7 +710,8 @@ fun ChatScreen(
                         fileName = if (st.isVideo) "sticker.mp4" else "sticker.png",
                         fileType = "sticker"
                     )
-                    } catch (e: Exception) {
+                    } catch (e: Throwable) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
                         uploadError = e.message ?: "فشل إرسال الملصق"
                     }
                 }

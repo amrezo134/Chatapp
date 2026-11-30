@@ -76,6 +76,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.creatix.chatapp.util.CrashReporter.install(applicationContext)
+        com.creatix.chatapp.util.CrashReporter.showIfAny(this)
         MyFirebaseMessagingService.ensureNotificationChannel(applicationContext)
         pendingChatUid.value = intent?.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_CHAT_UID)
         AiChatRepository.init(applicationContext)

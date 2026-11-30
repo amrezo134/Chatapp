@@ -286,8 +286,8 @@ object AiChatRepository {
                 Log.e("AiChat", "AI failed (${e.javaClass.simpleName}): ${e.message}", e)
                 // أي مشكلة → البوت المحلي بالكلمات المفتاحية
                 val fallback = localBotReply(lastUserMsg)
-                // مؤقت للتشخيص: بنعرض سبب الفشل فوق رد البوت — يتشال بعد ما نتأكد
-                fallback.map { AiReply("[AI error: ${e.message}]\n\n$it", "keyword-bot") }
+                // سبب الفشل بيتسجل في Log بس (مبقاش بيظهر في الرد)
+                fallback.map { AiReply(it, "keyword-bot") }
             }
         }
 

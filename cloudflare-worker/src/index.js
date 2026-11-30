@@ -200,6 +200,31 @@ async function fetchLatestRelease(env) {
 
 let lastStatsRun = 0;
 
+// ---------------- لازم يوزر مسجل فعلًا: بنتحقق من توقيع توكن Firebase (مش مجرد وجود الهيدر) ----------------
+async function requireUser(request, env, cors) {
+  const auth = request.headers.get("Authorization") || "";
+  const idToken = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+  if (!idToken) return { res: new Response("Unauthorized", { status: 401, headers: cors }) };
+  try {
+    const payload = await verifyFirebaseToken(idToken, env.FIREBASE_PROJECT_ID || "chatapp-dc50b");
+    return { uid: payload.sub };
+  } catch (e) {
+    return { res: new Response("Unauthorized", { status: 401, headers: cors }) };
+  }
+}
+
+// حد بسيط لكل يوزر (في ذاكرة الـ Worker الحالي بس، يمنع الاستهلاك الغلط من حساب واحد)
+const userHits = new Map();
+function tooMany(uid, bucket, max, windowMs) {
+  const now = Date.now();
+  const k = `${bucket}:${uid}`;
+  const arr = (userHits.get(k) || []).filter((t) => now - t < windowMs);
+  if (arr.length >= max) { userHits.set(k, arr); return true; }
+  arr.push(now); userHits.set(k, arr);
+  if (userHits.size > 5000) userHits.clear();
+  return false;
+}
+
 export default {
   // كل نص ساعة (Cron Trigger مجاني) بنحدّث عدد الأعضاء
   async scheduled(event, env, ctx) {
@@ -258,9 +283,10 @@ export default {
 
     // رفع ملف: POST /upload
     if (url.pathname === "/upload" && request.method === "POST") {
-      const authHeader = request.headers.get("Authorization");
-      if (!authHeader) {
-        return new Response("Unauthorized", { status: 401, headers: cors });
+      const u = await requireUser(request, env, cors);
+      if (u.res) return u.res;
+      if (tooMany(u.uid, "upload", 40, 60000)) {
+        return new Response("كتير أوي، استنى شوية", { status: 429, headers: cors });
       }
 
       const MAX_FILE_SIZE = 20 * 1024 * 1024;
@@ -269,8 +295,9 @@ export default {
         return new Response("حجم الملف أكبر من 20 ميجا", { status: 413, headers: cors });
       }
 
-      const fileName = request.headers.get("X-File-Name") || crypto.randomUUID();
-      const fileType = request.headers.get("X-File-Type") || "application/octet-stream";
+      // اسم الملف: من غير مسارات أو رموز غريبة وبطول محدود
+      const fileName = (request.headers.get("X-File-Name") || "").replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 80) || crypto.randomUUID();
+      const fileType = (request.headers.get("X-File-Type") || "application/octet-stream").slice(0, 100);
       const key = `${Date.now()}_${crypto.randomUUID()}_${fileName}`;
 
       const body = await request.arrayBuffer();
@@ -291,9 +318,12 @@ export default {
 
     // تحويل الصوت لنص (Groq Whisper، مجاني): POST /ai/transcribe والجسم هو ملف الصوت نفسه
     if (url.pathname === "/ai/transcribe" && request.method === "POST") {
-      const authHeader = request.headers.get("Authorization");
-      if (!authHeader) {
-        return new Response("Unauthorized", { status: 401, headers: cors });
+      const u = await requireUser(request, env, cors);
+      if (u.res) return u.res;
+      if (tooMany(u.uid, "stt", 20, 60000)) {
+        return new Response(JSON.stringify({ error: "كتير أوي، استنى شوية" }), {
+          status: 429, headers: { ...cors, "Content-Type": "application/json" },
+        });
       }
       if (!env.GROQ_API_KEY) {
         return new Response(JSON.stringify({ error: "groq key not set" }), {
@@ -341,9 +371,15 @@ export default {
 
     // شات الـ AI: POST /gemini/chat (الاسم قديم، بيشتغل Groq بس)
     if (url.pathname === "/gemini/chat" && request.method === "POST") {
-      const authHeader = request.headers.get("Authorization");
-      if (!authHeader) {
-        return new Response("Unauthorized", { status: 401, headers: cors });
+      const u = await requireUser(request, env, cors);
+      if (u.res) return u.res;
+      if (tooMany(u.uid, "chat", 30, 60000)) {
+        return new Response(JSON.stringify({ error: "كتير أوي، استنى شوية" }), {
+          status: 429, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      if (Number(request.headers.get("Content-Length") || 0) > 8 * 1024 * 1024) {
+        return new Response("الطلب كبير", { status: 413, headers: cors });
       }
 
       let payload;
@@ -516,6 +552,15 @@ export default {
       object.writeHttpMetadata(headers);
       headers.set("etag", object.httpEtag);
       headers.set("Cache-Control", "public, max-age=31536000");
+      // أمان: أي ملف مش صورة/فيديو/صوت/PDF يتحمّل تحميل بس (مايتفتحش كصفحة على دومين الـ Worker)
+      headers.set("X-Content-Type-Options", "nosniff");
+      headers.set("Content-Security-Policy", "sandbox; default-src 'none'");
+      const ct = String(headers.get("Content-Type") || "").toLowerCase();
+      const safeType = /^(image\/(png|jpe?g|gif|webp|heic|heif|avif)|video\/|audio\/|application\/pdf)/.test(ct);
+      if (!safeType) {
+        headers.set("Content-Type", "application/octet-stream");
+        headers.set("Content-Disposition", "attachment");
+      }
       return new Response(object.body, { headers });
     }
 

@@ -158,7 +158,20 @@ async function fetchLatestRelease(env) {
   const headers = { "Accept": "application/vnd.github+json", "User-Agent": "Chatapp-Worker" };
   if (env.GITHUB_TOKEN) headers["Authorization"] = `Bearer ${env.GITHUB_TOKEN}`;
   const r = await fetch(`https://api.github.com/repos/${RELEASE_REPO}/releases/latest`, { headers });
-  if (!r.ok) throw new Error(`github ${r.status}`);
+  if (!r.ok) {
+    // GitHub API بيرفض أحيانًا عناوين Cloudflare المشتركة (403). نقرأ ملف latest.json المرفق بالـ Release (من غير API).
+    const f = await fetch(`https://github.com/${RELEASE_REPO}/releases/latest/download/latest.json`, { headers: { "User-Agent": "Chatapp-Worker" } });
+    if (!f.ok) throw new Error(`github ${r.status} / latest.json ${f.status}`);
+    const d = await f.json();
+    const data = {
+      versionCode: Number(d.versionCode || 0), versionName: String(d.versionName || ""), apkUrl: String(d.apkUrl || ""),
+      size: Number(d.size || 0), sha256: String(d.sha256 || "").toLowerCase(), notes: String(d.notes || "").slice(0, 700),
+      publishedAt: String(d.publishedAt || ""),
+    };
+    if (!data.apkUrl) throw new Error("latest.json has no apkUrl");
+    latestReleaseCache = { at: now, data };
+    return data;
+  }
   const j = await r.json();
   const apk = (j.assets || []).find((a) => String(a.name || "").toLowerCase().endsWith(".apk"));
   if (!apk) throw new Error("no apk in latest release");

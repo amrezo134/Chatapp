@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Reply
 import androidx.compose.material.icons.filled.Send
@@ -65,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.creatix.chatapp.data.StickerStore
 import coil.compose.AsyncImage
 import com.creatix.chatapp.call.CallActivity
 import com.creatix.chatapp.data.ChatUser
@@ -129,6 +131,11 @@ fun ChatScreen(
     var uploadingCount by remember { mutableStateOf(0) }
     var mediaRecorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var audioFile by remember { mutableStateOf<File?>(null) }
+
+    // ---- الملصقات: صندوق محلي + صانع ملصقات ----
+    var showStickerTray by remember { mutableStateOf(false) }
+    var showStickerMaker by remember { mutableStateOf(false) }
+    var stickers by remember { mutableStateOf(StickerStore.load(context)) }
 
     // بيرفع الملف على Cloudflare وبيبعت الرسالة، وبيظهر رسالة خطأ لو فشل (كل ملف بيتبعت كرسالة مستقلة)
     fun uploadAndSend(bytes: ByteArray, fileName: String, mimeType: String, fileType: String) {
@@ -495,6 +502,9 @@ fun ChatScreen(
                         .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    IconButton(onClick = { showStickerTray = true }) {
+                        Icon(Icons.Default.EmojiEmotions, contentDescription = "ملصقات")
+                    }
                     IconButton(onClick = { showAttachmentMenu = true }) {
                         Icon(Icons.Default.AttachFile, contentDescription = "إرفاق")
                     }
@@ -683,6 +693,37 @@ fun ChatScreen(
         }
     }
 
+    if (showStickerTray) {
+        StickerTray(
+            stickers = stickers,
+            onPick = { st ->
+                showStickerTray = false
+                chatViewModel.sendMessage(
+                    context = context,
+                    senderId = myUid,
+                    receiverId = otherUser.uid,
+                    text = "",
+                    fileUrl = st.url,
+                    fileName = if (st.isVideo) "sticker.mp4" else "sticker.png",
+                    fileType = "sticker"
+                )
+            },
+            onNew = { showStickerTray = false; showStickerMaker = true },
+            onDelete = { st -> StickerStore.remove(context, st.id); stickers = StickerStore.load(context) },
+            onClose = { showStickerTray = false }
+        )
+    }
+    if (showStickerMaker) {
+        StickerMakerScreen(
+            upload = { bytes, name, mime -> chatViewModel.uploadFile(context, bytes, name, mime) },
+            onClose = { showStickerMaker = false },
+            onSaved = {
+                stickers = StickerStore.load(context)
+                showStickerMaker = false
+                showStickerTray = true
+            }
+        )
+    }
     val currentViewingImage = viewingImageUrl
     if (currentViewingImage != null) {
         ImageViewerDialog(url = currentViewingImage, onDismiss = { viewingImageUrl = null })
@@ -1012,7 +1053,10 @@ private fun MessageBubble(
                     enabled = !message.deleted,
                     onClick = {
                         when (message.fileType) {
-                            "image", "sticker" -> if (message.fileUrl.isNotBlank()) onOpenImage(message.fileUrl)
+                            "image", "sticker" -> if (message.fileUrl.isNotBlank()) {
+                                if (message.fileType == "sticker" && isVideoSticker(message.fileUrl, message.fileName)) onOpenVideo(message.fileUrl)
+                                else onOpenImage(message.fileUrl)
+                            }
                             "video" -> if (message.fileUrl.isNotBlank()) onOpenVideo(message.fileUrl)
                             "document" -> if (message.fileUrl.isNotBlank()) onOpenDocument(message.fileUrl, message.fileName)
                         }
@@ -1091,15 +1135,41 @@ private fun MessageBubble(
                 if (message.fileUrl.isNotBlank()) {
                     when (message.fileType) {
                         "image", "sticker" -> {
-                            AsyncImage(
-                                model = message.fileUrl,
-                                contentDescription = message.fileName,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .widthIn(max = 220.dp)
-                                    .heightIn(max = 220.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                            )
+                            val isSticker = message.fileType == "sticker"
+                            if (isSticker && isVideoSticker(message.fileUrl, message.fileName)) {
+                                // ملصق صوتي: فيديو قصير — صوت بيطلع لما حد يضغط عليه
+                                Box(
+                                    modifier = Modifier
+                                        .size(150.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color.Black.copy(alpha = 0.25f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text("🎬", fontSize = 30.sp)
+                                        Text(
+                                            "ملصق صوتي",
+                                            fontSize = 12.sp,
+                                            color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            "اضغط للتشغيل",
+                                            fontSize = 10.sp,
+                                            color = if (isMine) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            } else {
+                                AsyncImage(
+                                    model = message.fileUrl,
+                                    contentDescription = message.fileName,
+                                    contentScale = if (isSticker) ContentScale.Fit else ContentScale.Crop,
+                                    modifier = Modifier
+                                        .widthIn(max = if (isSticker) 150.dp else 220.dp)
+                                        .heightIn(max = if (isSticker) 150.dp else 220.dp)
+                                        .clip(RoundedCornerShape(if (isSticker) 12.dp else 10.dp))
+                                )
+                            }
                             if (message.fileType == "image") Spacer(Modifier.height(4.dp))
                         }
                         "video" -> {
@@ -1203,3 +1273,8 @@ private fun startCall(context: android.content.Context, otherUser: ChatUser, vid
         )
     )
 }
+
+/** ملصق صوتي = فيديو قصير مرفوع كملصق (بنعرفها من امتداد الملف). */
+internal fun isVideoSticker(url: String, fileName: String): Boolean =
+    url.contains(".mp4", true) || url.contains(".webm", true) ||
+        fileName.contains(".mp4", true) || fileName.contains(".webm", true)

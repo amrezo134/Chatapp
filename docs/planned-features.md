@@ -123,3 +123,11 @@ Every release needs two hidden markers in its notes:
 - `Release_v2.1` already carries `versionCode: 2`, so the build he has installed reports "no update".
 - The Worker route must be deployed (Deploy Cloudflare Worker workflow) before the first build that
   contains the updater, otherwise the app just sees no update and stays quiet.
+
+## الملصقات (Stickers) - اتنفذت على الفرع، لسه متبنتش
+
+- ملصق من صورة: قص مربع 512x512 PNG، وزرار "قص الخلفية" (ML Kit Subject Segmentation، على الجهاز، مجاني). أول مرة بينزّل الموديل عن طريق Google Play services.
+- ملصق صوتي: فيديو قصير (حد أقصى 3 ثواني و12 ميجا) بيتبعت كملصق، وبيتشغل بصوته لما حد يضغط عليه.
+- الملصقات محفوظة على التليفون (SharedPreferences) والملف على R2. مفيش قواعد Firestore جديدة ومفيش تغيير في قاعدة Room.
+- الصندوق: زرار الوجه الضاحك جنب المرفقات في الشات الخاص. ضغطة طويلة تمسح ملصق من الصندوق.
+- محدود حاليا: الصندوق في الشات الخاص بس، والعرض شغال في الخاص والجروبات. التقطيع المتقدم (تعديل يدوي للحدود) لسه.

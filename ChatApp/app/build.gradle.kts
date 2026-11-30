@@ -116,6 +116,9 @@ dependencies {
     // Media3 Transformer (ضغط الفيديو والصوت على الجهاز قبل الرفع)
     implementation("androidx.media3:media3-transformer:1.4.1")
     implementation("androidx.media3:media3-effect:1.4.1")
+
+    // قص خلفية الملصقات (شغل على الجهاز، مجاني)
+    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
 }
 configurations.all {
     resolutionStrategy {

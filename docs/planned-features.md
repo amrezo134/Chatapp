@@ -1,0 +1,100 @@
+# Planned features (decided, not built yet)
+
+Branch: `feature/room-cache`. Nothing here is built or delivered; the build is on hold until Amr says go.
+
+## Decisions (Amr, voice note 30 Nov 2026, ~8:33 PM)
+
+1. **Personal status**: visible to **friends only**. Nobody sees anyone's status unless a friend request
+   was accepted (requests are by username).
+2. **Group status**: only **group admins** can post one; visible to that group's members.
+3. **Bots / fixed messages**: the "fixed messages" feature *is* the bots. **Custom groups only**
+   (the global group has no admins, so nobody could own a bot there).
+4. **New, added the same day**: **pinned message inside custom groups**, done by **group admins**.
+   (Pinning exists today only in the global group.)
+
+## What the app already gives us
+
+- `custom_groups/{id}`: `ownerId`, `adminIds`, `memberIds`; `ChatGroup.isAdmin()` already treats the
+  owner as an admin.
+- Friends: mutual docs at `users/{uid}/friends/{otherUid}`.
+- Group messages carry `senderId` **and** `senderName`, so a bot can post under its own name without a
+  fake user account.
+- Media: Worker → R2 (`/upload`, 20 MB cap) and back out through `/file/<key>`.
+- Worker already has a cron trigger (hourly, member count). Cron is free.
+- Push today is sent by the sender's phone; a bot has no phone, so the Worker must send its own push.
+
+## 1) Statuses
+
+- New collection `statuses`: `ownerUid`, `ownerName`, `type` (text | photo | video), `text`,
+  `mediaKey`, `audience` (`friends` or `group`), `groupId` (group statuses only),
+  `createdAt`, `expiresAt` (= createdAt + 24h).
+  Who viewed it goes in a subcollection `statuses/{sid}/views/{uid}` so the rules stay simple and a
+  viewer never has to rewrite the status doc.
+- Media: same upload path, tighter cap for statuses (16 MB, 30 s video), stored under `status/`.
+- Expiry: Firestore TTL on `expiresAt`, **plus** the app filters on `expiresAt` — TTL deletes are
+  "typically within 24 hours" after expiry, so expired docs can still be returned by queries.
+- R2: lifecycle rule deletes `status/` objects after 2 days (deletes are free).
+- Views: one small create in `statuses/{sid}/views/{uid}` per viewer; the poster reads that
+  subcollection to show "seen by".
+- No push for statuses (WhatsApp does not notify either).
+
+## 2) Bots (scheduled fixed messages in custom groups)
+
+- `custom_groups/{gid}/bots/{botId}`: `name`, `text` (max 300 chars), `hour`, `minute`,
+  `timezone` (default `Africa/Cairo`), `enabled`, `createdBy`, `nextRunAt`.
+- Created from inside the group by an admin; the rules enforce the same check.
+- Worker: **one** cron every minute (free plan allows only 5 cron triggers per account, so it must be
+  one trigger, and the handler must tell the stats cron and the bots cron apart). Query due bots,
+  post the message with `senderId = bot_<id>` and `senderName = bot name`, update the group's
+  `lastMessage` / `lastTimestamp`, then set `nextRunAt` to the next day at the same local time in the
+  bot's timezone (so daylight saving does not drift it).
+- Before firing, the Worker re-checks the creator is still an admin of that group; otherwise the bot
+  disables itself. That is the abuse guard and it also handles "the admin left".
+- Push: the Worker sends it to the group members (FCM has no per-message charge; needs a messaging
+  credential on the Worker).
+- Limits: 5 bots per group, one message a day each, text only.
+
+## 3) Pinned message in custom groups
+
+- Store `pinned = {messageId, text (max 300), senderName, pinnedAt}` on `custom_groups/{gid}`,
+  exactly like the global group does today on `groups/global_group`.
+- Only admins may set/clear it. Members read it with the group doc they already listen to, so no
+  extra reads.
+
+## Free tier (verified 30 Nov 2026)
+
+| Limit | Free | Our estimate |
+|---|---|---|
+| Firestore stored data | 1 GiB | statuses are a few hundred bytes each |
+| Firestore reads | 50,000 / day | ~1,440 (cron) + a few hundred (app) |
+| Firestore writes | 20,000 / day | ~60–100 |
+| Firestore deletes | 20,000 / day | TTL only |
+| Worker requests | 100,000 / day | 1,440 (cron) + app traffic |
+| Worker cron triggers | 5 per account | 1 |
+| R2 storage | 10 GB-month | ~100 MB with 2-day cleanup |
+| R2 egress | free | — |
+
+Sources: <https://firebase.google.com/docs/firestore/quotas>,
+<https://firebase.google.com/docs/firestore/ttl>,
+<https://developers.cloudflare.com/workers/platform/limits/>,
+<https://developers.cloudflare.com/r2/pricing/>
+
+## Rules work needed (when we build)
+
+The deployed rules are not in this repo and cannot be read from here, so these must be merged into
+whatever is live. Bot **message** writes come from the Worker's service account, which bypasses
+security rules, so the rules below are only about what the **app** writes.
+
+1. `statuses` — create only with `ownerUid == request.auth.uid`, `expiresAt` forced to
+   `request.time + 24h`, size caps on `text` and `mediaKey`.
+   Read: owner always; otherwise only if `audience == "friends"` and a friendship doc exists for the
+   reader, or `audience == "group"` and the reader is a member of `groupId`.
+   Update/delete: owner only.
+   `statuses/{sid}/views/{uid}`: create only by `request.auth.uid == uid`, and only if that user is
+   allowed to read the parent status; nothing else is writable there.
+2. Group statuses (`audience == "group"`) — create only if the author is in the group's
+   `adminIds` (or is the owner).
+3. `custom_groups/{gid}/bots/{botId}` — create/update/delete only if the caller is the group owner
+   or in `adminIds`; `text` ≤ 300 chars; `hour` 0–23, `minute` 0–59.
+4. `custom_groups/{gid}` — allow updating only the `pinned` field, and only for owner/admins;
+   members keep read access.

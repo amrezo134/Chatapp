@@ -32,6 +32,12 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
+
+        ndk {
+            // مكتبة المكالمات بتيجي لكل المعالجات؛ بنسيب ARM بس (تليفونات حقيقية)
+            // عشان حجم الـ APK ميطلعش كبير من غير داعي
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     buildTypes {
@@ -101,8 +107,8 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.6.0")
     implementation("com.google.guava:guava:33.2.1-android")
 
-    // Agora RTC (مكالمات صوت وفيديو)
-    implementation("io.agora.rtc:full-sdk:4.7.0")
+    // Agora RTC (مكالمات صوت وفيديو) — النسخة الخفيفة من غير إضافات الصوت/الصورة الإضافية
+    implementation("io.agora.rtc:lite-sdk:4.7.0")
 
     // Media3 (لتشغيل الفيديو جوه التطبيق)
     implementation("androidx.media3:media3-exoplayer:1.4.1")

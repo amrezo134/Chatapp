@@ -90,6 +90,7 @@ fun GroupInfoScreen(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var removeTarget by remember { mutableStateOf<ChatUser?>(null) }
     var showLeaveConfirm by remember { mutableStateOf(false) }
+    var tagTarget by remember { mutableStateOf<ChatUser?>(null) }
     var isUploadingPhoto by remember { mutableStateOf(false) }
 
     val pickPhotoLauncher = rememberLauncherForActivityResult(
@@ -262,7 +263,12 @@ fun GroupInfoScreen(
                     canPromote = isOwner && member.uid != myUid && !group.isAdmin(member.uid),
                     onPromote = { chatViewModel.promoteGroupMember(group.id, member.uid) },
                     canRemove = isOwner && member.uid != myUid,
-                    onRemove = { removeTarget = member }
+                    onRemove = { removeTarget = member },
+                    tag = group.tags[member.uid].orEmpty(),
+                    canDemote = isOwner && member.uid != myUid && group.adminIds.contains(member.uid),
+                    onDemote = { chatViewModel.demoteGroupAdmin(group.id, member.uid) },
+                    canTag = group.isAdmin(myUid),
+                    onTag = { tagTarget = member }
                 )
             }
 
@@ -275,6 +281,14 @@ fun GroupInfoScreen(
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                             modifier = Modifier.fillMaxWidth().height(48.dp)
                         ) { Text("الخروج من الجروب", fontWeight = FontWeight.SemiBold) }
+                    }
+                }
+            }
+            if (group.isAdmin(myUid)) {
+                item {
+                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("المشرفين بس يبعتوا رسايل", modifier = Modifier.weight(1f))
+                        Switch(checked = group.onlyAdminsSend, onCheckedChange = { chatViewModel.setGroupOnlyAdminsSend(group.id, it) })
                     }
                 }
             }
@@ -307,6 +321,16 @@ fun GroupInfoScreen(
                 }
             },
             dismissButton = { TextButton(onClick = { removeTarget = null }) { Text("إلغاء") } }
+        )
+    }
+    tagTarget?.let { m ->
+        var tagText by remember(m.uid) { mutableStateOf(group.tags[m.uid].orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { tagTarget = null },
+            title = { Text("وسم ${m.displayName.ifBlank { m.email }}") },
+            text = { OutlinedTextField(value = tagText, onValueChange = { tagText = it.take(20) }, singleLine = true, label = { Text("مثلاً: المدير، صاحب الفكرة") }) },
+            confirmButton = { TextButton(onClick = { chatViewModel.setGroupMemberTag(group.id, m.uid, tagText); tagTarget = null }) { Text("حفظ") } },
+            dismissButton = { TextButton(onClick = { tagTarget = null }) { Text("إلغاء") } }
         )
     }
     if (showLeaveConfirm) {
@@ -385,7 +409,12 @@ private fun GroupMemberRow(
     canPromote: Boolean,
     onPromote: () -> Unit,
     canRemove: Boolean = false,
-    onRemove: () -> Unit = {}
+    onRemove: () -> Unit = {},
+    tag: String = "",
+    canDemote: Boolean = false,
+    onDemote: () -> Unit = {},
+    canTag: Boolean = false,
+    onTag: () -> Unit = {}
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     Row(
@@ -415,6 +444,9 @@ private fun GroupMemberRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            if (tag.isNotBlank()) {
+                Text("🏷 $tag", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+            }
             if (isTargetOwner || isTargetAdmin) {
                 Text(
                     if (isTargetOwner) "صاحب الجروب" else "مشرف",
@@ -423,7 +455,7 @@ private fun GroupMemberRow(
                 )
             }
         }
-        if (canPromote || canRemove) {
+        if (canPromote || canRemove || canDemote || canTag) {
             Box {
                 IconButton(onClick = { menuExpanded = true }) {
                     Icon(Icons.Default.MoreVert, contentDescription = "خيارات")
@@ -432,6 +464,14 @@ private fun GroupMemberRow(
                     if (canPromote) DropdownMenuItem(
                         text = { Text("خليه مشرف") },
                         onClick = { menuExpanded = false; onPromote() }
+                    )
+                    if (canDemote) DropdownMenuItem(
+                        text = { Text("شيل المشرف") },
+                        onClick = { menuExpanded = false; onDemote() }
+                    )
+                    if (canTag) DropdownMenuItem(
+                        text = { Text("وسم العضو") },
+                        onClick = { menuExpanded = false; onTag() }
                     )
                     if (canRemove) DropdownMenuItem(
                         text = { Text("شيله من الجروب") },

@@ -215,6 +215,11 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(["memberIds", "photoUrl", "bio"]) &&
           request.resource.data.memberIds.hasAll(resource.data.memberIds)
         ) ||
+        // المشرف يقدر يظبط وسم الأعضاء، وصلاحية "المشرفين بس يبعتوا"
+        (
+          request.auth.uid in resource.data.adminIds &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(["tags", "onlyAdminsSend"])
+        ) ||
         // أي مشرف يقدر يظبط الرسايل اللي بتختفي
         (
           request.auth.uid in resource.data.adminIds &&
@@ -239,7 +244,7 @@ service cloud.firestore {
         (
           request.auth.uid == resource.data.ownerId &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(["adminIds"]) &&
-          request.resource.data.adminIds.hasAll(resource.data.adminIds)
+          request.resource.data.adminIds.hasAll([resource.data.ownerId])
         )
       );
 
@@ -252,7 +257,9 @@ service cloud.firestore {
         allow create: if request.auth != null &&
           request.auth.uid == request.resource.data.senderId &&
           hasUsername() &&
-          request.auth.uid in get(/databases/$(database)/documents/custom_groups/$(groupId)).data.memberIds;
+          request.auth.uid in get(/databases/$(database)/documents/custom_groups/$(groupId)).data.memberIds &&
+          (!get(/databases/$(database)/documents/custom_groups/$(groupId)).data.get('onlyAdminsSend', false) ||
+           request.auth.uid in get(/databases/$(database)/documents/custom_groups/$(groupId)).data.adminIds);
         // صاحب الرسالة بس يقدر يعدّلها أو يحذفها حذف ناعم
         allow update: if request.auth != null &&
           (

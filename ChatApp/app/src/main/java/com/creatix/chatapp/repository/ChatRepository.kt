@@ -979,6 +979,30 @@ class ChatRepository {
             .await()
     }
 
+    suspend fun demoteCustomGroupAdmin(groupId: String, uid: String) {
+        db.collection("custom_groups").document(groupId)
+            .update("adminIds", com.google.firebase.firestore.FieldValue.arrayRemove(uid)).await()
+    }
+
+    suspend fun setCustomGroupOnlyAdminsSend(groupId: String, value: Boolean) {
+        db.collection("custom_groups").document(groupId).update("onlyAdminsSend", value).await()
+    }
+
+    suspend fun setCustomGroupMemberTag(groupId: String, uid: String, tag: String) {
+        db.collection("custom_groups").document(groupId).update(
+            if (tag.isBlank()) mapOf("tags.$uid" to com.google.firebase.firestore.FieldValue.delete()) else mapOf("tags.$uid" to tag.take(20))
+        ).await()
+    }
+
+    /** سطر "فلان ضاف / خرج" جوه الشات (من غير إشعار) */
+    suspend fun postCustomGroupSystemLine(groupId: String, myUid: String, myName: String, text: String) {
+        try {
+            db.collection("custom_groups").document(groupId).collection("messages").add(
+                GroupMessage(senderId = myUid, senderName = myName, text = text, fileType = "system")
+            ).await()
+        } catch (e: Exception) { e.printStackTrace() }
+    }
+
     /** خروج عضو من الجروب، أو صاحب الجروب بيشيل عضو */
     suspend fun removeCustomGroupMember(groupId: String, uid: String) {
         db.collection("custom_groups").document(groupId).update(

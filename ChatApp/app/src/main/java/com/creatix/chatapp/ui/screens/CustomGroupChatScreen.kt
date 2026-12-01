@@ -392,7 +392,7 @@ fun CustomGroupChatScreen(
                         }
                     }
                     Spacer(Modifier.width(8.dp))
-                    val canSend = text.isNotBlank()
+                    val canSend = text.isNotBlank() && !(group.onlyAdminsSend && !group.isAdmin(myUid))
                     if (isRecordingAudio) {
                         // زرار إيقاف التسجيل وإرسال الصوت
                         IconButton(
@@ -774,6 +774,12 @@ private fun CustomGroupMessageBubble(
     onOpenDocument: (String, String) -> Unit = { _, _ -> },
     quickEmojis: List<String> = QUICK_REACTION_EMOJIS
 ) {
+    if (message.fileType == "system") {
+        Box(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
+            Text(message.text, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
     val chatTools = ActiveChatTools.tools
     val isSelected = chatTools != null && message.id in chatTools.selected
     val isStarredMsg = chatTools != null && chatTools.isStarred(message.id)

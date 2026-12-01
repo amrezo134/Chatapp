@@ -683,16 +683,38 @@ class ChatViewModel(
         viewModelScope.launch {
             try {
                 repository.addMembersToCustomGroup(groupId, newMemberIds)
+                val me = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+                val names = users.value.filter { it.uid in newMemberIds }.joinToString("، ") { it.displayName.ifBlank { "عضو" } }
+                repository.postCustomGroupSystemLine(groupId, me, myDisplayName.value, "${myDisplayName.value} ضاف $names")
             } catch (e: Exception) {
                 _groupInfoError.value = e.message ?: "فشل إضافة الأعضاء"
             }
         }
     }
 
+    fun demoteGroupAdmin(groupId: String, uid: String) {
+        viewModelScope.launch {
+            try { repository.demoteCustomGroupAdmin(groupId, uid) } catch (e: Exception) { _groupInfoError.value = e.message ?: "فشل" }
+        }
+    }
+    fun setGroupOnlyAdminsSend(groupId: String, v: Boolean) {
+        viewModelScope.launch {
+            try { repository.setCustomGroupOnlyAdminsSend(groupId, v) } catch (e: Exception) { _groupInfoError.value = e.message ?: "فشل" }
+        }
+    }
+    fun setGroupMemberTag(groupId: String, uid: String, tag: String) {
+        viewModelScope.launch {
+            try { repository.setCustomGroupMemberTag(groupId, uid, tag) } catch (e: Exception) { _groupInfoError.value = e.message ?: "فشل" }
+        }
+    }
+
     /** خروج من جروب */
     fun leaveGroup(groupId: String, myUid: String) {
         viewModelScope.launch {
-            try { repository.removeCustomGroupMember(groupId, myUid) }
+            try {
+                repository.postCustomGroupSystemLine(groupId, myUid, myDisplayName.value, "${myDisplayName.value} خرج من الجروب")
+                repository.removeCustomGroupMember(groupId, myUid)
+            }
             catch (e: Exception) { _groupInfoError.value = e.message ?: "فشل الخروج من الجروب" }
         }
     }

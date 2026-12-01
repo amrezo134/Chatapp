@@ -769,19 +769,10 @@ private fun GroupMessageBubble(
                         "image", "sticker" -> {
                             val isSticker = message.fileType == "sticker"
                             if (isSticker && isVideoSticker(message.fileUrl, message.fileName)) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(150.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(Color.Black.copy(alpha = 0.25f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text("🎬", fontSize = 30.sp)
-                                        Text("ملصق صوتي", fontSize = 12.sp, color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface)
-                                        Text("اضغط للتشغيل", fontSize = 10.sp, color = if (isMine) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
+                                LoopingVideoSticker(
+                                    message.fileUrl,
+                                    Modifier.size(150.dp).clip(RoundedCornerShape(12.dp))
+                                )
                             } else {
                                 AsyncImage(
                                     model = message.fileUrl,

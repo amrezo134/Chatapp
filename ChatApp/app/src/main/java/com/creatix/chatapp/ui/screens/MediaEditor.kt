@@ -143,7 +143,7 @@ private fun decodeForEdit(bytes: ByteArray): Bitmap? {
 }
 
 @Composable
-private fun ImageEditorDialog(source: ByteArray, onDone: (ByteArray) -> Unit, onSkip: () -> Unit, onCancel: () -> Unit) {
+internal fun ImageEditorDialog(source: ByteArray, asPng: Boolean = false, onDone: (ByteArray) -> Unit, onSkip: () -> Unit, onCancel: () -> Unit) {
     val scope = rememberCoroutineScope()
     var bmp by remember { mutableStateOf<Bitmap?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -194,7 +194,7 @@ private fun ImageEditorDialog(source: ByteArray, onDone: (ByteArray) -> Unit, on
                         }
                     ) { Text("تراجع", color = Color.White) }
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = onSkip) { Text("إرسال كما هي", color = Color.White) }
+                    TextButton(onClick = onSkip) { Text(if (asPng) "رجوع" else "إرسال كما هي", color = Color.White) }
                     Button(
                         enabled = !saving,
                         onClick = {
@@ -203,7 +203,7 @@ private fun ImageEditorDialog(source: ByteArray, onDone: (ByteArray) -> Unit, on
                                 val out = withContext(Dispatchers.Default) {
                                     bake()
                                     val os = ByteArrayOutputStream()
-                                    bmp!!.compress(Bitmap.CompressFormat.JPEG, 90, os)
+                                    if (asPng) bmp!!.compress(Bitmap.CompressFormat.PNG, 100, os) else bmp!!.compress(Bitmap.CompressFormat.JPEG, 90, os)
                                     os.toByteArray()
                                 }
                                 onDone(out)
@@ -505,6 +505,117 @@ private fun VideoTrimDialog(source: ByteArray, onDone: (ByteArray) -> Unit, onSk
                     ) { Text("قص وإرسال") }
                 }
             }
+        }
+    }
+}
+
+/** مستطيل القص (l,t,r,b بين 0 و1) حسب شكل القص (0 أصلي، 1 مربع، 2 طولي 9:16، 3 عرضي 16:9) ومكانه [pan]. */
+fun cropRectFor(aspect: Int, pan: Float, w: Int, h: Int): FloatArray {
+    if (aspect == 0 || w <= 0 || h <= 0) return floatArrayOf(0f, 0f, 1f, 1f)
+    val target = when (aspect) { 1 -> 1f; 2 -> 9f / 16f; else -> 16f / 9f }
+    val a = w.toFloat() / h
+    return if (target < a) {
+        val cw = target / a
+        val x0 = pan.coerceIn(0f, 1f) * (1f - cw)
+        floatArrayOf(x0, 0f, x0 + cw, 1f)
+    } else {
+        val ch = a / target
+        val y0 = pan.coerceIn(0f, 1f) * (1f - ch)
+        floatArrayOf(0f, y0, 1f, y0 + ch)
+    }
+}
+
+/**
+ * شريط زمني بكل الفيديو (لقطات متتالية) وفيه مقبضين (بداية ونهاية) بتسحبهم بحرية.
+ * المسافة بينهم محصورة بحد أقصى [maxSpanMs] وحد أدنى ثانية. وتقدر تسحب النص نفسه عشان تحرك الجزء كله.
+ */
+@Composable
+fun VideoTimeline(
+    uri: Uri, durationMs: Long, startMs: Long, endMs: Long, maxSpanMs: Long, enabled: Boolean,
+    onChange: (Long, Long) -> Unit
+) {
+    val context = LocalContext.current
+    val frames = remember(uri) { mutableStateListOf<Bitmap?>() }
+    LaunchedEffect(uri) {
+        frames.clear()
+        val n = 8
+        repeat(n) { frames.add(null) }
+        for (i in 0 until n) {
+            val ms = (durationMs * (2 * i + 1) / (2 * n))
+            val f = withContext(Dispatchers.IO) { editFrameAt(context, uri, ms) }
+            if (i < frames.size) frames[i] = f
+        }
+    }
+    var widthPx by remember { mutableStateOf(1f) }
+    val minSpan = minOf(1000L, durationMs)
+    val curStart by rememberUpdatedState(startMs)
+    val curEnd by rememberUpdatedState(endMs)
+    val curChange by rememberUpdatedState(onChange)
+    val handleDp = 18.dp
+
+    Box(
+        Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(8.dp)).background(Color.DarkGray)
+            .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
+    ) {
+        Row(Modifier.fillMaxSize()) {
+            frames.forEach { fr ->
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    if (fr != null) Image(bitmap = fr.asImageBitmap(), contentDescription = null,
+                        contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                }
+            }
+        }
+        val sFrac = startMs.toFloat() / durationMs
+        val eFrac = endMs.toFloat() / durationMs
+        Canvas(Modifier.fillMaxSize()) {
+            val l = sFrac * size.width; val r = eFrac * size.width
+            val dim = Color.Black.copy(alpha = 0.6f)
+            drawRect(dim, Offset(0f, 0f), androidx.compose.ui.geometry.Size(l, size.height))
+            drawRect(dim, Offset(r, 0f), androidx.compose.ui.geometry.Size(size.width - r, size.height))
+            drawRect(Color.Yellow, Offset(l, 0f), androidx.compose.ui.geometry.Size(r - l, size.height),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(5f))
+        }
+        if (enabled) {
+            // سحب الجزء كله (النص)
+            Box(
+                Modifier.fillMaxSize().pointerInput(durationMs) {
+                    detectDragGestures { change, drag ->
+                        change.consume()
+                        val d = (drag.x / widthPx * durationMs).toLong()
+                        val span = curEnd - curStart
+                        val ns = (curStart + d).coerceIn(0L, durationMs - span)
+                        curChange(ns, ns + span)
+                    }
+                }
+            )
+            // مقبض البداية
+            Box(
+                Modifier.fillMaxHeight().width(handleDp * 2)
+                    .offset(x = with(androidx.compose.ui.platform.LocalDensity.current) { (sFrac * widthPx).toDp() } - handleDp)
+                    .pointerInput(durationMs) {
+                        detectDragGestures { change, drag ->
+                            change.consume()
+                            val d = (drag.x / widthPx * durationMs).toLong()
+                            val ns = (curStart + d).coerceIn(maxOf(0L, curEnd - maxSpanMs), curEnd - minSpan)
+                            curChange(ns, curEnd)
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) { Box(Modifier.fillMaxHeight().width(8.dp).background(Color.Yellow)) }
+            // مقبض النهاية
+            Box(
+                Modifier.fillMaxHeight().width(handleDp * 2)
+                    .offset(x = with(androidx.compose.ui.platform.LocalDensity.current) { (eFrac * widthPx).toDp() } - handleDp)
+                    .pointerInput(durationMs) {
+                        detectDragGestures { change, drag ->
+                            change.consume()
+                            val d = (drag.x / widthPx * durationMs).toLong()
+                            val ne = (curEnd + d).coerceIn(curStart + minSpan, minOf(durationMs, curStart + maxSpanMs))
+                            curChange(curStart, ne)
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) { Box(Modifier.fillMaxHeight().width(8.dp).background(Color.Yellow)) }
         }
     }
 }

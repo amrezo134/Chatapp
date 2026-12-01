@@ -8,6 +8,7 @@ import android.os.Build
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.effect.Presentation
+import androidx.media3.effect.Crop
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.Effects
@@ -82,13 +83,13 @@ object MediaCompressor {
      * ملصق فيديو: بياخد الجزء من [startMs] لـ [endMs] من أي فيديو (أي حجم)، ويصغّره (480p، بيتريت قليل، صوت AAC)
      * عشان الملصق يطلع صغير (حوالي ١-٣ ميجا لـ ١٠ ثواني). بيرجع بايتس الـ mp4 أو null لو فشل.
      */
-    suspend fun trimToSticker(context: Context, input: Uri, startMs: Long, endMs: Long): ByteArray? {
+    suspend fun trimToSticker(context: Context, input: Uri, startMs: Long, endMs: Long, cropRect: FloatArray? = null): ByteArray? {
         var output: File? = null
         return try {
             output = File.createTempFile("sticker_out_", ".mp4", context.cacheDir)
             val ok = runTransformer(
                 context, input, output.absolutePath, true,
-                clipStartMs = startMs, clipEndMs = endMs, maxHeight = 480, bitrate = 1_200_000
+                clipStartMs = startMs, clipEndMs = endMs, maxHeight = 480, bitrate = 1_200_000, cropRect = cropRect
             )
             if (!ok) return null
             val r = output.readBytes()
@@ -168,7 +169,8 @@ object MediaCompressor {
     private suspend fun runTransformer(
         context: Context, input: Uri, outputPath: String, isVideo: Boolean,
         clipStartMs: Long = -1L, clipEndMs: Long = -1L,
-        maxHeight: Int = VIDEO_MAX_HEIGHT, bitrate: Int = VIDEO_BITRATE
+        maxHeight: Int = VIDEO_MAX_HEIGHT, bitrate: Int = VIDEO_BITRATE,
+        cropRect: FloatArray? = null
     ): Boolean = withContext(Dispatchers.Main) {
         suspendCancellableCoroutine { cont ->
             val encoderFactory = DefaultEncoderFactory.Builder(context)
@@ -204,7 +206,12 @@ object MediaCompressor {
                         ).build()
                     else MediaItem.fromUri(input)
                     val editedItem = EditedMediaItem.Builder(mediaItem)
-                        .setEffects(Effects(emptyList(), listOf(Presentation.createForHeight(maxHeight))))
+                        .setEffects(Effects(emptyList(), listOfNotNull(
+                            cropRect?.takeIf { it[2] - it[0] < 0.999f || it[3] - it[1] < 0.999f }?.let {
+                                Crop(-1f + 2f * it[0], -1f + 2f * it[2], 1f - 2f * it[3], 1f - 2f * it[1])
+                            },
+                            Presentation.createForHeight(maxHeight)
+                        )))
                         .build()
                     transformer.start(
                         Composition.Builder(EditedMediaItemSequence(editedItem)).build(),

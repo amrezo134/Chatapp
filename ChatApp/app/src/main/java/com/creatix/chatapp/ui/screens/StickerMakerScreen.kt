@@ -10,6 +10,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -78,10 +80,13 @@ fun StickerMakerScreen(
     // الفيديو المختار (أي حجم/مدة). المستخدم بيحدد ١٠ ثواني منه بالتايم لاين، وبعدها بنقصهم ونصغّرهم.
     var pickedVideo by remember { mutableStateOf<Uri?>(null) }
     var pickedDurationMs by remember { mutableStateOf(0L) }
-    var trimStartMs by remember { mutableStateOf(0f) }
+    var trimStartMs by remember { mutableStateOf(0L) }
+    var trimEndMs by remember { mutableStateOf(0L) }
     var startFrame by remember { mutableStateOf<Bitmap?>(null) }
-    var endFrame by remember { mutableStateOf<Bitmap?>(null) }
-    val clipLenMs = minOf(10_000L, pickedDurationMs)
+    var cropAspect by remember { mutableStateOf(0) } // 0 أصلي، 1 مربع، 2 عمودي 9:16، 3 أفقي 16:9
+    var cropPan by remember { mutableStateOf(0.5f) }
+    var editingPicture by remember { mutableStateOf(false) }
+    val clipLenMs = (trimEndMs - trimStartMs).coerceAtLeast(0L)
 
     fun pickVideoBytes(uri: Uri) {
         scope.launch {
@@ -94,7 +99,10 @@ fun StickerMakerScreen(
                 } else {
                     pickedVideo = uri
                     pickedDurationMs = ms
-                    trimStartMs = 0f
+                    trimStartMs = 0L
+                    trimEndMs = minOf(10_000L, ms)
+                    cropAspect = 0
+                    cropPan = 0.5f
                     videoBytes = null
                     original = null
                     shown = null
@@ -109,10 +117,7 @@ fun StickerMakerScreen(
     LaunchedEffect(pickedVideo, trimStartMs) {
         val uri = pickedVideo ?: return@LaunchedEffect
         kotlinx.coroutines.delay(150)
-        val st = trimStartMs.toLong()
-        val en = st + clipLenMs
-        startFrame = withContext(Dispatchers.IO) { frameAt(context, uri, st) }
-        endFrame = withContext(Dispatchers.IO) { frameAt(context, uri, (en - 200).coerceAtLeast(st)) }
+        startFrame = withContext(Dispatchers.IO) { frameAt(context, uri, trimStartMs) }
     }
 
     fun trimAndKeep() {
@@ -121,8 +126,9 @@ fun StickerMakerScreen(
             busy = true
             message = null
             try {
-                val st = trimStartMs.toLong()
-                val bytes = com.creatix.chatapp.util.MediaCompressor.trimToSticker(context, uri, st, st + clipLenMs)
+                val sf = startFrame
+                val crop = cropRectFor(cropAspect, cropPan, sf?.width ?: 1, sf?.height ?: 1)
+                val bytes = com.creatix.chatapp.util.MediaCompressor.trimToSticker(context, uri, trimStartMs, trimEndMs, crop)
                 if (bytes == null) message = "معرفتش أجهّز الجزء ده من الفيديو، جرب فيديو تاني"
                 else if (bytes.size > 15 * 1024 * 1024) message = "الجزء ده لسه كبير بعد التصغير، جرب جزء تاني"
                 else {
@@ -130,7 +136,6 @@ fun StickerMakerScreen(
                     videoMs = clipLenMs
                     pickedVideo = null
                     startFrame = null
-                    endFrame = null
                 }
             } finally {
                 busy = false
@@ -161,6 +166,21 @@ fun StickerMakerScreen(
     }
 
     var askPublish by remember { mutableStateOf(false) }
+
+    if (editingPicture && shown != null) {
+        val png = remember(shown) {
+            val o = ByteArrayOutputStream(); shown!!.compress(Bitmap.CompressFormat.PNG, 100, o); o.toByteArray()
+        }
+        ImageEditorDialog(
+            source = png, asPng = true,
+            onDone = { b ->
+                editingPicture = false
+                BitmapFactory.decodeByteArray(b, 0, b.size)?.let { shown = it }
+            },
+            onSkip = { editingPicture = false },
+            onCancel = { editingPicture = false }
+        )
+    }
 
     fun pngBytes(bmp: Bitmap): ByteArray {
         val out = ByteArrayOutputStream()
@@ -312,33 +332,49 @@ fun StickerMakerScreen(
 
                 if (pickedVideo != null) {
                     Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        listOf(startFrame, endFrame).forEach { fr ->
-                            Box(
-                                Modifier.weight(1f).height(110.dp).clip(RoundedCornerShape(10.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (fr != null) Image(
-                                    bitmap = fr.asImageBitmap(), contentDescription = null,
-                                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()
-                                )
+                    // معاينة أول لقطة مع مستطيل القص
+                    val sf = startFrame
+                    Box(
+                        Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (sf != null) {
+                            Image(bitmap = sf.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                            val cr = cropRectFor(cropAspect, cropPan, sf.width, sf.height)
+                            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                                val sc = minOf(size.width / sf.width, size.height / sf.height)
+                                val dw = sf.width * sc; val dh = sf.height * sc
+                                val ox = (size.width - dw) / 2f; val oy = (size.height - dh) / 2f
+                                val l = ox + cr[0] * dw; val t = oy + cr[1] * dh; val r = ox + cr[2] * dw; val b = oy + cr[3] * dh
+                                val dim = Color.Black.copy(alpha = 0.55f)
+                                drawRect(dim, androidx.compose.ui.geometry.Offset(ox, oy), androidx.compose.ui.geometry.Size(dw, t - oy))
+                                drawRect(dim, androidx.compose.ui.geometry.Offset(ox, b), androidx.compose.ui.geometry.Size(dw, oy + dh - b))
+                                drawRect(dim, androidx.compose.ui.geometry.Offset(ox, t), androidx.compose.ui.geometry.Size(l - ox, b - t))
+                                drawRect(dim, androidx.compose.ui.geometry.Offset(r, t), androidx.compose.ui.geometry.Size(ox + dw - r, b - t))
+                                drawRect(Color.White, androidx.compose.ui.geometry.Offset(l, t), androidx.compose.ui.geometry.Size(r - l, b - t),
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(3f))
                             }
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
-                    val maxStart = (pickedDurationMs - clipLenMs).coerceAtLeast(0L).toFloat()
-                    if (maxStart > 0f) {
-                        Slider(
-                            value = trimStartMs.coerceIn(0f, maxStart),
-                            onValueChange = { trimStartMs = it },
-                            valueRange = 0f..maxStart,
-                            enabled = !busy
-                        )
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("الشكل الأصلي", "مربع", "طولي 9:16", "عرضي 16:9").forEachIndexed { i, label ->
+                            FilterChip(selected = cropAspect == i, onClick = { cropAspect = i }, label = { Text(label) })
+                        }
                     }
+                    if (cropAspect != 0) {
+                        Text("حرّك مكان القص", style = MaterialTheme.typography.bodySmall)
+                        Slider(value = cropPan, onValueChange = { cropPan = it }, valueRange = 0f..1f, enabled = !busy)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    VideoTimeline(
+                        uri = pickedVideo!!, durationMs = pickedDurationMs,
+                        startMs = trimStartMs, endMs = trimEndMs, maxSpanMs = 10_000L, enabled = !busy,
+                        onChange = { s0, e0 -> trimStartMs = s0; trimEndMs = e0 }
+                    )
                     Text(
-                        "الجزء المختار: من ${fmtTime(trimStartMs.toLong())} لـ ${fmtTime(trimStartMs.toLong() + clipLenMs)} " +
-                            "(${clipLenMs / 1000} ثواني من ${fmtTime(pickedDurationMs)})",
+                        "الجزء المختار: من ${fmtTime(trimStartMs)} لـ ${fmtTime(trimEndMs)} " +
+                            "(${"%.1f".format(clipLenMs / 1000.0)} ثانية من ${fmtTime(pickedDurationMs)}، الحد الأقصى ١٠ ثواني)",
                         style = MaterialTheme.typography.bodySmall
                     )
                     Spacer(Modifier.height(6.dp))
@@ -349,6 +385,7 @@ fun StickerMakerScreen(
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(enabled = !busy, onClick = { cutout() }) { Text("قص الخلفية") }
+                        OutlinedButton(enabled = !busy, onClick = { editingPicture = true }) { Text("كتابة / رسم / قص") }
                         OutlinedButton(
                             enabled = !busy && original != null,
                             onClick = { shown = original }

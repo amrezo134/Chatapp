@@ -31,4 +31,19 @@ class ChatFlagStore(private val prefsName: String) {
 object ChatFlags {
     val pinned = ChatFlagStore("pin_prefs")
     val archived = ChatFlagStore("archive_prefs")
+    val favorites = ChatFlagStore("fav_prefs")
+    val unreadMarks = ChatFlagStore("unread_mark_prefs")
+    /** قوايم مخصصة: العناصر بصيغة "اسم القايمة\u0001مفتاح المحادثة" */
+    val lists = ChatFlagStore("lists_prefs")
+    fun listNames(): List<String> = lists.keys.map { it.substringBefore('\u0001') }.distinct().sorted()
+    fun inList(name: String, key: String) = "$name\u0001$key" in lists.keys
+
+    /** مسودة الرسالة لكل محادثة (على الجهاز) */
+    fun draft(context: Context, key: String): String =
+        context.applicationContext.getSharedPreferences("draft_prefs", Context.MODE_PRIVATE).getString(key, "") ?: ""
+    fun setDraft(context: Context, key: String, text: String) {
+        val e = context.applicationContext.getSharedPreferences("draft_prefs", Context.MODE_PRIVATE).edit()
+        if (text.isBlank()) e.remove(key) else e.putString(key, text)
+        e.apply()
+    }
 }

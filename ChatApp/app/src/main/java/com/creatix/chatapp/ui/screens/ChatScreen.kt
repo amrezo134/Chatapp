@@ -133,12 +133,13 @@ fun ChatScreen(
     val allUsers by chatViewModel.users.collectAsState()
     val myCustomGroups by chatViewModel.myCustomGroups.collectAsState()
     val myDisplayName by chatViewModel.myDisplayName.collectAsState()
-    var text by remember { mutableStateOf("") }
+    var text by remember { mutableStateOf(com.creatix.chatapp.util.ChatFlags.draft(context, "chat:$chatId")) }
     var tfv by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue("")) }
     var composerFocused by remember { mutableStateOf(false) }
     LaunchedEffect(text) { if (tfv.text != text) tfv = androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(text.length)) }
     var replyingTo by remember { mutableStateOf<Message?>(null) }
     var editingMessage by remember { mutableStateOf<Message?>(null) }
+    LaunchedEffect(text) { if (editingMessage == null) com.creatix.chatapp.util.ChatFlags.setDraft(context, "chat:$chatId", text) }
     var forwardTarget by remember { mutableStateOf<Message?>(null) }
     var deleteTarget by remember { mutableStateOf<Message?>(null) }
     var viewingImageUrl by remember { mutableStateOf<String?>(null) }
@@ -418,6 +419,10 @@ fun ChatScreen(
                     },
                     actions = {
                         ChatSearchAction(chatTools)
+                        ChatMenuAction(
+                            onExport = { shownMessages.filter { !it.deleted }.joinToString("\n") { exportLine(it.timestamp, if (it.senderId == myUid) "أنا" else otherUser.displayName, it.text, it.fileName) } },
+                            onClear = { shownMessages.forEach { chatTools.hideForMe(it.id) } }
+                        )
                         DisappearAction(chatTools)
                         ViewOnceAction(chatTools)
                         IconButton(onClick = {

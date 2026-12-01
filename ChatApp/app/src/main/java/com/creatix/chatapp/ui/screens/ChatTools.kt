@@ -214,3 +214,37 @@ fun ViewOnceAction(tools: ChatTools) {
         Text("①", fontSize = 20.sp, color = if (tools.viewOnceNext) Color(0xFFFFD54F) else Color.White)
     }
 }
+
+/** قايمة ⋮ في الشات: تصدير المحادثة ومسحها (مسح عندي بس) */
+@Composable
+fun ChatMenuAction(onExport: () -> String, onClear: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    var confirmClear by remember { mutableStateOf(false) }
+    IconButton(onClick = { open = true }) { Text("⋮", color = Color.White, fontSize = 22.sp) }
+    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenuItem(text = { Text("تصدير المحادثة") }, onClick = {
+            open = false
+            val txt = onExport()
+            val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, txt)
+            }
+            ctx.startActivity(android.content.Intent.createChooser(send, "تصدير المحادثة").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        })
+        DropdownMenuItem(text = { Text("مسح المحادثة (عندي بس)", color = MaterialTheme.colorScheme.error) }, onClick = { open = false; confirmClear = true })
+    }
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("تمسح كل الرسايل عندك؟") },
+            text = { Text("بتتمسح من الشاشة عندك بس، وعند الطرف التاني زي ما هي.") },
+            confirmButton = { TextButton(onClick = { confirmClear = false; onClear() }) { Text("امسح", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("إلغاء") } }
+        )
+    }
+}
+
+fun exportLine(ts: Long, sender: String, text: String, fileName: String): String {
+    val t = android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", ts)
+    return "[$t] $sender: " + text.ifBlank { if (fileName.isNotBlank()) "[ملف: $fileName]" else "[مرفق]" }
+}

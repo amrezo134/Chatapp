@@ -107,11 +107,13 @@ fun CustomGroupChatScreen(
     val typingNames by chatViewModel.customGroupTypingNames.collectAsState()
     val allUsers by chatViewModel.users.collectAsState()
     val myCustomGroups by chatViewModel.myCustomGroups.collectAsState()
-    var text by remember { mutableStateOf("") }
+    val draftCtx = androidx.compose.ui.platform.LocalContext.current
+    var text by remember { mutableStateOf(com.creatix.chatapp.util.ChatFlags.draft(draftCtx, "group:${group.id}")) }
     var tfv by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue("")) }
     var composerFocused by remember { mutableStateOf(false) }
     LaunchedEffect(text) { if (tfv.text != text) tfv = androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(text.length)) }
     var editingMessage by remember { mutableStateOf<GroupMessage?>(null) }
+    LaunchedEffect(text) { if (editingMessage == null) com.creatix.chatapp.util.ChatFlags.setDraft(draftCtx, "group:${group.id}", text) }
     var forwardTarget by remember { mutableStateOf<GroupMessage?>(null) }
     var deleteTarget by remember { mutableStateOf<GroupMessage?>(null) }
     var viewingImageUrl by remember { mutableStateOf<String?>(null) }
@@ -285,7 +287,14 @@ fun CustomGroupChatScreen(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                    actions = { ChatSearchAction(chatTools); DisappearAction(chatTools, group.isAdmin(myUid)) },
+                    actions = {
+                        ChatSearchAction(chatTools)
+                        DisappearAction(chatTools, group.isAdmin(myUid))
+                        ChatMenuAction(
+                            onExport = { shownMessages.filter { !it.deleted }.joinToString("\n") { exportLine(it.timestamp, it.senderName, it.text, it.fileName) } },
+                            onClear = { shownMessages.forEach { chatTools.hideForMe(it.id) } }
+                        )
+                    },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             Text("‹", color = Color.White, style = MaterialTheme.typography.headlineSmall)

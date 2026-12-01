@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -76,6 +77,16 @@ fun ChatListScreen(
         com.creatix.chatapp.util.ChatFlags.pinned.load(appCtx)
         com.creatix.chatapp.util.ChatFlags.archived.load(appCtx)
     }
+    var filter by remember { mutableStateOf("all") }
+    var listPickTarget by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        com.creatix.chatapp.util.ChatFlags.favorites.load(appCtx)
+        com.creatix.chatapp.util.ChatFlags.unreadMarks.load(appCtx)
+        com.creatix.chatapp.util.ChatFlags.lists.load(appCtx)
+    }
+    val favKeys = com.creatix.chatapp.util.ChatFlags.favorites.keys
+    val markKeys = com.creatix.chatapp.util.ChatFlags.unreadMarks.keys
+    val listKeys = com.creatix.chatapp.util.ChatFlags.lists.keys
     val pinnedKeys = com.creatix.chatapp.util.ChatFlags.pinned.keys
     val archivedKeys = com.creatix.chatapp.util.ChatFlags.archived.keys
     val myUidNow = authViewModel.currentUid
@@ -133,6 +144,13 @@ fun ChatListScreen(
                     TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.pinned.set(appCtx, key, !isPinned); blockTarget = null }) {
                         Text(if (isPinned) "شيل التثبيت" else "ثبّت فوق")
                     }
+                    TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.favorites.set(appCtx, key, key !in favKeys); blockTarget = null }) {
+                        Text(if (key in favKeys) "شيل من المفضلة" else "⭐ أضف للمفضلة")
+                    }
+                    TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.unreadMarks.set(appCtx, key, key !in markKeys); blockTarget = null }) {
+                        Text(if (key in markKeys) "شيل علامة غير مقروء" else "علّم كغير مقروء")
+                    }
+                    TextButton(onClick = { listPickTarget = key; blockTarget = null }) { Text("أضف لقائمة...") }
                     TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.archived.set(appCtx, key, !isArchived); blockTarget = null }) {
                         Text(if (isArchived) "رجّع من الأرشيف" else "أرشف المحادثة")
                     }
@@ -179,6 +197,13 @@ fun ChatListScreen(
                     TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.pinned.set(appCtx, key, !isPinned); groupMuteTarget = null }) {
                         Text(if (isPinned) "شيل التثبيت" else "ثبّت فوق")
                     }
+                    TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.favorites.set(appCtx, key, key !in favKeys); groupMuteTarget = null }) {
+                        Text(if (key in favKeys) "شيل من المفضلة" else "⭐ أضف للمفضلة")
+                    }
+                    TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.unreadMarks.set(appCtx, key, key !in markKeys); groupMuteTarget = null }) {
+                        Text(if (key in markKeys) "شيل علامة غير مقروء" else "علّم كغير مقروء")
+                    }
+                    TextButton(onClick = { listPickTarget = key; groupMuteTarget = null }) { Text("أضف لقائمة...") }
                     TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.archived.set(appCtx, key, !isArchived); groupMuteTarget = null }) {
                         Text(if (isArchived) "رجّع من الأرشيف" else "أرشف الجروب")
                     }
@@ -206,6 +231,32 @@ fun ChatListScreen(
                 }
             },
             dismissButton = { TextButton(onClick = { leaveTarget = null }) { Text("إلغاء") } }
+        )
+    }
+
+    listPickTarget?.let { tk ->
+        var newName by remember { mutableStateOf("") }
+        val names = com.creatix.chatapp.util.ChatFlags.listNames()
+        AlertDialog(
+            onDismissRequest = { listPickTarget = null },
+            title = { Text("القوايم") },
+            text = {
+                Column {
+                    names.forEach { n ->
+                        val inIt = "$n\u0001$tk" in listKeys
+                        TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.lists.set(appCtx, "$n\u0001$tk", !inIt); listPickTarget = null }) {
+                            Text((if (inIt) "✔ " else "") + n)
+                        }
+                    }
+                    OutlinedTextField(value = newName, onValueChange = { newName = it.take(20) }, label = { Text("قايمة جديدة") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = newName.isNotBlank(), onClick = {
+                    com.creatix.chatapp.util.ChatFlags.lists.set(appCtx, "${newName.trim()}\u0001$tk", true); listPickTarget = null
+                }) { Text("أنشئ وضيف") }
+            },
+            dismissButton = { TextButton(onClick = { listPickTarget = null }) { Text("إغلاق") } }
         )
     }
 
@@ -306,6 +357,16 @@ fun ChatListScreen(
             )
 
             LazyColumn(modifier = Modifier.weight(1f)) {
+                item {
+                    LazyRow(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val chips = listOf("all" to "الكل", "unread" to "غير المقروء", "fav" to "المفضلة", "groups" to "الجروبات") +
+                            com.creatix.chatapp.util.ChatFlags.listNames().map { "list:$it" to it }
+                        items(chips.size) { i ->
+                            val (k, label) = chips[i]
+                            FilterChip(selected = filter == k, onClick = { filter = k }, label = { Text(label) })
+                        }
+                    }
+                }
                 if (hasUsername == false) {
                     item { UsernameBanner(onClick = { showUsernameDialog = true }) }
                 }
@@ -319,10 +380,20 @@ fun ChatListScreen(
                         )
                     }
                 }
+                fun passes(key: String, unread: Int, isGroup: Boolean): Boolean = when {
+                    filter == "all" -> true
+                    filter == "unread" -> unread > 0 || key in markKeys
+                    filter == "fav" -> key in favKeys
+                    filter == "groups" -> isGroup
+                    filter.startsWith("list:") -> "${filter.removePrefix("list:")}\u0001$key" in listKeys
+                    else -> true
+                }
                 val groupsShown = myCustomGroups
+                    .filter { passes(com.creatix.chatapp.util.MuteStore.groupKey("cg_${it.id}"), customGroupUnreadCounts[it.id] ?: 0, true) }
                     .filter { (com.creatix.chatapp.util.MuteStore.groupKey("cg_${it.id}") in archivedKeys) == showArchived }
                     .sortedByDescending { com.creatix.chatapp.util.MuteStore.groupKey("cg_${it.id}") in pinnedKeys }
                 val usersShown = users
+                    .filter { filter != "groups" && passes(com.creatix.chatapp.util.MuteStore.userKey(it.uid), unreadCounts[it.uid] ?: 0, false) }
                     .filter { (com.creatix.chatapp.util.MuteStore.userKey(it.uid) in archivedKeys) == showArchived || searchQuery.isNotBlank() }
                     .sortedByDescending { com.creatix.chatapp.util.MuteStore.userKey(it.uid) in pinnedKeys }
                 val archivedCount = users.count { com.creatix.chatapp.util.MuteStore.userKey(it.uid) in archivedKeys } +
@@ -342,7 +413,7 @@ fun ChatListScreen(
                         CustomGroupRow(
                             group = group,
                             unreadCount = customGroupUnreadCounts[group.id] ?: 0,
-                            onClick = { onOpenCustomGroup(group) },
+                            onClick = { com.creatix.chatapp.util.ChatFlags.unreadMarks.set(appCtx, com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}"), false); onOpenCustomGroup(group) },
                             onLongClick = { groupMuteTarget = group },
                             muted = com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in mutedKeys,
                             pinned = com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in pinnedKeys
@@ -377,7 +448,7 @@ fun ChatListScreen(
                             sharedTransitionScope = sharedTransitionScope,
                             animatedVisibilityScope = animatedVisibilityScope,
                             onOpenProfilePhoto = onOpenProfilePhoto,
-                            onClick = { onOpenChat(user) },
+                            onClick = { com.creatix.chatapp.util.ChatFlags.unreadMarks.set(appCtx, com.creatix.chatapp.util.MuteStore.userKey(user.uid), false); onOpenChat(user) },
                             onLongClick = { blockTarget = user },
                             muted = com.creatix.chatapp.util.MuteStore.userKey(user.uid) in mutedKeys,
                             pinned = com.creatix.chatapp.util.MuteStore.userKey(user.uid) in pinnedKeys
@@ -485,7 +556,7 @@ private fun UserRow(
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                (if (pinned) "📌 " else "") + user.displayName.ifBlank { user.email } + if (muted) "  🔕" else "",
+                (if (pinned) "📌 " else "") + (if (com.creatix.chatapp.util.MuteStore.userKey(user.uid) in com.creatix.chatapp.util.ChatFlags.unreadMarks.keys) "🔵 " else "") + user.displayName.ifBlank { user.email } + if (muted) "  🔕" else "",
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -570,7 +641,7 @@ private fun CustomGroupRow(group: ChatGroup, unreadCount: Int, onClick: () -> Un
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                (if (pinned) "📌 " else "") + group.name + if (muted) "  🔕" else "",
+                (if (pinned) "📌 " else "") + (if (com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in com.creatix.chatapp.util.ChatFlags.unreadMarks.keys) "🔵 " else "") + group.name + if (muted) "  🔕" else "",
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

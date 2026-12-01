@@ -89,11 +89,13 @@ fun GroupChatScreen(
     val typingNames by chatViewModel.groupTypingNames.collectAsState()
     val allUsers by chatViewModel.users.collectAsState()
     val myCustomGroups by chatViewModel.myCustomGroups.collectAsState()
-    var text by remember { mutableStateOf("") }
+    val draftCtx = androidx.compose.ui.platform.LocalContext.current
+    var text by remember { mutableStateOf(com.creatix.chatapp.util.ChatFlags.draft(draftCtx, "global")) }
     var tfv by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue("")) }
     var composerFocused by remember { mutableStateOf(false) }
     LaunchedEffect(text) { if (tfv.text != text) tfv = androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(text.length)) }
     var editingMessage by remember { mutableStateOf<GroupMessage?>(null) }
+    LaunchedEffect(text) { if (editingMessage == null) com.creatix.chatapp.util.ChatFlags.setDraft(draftCtx, "global", text) }
     var forwardTarget by remember { mutableStateOf<GroupMessage?>(null) }
     var deleteTarget by remember { mutableStateOf<GroupMessage?>(null) }
     var viewingImageUrl by remember { mutableStateOf<String?>(null) }
@@ -249,6 +251,10 @@ fun GroupChatScreen(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     actions = {
                         ChatSearchAction(chatTools)
+                        ChatMenuAction(
+                            onExport = { shownMessages.filter { !it.deleted }.joinToString("\n") { exportLine(it.timestamp, it.senderName, it.text, it.fileName) } },
+                            onClear = { shownMessages.forEach { chatTools.hideForMe(it.id) } }
+                        )
                         val muteCtx = androidx.compose.ui.platform.LocalContext.current
                         val muteKey = com.creatix.chatapp.util.MuteStore.groupKey("global_group")
                         val isMuted = muteKey in com.creatix.chatapp.util.MuteStore.muted

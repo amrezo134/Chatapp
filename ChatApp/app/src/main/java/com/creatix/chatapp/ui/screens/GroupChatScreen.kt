@@ -84,7 +84,7 @@ fun GroupChatScreen(
     val messages by chatViewModel.groupMessages.collectAsState()
     val chatTools = rememberChatTools("global")
     DisposableEffect(chatTools) { ActiveChatTools.tools = chatTools; onDispose { if (ActiveChatTools.tools === chatTools) ActiveChatTools.tools = null } }
-    val shownMessages = chatTools.apply(messages, { it.id }, { it.text })
+    val shownMessages = chatTools.apply(messages, { it.id }, { it.text }, { it.timestamp })
 
     val typingNames by chatViewModel.groupTypingNames.collectAsState()
     val allUsers by chatViewModel.users.collectAsState()

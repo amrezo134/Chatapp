@@ -63,11 +63,23 @@ val ChatAppSentBubbleGradient
 
 /** لون فقاعة الرسالة المستقبَلة حسب الوضع (فاتح/داكن) */
 val ColorScheme.bubbleReceived: Color
-    @Composable get() = if (isSystemInDarkTheme()) BubbleReceivedDark else BubbleReceivedLight
+    @Composable get() = if (appIsDark()) BubbleReceivedDark else BubbleReceivedLight
+
+/** الوضع الفعلي حسب اختيار المستخدم (زي النظام / فاتح / داكن) */
+@Composable
+fun appIsDark(): Boolean {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    com.creatix.chatapp.util.ThemePrefs.load(ctx)
+    return when (com.creatix.chatapp.util.ThemePrefs.mode) {
+        1 -> false
+        2 -> true
+        else -> isSystemInDarkTheme()
+    }
+}
 
 @Composable
 fun ChatAppTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = appIsDark(),
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColors else LightColors

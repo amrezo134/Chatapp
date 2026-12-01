@@ -54,6 +54,11 @@ class ChatTools(val chatKey: String, private val context: Context) {
     var query by mutableStateOf("")
     var starredOnly by mutableStateOf(false)
     var otherNoReceipts by mutableStateOf(false)
+    /** رسايل بتختفي: المدة بالمللي ثانية (0 = مقفول) والوقت اللي بدأ منه. بتتطبق على الرسايل الجديدة بس. */
+    var disappearMs by mutableStateOf(0L)
+    var disappearSince by mutableStateOf(0L)
+    var onSetDisappear: ((Long) -> Unit)? = null
+    var viewOnceNext by mutableStateOf(false)
     /** رسايل مثبتة: كل واحدة id/text/by */
     var pins by mutableStateOf<List<Map<String, String>>>(emptyList())
     var onPinMessage: ((String) -> Unit)? = null
@@ -78,11 +83,13 @@ class ChatTools(val chatKey: String, private val context: Context) {
     fun clearSelection() { selected.clear(); selectionOn = false }
 
     /** بيشيل الرسايل المحذوفة عندي، وبيطبق البحث وفلتر النجمة */
-    fun <T> apply(list: List<T>, id: (T) -> String, text: (T) -> String): List<T> {
+    fun <T> apply(list: List<T>, id: (T) -> String, text: (T) -> String, ts: (T) -> Long = { 0L }): List<T> {
         val hid = MessageLocalStore.hidden
         val q = query.trim()
+        val now = System.currentTimeMillis()
         return list.filter { m ->
             key(id(m)) !in hid &&
+                !(disappearMs > 0 && ts(m) >= disappearSince && ts(m) > 0 && now > ts(m) + disappearMs) &&
                 (!searching || !starredOnly || isStarred(id(m))) &&
                 (!searching || q.isEmpty() || text(m).contains(q, ignoreCase = true))
         }
@@ -172,4 +179,38 @@ fun ChatToolsBar(tools: ChatTools, modifier: Modifier = Modifier) {
         }
     }
 }
+}
+
+@Composable
+fun DisappearAction(tools: ChatTools, canChange: Boolean = true) {
+    var show by remember { mutableStateOf(false) }
+    IconButton(onClick = { show = true }) {
+        Text(if (tools.disappearMs > 0) "⏳" else "⌛", fontSize = 18.sp)
+    }
+    if (show) {
+        val opts = listOf(0L to "إيقاف", 86_400_000L to "24 ساعة", 7 * 86_400_000L to "7 أيام", 90 * 86_400_000L to "90 يوم")
+        AlertDialog(
+            onDismissRequest = { show = false },
+            title = { Text("رسايل بتختفي") },
+            text = {
+                Column {
+                    Text("الرسايل الجديدة بس هتختفي من الشاشة بعد المدة. الرسايل القديمة مش بتتأثر.", style = MaterialTheme.typography.bodySmall)
+                    opts.forEach { (ms, label) ->
+                        TextButton(enabled = canChange, onClick = { tools.onSetDisappear?.invoke(ms); show = false }) {
+                            Text((if (tools.disappearMs == ms) "✔ " else "") + label)
+                        }
+                    }
+                    if (!canChange) Text("المشرفين بس يقدروا يغيروها في الجروب", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton(onClick = { show = false }) { Text("إغلاق") } }
+        )
+    }
+}
+
+@Composable
+fun ViewOnceAction(tools: ChatTools) {
+    IconButton(onClick = { tools.viewOnceNext = !tools.viewOnceNext }) {
+        Text("①", fontSize = 20.sp, color = if (tools.viewOnceNext) Color(0xFFFFD54F) else Color.White)
+    }
 }

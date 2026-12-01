@@ -85,8 +85,14 @@ fun CustomGroupChatScreen(
     val messages by chatViewModel.customGroupMessages.collectAsState()
     val chatTools = rememberChatTools("group:${group.id}")
     DisposableEffect(chatTools) { ActiveChatTools.tools = chatTools; onDispose { if (ActiveChatTools.tools === chatTools) ActiveChatTools.tools = null } }
-    val shownMessages = chatTools.apply(messages, { it.id }, { it.text })
+    val shownMessages = chatTools.apply(messages, { it.id }, { it.text }, { it.timestamp })
     chatTools.pins = group.pins
+    chatTools.disappearMs = group.disappearMs
+    chatTools.disappearSince = group.disappearSince
+    chatTools.onSetDisappear = { ms ->
+        com.google.firebase.firestore.FirebaseFirestore.getInstance().collection("custom_groups").document(group.id)
+            .update(mapOf("disappearMs" to ms, "disappearSince" to System.currentTimeMillis()))
+    }
     chatTools.onPinMessage = { id ->
         messages.firstOrNull { it.id == id }?.let { m ->
             val np = (group.pins.filter { it["id"] != id } + mapOf("id" to id, "text" to m.text.ifBlank { "📎 مرفق" }.take(80), "by" to myUid)).takeLast(3)
@@ -279,7 +285,7 @@ fun CustomGroupChatScreen(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                    actions = { ChatSearchAction(chatTools) },
+                    actions = { ChatSearchAction(chatTools); DisappearAction(chatTools, group.isAdmin(myUid)) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             Text("‹", color = Color.White, style = MaterialTheme.typography.headlineSmall)

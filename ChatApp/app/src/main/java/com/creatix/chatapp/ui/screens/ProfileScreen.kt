@@ -227,6 +227,7 @@ fun ProfileScreen(
             }
 
             PrivacyCard(myUid)
+            AppearanceNotifCard()
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
@@ -419,5 +420,44 @@ private fun PrivacyCard(myUid: String) {
             },
             confirmButton = { TextButton(onClick = { showBlocked = false }) { Text("إغلاق") } }
         )
+    }
+}
+
+/** الوضع الليلي + إعدادات الإشعارات (على الجهاز ده) */
+@Composable
+private fun AppearanceNotifCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val mode = com.creatix.chatapp.util.ThemePrefs.mode
+    var msgOn by remember { mutableStateOf(com.creatix.chatapp.util.NotifPrefs.messagesOn(ctx)) }
+    var grpOn by remember { mutableStateOf(com.creatix.chatapp.util.NotifPrefs.groupsOn(ctx)) }
+    var hide by remember { mutableStateOf(com.creatix.chatapp.util.NotifPrefs.hideContent(ctx)) }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("الشكل", fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                listOf(0 to "زي النظام", 1 to "فاتح", 2 to "داكن (ليلي)").forEach { (m, label) ->
+                    FilterChip(
+                        selected = mode == m,
+                        onClick = { com.creatix.chatapp.util.ThemePrefs.set(ctx, m) },
+                        label = { Text(label) },
+                        modifier = Modifier.padding(end = 6.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("الإشعارات (على الجهاز ده)", fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text("إشعارات الرسايل", modifier = Modifier.weight(1f))
+                Switch(checked = msgOn, onCheckedChange = { msgOn = it; com.creatix.chatapp.util.NotifPrefs.set(ctx, "messages", it) })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text("إشعارات الجروبات", modifier = Modifier.weight(1f))
+                Switch(checked = grpOn, onCheckedChange = { grpOn = it; com.creatix.chatapp.util.NotifPrefs.set(ctx, "groups", it) })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text("إخفاء نص الرسالة في الإشعار", modifier = Modifier.weight(1f))
+                Switch(checked = hide, onCheckedChange = { hide = it; com.creatix.chatapp.util.NotifPrefs.set(ctx, "hide", it) })
+            }
+        }
     }
 }

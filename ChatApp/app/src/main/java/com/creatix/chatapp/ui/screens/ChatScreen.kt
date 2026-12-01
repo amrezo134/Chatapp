@@ -108,14 +108,17 @@ fun ChatScreen(
     val chatTools = rememberChatTools("chat:$chatId")
     DisposableEffect(chatTools) { ActiveChatTools.tools = chatTools; onDispose { if (ActiveChatTools.tools === chatTools) ActiveChatTools.tools = null } }
     chatTools.otherNoReceipts = otherUser.noReadReceipts
-    val shownMessages = chatTools.apply(messages, { it.id }, { it.text })
+    val shownMessages = chatTools.apply(messages, { it.id }, { it.text }, { it.timestamp })
     val pinScope = rememberCoroutineScope()
     DisposableEffect(chatId) {
         val ref = com.google.firebase.firestore.FirebaseFirestore.getInstance().collection("chats").document(chatId)
         val reg = ref.addSnapshotListener { d, _ ->
             @Suppress("UNCHECKED_CAST")
             chatTools.pins = (d?.get("pins") as? List<Map<String, String>>) ?: emptyList()
+            chatTools.disappearMs = d?.getLong("disappearMs") ?: 0L
+            chatTools.disappearSince = d?.getLong("disappearSince") ?: 0L
         }
+        chatTools.onSetDisappear = { ms -> ref.update(mapOf("disappearMs" to ms, "disappearSince" to System.currentTimeMillis())) }
         chatTools.onPinMessage = { id ->
             messages.firstOrNull { it.id == id }?.let { m ->
                 val np = (chatTools.pins.filter { it["id"] != id } + mapOf("id" to id, "text" to m.text.ifBlank { "📎 مرفق" }.take(80), "by" to myUid)).takeLast(3)
@@ -166,7 +169,10 @@ fun ChatScreen(
     var stickers by remember { mutableStateOf(StickerStore.load(context)) }
 
     // بيرفع الملف على Cloudflare وبيبعت الرسالة، وبيظهر رسالة خطأ لو فشل (كل ملف بيتبعت كرسالة مستقلة)
-    fun sendNow(bytes: ByteArray, fileName: String, mimeType: String, fileType: String) {
+    fun sendNow(bytes: ByteArray, fileNameIn: String, mimeType: String, fileType: String) {
+        val once = chatTools.viewOnceNext && fileType == "image"
+        val fileName = if (once) "once_$fileNameIn" else fileNameIn
+        if (once) chatTools.viewOnceNext = false
         uploadingCount++
         coroutineScope.launch {
             try {
@@ -412,6 +418,8 @@ fun ChatScreen(
                     },
                     actions = {
                         ChatSearchAction(chatTools)
+                        DisappearAction(chatTools)
+                        ViewOnceAction(chatTools)
                         IconButton(onClick = {
                             startCall(context, otherUser, video = false)
                         }) {
@@ -1079,6 +1087,7 @@ private fun MessageBubble(
     quickEmojis: List<String> = QUICK_REACTION_EMOJIS
 ) {
     val chatTools = ActiveChatTools.tools
+    val menuCtxForOnce = androidx.compose.ui.platform.LocalContext.current
     val isSelected = chatTools != null && message.id in chatTools.selected
     val isStarredMsg = chatTools != null && chatTools.isStarred(message.id)
     var menuExpanded by remember(message.id) { mutableStateOf(false) }
@@ -1111,6 +1120,12 @@ private fun MessageBubble(
                         if (chatTools?.selectionOn == true) { chatTools.toggleSelect(message.id); return@combinedClickable }
                         when (message.fileType) {
                             "image", "sticker" -> if (message.fileUrl.isNotBlank()) {
+                                if (message.fileType == "image" && message.fileName.startsWith("once_")) {
+                                    if (!isMine && ("once|" + message.id) !in MessageLocalStore.hidden) {
+                                        MessageLocalStore.hide(menuCtxForOnce, listOf("once|" + message.id))
+                                        onOpenImage(message.fileUrl)
+                                    }
+                                } else
                                 if (message.fileType == "sticker" && isVideoSticker(message.fileUrl, message.fileName)) onOpenVideo(message.fileUrl)
                                 else onOpenImage(message.fileUrl)
                             }
@@ -1193,7 +1208,16 @@ private fun MessageBubble(
                     Spacer(Modifier.height(4.dp))
                 }
                 if (message.fileUrl.isNotBlank()) {
-                    when (message.fileType) {
+                    val onceImg = message.fileType == "image" && message.fileName.startsWith("once_")
+                    if (onceImg) {
+                        val openedKey = "once|" + message.id
+                        val opened = openedKey in MessageLocalStore.hidden
+                        Text(
+                            text = if (isMine) "📷 صورة مرة واحدة (اتبعتت)"
+                                else if (opened) "📷 اتفتحت (مرة واحدة)" else "📷 صورة مرة واحدة، اضغط للفتح",
+                            color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface
+                        )
+                    } else when (message.fileType) {
                         "image", "sticker" -> {
                             val isSticker = message.fileType == "sticker"
                             if (isSticker && isVideoSticker(message.fileUrl, message.fileName)) {

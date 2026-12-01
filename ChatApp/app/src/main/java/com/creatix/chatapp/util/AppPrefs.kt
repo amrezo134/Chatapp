@@ -1,0 +1,33 @@
+package com.creatix.chatapp.util
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/** وضع الشكل: 0 = زي النظام، 1 = فاتح، 2 = داكن. محفوظ على الجهاز. */
+object ThemePrefs {
+    private var loaded = false
+    var mode by mutableIntStateOf(0); private set
+
+    fun load(context: Context) {
+        if (loaded) return
+        mode = context.applicationContext.getSharedPreferences("app_prefs", Context.MODE_PRIVATE).getInt("theme_mode", 0)
+        loaded = true
+    }
+
+    fun set(context: Context, value: Int) {
+        mode = value
+        context.applicationContext.getSharedPreferences("app_prefs", Context.MODE_PRIVATE).edit().putInt("theme_mode", value).apply()
+    }
+}
+
+/** إعدادات الإشعارات على الجهاز ده (بتتقرا من خدمة الإشعارات مباشرة) */
+object NotifPrefs {
+    private fun p(c: Context) = c.applicationContext.getSharedPreferences("notif_prefs", Context.MODE_PRIVATE)
+    fun messagesOn(c: Context) = p(c).getBoolean("messages", true)
+    fun groupsOn(c: Context) = p(c).getBoolean("groups", true)
+    fun hideContent(c: Context) = p(c).getBoolean("hide", false)
+    fun set(c: Context, key: String, v: Boolean) { p(c).edit().putBoolean(key, v).apply() }
+}

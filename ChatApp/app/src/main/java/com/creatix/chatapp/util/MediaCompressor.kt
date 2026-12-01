@@ -78,6 +78,29 @@ object MediaCompressor {
         }
     }
 
+    /**
+     * ملصق فيديو: بياخد الجزء من [startMs] لـ [endMs] من أي فيديو (أي حجم)، ويصغّره (480p، بيتريت قليل، صوت AAC)
+     * عشان الملصق يطلع صغير (حوالي ١-٣ ميجا لـ ١٠ ثواني). بيرجع بايتس الـ mp4 أو null لو فشل.
+     */
+    suspend fun trimToSticker(context: Context, input: Uri, startMs: Long, endMs: Long): ByteArray? {
+        var output: File? = null
+        return try {
+            output = File.createTempFile("sticker_out_", ".mp4", context.cacheDir)
+            val ok = runTransformer(
+                context, input, output.absolutePath, true,
+                clipStartMs = startMs, clipEndMs = endMs, maxHeight = 480, bitrate = 1_200_000
+            )
+            if (!ok) return null
+            val r = output.readBytes()
+            if (r.isEmpty()) null else r
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        } finally {
+            try { output?.delete() } catch (_: Exception) {}
+        }
+    }
+
     /** ترميز جديد للفيديو: H.264 بحد أقصى 720p وبيتريت أقل. بيرجع null لو فشل أو مفيش توفير */
     suspend fun transcodeVideoIfNeeded(
         context: Context, bytes: ByteArray, fileName: String, mimeType: String
@@ -123,12 +146,14 @@ object MediaCompressor {
 
     /** Media3 Transformer شغال على الـ Main thread (محتاج Looper) */
     private suspend fun runTransformer(
-        context: Context, input: Uri, outputPath: String, isVideo: Boolean
+        context: Context, input: Uri, outputPath: String, isVideo: Boolean,
+        clipStartMs: Long = -1L, clipEndMs: Long = -1L,
+        maxHeight: Int = VIDEO_MAX_HEIGHT, bitrate: Int = VIDEO_BITRATE
     ): Boolean = withContext(Dispatchers.Main) {
         suspendCancellableCoroutine { cont ->
             val encoderFactory = DefaultEncoderFactory.Builder(context)
                 .setRequestedVideoEncoderSettings(
-                    VideoEncoderSettings.Builder().setBitrate(VIDEO_BITRATE).build()
+                    VideoEncoderSettings.Builder().setBitrate(bitrate).build()
                 )
                 .build()
             val builder = Transformer.Builder(context)
@@ -152,8 +177,14 @@ object MediaCompressor {
             try {
                 if (isVideo) {
                     // تأثيرات الفيديو (تحجيم لـ 720p) بتتحط على الـ EditedMediaItem مش على الـ Transformer
-                    val editedItem = EditedMediaItem.Builder(MediaItem.fromUri(input))
-                        .setEffects(Effects(emptyList(), listOf(Presentation.createForHeight(VIDEO_MAX_HEIGHT))))
+                    val mediaItem = if (clipStartMs >= 0 && clipEndMs > clipStartMs)
+                        MediaItem.Builder().setUri(input).setClippingConfiguration(
+                            MediaItem.ClippingConfiguration.Builder()
+                                .setStartPositionMs(clipStartMs).setEndPositionMs(clipEndMs).build()
+                        ).build()
+                    else MediaItem.fromUri(input)
+                    val editedItem = EditedMediaItem.Builder(mediaItem)
+                        .setEffects(Effects(emptyList(), listOf(Presentation.createForHeight(maxHeight))))
                         .build()
                     transformer.start(
                         Composition.Builder(EditedMediaItemSequence(editedItem)).build(),

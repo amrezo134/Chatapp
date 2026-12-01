@@ -75,19 +75,62 @@ fun StickerMakerScreen(
         }
     }
 
+    // الفيديو المختار (أي حجم/مدة). المستخدم بيحدد ١٠ ثواني منه بالتايم لاين، وبعدها بنقصهم ونصغّرهم.
+    var pickedVideo by remember { mutableStateOf<Uri?>(null) }
+    var pickedDurationMs by remember { mutableStateOf(0L) }
+    var trimStartMs by remember { mutableStateOf(0f) }
+    var startFrame by remember { mutableStateOf<Bitmap?>(null) }
+    var endFrame by remember { mutableStateOf<Bitmap?>(null) }
+    val clipLenMs = minOf(10_000L, pickedDurationMs)
+
     fun pickVideoBytes(uri: Uri) {
         scope.launch {
             busy = true
             message = null
             try {
-                val res = withContext(Dispatchers.IO) { readShortVideo(context, uri) }
-                if (res == null) {
-                    message = "الفيديو لازم يكون ١٠ ثواني أو أقل، وحجمه أقل من ٢٠ ميجا"
+                val ms = withContext(Dispatchers.IO) { videoDuration(context, uri) }
+                if (ms <= 0L) {
+                    message = "مش قادر أقرا الفيديو ده"
                 } else {
-                    videoBytes = res.first
-                    videoMs = res.second
+                    pickedVideo = uri
+                    pickedDurationMs = ms
+                    trimStartMs = 0f
+                    videoBytes = null
                     original = null
                     shown = null
+                }
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    // صور معاينة أول وآخر لقطة في الجزء المختار
+    LaunchedEffect(pickedVideo, trimStartMs) {
+        val uri = pickedVideo ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(150)
+        val st = trimStartMs.toLong()
+        val en = st + clipLenMs
+        startFrame = withContext(Dispatchers.IO) { frameAt(context, uri, st) }
+        endFrame = withContext(Dispatchers.IO) { frameAt(context, uri, (en - 200).coerceAtLeast(st)) }
+    }
+
+    fun trimAndKeep() {
+        val uri = pickedVideo ?: return
+        scope.launch {
+            busy = true
+            message = null
+            try {
+                val st = trimStartMs.toLong()
+                val bytes = com.creatix.chatapp.util.MediaCompressor.trimToSticker(context, uri, st, st + clipLenMs)
+                if (bytes == null) message = "معرفتش أجهّز الجزء ده من الفيديو، جرب فيديو تاني"
+                else if (bytes.size > 15 * 1024 * 1024) message = "الجزء ده لسه كبير بعد التصغير، جرب جزء تاني"
+                else {
+                    videoBytes = bytes
+                    videoMs = clipLenMs
+                    pickedVideo = null
+                    startFrame = null
+                    endFrame = null
                 }
             } finally {
                 busy = false
@@ -206,7 +249,7 @@ fun StickerMakerScreen(
                 Text("ملصق جديد", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "من صورة (تقدر تقص الخلفية) أو من فيديو لحد ١٠ ثواني بصوت.",
+                    "من صورة (تقدر تقص الخلفية) أو من أي فيديو: بتختار منه ١٠ ثواني بصوت.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -267,6 +310,41 @@ fun StickerMakerScreen(
                     }
                 }
 
+                if (pickedVideo != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        listOf(startFrame, endFrame).forEach { fr ->
+                            Box(
+                                Modifier.weight(1f).height(110.dp).clip(RoundedCornerShape(10.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (fr != null) Image(
+                                    bitmap = fr.asImageBitmap(), contentDescription = null,
+                                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    val maxStart = (pickedDurationMs - clipLenMs).coerceAtLeast(0L).toFloat()
+                    if (maxStart > 0f) {
+                        Slider(
+                            value = trimStartMs.coerceIn(0f, maxStart),
+                            onValueChange = { trimStartMs = it },
+                            valueRange = 0f..maxStart,
+                            enabled = !busy
+                        )
+                    }
+                    Text(
+                        "الجزء المختار: من ${fmtTime(trimStartMs.toLong())} لـ ${fmtTime(trimStartMs.toLong() + clipLenMs)} " +
+                            "(${clipLenMs / 1000} ثواني من ${fmtTime(pickedDurationMs)})",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Button(enabled = !busy, onClick = { trimAndKeep() }) { Text("استخدم الجزء ده") }
+                }
+
                 if (shown != null) {
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -295,7 +373,7 @@ fun StickerMakerScreen(
                 Spacer(Modifier.height(18.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
-                        enabled = !busy && (shown != null || videoBytes != null),
+                        enabled = !busy && pickedVideo == null && (shown != null || videoBytes != null),
                         onClick = { save() },
                         modifier = Modifier.weight(1f)
                     ) { Text("حفظ الملصق") }
@@ -320,24 +398,25 @@ private fun prepareSquareBitmap(context: android.content.Context, uri: Uri): Bit
     }
 }
 
-/** بيرجع (البايتس، المدة بالمللي) أو null لو الفيديو طويل/كبير. */
-private fun readShortVideo(context: android.content.Context, uri: Uri): Pair<ByteArray, Long>? {
+private fun videoDuration(context: android.content.Context, uri: Uri): Long {
+    val r = MediaMetadataRetriever()
     return try {
-        val retriever = MediaMetadataRetriever()
-        val ms = try {
-            retriever.setDataSource(context, uri)
-            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-        } finally {
-            try { retriever.release() } catch (_: Exception) { }
-        }
-        if (ms <= 0L || ms > 10_000L) return null
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
-        if (bytes.size > 20 * 1024 * 1024) return null
-        bytes to ms
-    } catch (e: Exception) {
-        null
-    }
+        r.setDataSource(context, uri)
+        r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+    } catch (e: Exception) { 0L } finally { try { r.release() } catch (_: Exception) { } }
 }
+
+private fun frameAt(context: android.content.Context, uri: Uri, ms: Long): Bitmap? {
+    val r = MediaMetadataRetriever()
+    return try {
+        r.setDataSource(context, uri)
+        val f = r.getFrameAtTime(ms * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: return null
+        val w = 320
+        if (f.width > w) Bitmap.createScaledBitmap(f, w, (f.height * w / f.width).coerceAtLeast(1), true) else f
+    } catch (e: Exception) { null } finally { try { r.release() } catch (_: Exception) { } }
+}
+
+private fun fmtTime(ms: Long): String = "%d:%02d".format(ms / 60000, (ms / 1000) % 60)
 
 /**
  * قص الخلفية: بناخد قناع الثقة من ML Kit ونشيل البكسلات اللي برّه الشخص (ألفا = 0).

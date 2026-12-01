@@ -179,7 +179,7 @@ private fun inline(src: String, codeBg: Color): AnnotatedString = buildAnnotated
 /** بيعرض نص Markdown (عناوين، خط عريض، قوايم، جداول، كود) بدل النجوم والرموز الخام */
 @Composable
 fun MarkdownText(text: String, color: Color, modifier: Modifier = Modifier) {
-    val blocks = parseBlocks(text)
+    val blocks = androidx.compose.runtime.remember(text) { parseBlocks(text) }
     val codeBg = color.copy(alpha = 0.12f)
     val body = MaterialTheme.typography.bodyMedium
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {

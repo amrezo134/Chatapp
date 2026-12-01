@@ -119,6 +119,7 @@ fun ChatScreen(
     var viewingVideoUrl by remember { mutableStateOf<String?>(null) }
     var viewingDocument by remember { mutableStateOf<Pair<String, String>?>(null) }
     val listState = rememberLazyListState()
+    val openedAt = remember { System.currentTimeMillis() - 2000L }
     val coroutineScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
 
@@ -652,7 +653,8 @@ fun ChatScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             itemsIndexed(messages, key = { index, message -> message.id.ifBlank { "t${message.timestamp}_$index" } }) { _, message ->
-                var shown by remember(message.id) { mutableStateOf(false) }
+                // الأنيميشن للرسايل الجديدة بس. الرسايل القديمة بتظهر فورًا عشان السكرول يفضل سريع.
+                var shown by remember(message.id) { mutableStateOf(message.timestamp < openedAt) }
                 LaunchedEffect(message.id) { shown = true }
                 AnimatedVisibility(
                     visible = shown,

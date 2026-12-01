@@ -132,6 +132,14 @@ class SocialRepository {
         batch.commit().await()
     }
 
+    /** إبلاغ عن مستخدم: بيتسجل للأدمن بس (القراية ممنوعة على أي حد من التطبيق) */
+    suspend fun report(myUid: String, targetUid: String, reason: String) {
+        db.collection("reports").add(
+            mapOf("reporter" to myUid, "target" to targetUid, "reason" to reason.take(100),
+                "at" to System.currentTimeMillis())
+        ).await()
+    }
+
     /** قائمة الأصحاب: بتتابع مستند كل صاحب (الاسم/الصورة/أونلاين) */
     fun observeFriends(myUid: String): Flow<List<ChatUser>> = callbackFlow {
         val profiles = mutableMapOf<String, ChatUser>()

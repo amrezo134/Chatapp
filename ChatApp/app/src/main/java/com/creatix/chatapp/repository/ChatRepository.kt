@@ -979,6 +979,16 @@ class ChatRepository {
             .await()
     }
 
+    /** خروج عضو من الجروب، أو صاحب الجروب بيشيل عضو */
+    suspend fun removeCustomGroupMember(groupId: String, uid: String) {
+        db.collection("custom_groups").document(groupId).update(
+            mapOf(
+                "memberIds" to com.google.firebase.firestore.FieldValue.arrayRemove(uid),
+                "adminIds" to com.google.firebase.firestore.FieldValue.arrayRemove(uid)
+            )
+        ).await()
+    }
+
     /** بيخلي عضو في الجروب مشرف (صاحب الجروب بس) */
     suspend fun promoteCustomGroupMember(groupId: String, uid: String) {
         db.collection("custom_groups").document(groupId)

@@ -74,6 +74,13 @@ class SocialViewModel : ViewModel() {
         } catch (e: Exception) { /* بنسيب الحالة زي ما هي */ }
     }
 
+    fun report(myUid: String, targetUid: String, reason: String) {
+        viewModelScope.launch {
+            _message.value = try { repo.report(myUid, targetUid, reason); "تم إرسال البلاغ للأدمن" }
+            catch (e: Exception) { "فشل إرسال البلاغ" }
+        }
+    }
+
     fun claim(myUid: String, raw: String) {
         viewModelScope.launch {
             val u = _me.value

@@ -689,6 +689,22 @@ class ChatViewModel(
         }
     }
 
+    /** خروج من جروب */
+    fun leaveGroup(groupId: String, myUid: String) {
+        viewModelScope.launch {
+            try { repository.removeCustomGroupMember(groupId, myUid) }
+            catch (e: Exception) { _groupInfoError.value = e.message ?: "فشل الخروج من الجروب" }
+        }
+    }
+
+    /** صاحب الجروب بيشيل عضو */
+    fun removeGroupMember(groupId: String, uid: String) {
+        viewModelScope.launch {
+            try { repository.removeCustomGroupMember(groupId, uid) }
+            catch (e: Exception) { _groupInfoError.value = e.message ?: "فشل شيل العضو" }
+        }
+    }
+
     /** بيخلي عضو مشرف في الجروب (صاحب الجروب بس) */
     fun promoteGroupMember(groupId: String, uid: String) {
         viewModelScope.launch {

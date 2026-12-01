@@ -88,6 +88,8 @@ fun GroupInfoScreen(
     var showBioEditor by remember { mutableStateOf(false) }
     var showAddMembers by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var removeTarget by remember { mutableStateOf<ChatUser?>(null) }
+    var showLeaveConfirm by remember { mutableStateOf(false) }
     var isUploadingPhoto by remember { mutableStateOf(false) }
 
     val pickPhotoLauncher = rememberLauncherForActivityResult(
@@ -258,10 +260,24 @@ fun GroupInfoScreen(
                     isTargetOwner = group.isOwner(member.uid),
                     isTargetAdmin = group.isAdmin(member.uid),
                     canPromote = isOwner && member.uid != myUid && !group.isAdmin(member.uid),
-                    onPromote = { chatViewModel.promoteGroupMember(group.id, member.uid) }
+                    onPromote = { chatViewModel.promoteGroupMember(group.id, member.uid) },
+                    canRemove = isOwner && member.uid != myUid,
+                    onRemove = { removeTarget = member }
                 )
             }
 
+            if (!isOwner) {
+                item {
+                    Spacer(Modifier.height(24.dp))
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                        OutlinedButton(
+                            onClick = { showLeaveConfirm = true },
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                        ) { Text("الخروج من الجروب", fontWeight = FontWeight.SemiBold) }
+                    }
+                }
+            }
             if (isOwner) {
                 item {
                     Spacer(Modifier.height(24.dp))
@@ -279,6 +295,32 @@ fun GroupInfoScreen(
                 }
             }
         }
+    }
+
+    removeTarget?.let { m ->
+        AlertDialog(
+            onDismissRequest = { removeTarget = null },
+            title = { Text("تشيل ${m.displayName.ifBlank { m.email }} من الجروب؟") },
+            confirmButton = {
+                TextButton(onClick = { chatViewModel.removeGroupMember(group.id, m.uid); removeTarget = null }) {
+                    Text("شيله", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { removeTarget = null }) { Text("إلغاء") } }
+        )
+    }
+    if (showLeaveConfirm) {
+        AlertDialog(
+            onDismissRequest = { showLeaveConfirm = false },
+            title = { Text("تخرج من الجروب؟") },
+            text = { Text("مش هتشوف رسايله تاني إلا لو حد ضافك من جديد.") },
+            confirmButton = {
+                TextButton(onClick = { showLeaveConfirm = false; chatViewModel.leaveGroup(group.id, myUid); onBack() }) {
+                    Text("اخرج", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { showLeaveConfirm = false }) { Text("إلغاء") } }
+        )
     }
 
     if (showBioEditor) {
@@ -341,7 +383,9 @@ private fun GroupMemberRow(
     isTargetOwner: Boolean,
     isTargetAdmin: Boolean,
     canPromote: Boolean,
-    onPromote: () -> Unit
+    onPromote: () -> Unit,
+    canRemove: Boolean = false,
+    onRemove: () -> Unit = {}
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     Row(
@@ -379,15 +423,19 @@ private fun GroupMemberRow(
                 )
             }
         }
-        if (canPromote) {
+        if (canPromote || canRemove) {
             Box {
                 IconButton(onClick = { menuExpanded = true }) {
                     Icon(Icons.Default.MoreVert, contentDescription = "خيارات")
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                    DropdownMenuItem(
+                    if (canPromote) DropdownMenuItem(
                         text = { Text("خليه مشرف") },
                         onClick = { menuExpanded = false; onPromote() }
+                    )
+                    if (canRemove) DropdownMenuItem(
+                        text = { Text("شيله من الجروب") },
+                        onClick = { menuExpanded = false; onRemove() }
                     )
                 }
             }

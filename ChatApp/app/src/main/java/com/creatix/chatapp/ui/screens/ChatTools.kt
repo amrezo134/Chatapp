@@ -1,0 +1,149 @@
+package com.creatix.chatapp.ui.screens
+
+import android.content.Context
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/**
+ * نجمة + "حذف عندي بس": محفوظين على الجهاز بس (SharedPreferences)، من غير أي كتابة على السيرفر
+ * وبدون أي تغيير في قاعدة بيانات الرسايل. المفتاح: "<chatKey>|<messageId>".
+ */
+object MessageLocalStore {
+    private const val PREFS = "msg_local_prefs"
+    private var loaded = false
+    var starred by mutableStateOf<Set<String>>(emptySet()); private set
+    var hidden by mutableStateOf<Set<String>>(emptySet()); private set
+
+    fun load(context: Context) {
+        if (loaded) return
+        val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        starred = p.getStringSet("starred", emptySet())?.toSet() ?: emptySet()
+        hidden = p.getStringSet("hidden", emptySet())?.toSet() ?: emptySet()
+        loaded = true
+    }
+
+    private fun save(context: Context) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putStringSet("starred", starred).putStringSet("hidden", hidden).apply()
+    }
+
+    fun setStarred(context: Context, key: String, value: Boolean) {
+        load(context); starred = if (value) starred + key else starred - key; save(context)
+    }
+
+    fun hide(context: Context, keys: Collection<String>) {
+        load(context); hidden = hidden + keys; save(context)
+    }
+}
+
+/** أدوات الشات المحلية: بحث، فلتر المميزة بنجمة، وتحديد عدة رسايل */
+class ChatTools(val chatKey: String, private val context: Context) {
+    var searching by mutableStateOf(false)
+    var query by mutableStateOf("")
+    var starredOnly by mutableStateOf(false)
+    var selectionOn by mutableStateOf(false)
+    val selected: SnapshotStateList<String> = mutableStateListOf()
+
+    val barVisible get() = searching || selectionOn
+
+    fun key(id: String) = "$chatKey|$id"
+    fun isStarred(id: String) = key(id) in MessageLocalStore.starred
+    fun toggleStar(id: String) = MessageLocalStore.setStarred(context, key(id), !isStarred(id))
+    fun hideForMe(id: String) = MessageLocalStore.hide(context, listOf(key(id)))
+
+    fun startSelect(id: String) { selectionOn = true; if (id !in selected) selected.add(id) }
+    fun toggleSelect(id: String) {
+        if (id in selected) selected.remove(id) else selected.add(id)
+        if (selected.isEmpty()) selectionOn = false
+    }
+    fun clearSelection() { selected.clear(); selectionOn = false }
+
+    /** بيشيل الرسايل المحذوفة عندي، وبيطبق البحث وفلتر النجمة */
+    fun <T> apply(list: List<T>, id: (T) -> String, text: (T) -> String): List<T> {
+        val hid = MessageLocalStore.hidden
+        val q = query.trim()
+        return list.filter { m ->
+            key(id(m)) !in hid &&
+                (!searching || !starredOnly || isStarred(id(m))) &&
+                (!searching || q.isEmpty() || text(m).contains(q, ignoreCase = true))
+        }
+    }
+}
+
+/** الشات المفتوح حاليًا (بتحطه الشاشة، والقوائم بتقراه) */
+object ActiveChatTools { var tools by mutableStateOf<ChatTools?>(null) }
+
+@Composable
+fun rememberChatTools(chatKey: String): ChatTools {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { MessageLocalStore.load(ctx) }
+    return remember(chatKey) { ChatTools(chatKey, ctx) }
+}
+
+@Composable
+fun ChatSearchAction(tools: ChatTools) {
+    IconButton(onClick = { tools.searching = !tools.searching; if (!tools.searching) { tools.query = ""; tools.starredOnly = false } }) {
+        Icon(Icons.Default.Search, contentDescription = "بحث في المحادثة", tint = Color.White)
+    }
+}
+
+/** الشريط اللي بيظهر فوق الرسايل: بحث، أو أدوات التحديد */
+@Composable
+fun ChatToolsBar(tools: ChatTools, modifier: Modifier = Modifier) {
+    if (!tools.barVisible) return
+    Surface(modifier = modifier.fillMaxWidth(), tonalElevation = 3.dp, shadowElevation = 3.dp) {
+        if (tools.selectionOn) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { tools.clearSelection() }) { Icon(Icons.Default.Close, contentDescription = "إلغاء التحديد") }
+                Text("${tools.selected.size} متحددة", modifier = Modifier.weight(1f))
+                TextButton(onClick = {
+                    val ids = tools.selected.toList()
+                    val allStarred = ids.all { tools.isStarred(it) }
+                    ids.forEach { if (tools.isStarred(it) == allStarred) tools.toggleStar(it) }
+                    tools.clearSelection()
+                }) { Text("⭐ نجمة") }
+                TextButton(onClick = {
+                    tools.selected.toList().forEach { tools.hideForMe(it) }
+                    tools.clearSelection()
+                }) { Text("حذف عندي", color = MaterialTheme.colorScheme.error) }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = tools.query,
+                    onValueChange = { tools.query = it },
+                    placeholder = { Text("دور في الرسايل...") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions.Default,
+                    modifier = Modifier.weight(1f)
+                )
+                FilterChip(
+                    selected = tools.starredOnly,
+                    onClick = { tools.starredOnly = !tools.starredOnly },
+                    label = { Text("⭐") },
+                    modifier = Modifier.padding(start = 6.dp)
+                )
+                IconButton(onClick = { tools.searching = false; tools.query = ""; tools.starredOnly = false }) {
+                    Icon(Icons.Default.Close, contentDescription = "إغلاق البحث")
+                }
+            }
+        }
+    }
+}

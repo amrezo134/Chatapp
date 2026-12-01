@@ -1,5 +1,7 @@
 package com.creatix.chatapp.ui.screens
 
+import androidx.compose.ui.zIndex
+import androidx.compose.runtime.DisposableEffect
 import android.Manifest
 import android.content.pm.PackageManager
 import android.media.MediaRecorder
@@ -81,6 +83,10 @@ fun CustomGroupChatScreen(
     LaunchedEffect(myUid) { chatViewModel.loadMyDisplayName(myUid) }
 
     val messages by chatViewModel.customGroupMessages.collectAsState()
+    val chatTools = rememberChatTools("group:${group.id}")
+    DisposableEffect(chatTools) { ActiveChatTools.tools = chatTools; onDispose { if (ActiveChatTools.tools === chatTools) ActiveChatTools.tools = null } }
+    val shownMessages = chatTools.apply(messages, { it.id }, { it.text })
+
     val typingNames by chatViewModel.customGroupTypingNames.collectAsState()
     val allUsers by chatViewModel.users.collectAsState()
     val myCustomGroups by chatViewModel.myCustomGroups.collectAsState()
@@ -257,6 +263,7 @@ fun CustomGroupChatScreen(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                    actions = { ChatSearchAction(chatTools) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             Text("‹", color = Color.White, style = MaterialTheme.typography.headlineSmall)
@@ -447,12 +454,14 @@ fun CustomGroupChatScreen(
         }
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+            ChatToolsBar(chatTools, Modifier.align(Alignment.TopCenter).zIndex(1f))
             LazyColumn(
                 state = listState,
+                contentPadding = PaddingValues(top = if (chatTools.barVisible) 70.dp else 0.dp),
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                items(messages, key = { it.id.ifBlank { it.timestamp.toString() } }) { message ->
+                items(shownMessages, key = { it.id.ifBlank { it.timestamp.toString() } }) { message ->
                     CustomGroupMessageBubble(
                         message = message,
                         isMine = message.senderId == myUid,
@@ -734,6 +743,9 @@ private fun CustomGroupMessageBubble(
     onOpenDocument: (String, String) -> Unit = { _, _ -> },
     quickEmojis: List<String> = QUICK_REACTION_EMOJIS
 ) {
+    val chatTools = ActiveChatTools.tools
+    val isSelected = chatTools != null && message.id in chatTools.selected
+    val isStarredMsg = chatTools != null && chatTools.isStarred(message.id)
     var menuExpanded by remember(message.id) { mutableStateOf(false) }
     var showFullEmojiPicker by remember(message.id) { mutableStateOf(false) }
 
@@ -744,9 +756,10 @@ private fun CustomGroupMessageBubble(
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent),
         horizontalAlignment = if (isMine) Alignment.End else Alignment.Start
     ) {
+        if (isStarredMsg) Text("⭐", fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
         Box(
             modifier = Modifier
                 .shadow(if (isMine) 3.dp else 1.dp, bubbleShape, clip = false)
@@ -760,6 +773,7 @@ private fun CustomGroupMessageBubble(
                 .combinedClickable(
                     enabled = !message.deleted,
                     onClick = {
+                        if (chatTools?.selectionOn == true) { chatTools.toggleSelect(message.id); return@combinedClickable }
                         when (message.fileType) {
                             "image", "sticker" -> if (message.fileUrl.isNotBlank()) {
                                 if (message.fileType == "sticker" && isVideoSticker(message.fileUrl, message.fileName)) onOpenVideo(message.fileUrl)
@@ -785,7 +799,9 @@ private fun CustomGroupMessageBubble(
                 onDelete = onDelete,
                 onReact = onReact,
                 onMoreReactions = { showFullEmojiPicker = true },
-                quickEmojis = quickEmojis
+                quickEmojis = quickEmojis,
+                messageId = message.id,
+                senderId = message.senderId
             )
             if (showFullEmojiPicker) {
                 FullEmojiPickerDialog(

@@ -55,8 +55,12 @@ fun MessageActionsMenu(
     onPin: (() -> Unit)? = null,
     onReact: ((String) -> Unit)? = null,
     onMoreReactions: (() -> Unit)? = null,
-    quickEmojis: List<String> = QUICK_REACTION_EMOJIS
+    quickEmojis: List<String> = QUICK_REACTION_EMOJIS,
+    messageId: String? = null,
+    senderId: String? = null
 ) {
+    val menuCtx = androidx.compose.ui.platform.LocalContext.current
+    val tools = ActiveChatTools.tools
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         if (onReact != null) {
             Row(
@@ -126,6 +130,36 @@ fun MessageActionsMenu(
                 onClick = {
                     onDismiss()
                     onPin()
+                }
+            )
+        }
+        if (tools != null && !messageId.isNullOrBlank()) {
+            val starred = tools.isStarred(messageId)
+            DropdownMenuItem(
+                text = { Text(if (starred) "⭐ شيل النجمة" else "⭐ نجمة") },
+                onClick = { onDismiss(); tools.toggleStar(messageId) }
+            )
+            DropdownMenuItem(
+                text = { Text("تحديد") },
+                onClick = { onDismiss(); tools.startSelect(messageId) }
+            )
+            DropdownMenuItem(
+                text = { Text("حذف عندي بس") },
+                onClick = { onDismiss(); tools.hideForMe(messageId) }
+            )
+        }
+        val me = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+        if (tools != null && !messageId.isNullOrBlank() && !senderId.isNullOrBlank() && me != null && senderId != me) {
+            DropdownMenuItem(
+                text = { Text("إبلاغ عن الرسالة", color = MaterialTheme.colorScheme.error) },
+                onClick = {
+                    onDismiss()
+                    com.google.firebase.firestore.FirebaseFirestore.getInstance().collection("reports").add(
+                        mapOf("reporter" to me, "target" to senderId, "reason" to "رسالة", "messageId" to tools.key(messageId),
+                            "at" to System.currentTimeMillis())
+                    ).addOnSuccessListener {
+                        android.widget.Toast.makeText(menuCtx, "تم إرسال البلاغ للأدمن", android.widget.Toast.LENGTH_SHORT).show()
+                    }
                 }
             )
         }

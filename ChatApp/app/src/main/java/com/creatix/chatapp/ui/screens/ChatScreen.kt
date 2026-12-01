@@ -1,5 +1,7 @@
 package com.creatix.chatapp.ui.screens
 
+import androidx.compose.ui.zIndex
+import androidx.compose.runtime.DisposableEffect
 import android.Manifest
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
@@ -103,6 +105,10 @@ fun ChatScreen(
     val quickEmojis by chatViewModel.quickReactionEmojis.collectAsState()
     val chatId = remember { chatIdFor(myUid, otherUser.uid) }
     val messages by chatViewModel.messages.collectAsState()
+    val chatTools = rememberChatTools("chat:$chatId")
+    DisposableEffect(chatTools) { ActiveChatTools.tools = chatTools; onDispose { if (ActiveChatTools.tools === chatTools) ActiveChatTools.tools = null } }
+    val shownMessages = chatTools.apply(messages, { it.id }, { it.text })
+
     val otherUserTyping by chatViewModel.otherUserTyping.collectAsState()
     val allUsers by chatViewModel.users.collectAsState()
     val myCustomGroups by chatViewModel.myCustomGroups.collectAsState()
@@ -384,6 +390,7 @@ fun ChatScreen(
                         }
                     },
                     actions = {
+                        ChatSearchAction(chatTools)
                         IconButton(onClick = {
                             startCall(context, otherUser, video = false)
                         }) {
@@ -652,10 +659,10 @@ fun ChatScreen(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
                 .padding(horizontal = 10.dp),
-            contentPadding = PaddingValues(vertical = 10.dp),
+            contentPadding = PaddingValues(top = if (chatTools.barVisible) 70.dp else 10.dp, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            itemsIndexed(messages, key = { index, message -> message.id.ifBlank { "t${message.timestamp}_$index" } }) { _, message ->
+            itemsIndexed(shownMessages, key = { index, message -> message.id.ifBlank { "t${message.timestamp}_$index" } }) { _, message ->
                 // الأنيميشن للرسايل الجديدة بس. الرسايل القديمة بتظهر فورًا عشان السكرول يفضل سريع.
                 var shown by remember(message.id) { mutableStateOf(message.timestamp < openedAt) }
                 LaunchedEffect(message.id) { shown = true }
@@ -669,7 +676,7 @@ fun ChatScreen(
                         myUid = myUid,
                         onReply = { replyingTo = it; editingMessage = null },
                         onReplyPreviewClick = { replyToId ->
-                            val replyIndex = messages.indexOfFirst { it.id == replyToId }
+                            val replyIndex = shownMessages.indexOfFirst { it.id == replyToId }
                             if (replyIndex >= 0) {
                                 coroutineScope.launch { listState.animateScrollToItem(replyIndex) }
                             }
@@ -694,6 +701,7 @@ fun ChatScreen(
                 }
             }
         }
+        ChatToolsBar(chatTools, Modifier.align(Alignment.TopCenter))
         com.creatix.chatapp.ui.ScrollToBottomButton(listState, Modifier.align(Alignment.BottomEnd))
         }
     }
@@ -1049,6 +1057,9 @@ private fun MessageBubble(
     onOpenDocument: (String, String) -> Unit = { _, _ -> },
     quickEmojis: List<String> = QUICK_REACTION_EMOJIS
 ) {
+    val chatTools = ActiveChatTools.tools
+    val isSelected = chatTools != null && message.id in chatTools.selected
+    val isStarredMsg = chatTools != null && chatTools.isStarred(message.id)
     var menuExpanded by remember(message.id) { mutableStateOf(false) }
     var showFullEmojiPicker by remember(message.id) { mutableStateOf(false) }
 
@@ -1059,9 +1070,10 @@ private fun MessageBubble(
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent),
         horizontalAlignment = if (isMine) Alignment.End else Alignment.Start
     ) {
+        if (isStarredMsg) Text("⭐", fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
         Box(
             modifier = Modifier
                 .shadow(if (isMine) 3.dp else 1.dp, bubbleShape, clip = false)
@@ -1075,6 +1087,7 @@ private fun MessageBubble(
                 .combinedClickable(
                     enabled = !message.deleted,
                     onClick = {
+                        if (chatTools?.selectionOn == true) { chatTools.toggleSelect(message.id); return@combinedClickable }
                         when (message.fileType) {
                             "image", "sticker" -> if (message.fileUrl.isNotBlank()) {
                                 if (message.fileType == "sticker" && isVideoSticker(message.fileUrl, message.fileName)) onOpenVideo(message.fileUrl)
@@ -1100,7 +1113,9 @@ private fun MessageBubble(
                 onDelete = onDelete,
                 onReact = onReact,
                 onMoreReactions = { showFullEmojiPicker = true },
-                quickEmojis = quickEmojis
+                quickEmojis = quickEmojis,
+                messageId = message.id,
+                senderId = message.senderId
             )
             if (showFullEmojiPicker) {
                 FullEmojiPickerDialog(

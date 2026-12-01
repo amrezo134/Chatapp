@@ -1,5 +1,7 @@
 package com.creatix.chatapp.ui.screens
 
+import androidx.compose.ui.zIndex
+import androidx.compose.runtime.DisposableEffect
 import android.Manifest
 import android.content.pm.PackageManager
 import android.media.MediaRecorder
@@ -80,6 +82,10 @@ fun GroupChatScreen(
     val myName by chatViewModel.myDisplayName.collectAsState()
     LaunchedEffect(myUid) { chatViewModel.loadMyDisplayName(myUid) }
     val messages by chatViewModel.groupMessages.collectAsState()
+    val chatTools = rememberChatTools("global")
+    DisposableEffect(chatTools) { ActiveChatTools.tools = chatTools; onDispose { if (ActiveChatTools.tools === chatTools) ActiveChatTools.tools = null } }
+    val shownMessages = chatTools.apply(messages, { it.id }, { it.text })
+
     val typingNames by chatViewModel.groupTypingNames.collectAsState()
     val allUsers by chatViewModel.users.collectAsState()
     val myCustomGroups by chatViewModel.myCustomGroups.collectAsState()
@@ -242,6 +248,7 @@ fun GroupChatScreen(
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     actions = {
+                        ChatSearchAction(chatTools)
                         val muteCtx = androidx.compose.ui.platform.LocalContext.current
                         val muteKey = com.creatix.chatapp.util.MuteStore.groupKey("global_group")
                         val isMuted = muteKey in com.creatix.chatapp.util.MuteStore.muted
@@ -445,6 +452,7 @@ fun GroupChatScreen(
                 .padding(padding)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
+            ChatToolsBar(chatTools)
             pinned?.let { p ->
                 Row(
                     modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer)
@@ -464,7 +472,7 @@ fun GroupChatScreen(
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                items(messages, key = { it.id.ifBlank { it.timestamp.toString() } }) { message ->
+                items(shownMessages, key = { it.id.ifBlank { it.timestamp.toString() } }) { message ->
                     GroupMessageBubble(
                         message = message,
                         isMine = message.senderId == myUid,
@@ -678,6 +686,9 @@ private fun GroupMessageBubble(
     onPin: (() -> Unit)? = null,
     quickEmojis: List<String> = QUICK_REACTION_EMOJIS
 ) {
+    val chatTools = ActiveChatTools.tools
+    val isSelected = chatTools != null && message.id in chatTools.selected
+    val isStarredMsg = chatTools != null && chatTools.isStarred(message.id)
     var menuExpanded by remember(message.id) { mutableStateOf(false) }
     var showFullEmojiPicker by remember(message.id) { mutableStateOf(false) }
 
@@ -688,9 +699,10 @@ private fun GroupMessageBubble(
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent),
         horizontalAlignment = if (isMine) Alignment.End else Alignment.Start
     ) {
+        if (isStarredMsg) Text("⭐", fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
         Box(
             modifier = Modifier
                 .shadow(if (isMine) 3.dp else 1.dp, bubbleShape, clip = false)
@@ -704,6 +716,7 @@ private fun GroupMessageBubble(
                 .combinedClickable(
                     enabled = !message.deleted,
                     onClick = {
+                        if (chatTools?.selectionOn == true) { chatTools.toggleSelect(message.id); return@combinedClickable }
                         when (message.fileType) {
                             "image", "sticker" -> if (message.fileUrl.isNotBlank()) {
                                 if (message.fileType == "sticker" && isVideoSticker(message.fileUrl, message.fileName)) onOpenVideo(message.fileUrl)
@@ -730,7 +743,9 @@ private fun GroupMessageBubble(
                 onPin = onPin,
                 onReact = onReact,
                 onMoreReactions = { showFullEmojiPicker = true },
-                quickEmojis = quickEmojis
+                quickEmojis = quickEmojis,
+                messageId = message.id,
+                senderId = message.senderId
             )
             if (showFullEmojiPicker) {
                 FullEmojiPickerDialog(

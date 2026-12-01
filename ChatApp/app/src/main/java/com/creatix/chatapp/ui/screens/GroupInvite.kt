@@ -1,5 +1,6 @@
 package com.creatix.chatapp.ui.screens
 
+import androidx.compose.foundation.text.selection.SelectionContainer
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*

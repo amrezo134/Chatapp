@@ -143,23 +143,18 @@ fun ChatScreen(
         uploadingCount++
         coroutineScope.launch {
             try {
-                val url = chatViewModel.uploadFile(context, bytes, fileName, mimeType)
-                chatViewModel.sendMessage(
-                    context = context,
-                    senderId = myUid,
-                    receiverId = otherUser.uid,
-                    text = "",
-                    fileUrl = url,
-                    fileName = fileName,
-                    fileType = fileType
+                chatViewModel.queueAttachment(
+                    context, "private", "", myUid, otherUser.uid, "",
+                    bytes, fileName, mimeType, fileType
                 )
             } catch (e: Exception) {
-                uploadError = e.message ?: "فشل رفع الملف"
+                uploadError = e.message ?: "فشل تجهيز الملف"
             } finally {
                 uploadingCount--
             }
         }
     }
+
 
     // بيقرأ يوري واحد ويبعته كمرفق (بيتستخدم مع كل ملف في حالة الاختيار المتعدد)
     suspend fun readAndUploadDocument(uri: Uri) {
@@ -702,6 +697,15 @@ fun ChatScreen(
                 showStickerTray = false
                 coroutineScope.launch {
                     try {
+                        if (st.url.isBlank() && st.localPath.isNotBlank()) {
+                            val sb = withContext(Dispatchers.IO) { java.io.File(st.localPath).readBytes() }
+                            chatViewModel.queueAttachment(
+                                context, "private", "", myUid, otherUser.uid, "", sb,
+                                if (st.isVideo) "sticker.mp4" else "sticker.png",
+                                if (st.isVideo) "video/mp4" else "image/png", "sticker"
+                            )
+                            return@launch
+                        }
                         val url = StickerStore.ensureUrl(context, st) { b, n, m -> chatViewModel.uploadFile(context, b, n, m) }
                     chatViewModel.sendMessage(
                         context = context,

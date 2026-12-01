@@ -115,20 +115,18 @@ fun GroupChatScreen(
         uploadingCount++
         coroutineScope.launch {
             try {
-                val url = chatViewModel.uploadFile(context, bytes, fileName, mimeType)
-                chatViewModel.sendGroupMessage(
-                    context, myUid, myName, "",
-                    fileUrl = url,
-                    fileName = fileName,
-                    fileType = fileType
+                chatViewModel.queueAttachment(
+                    context, "global", "", myUid, "", myName,
+                    bytes, fileName, mimeType, fileType
                 )
             } catch (e: Exception) {
-                uploadError = e.message ?: "فشل رفع الملف"
+                uploadError = e.message ?: "فشل تجهيز الملف"
             } finally {
                 uploadingCount--
             }
         }
     }
+
 
     suspend fun readAndUploadDocument(uri: Uri) {
         val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.readBytes() }
@@ -598,6 +596,15 @@ fun GroupChatScreen(
                 showStickerTray = false
                 coroutineScope.launch {
                     try {
+                        if (st.url.isBlank() && st.localPath.isNotBlank()) {
+                            val sb = withContext(Dispatchers.IO) { java.io.File(st.localPath).readBytes() }
+                            chatViewModel.queueAttachment(
+                                context, "global", "", myUid, "", myName, sb,
+                                if (st.isVideo) "sticker.mp4" else "sticker.png",
+                                if (st.isVideo) "video/mp4" else "image/png", "sticker"
+                            )
+                            return@launch
+                        }
                         val url = StickerStore.ensureUrl(context, st) { b, n, m -> chatViewModel.uploadFile(context, b, n, m) }
                     chatViewModel.sendGroupMessage(
                         context, myUid, myName, "",

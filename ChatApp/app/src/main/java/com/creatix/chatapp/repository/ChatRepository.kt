@@ -23,6 +23,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withTimeout
 import com.google.firebase.firestore.Source
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.coroutineScope
@@ -185,6 +186,124 @@ class ChatRepository {
         }
     }
 
+    // ---------------------------------------------------------------
+    // صندوق الصادر: المرفقات (صورة/فيديو/صوت/ملصق/ملف) بتتحفظ على التليفون وتظهر فورًا بعلامة ساعة،
+    // وبعدين OutboxWorker بيرفعها ويبعتها لوحده أول ما النت يكون موجود (حتى بعد قفل التطبيق).
+    // ---------------------------------------------------------------
+
+    private fun outboxDir(context: Context) = java.io.File(context.applicationContext.filesDir, "outbox").apply { mkdirs() }
+
+    /** kind: "private" (receiverId = الطرف التاني) أو "global" أو "custom" (groupId) */
+    suspend fun queueAttachment(
+        context: Context,
+        kind: String,
+        groupId: String,
+        senderId: String,
+        receiverId: String,
+        senderName: String,
+        bytes: ByteArray,
+        fileName: String,
+        mimeType: String,
+        fileType: String,
+        durationMs: Long = 0L
+    ) = withContext(Dispatchers.IO) {
+        if (bytes.size > maxFileSizeBytes) throw Exception("حجم الملف أكبر من 20 ميجا")
+        val app = context.applicationContext
+        val id = when (kind) {
+            "private" -> db.collection("chats").document(chatIdFor(senderId, receiverId)).collection("messages").document().id
+            "global" -> db.collection("groups").document(GLOBAL_GROUP_ID).collection("messages").document().id
+            else -> db.collection("custom_groups").document(groupId).collection("messages").document().id
+        }
+        val ext = fileName.substringAfterLast('.', "bin").take(8).filter { it.isLetterOrDigit() }.ifBlank { "bin" }
+        val dir = outboxDir(app)
+        val dataFile = java.io.File(dir, "$id.$ext")
+        dataFile.writeBytes(bytes)
+        val ts = System.currentTimeMillis()
+        val meta = JSONObject()
+            .put("id", id).put("kind", kind).put("groupId", groupId)
+            .put("senderId", senderId).put("receiverId", receiverId).put("senderName", senderName)
+            .put("fileName", fileName).put("mimeType", mimeType).put("fileType", fileType)
+            .put("durationMs", durationMs).put("timestamp", ts).put("dataFile", dataFile.name)
+        java.io.File(dir, "$id.json").writeText(meta.toString())
+
+        // الرسالة تظهر فورًا (علامة ساعة) والملف بيتعرض من التليفون
+        val localUrl = android.net.Uri.fromFile(dataFile).toString()
+        if (kind == "private") {
+            val m = Message(id = id, senderId = senderId, receiverId = receiverId, text = "", timestamp = ts,
+                fileUrl = localUrl, fileName = fileName, fileType = fileType, durationMs = durationMs)
+            cacheInsertPending(MessageEntity.fromMessage(privateKey(chatIdFor(senderId, receiverId)), m, true))
+        } else {
+            val m = GroupMessage(id = id, senderId = senderId, senderName = senderName, text = "", timestamp = ts,
+                fileUrl = localUrl, fileName = fileName, fileType = fileType, durationMs = durationMs)
+            val key = if (kind == "global") globalKey else customGroupKey(groupId)
+            cacheInsertPending(MessageEntity.fromGroupMessage(key, m, true))
+        }
+        com.creatix.chatapp.services.OutboxWorker.enqueue(app)
+    }
+
+    private fun outboxKey(meta: JSONObject): String = when (meta.getString("kind")) {
+        "private" -> privateKey(chatIdFor(meta.getString("senderId"), meta.getString("receiverId")))
+        "global" -> globalKey
+        else -> customGroupKey(meta.getString("groupId"))
+    }
+
+    fun hasOutbox(context: Context): Boolean =
+        outboxDir(context).listFiles { f -> f.name.endsWith(".json") }?.isNotEmpty() == true
+
+    /** بيرفع ويبعت كل اللي في الصندوق بالترتيب. true = خلص كله، false = لسه فيه حاجة (نعيد المحاولة لما النت يرجع) */
+    suspend fun processOutbox(context: Context): Boolean {
+        val app = context.applicationContext
+        val dir = outboxDir(app)
+        val items = (dir.listFiles { f -> f.name.endsWith(".json") } ?: emptyArray())
+            .mapNotNull { f -> try { f to JSONObject(f.readText()) } catch (e: Exception) { f.delete(); null } }
+            .sortedBy { it.second.optLong("timestamp") }
+        var allDone = true
+        for ((metaFile, meta) in items) {
+            val dataFile = java.io.File(dir, meta.getString("dataFile"))
+            val key = outboxKey(meta)
+            val id = meta.getString("id")
+            if (!dataFile.exists()) { metaFile.delete(); cacheRemovePending(key, id); continue }
+            try {
+                val url = uploadFileToCloudflare(app, dataFile.readBytes(), meta.getString("fileName"), meta.getString("mimeType"))
+                val fileName = meta.getString("fileName")
+                val fileType = meta.getString("fileType")
+                val dur = meta.optLong("durationMs")
+                when (meta.getString("kind")) {
+                    "private" -> sendMessage(
+                        app, meta.getString("senderId"), meta.getString("receiverId"), "",
+                        fileUrl = url, fileName = fileName, fileType = fileType, durationMs = dur,
+                        presetId = id, awaitServer = true
+                    )
+                    "global" -> sendGroupMessage(
+                        app, meta.getString("senderId"), meta.getString("senderName"), "",
+                        fileUrl = url, fileName = fileName, fileType = fileType, durationMs = dur,
+                        presetId = id, awaitServer = true
+                    )
+                    else -> sendCustomGroupMessage(
+                        app, meta.getString("groupId"), meta.getString("senderId"), meta.getString("senderName"), "",
+                        fileUrl = url, fileName = fileName, fileType = fileType, durationMs = dur,
+                        presetId = id, awaitServer = true
+                    )
+                }
+                dataFile.delete(); metaFile.delete()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e("ChatRepository", "outbox item failed", e)
+                val msg = e.message ?: ""
+                val permanent = msg.contains("أكبر من 20") ||
+                    Regex("فشل الرفع: (400|403|404|413|415)").containsMatchIn(msg) ||
+                    (e is com.google.firebase.firestore.FirebaseFirestoreException &&
+                        e.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED)
+                if (permanent) {
+                    // مش هينفع مهما حاولنا: نشيله من الصندوق وعلامة الساعة
+                    dataFile.delete(); metaFile.delete(); cacheRemovePending(key, id)
+                } else allDone = false
+            }
+        }
+        return allDone
+    }
+
     /** يجيب بيانات كل اليوزرز (لعمل شات جديد) */
     fun observeUsers(currentUid: String): Flow<List<ChatUser>> = SocialRepository().observeFriends(currentUid)
 
@@ -331,7 +450,9 @@ class ChatRepository {
         pollQuestion: String = "",
         pollOptions: List<String> = emptyList(),
         eventTitle: String = "",
-        eventTimestamp: Long = 0L
+        eventTimestamp: Long = 0L,
+        presetId: String? = null,
+        awaitServer: Boolean = false
     ) {
         if (!canSend(context, senderId)) return
         val chatId = chatIdFor(senderId, receiverId)
@@ -351,7 +472,7 @@ class ChatRepository {
             else -> text
         }
 
-        val docRef = chatRef.collection("messages").document()
+        val docRef = if (presetId != null) chatRef.collection("messages").document(presetId) else chatRef.collection("messages").document()
         val message = Message(
             id = docRef.id,
             senderId = senderId,
@@ -400,7 +521,12 @@ class ChatRepository {
             chatRef.set(chatFull, SetOptions.merge())
         }
 
-        docRef.set(message)
+        if (awaitServer) {
+            // من الـ worker: نستنى تأكيد السيرفر قبل ما نمسح الملف المحفوظ
+            withTimeout(90_000L) { docRef.set(message).await() }
+            cacheMarkSynced(privateKey(chatId), message.id)
+            notifyReceiver(context, senderId, receiverId, previewText)
+        } else docRef.set(message)
             .addOnSuccessListener {
                 bgScope.launch {
                     cacheMarkSynced(privateKey(chatId), message.id)
@@ -690,7 +816,9 @@ class ChatRepository {
         fileUrl: String = "",
         fileName: String = "",
         fileType: String = "",
-        durationMs: Long = 0L
+        durationMs: Long = 0L,
+        presetId: String? = null,
+        awaitServer: Boolean = false
     ) {
         if (!canSend(context, senderId)) return
         val groupRef = db.collection("groups").document(GLOBAL_GROUP_ID)
@@ -705,7 +833,7 @@ class ChatRepository {
         }
         groupRef.set(mapOf("lastMessage" to previewText, "lastTimestamp" to System.currentTimeMillis()), SetOptions.merge())
 
-        val docRef = groupRef.collection("messages").document()
+        val docRef = if (presetId != null) groupRef.collection("messages").document(presetId) else groupRef.collection("messages").document()
         val message = GroupMessage(
             id = docRef.id,
             senderId = senderId,
@@ -718,7 +846,11 @@ class ChatRepository {
             durationMs = durationMs
         )
         cacheInsertPending(MessageEntity.fromGroupMessage(globalKey, message, true))
-        docRef.set(message)
+        if (awaitServer) {
+            withTimeout(90_000L) { docRef.set(message).await() }
+            cacheMarkSynced(globalKey, message.id)
+            notifyGroupMembers(context, senderId, senderName, previewText)
+        } else docRef.set(message)
             .addOnSuccessListener {
                 bgScope.launch {
                     cacheMarkSynced(globalKey, message.id)
@@ -879,7 +1011,9 @@ class ChatRepository {
         fileUrl: String = "",
         fileName: String = "",
         fileType: String = "",
-        durationMs: Long = 0L
+        durationMs: Long = 0L,
+        presetId: String? = null,
+        awaitServer: Boolean = false
     ) {
         if (!canSend(context, senderId)) return
         val groupRef = db.collection("custom_groups").document(groupId)
@@ -897,7 +1031,7 @@ class ChatRepository {
             SetOptions.merge()
         )
 
-        val docRef = groupRef.collection("messages").document()
+        val docRef = if (presetId != null) groupRef.collection("messages").document(presetId) else groupRef.collection("messages").document()
         val message = GroupMessage(
             id = docRef.id,
             senderId = senderId,
@@ -910,7 +1044,11 @@ class ChatRepository {
             durationMs = durationMs
         )
         cacheInsertPending(MessageEntity.fromGroupMessage(customGroupKey(groupId), message, true))
-        docRef.set(message)
+        if (awaitServer) {
+            withTimeout(90_000L) { docRef.set(message).await() }
+            cacheMarkSynced(customGroupKey(groupId), message.id)
+            notifyCustomGroupMembers(context, groupId, senderId, senderName, previewText)
+        } else docRef.set(message)
             .addOnSuccessListener {
                 bgScope.launch {
                     cacheMarkSynced(customGroupKey(groupId), message.id)

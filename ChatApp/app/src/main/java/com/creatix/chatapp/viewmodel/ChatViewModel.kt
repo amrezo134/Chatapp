@@ -256,6 +256,15 @@ class ChatViewModel(
         }
     }
 
+    /** مرفق في شات خاص / جروب: بيتحفظ على التليفون ويظهر فورًا بعلامة ساعة ويتبعت لوحده لما النت يكون موجود */
+    suspend fun queueAttachment(
+        context: Context, kind: String, groupId: String, senderId: String, receiverId: String, senderName: String,
+        bytes: ByteArray, fileName: String, mimeType: String, fileType: String, durationMs: Long = 0L
+    ) = repository.queueAttachment(
+        context.applicationContext, kind, groupId, senderId, receiverId, senderName,
+        bytes, fileName, mimeType, fileType, durationMs
+    )
+
     /** بترفع بايتات ملف على Cloudflare وترجع رابطه - بتستخدمها الشاشة قبل ما تبعت رسالة فيها مرفق */
     suspend fun uploadFile(context: Context, bytes: ByteArray, fileName: String, mimeType: String): String =
         repository.uploadFileToCloudflare(context.applicationContext, bytes, fileName, mimeType)

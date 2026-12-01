@@ -285,6 +285,7 @@ fun GroupInfoScreen(
                 }
             }
             if (group.isAdmin(myUid)) {
+                item { GroupInviteCard(group) }
                 item {
                     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("المشرفين بس يبعتوا رسايل", modifier = Modifier.weight(1f))

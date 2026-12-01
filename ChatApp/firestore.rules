@@ -218,7 +218,7 @@ service cloud.firestore {
         // المشرف يقدر يظبط وسم الأعضاء، وصلاحية "المشرفين بس يبعتوا"
         (
           request.auth.uid in resource.data.adminIds &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(["tags", "onlyAdminsSend"])
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(["tags", "onlyAdminsSend", "inviteCode", "joinApproval"])
         ) ||
         // أي مشرف يقدر يظبط الرسايل اللي بتختفي
         (
@@ -247,6 +247,29 @@ service cloud.firestore {
           request.resource.data.adminIds.hasAll([resource.data.ownerId])
         )
       );
+
+      // الانضمام بكود الدعوة من غير موافقة (لما المشرف يقفل "موافقة المشرف"): لازم طلب انضمام بنفس الكود
+      allow update: if request.auth != null &&
+        !(request.auth.uid in resource.data.memberIds) &&
+        resource.data.get('inviteCode', '') != '' &&
+        resource.data.get('joinApproval', true) == false &&
+        getAfter(/databases/$(database)/documents/custom_groups/$(groupId)/joinRequests/$(request.auth.uid)).data.code == resource.data.inviteCode &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(["memberIds"]) &&
+        request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1 &&
+        request.resource.data.memberIds.hasAll(resource.data.memberIds) &&
+        request.auth.uid in request.resource.data.memberIds;
+
+      // طلبات الانضمام بالكود
+      match /joinRequests/{uid} {
+        allow create: if request.auth != null && request.auth.uid == uid &&
+          get(/databases/$(database)/documents/custom_groups/$(groupId)).data.get('inviteCode', '') != '' &&
+          request.resource.data.code == get(/databases/$(database)/documents/custom_groups/$(groupId)).data.get('inviteCode', '') &&
+          !(uid in get(/databases/$(database)/documents/custom_groups/$(groupId)).data.memberIds);
+        allow read, delete: if request.auth != null &&
+          (request.auth.uid == uid ||
+           request.auth.uid in get(/databases/$(database)/documents/custom_groups/$(groupId)).data.adminIds);
+        allow update: if false;
+      }
 
       // صاحب الجروب بس يقدر يحذف الجروب نهائيًا
       allow delete: if request.auth != null && request.auth.uid == resource.data.ownerId;

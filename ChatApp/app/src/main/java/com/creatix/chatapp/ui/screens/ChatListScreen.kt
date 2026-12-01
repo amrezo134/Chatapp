@@ -78,6 +78,7 @@ fun ChatListScreen(
         com.creatix.chatapp.util.ChatFlags.archived.load(appCtx)
     }
     var filter by remember { mutableStateOf("all") }
+    var showJoin by remember { mutableStateOf(false) }
     var listPickTarget by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         com.creatix.chatapp.util.ChatFlags.favorites.load(appCtx)
@@ -90,6 +91,8 @@ fun ChatListScreen(
     val pinnedKeys = com.creatix.chatapp.util.ChatFlags.pinned.keys
     val archivedKeys = com.creatix.chatapp.util.ChatFlags.archived.keys
     val myUidNow = authViewModel.currentUid
+    val joinName by chatViewModel.myDisplayName.collectAsState()
+    if (showJoin) JoinByCodeDialog(myUidNow ?: "", joinName) { showJoin = false }
     LaunchedEffect(myUidNow) { myUidNow?.let { socialVm.start(it) } }
     LaunchedEffect(socialMsg) {
         socialMsg?.let { android.widget.Toast.makeText(ctx, it, android.widget.Toast.LENGTH_SHORT).show(); socialVm.clearMessage() }
@@ -361,6 +364,7 @@ fun ChatListScreen(
                     LazyRow(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         val chips = listOf("all" to "الكل", "unread" to "غير المقروء", "fav" to "المفضلة", "groups" to "الجروبات") +
                             com.creatix.chatapp.util.ChatFlags.listNames().map { "list:$it" to it }
+                        item { AssistChip(onClick = { showJoin = true }, label = { Text("انضم بكود") }) }
                         items(chips.size) { i ->
                             val (k, label) = chips[i]
                             FilterChip(selected = filter == k, onClick = { filter = k }, label = { Text(label) })

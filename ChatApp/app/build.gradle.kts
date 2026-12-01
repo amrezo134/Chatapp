@@ -30,8 +30,8 @@ android {
         applicationId = "com.creatix.chatapp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "2.15"
+        versionCode = 17
+        versionName = "2.16"
 
         ndk {
             // مكتبة المكالمات بتيجي لكل المعالجات؛ بنسيب ARM بس (تليفونات حقيقية)
@@ -110,6 +110,7 @@ dependencies {
 
     // Agora RTC (مكالمات صوت وفيديو) — النسخة الخفيفة من غير إضافات الصوت/الصورة الإضافية
     implementation("io.agora.rtc:lite-sdk:4.7.0")
+    implementation("com.google.zxing:core:3.5.3")
 
     // Media3 (لتشغيل الفيديو جوه التطبيق)
     implementation("androidx.media3:media3-exoplayer:1.4.1")

@@ -101,6 +101,26 @@ object MediaCompressor {
         }
     }
 
+    /** قص فيديو عادي من [startMs] لـ [endMs] (720p). بيرجع بايتات الـ mp4 أو null لو فشل. */
+    suspend fun trimVideo(context: Context, input: Uri, startMs: Long, endMs: Long): ByteArray? {
+        var output: File? = null
+        return try {
+            output = File.createTempFile("trim_out_", ".mp4", context.cacheDir)
+            val ok = runTransformer(
+                context, input, output.absolutePath, true,
+                clipStartMs = startMs, clipEndMs = endMs, maxHeight = VIDEO_MAX_HEIGHT, bitrate = VIDEO_BITRATE
+            )
+            if (!ok) return null
+            val r = output.readBytes()
+            if (r.isEmpty()) null else r
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        } finally {
+            try { output?.delete() } catch (_: Exception) {}
+        }
+    }
+
     /** ترميز جديد للفيديو: H.264 بحد أقصى 720p وبيتريت أقل. بيرجع null لو فشل أو مفيش توفير */
     suspend fun transcodeVideoIfNeeded(
         context: Context, bytes: ByteArray, fileName: String, mimeType: String

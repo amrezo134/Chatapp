@@ -1,0 +1,510 @@
+package com.creatix.chatapp.ui.screens
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.creatix.chatapp.util.MediaCompressor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.File
+
+/** مرفق منتظر التعديل قبل الإرسال (صورة أو فيديو). */
+class PendingEdit(val bytes: ByteArray, val name: String, val mime: String, val type: String)
+
+/**
+ * بيعرض شاشة التعديل للمرفق الأول في الطابور: صورة (قص، تدوير، رسم، كتابة) أو فيديو (قص المدة).
+ * بعد التعديل بيبعت عن طريق [onSend] (نفس مسار الإرسال القديم).
+ */
+@Composable
+fun MediaEditHost(queue: SnapshotStateList<PendingEdit>, onSend: (ByteArray, String, String, String) -> Unit) {
+    val cur = queue.firstOrNull() ?: return
+    val base = cur.name.substringBeforeLast('.', cur.name)
+    key(cur) {
+        if (cur.type == "image") {
+            ImageEditorDialog(
+                source = cur.bytes,
+                onDone = { b -> queue.remove(cur); onSend(b, "$base.jpg", "image/jpeg", "image") },
+                onSkip = { queue.remove(cur); onSend(cur.bytes, cur.name, cur.mime, "image") },
+                onCancel = { queue.remove(cur) }
+            )
+        } else {
+            VideoTrimDialog(
+                source = cur.bytes,
+                onDone = { b -> queue.remove(cur); onSend(b, "$base.mp4", "video/mp4", "video") },
+                onSkip = { queue.remove(cur); onSend(cur.bytes, cur.name, cur.mime, "video") },
+                onCancel = { queue.remove(cur) }
+            )
+        }
+    }
+}
+
+// ------------------------------------------------------------------ الصورة
+
+private class EStroke(val color: Int, val width: Float) { val pts = mutableStateListOf<Offset>() }
+
+private class EText(val text: String, val color: Int) {
+    var x by mutableStateOf(0.5f)
+    var y by mutableStateOf(0.5f)
+}
+
+private enum class EMode { NONE, CROP, DRAW, TEXT }
+
+private val PALETTE = listOf(
+    0xFFFFFFFF.toInt(), 0xFF000000.toInt(), 0xFFE53935.toInt(), 0xFFFFB300.toInt(),
+    0xFF43A047.toInt(), 0xFF1E88E5.toInt(), 0xFF8E24AA.toInt()
+)
+
+private fun drawOverlays(c: android.graphics.Canvas, w: Int, h: Int, strokes: List<EStroke>, texts: List<EText>) {
+    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    for (s in strokes) {
+        if (s.pts.isEmpty()) continue
+        p.style = android.graphics.Paint.Style.STROKE
+        p.strokeCap = android.graphics.Paint.Cap.ROUND
+        p.strokeJoin = android.graphics.Paint.Join.ROUND
+        p.color = s.color
+        p.strokeWidth = s.width * w
+        if (s.pts.size == 1) {
+            p.style = android.graphics.Paint.Style.FILL
+            c.drawCircle(s.pts[0].x * w, s.pts[0].y * h, s.width * w / 2f, p)
+        } else {
+            val path = android.graphics.Path()
+            path.moveTo(s.pts[0].x * w, s.pts[0].y * h)
+            for (i in 1 until s.pts.size) path.lineTo(s.pts[i].x * w, s.pts[i].y * h)
+            c.drawPath(path, p)
+        }
+    }
+    val tp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    tp.textAlign = android.graphics.Paint.Align.CENTER
+    tp.isFakeBoldText = true
+    tp.textSize = w * 0.07f
+    for (t in texts) {
+        tp.style = android.graphics.Paint.Style.FILL
+        tp.color = t.color
+        tp.setShadowLayer(w * 0.008f, 0f, 0f, if (t.color == 0xFF000000.toInt()) 0xFFFFFFFF.toInt() else 0xFF000000.toInt())
+        c.drawText(t.text, t.x * w, t.y * h, tp)
+    }
+}
+
+private fun decodeForEdit(bytes: ByteArray): Bitmap? {
+    return try {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+        var sample = 1
+        while (maxOf(o.outWidth, o.outHeight) / sample > 2048) sample *= 2
+        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+            ?: return null
+        val deg = try {
+            when (android.media.ExifInterface(bytes.inputStream()).getAttributeInt(
+                android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL
+            )) {
+                android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                else -> 0f
+            }
+        } catch (e: Exception) { 0f }
+        if (deg == 0f) bmp else Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, Matrix().apply { postRotate(deg) }, true)
+    } catch (e: Throwable) { null }
+}
+
+@Composable
+private fun ImageEditorDialog(source: ByteArray, onDone: (ByteArray) -> Unit, onSkip: () -> Unit, onCancel: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var bmp by remember { mutableStateOf<Bitmap?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(source) {
+        val b = withContext(Dispatchers.Default) { decodeForEdit(source) }
+        if (b == null) failed = true else bmp = b
+    }
+    if (failed) { LaunchedEffect(Unit) { onSkip() }; return }
+
+    val strokes = remember { mutableStateListOf<EStroke>() }
+    val texts = remember { mutableStateListOf<EText>() }
+    var mode by remember { mutableStateOf(EMode.NONE) }
+    var color by remember { mutableStateOf(PALETTE[2]) }
+    var thick by remember { mutableStateOf(0.012f) }
+    var crop by remember { mutableStateOf(floatArrayOf(0f, 0f, 1f, 1f)) } // l,t,r,b (0..1)
+    var askText by remember { mutableStateOf(false) }
+    var boxSize by remember { mutableStateOf(IntSize.Zero) }
+    var saving by remember { mutableStateOf(false) }
+
+    fun bake() {
+        val b = bmp ?: return
+        if (strokes.isEmpty() && texts.isEmpty()) return
+        val copy = b.copy(Bitmap.Config.ARGB_8888, true)
+        drawOverlays(android.graphics.Canvas(copy), copy.width, copy.height, strokes, texts)
+        bmp = copy
+        strokes.clear(); texts.clear()
+    }
+
+    Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Color.Black) {
+            val b = bmp
+            if (b == null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                return@Surface
+            }
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    TextButton(onClick = onCancel) { Text("إلغاء", color = Color.White) }
+                    TextButton(
+                        enabled = strokes.isNotEmpty() || texts.isNotEmpty(),
+                        onClick = {
+                            if ((mode == EMode.TEXT && texts.isNotEmpty()) || strokes.isEmpty()) texts.removeAt(texts.lastIndex)
+                            else strokes.removeAt(strokes.lastIndex)
+                        }
+                    ) { Text("تراجع", color = Color.White) }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = onSkip) { Text("إرسال كما هي", color = Color.White) }
+                    Button(
+                        enabled = !saving,
+                        onClick = {
+                            saving = true
+                            scope.launch {
+                                val out = withContext(Dispatchers.Default) {
+                                    bake()
+                                    val os = ByteArrayOutputStream()
+                                    bmp!!.compress(Bitmap.CompressFormat.JPEG, 90, os)
+                                    os.toByteArray()
+                                }
+                                onDone(out)
+                            }
+                        }
+                    ) { Text("تم") }
+                }
+
+                // منطقة الصورة
+                Box(
+                    Modifier.weight(1f).fillMaxWidth().onSizeChanged { boxSize = it },
+                    contentAlignment = Alignment.Center
+                ) {
+                    val bw = b.width.toFloat(); val bh = b.height.toFloat()
+                    val scale = if (boxSize.width > 0) minOf(boxSize.width / bw, boxSize.height / bh) else 1f
+                    val dw = bw * scale; val dh = bh * scale
+                    val ox = (boxSize.width - dw) / 2f; val oy = (boxSize.height - dh) / 2f
+
+                    fun norm(p: Offset) = Offset(((p.x - ox) / dw).coerceIn(0f, 1f), ((p.y - oy) / dh).coerceIn(0f, 1f))
+
+                    Canvas(
+                        Modifier.fillMaxSize()
+                            .pointerInput(mode, color, thick, bmp) {
+                                when (mode) {
+                                    EMode.DRAW -> detectDragGestures(
+                                        onDragStart = { p -> strokes.add(EStroke(color, thick).also { it.pts.add(norm(p)) }) },
+                                        onDrag = { change, _ -> change.consume(); strokes.lastOrNull()?.pts?.add(norm(change.position)) }
+                                    )
+                                    EMode.TEXT -> detectDragGestures { change, drag ->
+                                        change.consume()
+                                        texts.lastOrNull()?.let { t ->
+                                            t.x = (t.x + drag.x / dw).coerceIn(0f, 1f)
+                                            t.y = (t.y + drag.y / dh).coerceIn(0f, 1f)
+                                        }
+                                    }
+                                    EMode.CROP -> {
+                                        var handle = -1 // 0 tl,1 tr,2 bl,3 br,4 move
+                                        detectDragGestures(
+                                            onDragStart = { p ->
+                                                val n = norm(p)
+                                                val r = crop
+                                                val tol = 56f / minOf(dw, dh)
+                                                fun near(x: Float, y: Float) = Math.abs(n.x - x) < tol && Math.abs(n.y - y) < tol
+                                                handle = when {
+                                                    near(r[0], r[1]) -> 0
+                                                    near(r[2], r[1]) -> 1
+                                                    near(r[0], r[3]) -> 2
+                                                    near(r[2], r[3]) -> 3
+                                                    n.x in r[0]..r[2] && n.y in r[1]..r[3] -> 4
+                                                    else -> -1
+                                                }
+                                            },
+                                            onDrag = { change, drag ->
+                                                change.consume()
+                                                val r = crop.copyOf()
+                                                val dx = drag.x / dw; val dy = drag.y / dh
+                                                val min = 0.08f
+                                                when (handle) {
+                                                    0 -> { r[0] = (r[0] + dx).coerceIn(0f, r[2] - min); r[1] = (r[1] + dy).coerceIn(0f, r[3] - min) }
+                                                    1 -> { r[2] = (r[2] + dx).coerceIn(r[0] + min, 1f); r[1] = (r[1] + dy).coerceIn(0f, r[3] - min) }
+                                                    2 -> { r[0] = (r[0] + dx).coerceIn(0f, r[2] - min); r[3] = (r[3] + dy).coerceIn(r[1] + min, 1f) }
+                                                    3 -> { r[2] = (r[2] + dx).coerceIn(r[0] + min, 1f); r[3] = (r[3] + dy).coerceIn(r[1] + min, 1f) }
+                                                    4 -> {
+                                                        val w = r[2] - r[0]; val h = r[3] - r[1]
+                                                        val nl = (r[0] + dx).coerceIn(0f, 1f - w); val nt = (r[1] + dy).coerceIn(0f, 1f - h)
+                                                        r[0] = nl; r[2] = nl + w; r[1] = nt; r[3] = nt + h
+                                                    }
+                                                }
+                                                crop = r
+                                            }
+                                        )
+                                    }
+                                    else -> {}
+                                }
+                            }
+                    ) {
+                        drawIntoCanvas { c ->
+                            val nc = c.nativeCanvas
+                            nc.save()
+                            nc.translate(ox, oy)
+                            nc.scale(scale, scale)
+                            nc.drawBitmap(b, 0f, 0f, null)
+                            drawOverlays(nc, b.width, b.height, strokes, texts)
+                            nc.restore()
+                        }
+                        if (mode == EMode.CROP) {
+                            val l = ox + crop[0] * dw; val t = oy + crop[1] * dh
+                            val r = ox + crop[2] * dw; val bt = oy + crop[3] * dh
+                            val dim = Color.Black.copy(alpha = 0.55f)
+                            drawRect(dim, Offset(ox, oy), androidx.compose.ui.geometry.Size(dw, t - oy))
+                            drawRect(dim, Offset(ox, bt), androidx.compose.ui.geometry.Size(dw, oy + dh - bt))
+                            drawRect(dim, Offset(ox, t), androidx.compose.ui.geometry.Size(l - ox, bt - t))
+                            drawRect(dim, Offset(r, t), androidx.compose.ui.geometry.Size(ox + dw - r, bt - t))
+                            drawRect(Color.White, Offset(l, t), androidx.compose.ui.geometry.Size(r - l, bt - t),
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(3f))
+                            for (pt in listOf(Offset(l, t), Offset(r, t), Offset(l, bt), Offset(r, bt)))
+                                drawCircle(Color.White, 14f, pt)
+                        }
+                    }
+                }
+
+                // الأدوات
+                Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (mode == EMode.DRAW || mode == EMode.TEXT) {
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            PALETTE.forEach { c ->
+                                Box(
+                                    Modifier.size(30.dp).clip(CircleShape).background(Color(c))
+                                        .border(if (c == color) 3.dp else 1.dp, if (c == color) Color.Cyan else Color.Gray, CircleShape)
+                                        .clickable { color = c }
+                                )
+                            }
+                            if (mode == EMode.DRAW) {
+                                listOf(0.006f to "رفيع", 0.012f to "وسط", 0.024f to "سميك").forEach { (w, label) ->
+                                    FilterChip(selected = thick == w, onClick = { thick = w }, label = { Text(label) })
+                                }
+                            } else {
+                                Button(onClick = { askText = true }) { Text("أضف نص") }
+                            }
+                        }
+                    }
+                    if (mode == EMode.CROP) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = {
+                                bake()
+                                val cb = bmp!!
+                                val x = (crop[0] * cb.width).toInt().coerceIn(0, cb.width - 1)
+                                val y = (crop[1] * cb.height).toInt().coerceIn(0, cb.height - 1)
+                                val w = ((crop[2] - crop[0]) * cb.width).toInt().coerceIn(1, cb.width - x)
+                                val h = ((crop[3] - crop[1]) * cb.height).toInt().coerceIn(1, cb.height - y)
+                                bmp = Bitmap.createBitmap(cb, x, y, w, h)
+                                crop = floatArrayOf(0f, 0f, 1f, 1f)
+                                mode = EMode.NONE
+                            }) { Text("طبّق القص") }
+                            OutlinedButton(onClick = { crop = floatArrayOf(0f, 0f, 1f, 1f); mode = EMode.NONE }) {
+                                Text("إلغاء القص", color = Color.White)
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        @Composable
+                        fun tool(label: String, m: EMode) = FilterChip(
+                            selected = mode == m,
+                            onClick = { mode = if (mode == m) EMode.NONE else m; if (m == EMode.TEXT && mode == EMode.TEXT && texts.isEmpty()) askText = true },
+                            label = { Text(label) }
+                        )
+                        tool("قص", EMode.CROP)
+                        tool("رسم", EMode.DRAW)
+                        tool("كتابة", EMode.TEXT)
+                        FilterChip(selected = false, onClick = {
+                            bake()
+                            val rb = bmp!!
+                            bmp = Bitmap.createBitmap(rb, 0, 0, rb.width, rb.height, Matrix().apply { postRotate(90f) }, true)
+                            crop = floatArrayOf(0f, 0f, 1f, 1f)
+                        }, label = { Text("تدوير") })
+                    }
+                }
+            }
+        }
+    }
+
+    if (askText) {
+        var value by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { askText = false },
+            title = { Text("اكتب النص") },
+            text = { OutlinedTextField(value = value, onValueChange = { value = it }, singleLine = true) },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (value.isNotBlank()) texts.add(EText(value.trim(), color))
+                    askText = false
+                    mode = EMode.TEXT
+                }) { Text("إضافة") }
+            },
+            dismissButton = { TextButton(onClick = { askText = false }) { Text("إلغاء") } }
+        )
+    }
+}
+
+// ------------------------------------------------------------------ الفيديو
+
+private fun editVideoDuration(context: android.content.Context, uri: Uri): Long {
+    val r = MediaMetadataRetriever()
+    return try {
+        r.setDataSource(context, uri)
+        r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+    } catch (e: Exception) { 0L } finally { try { r.release() } catch (_: Exception) { } }
+}
+
+private fun editFrameAt(context: android.content.Context, uri: Uri, ms: Long): Bitmap? {
+    val r = MediaMetadataRetriever()
+    return try {
+        r.setDataSource(context, uri)
+        val f = r.getFrameAtTime(ms * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: return null
+        if (f.width > 320) Bitmap.createScaledBitmap(f, 320, (f.height * 320 / f.width).coerceAtLeast(1), true) else f
+    } catch (e: Exception) { null } finally { try { r.release() } catch (_: Exception) { } }
+}
+
+private fun editFmt(ms: Long) = "%d:%02d".format(ms / 60000, (ms / 1000) % 60)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun VideoTrimDialog(source: ByteArray, onDone: (ByteArray) -> Unit, onSkip: () -> Unit, onCancel: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var tmp by remember { mutableStateOf<File?>(null) }
+    var durMs by remember { mutableStateOf(0L) }
+    var range by remember { mutableStateOf(0f..0f) }
+    var f1 by remember { mutableStateOf<Bitmap?>(null) }
+    var f2 by remember { mutableStateOf<Bitmap?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var failed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(source) {
+        val f = withContext(Dispatchers.IO) {
+            try { File.createTempFile("trim_src_", ".mp4", context.cacheDir).apply { writeBytes(source) } } catch (e: Exception) { null }
+        }
+        val d = if (f != null) withContext(Dispatchers.IO) { editVideoDuration(context, Uri.fromFile(f)) } else 0L
+        if (f == null || d <= 0L) { failed = true } else { tmp = f; durMs = d; range = 0f..d.toFloat() }
+    }
+    DisposableEffect(Unit) { onDispose { try { tmp?.delete() } catch (_: Exception) { } } }
+    if (failed) { LaunchedEffect(Unit) { onSkip() }; return }
+
+    LaunchedEffect(tmp, range) {
+        val f = tmp ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(150)
+        f1 = withContext(Dispatchers.IO) { editFrameAt(context, Uri.fromFile(f), range.start.toLong()) }
+        f2 = withContext(Dispatchers.IO) { editFrameAt(context, Uri.fromFile(f), (range.endInclusive.toLong() - 200).coerceAtLeast(0)) }
+    }
+
+    Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Color.Black) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(16.dp)) {
+                Text("قص الفيديو", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf(f1, f2).forEach { fr ->
+                        Box(
+                            Modifier.weight(1f).height(160.dp).clip(RoundedCornerShape(10.dp)).background(Color.DarkGray),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (fr != null) Image(bitmap = fr.asImageBitmap(), contentDescription = null,
+                                contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                if (durMs > 0) {
+                    RangeSlider(
+                        value = range,
+                        onValueChange = { r ->
+                            val minLen = minOf(1000f, durMs.toFloat())
+                            var s = r.start; var e = r.endInclusive
+                            if (e - s < minLen) { if (s != range.start) s = e - minLen else e = s + minLen }
+                            range = s.coerceAtLeast(0f)..e.coerceAtMost(durMs.toFloat())
+                        },
+                        valueRange = 0f..durMs.toFloat(),
+                        enabled = !busy
+                    )
+                    Text(
+                        "من ${editFmt(range.start.toLong())} لـ ${editFmt(range.endInclusive.toLong())} (${editFmt((range.endInclusive - range.start).toLong())} من ${editFmt(durMs)})",
+                        color = Color.White, style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+                error?.let { Text(it, color = Color(0xFFFF8A80), style = MaterialTheme.typography.bodySmall) }
+                if (busy) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text("بجهّز الفيديو...", color = Color.White)
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    TextButton(enabled = !busy, onClick = onCancel) { Text("إلغاء", color = Color.White) }
+                    TextButton(enabled = !busy, onClick = onSkip) { Text("إرسال كله", color = Color.White) }
+                    Button(
+                        enabled = !busy && tmp != null,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            val untouched = range.start < 500f && range.endInclusive > durMs - 500f
+                            if (untouched) { onSkip(); return@Button }
+                            busy = true; error = null
+                            scope.launch {
+                                val out = MediaCompressor.trimVideo(
+                                    context, Uri.fromFile(tmp!!), range.start.toLong(), range.endInclusive.toLong()
+                                )
+                                busy = false
+                                if (out == null) error = "معرفتش أقص الفيديو، جرب تاني أو ابعته كله"
+                                else onDone(out)
+                            }
+                        }
+                    ) { Text("قص وإرسال") }
+                }
+            }
+        }
+    }
+}

@@ -112,7 +112,7 @@ fun CustomGroupChatScreen(
     var stickers by remember { mutableStateOf(StickerStore.load(context)) }
 
     // بيرفع الملف على Cloudflare وبيبعت الرسالة لجروب الأصدقاء، وبيظهر رسالة خطأ لو فشل (كل ملف كرسالة مستقلة)
-    fun uploadAndSend(bytes: ByteArray, fileName: String, mimeType: String, fileType: String) {
+    fun sendNow(bytes: ByteArray, fileName: String, mimeType: String, fileType: String) {
         uploadingCount++
         coroutineScope.launch {
             try {
@@ -127,6 +127,14 @@ fun CustomGroupChatScreen(
             }
         }
     }
+    // الصور والفيديوهات بتعدي على شاشة التعديل الأول (قص/رسم/كتابة/قص مدة)، والباقي بيتبعت على طول
+    val editQueue = remember { mutableStateListOf<PendingEdit>() }
+    fun uploadAndSend(bytes: ByteArray, fileName: String, mimeType: String, fileType: String) {
+        if ((fileType == "image" && !mimeType.endsWith("gif")) || fileType == "video") {
+            editQueue.add(PendingEdit(bytes, fileName, mimeType, fileType))
+        } else sendNow(bytes, fileName, mimeType, fileType)
+    }
+
 
 
     suspend fun readAndUploadDocument(uri: Uri) {
@@ -570,6 +578,8 @@ fun CustomGroupChatScreen(
         )
     }
 
+
+    MediaEditHost(editQueue) { b, n, m, ty -> sendNow(b, n, m, ty) }
 
     if (showStickerTray) {
         StickerTray(

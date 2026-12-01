@@ -1,6 +1,7 @@
 package com.creatix.chatapp.data
 
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.Exclude
 import com.google.firebase.firestore.ServerTimestamp
 
 data class Message(
@@ -35,7 +36,11 @@ data class Message(
      * بيفضل بوقت التليفون (timestamp). بيبقى null في الرسايل القديمة ولو الكتابة لسه pending.
      */
     @get:ServerTimestamp
-    val serverTimestamp: Timestamp? = null
+    val serverTimestamp: Timestamp? = null,
+
+    /** محلي بس (مش بيتكتب في Firestore): الرسالة لسه ماوصلتش للسيرفر، بتظهر بعلامة ساعة */
+    @get:Exclude
+    val pending: Boolean = false
 )
 
 fun chatIdFor(uidA: String, uidB: String): String {

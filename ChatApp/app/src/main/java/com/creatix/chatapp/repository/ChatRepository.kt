@@ -19,7 +19,11 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withTimeoutOrNull
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.async
@@ -106,6 +110,14 @@ class ChatRepository {
 
     private suspend fun cacheMarkSynced(chatKey: String, id: String) {
         try { ChatDatabase.dao()?.markSynced(chatKey, id) } catch (e: Exception) { e.printStackTrace() }
+    }
+
+    /** نطاق على مستوى التطبيق: بيكمّل شغل ما بعد الإرسال (علامة التأكيد والإشعار) حتى لو الشاشة اتقفلت */
+    private val bgScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** لو السيرفر رفض الكتابة (صلاحيات مثلًا) نشيل الرسالة المعلّقة من الكاش بدل ما تفضل ساعة ملهاش لازمة */
+    private suspend fun cacheRemovePending(chatKey: String, id: String) {
+        try { ChatDatabase.dao()?.deletePending(chatKey, id) } catch (e: Exception) { e.printStackTrace() }
     }
 
     /** وقت السيرفر من المستند، أو 0 لو الكتابة لسه pending أو الحقل مش موجود (رسايل قديمة) */
@@ -285,6 +297,11 @@ class ChatRepository {
     }
     /** بيمنع الإرسال لو المستخدم لسه معملش يوزرنيم (بيقدر يقرا بس) */
     private suspend fun canSend(context: Context, uid: String): Boolean {
+        // الأول من الكاش المحلي (سريع ومش بيستنى النت)، وبعدين السيرفر
+        val cachedHas = try {
+            !db.collection("users").document(uid).get(Source.CACHE).await().getString("username").isNullOrBlank()
+        } catch (e: Exception) { false }
+        if (cachedHas) return true
         val has = try {
             !db.collection("users").document(uid).get().await().getString("username").isNullOrBlank()
         } catch (e: Exception) { true } // لو مفيش نت، القواعد على السيرفر هي اللي بتحكم
@@ -334,22 +351,6 @@ class ChatRepository {
             else -> text
         }
 
-        // لو الشات موجود: بنحدّث آخر رسالة بس من غير ما نلمس participants. الترتيب المكتوب في المستند
-        // لازم يفضل زي ما هو (القواعد بتمنع تغيير القايمة، وترتيب [أنا، هو] غير [هو، أنا] بتتحسب تغيير).
-        // لو مش موجود (أول رسالة) بنعمله بالـ participants.
-        try {
-            chatRef.update(mapOf("lastMessage" to previewText, "lastTimestamp" to messageTimestamp)).await()
-        } catch (e: Exception) {
-            chatRef.set(
-                mapOf(
-                    "participants" to listOf(senderId, receiverId),
-                    "lastMessage" to previewText,
-                    "lastTimestamp" to messageTimestamp
-                ),
-                SetOptions.merge()
-            ).await()
-        }
-
         val docRef = chatRef.collection("messages").document()
         val message = Message(
             id = docRef.id,
@@ -380,12 +381,37 @@ class ChatRepository {
             replyToSenderName = if (replyTo != null) replyToSenderName else "",
             forwarded = forwarded
         )
+        // الرسالة بتظهر على طول بعلامة ساعة (pending). الكتابة في Firestore بتتحط في طابور محفوظ على التليفون،
+        // فلو مفيش نت بتتبعت لوحدها أول ما النت يرجع حتى لو التطبيق اتقفل واتفتح.
         cacheInsertPending(MessageEntity.fromMessage(privateKey(chatId), message, true))
-        docRef.set(message).await()
-        cacheMarkSynced(privateKey(chatId), message.id)
 
-        // بعد ما الرسالة اتسجلت، ابعت إشعار push مباشر للمستقبل (بدون سيرفر)
-        notifyReceiver(context, senderId, receiverId, previewText)
+        // مستند الشات الأول (القواعد محتاجاه): لو موجود بنحدّث آخر رسالة من غير ما نلمس participants، ولو لأ بنعمله
+        val chatFull = mapOf(
+            "participants" to listOf(senderId, receiverId),
+            "lastMessage" to previewText,
+            "lastTimestamp" to messageTimestamp
+        )
+        val chatExists = try { chatRef.get(Source.CACHE).await().exists() } catch (e: Exception) { false } ||
+            (withTimeoutOrNull(3000L) { try { chatRef.get(Source.SERVER).await().exists() } catch (e: Exception) { false } } ?: false)
+        if (chatExists) {
+            chatRef.update(mapOf("lastMessage" to previewText, "lastTimestamp" to messageTimestamp))
+                .addOnFailureListener { chatRef.set(chatFull, SetOptions.merge()) }
+        } else {
+            chatRef.set(chatFull, SetOptions.merge())
+        }
+
+        docRef.set(message)
+            .addOnSuccessListener {
+                bgScope.launch {
+                    cacheMarkSynced(privateKey(chatId), message.id)
+                    // بعد ما الرسالة اتسجلت على السيرفر، ابعت إشعار push للمستقبل
+                    notifyReceiver(context, senderId, receiverId, previewText)
+                }
+            }
+            .addOnFailureListener { e ->
+                android.util.Log.e("ChatRepository", "send failed", e)
+                bgScope.launch { cacheRemovePending(privateKey(chatId), message.id) }
+            }
     }
 
     /** تعديل نص رسالة في شات خاص (بيستخدمها صاحب الرسالة بس من الـ UI) */
@@ -677,7 +703,7 @@ class ChatRepository {
             fileType == "sticker" -> "ملصق"
             else -> text
         }
-        groupRef.set(mapOf("lastMessage" to previewText, "lastTimestamp" to System.currentTimeMillis()), SetOptions.merge()).await()
+        groupRef.set(mapOf("lastMessage" to previewText, "lastTimestamp" to System.currentTimeMillis()), SetOptions.merge())
 
         val docRef = groupRef.collection("messages").document()
         val message = GroupMessage(
@@ -692,11 +718,17 @@ class ChatRepository {
             durationMs = durationMs
         )
         cacheInsertPending(MessageEntity.fromGroupMessage(globalKey, message, true))
-        docRef.set(message).await()
-        cacheMarkSynced(globalKey, message.id)
-
-        // بعد ما الرسالة اتسجلت، ابعت إشعار push لكل أعضاء الجروب (كل المستخدمين ما عدا اللي بعت)
-        notifyGroupMembers(context, senderId, senderName, previewText)
+        docRef.set(message)
+            .addOnSuccessListener {
+                bgScope.launch {
+                    cacheMarkSynced(globalKey, message.id)
+                    notifyGroupMembers(context, senderId, senderName, previewText)
+                }
+            }
+            .addOnFailureListener { e ->
+                android.util.Log.e("ChatRepository", "group send failed", e)
+                bgScope.launch { cacheRemovePending(globalKey, message.id) }
+            }
     }
 
     /** تعديل نص رسالة في الجروب العام */
@@ -863,7 +895,7 @@ class ChatRepository {
         groupRef.set(
             mapOf("lastMessage" to previewText, "lastTimestamp" to System.currentTimeMillis()),
             SetOptions.merge()
-        ).await()
+        )
 
         val docRef = groupRef.collection("messages").document()
         val message = GroupMessage(
@@ -878,10 +910,17 @@ class ChatRepository {
             durationMs = durationMs
         )
         cacheInsertPending(MessageEntity.fromGroupMessage(customGroupKey(groupId), message, true))
-        docRef.set(message).await()
-        cacheMarkSynced(customGroupKey(groupId), message.id)
-
-        notifyCustomGroupMembers(context, groupId, senderId, senderName, previewText)
+        docRef.set(message)
+            .addOnSuccessListener {
+                bgScope.launch {
+                    cacheMarkSynced(customGroupKey(groupId), message.id)
+                    notifyCustomGroupMembers(context, groupId, senderId, senderName, previewText)
+                }
+            }
+            .addOnFailureListener { e ->
+                android.util.Log.e("ChatRepository", "group send failed", e)
+                bgScope.launch { cacheRemovePending(customGroupKey(groupId), message.id) }
+            }
     }
 
     /** تعديل نص رسالة في جروب مخصص */

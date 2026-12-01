@@ -63,7 +63,8 @@ data class MessageEntity(
         eventTitle = eventTitle, eventTimestamp = eventTimestamp, replyToId = replyToId,
         replyToText = replyToText, replyToSenderName = replyToSenderName,
         edited = edited, deleted = deleted, forwarded = forwarded,
-        reactions = jsonToStringMap(reactionsJson)
+        reactions = jsonToStringMap(reactionsJson),
+        pending = pending
     )
 
     fun toGroupMessage() = GroupMessage(
@@ -75,7 +76,8 @@ data class MessageEntity(
         eventTitle = eventTitle, eventTimestamp = eventTimestamp, replyToId = replyToId,
         replyToText = replyToText, replyToSenderName = replyToSenderName,
         edited = edited, deleted = deleted, forwarded = forwarded,
-        reactions = jsonToStringMap(reactionsJson)
+        reactions = jsonToStringMap(reactionsJson),
+        pending = pending
     )
 
     companion object {

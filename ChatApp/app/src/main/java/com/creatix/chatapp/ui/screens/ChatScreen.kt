@@ -1243,7 +1243,7 @@ private fun MessageBubble(
                 }
                 if (isMine) {
                     Text(
-                        text = if (message.seen) "✓✓ تمت القراءة" else "✓ اتبعتت",
+                        text = if (message.pending) "🕓 مستني النت" else if (message.seen) "✓✓ تمت القراءة" else "✓ اتبعتت",
                         fontSize = 10.sp,
                         color = if (message.seen) com.creatix.chatapp.ui.theme.SeenBlue else Color.White.copy(alpha = 0.75f),
                         modifier = Modifier.align(Alignment.End)

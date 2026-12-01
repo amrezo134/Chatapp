@@ -36,6 +36,9 @@ abstract class MessageDao {
     @Query("DELETE FROM cached_messages WHERE chatKey = :chatKey AND pending = 0")
     abstract suspend fun deleteSynced(chatKey: String)
 
+    @Query("DELETE FROM cached_messages WHERE chatKey = :chatKey AND id = :id AND pending = 1")
+    abstract suspend fun deletePending(chatKey: String, id: String)
+
     @Query("UPDATE cached_messages SET pending = 0 WHERE chatKey = :chatKey AND id = :id")
     abstract suspend fun markSynced(chatKey: String, id: String)
 

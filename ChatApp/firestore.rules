@@ -215,6 +215,12 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(["memberIds", "photoUrl", "bio"]) &&
           request.resource.data.memberIds.hasAll(resource.data.memberIds)
         ) ||
+        // أي مشرف يقدر يثبّت/يشيل تثبيت رسايل (pins بس)
+        (
+          request.auth.uid in resource.data.adminIds &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(["pins"]) &&
+          request.resource.data.pins.size() <= 3
+        ) ||
         // خروج عضو بنفسه، أو صاحب الجروب بيشيل عضو (واحد في المرة، وصاحب الجروب يفضل موجود)
         (
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(["memberIds", "adminIds"]) &&

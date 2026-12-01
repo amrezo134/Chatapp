@@ -58,9 +58,9 @@ fun CreateGroupScreen(
 
     val filteredUsers = remember(users, searchText) {
         if (searchText.isBlank()) {
-            users
+            users.filter { !it.noGroupAdds }
         } else {
-            users.filter {
+            users.filter { !it.noGroupAdds }.filter {
                 it.displayName.contains(searchText, ignoreCase = true) ||
                     it.email.contains(searchText, ignoreCase = true)
             }

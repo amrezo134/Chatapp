@@ -142,7 +142,7 @@ fun ChatListScreen(
                     TextButton(onClick = { reportTarget = t; blockTarget = null }) {
                         Text("إبلاغ عن المستخدم", color = MaterialTheme.colorScheme.error)
                     }
-                    TextButton(onClick = { myUidNow?.let { socialVm.block(it, t.uid) }; blockTarget = null }) {
+                    TextButton(onClick = { myUidNow?.let { socialVm.block(it, t.uid, t.displayName) }; blockTarget = null }) {
                         Text("حظر (هيتشال من أصحابك)", color = MaterialTheme.colorScheme.error)
                     }
                 }
@@ -371,7 +371,7 @@ fun ChatListScreen(
                     AnimatedListRow(index = index) {
                         UserRow(
                             user = user,
-                            isOnline = presenceMap[user.uid] == true,
+                            isOnline = presenceMap[user.uid] == true && !user.hideOnline,
                             isTyping = typingUsers[user.uid] == true,
                             unread = unreadCounts[user.uid] ?: 0,
                             sharedTransitionScope = sharedTransitionScope,
@@ -437,7 +437,7 @@ private fun UserRow(
     ) {
         Box {
             with(sharedTransitionScope) {
-                if (user.photoUrl.isNotBlank()) {
+                if (user.photoUrl.isNotBlank() && !user.hidePhoto) {
                     AsyncImage(
                         model = user.photoUrl,
                         contentDescription = null,

@@ -123,10 +123,10 @@ class SocialRepository {
     }
 
     /** حظر: بيمسح الصداقة من الطرفين ويمنع أي طلب جديد منه */
-    suspend fun block(myUid: String, otherUid: String) {
+    suspend fun block(myUid: String, otherUid: String, name: String = "") {
         val batch = db.batch()
         batch.set(db.collection("users").document(myUid).collection("blocked").document(otherUid),
-            mapOf("at" to System.currentTimeMillis()))
+            mapOf("at" to System.currentTimeMillis(), "name" to name.take(60)))
         batch.delete(db.collection("users").document(myUid).collection("friends").document(otherUid))
         batch.delete(db.collection("users").document(otherUid).collection("friends").document(myUid))
         batch.commit().await()

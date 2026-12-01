@@ -129,9 +129,9 @@ class SocialViewModel : ViewModel() {
     fun decline(req: FriendRequest) {
         viewModelScope.launch { try { repo.declineRequest(req) } catch (e: Exception) { _message.value = "حصلت مشكلة، جرب تاني" } }
     }
-    fun block(myUid: String, otherUid: String) {
+    fun block(myUid: String, otherUid: String, name: String = "") {
         viewModelScope.launch {
-            try { repo.block(myUid, otherUid); _message.value = "تم الحظر" }
+            try { repo.block(myUid, otherUid, name); _message.value = "تم الحظر" }
             catch (e: Exception) { _message.value = "ما قدرناش نحظر، جرب تاني" }
         }
     }

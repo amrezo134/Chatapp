@@ -745,7 +745,8 @@ private fun GroupMessageBubble(
                 onMoreReactions = { showFullEmojiPicker = true },
                 quickEmojis = quickEmojis,
                 messageId = message.id,
-                senderId = message.senderId
+                senderId = message.senderId,
+                infoText = messageInfoText(message.timestamp, message.edited, null, isMine, message.reactions.size)
             )
             if (showFullEmojiPicker) {
                 FullEmojiPickerDialog(

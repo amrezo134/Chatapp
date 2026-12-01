@@ -57,8 +57,19 @@ fun MessageActionsMenu(
     onMoreReactions: (() -> Unit)? = null,
     quickEmojis: List<String> = QUICK_REACTION_EMOJIS,
     messageId: String? = null,
-    senderId: String? = null
+    senderId: String? = null,
+    infoText: String? = null,
+    pinText: String? = null
 ) {
+    var showInfo by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (showInfo && infoText != null) {
+        AlertDialog(
+            onDismissRequest = { showInfo = false },
+            title = { Text("معلومات الرسالة") },
+            text = { Text(infoText) },
+            confirmButton = { TextButton(onClick = { showInfo = false }) { Text("إغلاق") } }
+        )
+    }
     val menuCtx = androidx.compose.ui.platform.LocalContext.current
     val tools = ActiveChatTools.tools
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
@@ -138,6 +149,14 @@ fun MessageActionsMenu(
             DropdownMenuItem(
                 text = { Text(if (starred) "⭐ شيل النجمة" else "⭐ نجمة") },
                 onClick = { onDismiss(); tools.toggleStar(messageId) }
+            )
+            if (onPin == null && tools.onPinMessage != null) DropdownMenuItem(
+                text = { Text("📌 تثبيت") },
+                onClick = { onDismiss(); tools.onPinMessage?.invoke(messageId) }
+            )
+            if (infoText != null) DropdownMenuItem(
+                text = { Text("ℹ️ معلومات") },
+                onClick = { onDismiss(); showInfo = true }
             )
             DropdownMenuItem(
                 text = { Text("تحديد") },
@@ -421,4 +440,15 @@ fun DeleteMessageConfirmDialog(
             TextButton(onClick = onDismiss) { Text("إلغاء") }
         }
     )
+}
+
+/** نص "معلومات الرسالة": وقت الإرسال والحالة. seen = null يعني جروب (مفيش تتبع قراءة لكل واحد). */
+fun messageInfoText(timestamp: Long, edited: Boolean, seen: Boolean?, isMine: Boolean, reactions: Int, hideSeen: Boolean = false): String {
+    val fmt = { t: Long -> android.text.format.DateFormat.format("yyyy-MM-dd hh:mm a", t).toString() }
+    val sb = StringBuilder("الوقت: ${fmt(timestamp)}")
+    if (edited) sb.append("\nاتعدلت")
+    if (isMine && seen != null) sb.append(if (seen && !hideSeen) "\nالحالة: اتقرت" else "\nالحالة: وصلت")
+    if (isMine && seen == null) sb.append("\nالجروب مبيسجلش مين قرأ ولا وقت القراءة")
+    if (reactions > 0) sb.append("\nالتفاعلات: $reactions")
+    return sb.toString()
 }

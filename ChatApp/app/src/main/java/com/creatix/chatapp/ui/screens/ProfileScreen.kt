@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.tasks.await
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -225,6 +226,8 @@ fun ProfileScreen(
                 }
             }
 
+            PrivacyCard(myUid)
+
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -351,3 +354,70 @@ fun ProfileScreen(
     }
 }
 
+
+/** إعدادات الخصوصية + قايمة المحظورين. محفوظة في مستند المستخدم، والتطبيق عند الطرف التاني بيحترمها. */
+@Composable
+private fun PrivacyCard(myUid: String) {
+    val db = remember { com.google.firebase.firestore.FirebaseFirestore.getInstance() }
+    val userRef = remember { db.collection("users").document(myUid) }
+    var hideOnline by remember { mutableStateOf(false) }
+    var noReceipts by remember { mutableStateOf(false) }
+    var hidePhoto by remember { mutableStateOf(false) }
+    var noGroupAdds by remember { mutableStateOf(false) }
+    var showBlocked by remember { mutableStateOf(false) }
+    var blocked by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    LaunchedEffect(myUid) {
+        try {
+            val d = userRef.get().await()
+            hideOnline = d.getBoolean("hideOnline") == true
+            noReceipts = d.getBoolean("noReadReceipts") == true
+            hidePhoto = d.getBoolean("hidePhoto") == true
+            noGroupAdds = d.getBoolean("noGroupAdds") == true
+        } catch (e: Exception) { e.printStackTrace() }
+    }
+    fun save(field: String, v: Boolean) { userRef.update(field, v) }
+    @Composable
+    fun row(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Switch(checked = checked, onCheckedChange = onChange)
+        }
+    }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("الخصوصية", fontWeight = FontWeight.SemiBold)
+            row("إخفاء متصل الآن", hideOnline) { hideOnline = it; save("hideOnline", it) }
+            row("إيقاف علامة \"تمت القراءة\" عند اللي بيراسلني", noReceipts) { noReceipts = it; save("noReadReceipts", it) }
+            row("إخفاء صورتي عن الأصحاب", hidePhoto) { hidePhoto = it; save("hidePhoto", it) }
+            row("محدش يضيفني في جروب", noGroupAdds) { noGroupAdds = it; save("noGroupAdds", it) }
+            Text("الإعدادات دي بيحترمها التطبيق عند أصحابك.", style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = {
+                showBlocked = true
+                db.collection("users").document(myUid).collection("blocked").get().addOnSuccessListener { s ->
+                    blocked = s.documents.map { it.id to (it.getString("name") ?: "") }
+                }
+            }) { Text("المحظورين") }
+        }
+    }
+    if (showBlocked) {
+        AlertDialog(
+            onDismissRequest = { showBlocked = false },
+            title = { Text("المحظورين") },
+            text = {
+                Column {
+                    if (blocked.isEmpty()) Text("مفيش حد محظور")
+                    blocked.forEach { (uid, name) ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Text(name.ifBlank { "مستخدم محظور" }, modifier = Modifier.weight(1f))
+                            TextButton(onClick = {
+                                db.collection("users").document(myUid).collection("blocked").document(uid).delete()
+                                blocked = blocked.filter { it.first != uid }
+                            }) { Text("إلغاء الحظر") }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showBlocked = false }) { Text("إغلاق") } }
+        )
+    }
+}

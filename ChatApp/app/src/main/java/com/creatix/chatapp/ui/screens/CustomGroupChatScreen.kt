@@ -86,6 +86,17 @@ fun CustomGroupChatScreen(
     val chatTools = rememberChatTools("group:${group.id}")
     DisposableEffect(chatTools) { ActiveChatTools.tools = chatTools; onDispose { if (ActiveChatTools.tools === chatTools) ActiveChatTools.tools = null } }
     val shownMessages = chatTools.apply(messages, { it.id }, { it.text })
+    chatTools.pins = group.pins
+    chatTools.onPinMessage = { id ->
+        messages.firstOrNull { it.id == id }?.let { m ->
+            val np = (group.pins.filter { it["id"] != id } + mapOf("id" to id, "text" to m.text.ifBlank { "📎 مرفق" }.take(80), "by" to myUid)).takeLast(3)
+            com.google.firebase.firestore.FirebaseFirestore.getInstance().collection("custom_groups").document(group.id).update("pins", np)
+        }
+    }
+    chatTools.onUnpin = { id ->
+        com.google.firebase.firestore.FirebaseFirestore.getInstance().collection("custom_groups").document(group.id)
+            .update("pins", group.pins.filter { it["id"] != id })
+    }
 
     val typingNames by chatViewModel.customGroupTypingNames.collectAsState()
     val allUsers by chatViewModel.users.collectAsState()
@@ -101,6 +112,11 @@ fun CustomGroupChatScreen(
     var viewingVideoUrl by remember { mutableStateOf<String?>(null) }
     var viewingDocument by remember { mutableStateOf<Pair<String, String>?>(null) }
     val listState = rememberLazyListState()
+    val pinScope = rememberCoroutineScope()
+    chatTools.scrollTo = { id ->
+        val i = shownMessages.indexOfFirst { it.id == id }
+        if (i >= 0) pinScope.launch { listState.animateScrollToItem(i) }
+    }
     val coroutineScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
 
@@ -457,7 +473,7 @@ fun CustomGroupChatScreen(
             ChatToolsBar(chatTools, Modifier.align(Alignment.TopCenter).zIndex(1f))
             LazyColumn(
                 state = listState,
-                contentPadding = PaddingValues(top = if (chatTools.barVisible) 70.dp else 0.dp),
+                contentPadding = PaddingValues(top = chatTools.topInset.dp),
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -801,7 +817,8 @@ private fun CustomGroupMessageBubble(
                 onMoreReactions = { showFullEmojiPicker = true },
                 quickEmojis = quickEmojis,
                 messageId = message.id,
-                senderId = message.senderId
+                senderId = message.senderId,
+                infoText = messageInfoText(message.timestamp, message.edited, null, isMine, message.reactions.size)
             )
             if (showFullEmojiPicker) {
                 FullEmojiPickerDialog(

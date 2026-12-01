@@ -1,6 +1,7 @@
 package com.creatix.chatapp.ui.screens
 
 import android.content.Context
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -52,6 +53,13 @@ class ChatTools(val chatKey: String, private val context: Context) {
     var searching by mutableStateOf(false)
     var query by mutableStateOf("")
     var starredOnly by mutableStateOf(false)
+    var otherNoReceipts by mutableStateOf(false)
+    /** رسايل مثبتة: كل واحدة id/text/by */
+    var pins by mutableStateOf<List<Map<String, String>>>(emptyList())
+    var onPinMessage: ((String) -> Unit)? = null
+    var onUnpin: ((String) -> Unit)? = null
+    var scrollTo: ((String) -> Unit)? = null
+    val topInset get() = (if (barVisible) 70 else 0) + (if (pins.isNotEmpty()) 44 else 0)
     var selectionOn by mutableStateOf(false)
     val selected: SnapshotStateList<String> = mutableStateListOf()
 
@@ -101,8 +109,25 @@ fun ChatSearchAction(tools: ChatTools) {
 /** الشريط اللي بيظهر فوق الرسايل: بحث، أو أدوات التحديد */
 @Composable
 fun ChatToolsBar(tools: ChatTools, modifier: Modifier = Modifier) {
-    if (!tools.barVisible) return
-    Surface(modifier = modifier.fillMaxWidth(), tonalElevation = 3.dp, shadowElevation = 3.dp) {
+    if (!tools.barVisible && tools.pins.isEmpty()) return
+    Column(modifier = modifier.fillMaxWidth()) {
+    val pin = tools.pins.lastOrNull()
+    if (pin != null) {
+        Surface(tonalElevation = 3.dp, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth().height(44.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("📌 ${if (tools.pins.size > 1) "(${tools.pins.size}) " else ""}", fontSize = 13.sp)
+                Text(
+                    pin["text"].orEmpty().ifBlank { "رسالة" },
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).clickable { pin["id"]?.let { tools.scrollTo?.invoke(it) } }
+                )
+                TextButton(onClick = { pin["id"]?.let { tools.onUnpin?.invoke(it) } }) { Text("شيل") }
+            }
+        }
+    }
+    if (tools.barVisible)
+    Surface(modifier = Modifier.fillMaxWidth(), tonalElevation = 3.dp, shadowElevation = 3.dp) {
         if (tools.selectionOn) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
@@ -146,4 +171,5 @@ fun ChatToolsBar(tools: ChatTools, modifier: Modifier = Modifier) {
             }
         }
     }
+}
 }

@@ -107,7 +107,24 @@ fun ChatScreen(
     val messages by chatViewModel.messages.collectAsState()
     val chatTools = rememberChatTools("chat:$chatId")
     DisposableEffect(chatTools) { ActiveChatTools.tools = chatTools; onDispose { if (ActiveChatTools.tools === chatTools) ActiveChatTools.tools = null } }
+    chatTools.otherNoReceipts = otherUser.noReadReceipts
     val shownMessages = chatTools.apply(messages, { it.id }, { it.text })
+    val pinScope = rememberCoroutineScope()
+    DisposableEffect(chatId) {
+        val ref = com.google.firebase.firestore.FirebaseFirestore.getInstance().collection("chats").document(chatId)
+        val reg = ref.addSnapshotListener { d, _ ->
+            @Suppress("UNCHECKED_CAST")
+            chatTools.pins = (d?.get("pins") as? List<Map<String, String>>) ?: emptyList()
+        }
+        chatTools.onPinMessage = { id ->
+            messages.firstOrNull { it.id == id }?.let { m ->
+                val np = (chatTools.pins.filter { it["id"] != id } + mapOf("id" to id, "text" to m.text.ifBlank { "📎 مرفق" }.take(80), "by" to myUid)).takeLast(3)
+                ref.update("pins", np)
+            }
+        }
+        chatTools.onUnpin = { id -> ref.update("pins", chatTools.pins.filter { it["id"] != id }) }
+        onDispose { reg.remove() }
+    }
 
     val otherUserTyping by chatViewModel.otherUserTyping.collectAsState()
     val allUsers by chatViewModel.users.collectAsState()
@@ -125,6 +142,10 @@ fun ChatScreen(
     var viewingVideoUrl by remember { mutableStateOf<String?>(null) }
     var viewingDocument by remember { mutableStateOf<Pair<String, String>?>(null) }
     val listState = rememberLazyListState()
+    chatTools.scrollTo = { id ->
+        val i = shownMessages.indexOfFirst { it.id == id }
+        if (i >= 0) pinScope.launch { listState.animateScrollToItem(i) }
+    }
     val openedAt = remember { System.currentTimeMillis() - 2000L }
     val coroutineScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
@@ -659,7 +680,7 @@ fun ChatScreen(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
                 .padding(horizontal = 10.dp),
-            contentPadding = PaddingValues(top = if (chatTools.barVisible) 70.dp else 10.dp, bottom = 10.dp),
+            contentPadding = PaddingValues(top = (chatTools.topInset + 10).dp, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             itemsIndexed(shownMessages, key = { index, message -> message.id.ifBlank { "t${message.timestamp}_$index" } }) { _, message ->
@@ -1115,7 +1136,8 @@ private fun MessageBubble(
                 onMoreReactions = { showFullEmojiPicker = true },
                 quickEmojis = quickEmojis,
                 messageId = message.id,
-                senderId = message.senderId
+                senderId = message.senderId,
+                infoText = messageInfoText(message.timestamp, message.edited, message.seen, isMine, message.reactions.size, ActiveChatTools.tools?.otherNoReceipts == true)
             )
             if (showFullEmojiPicker) {
                 FullEmojiPickerDialog(
@@ -1254,9 +1276,9 @@ private fun MessageBubble(
                 }
                 if (isMine) {
                     Text(
-                        text = if (message.pending) "🕓 مستني النت" else if (message.seen) "✓✓ تمت القراءة" else "✓ اتبعتت",
+                        text = if (message.pending) "🕓 مستني النت" else if (message.seen && ActiveChatTools.tools?.otherNoReceipts != true) "✓✓ تمت القراءة" else "✓ اتبعتت",
                         fontSize = 10.sp,
-                        color = if (message.seen) com.creatix.chatapp.ui.theme.SeenBlue else Color.White.copy(alpha = 0.75f),
+                        color = if (message.seen && ActiveChatTools.tools?.otherNoReceipts != true) com.creatix.chatapp.ui.theme.SeenBlue else Color.White.copy(alpha = 0.75f),
                         modifier = Modifier.align(Alignment.End)
                     )
                 }

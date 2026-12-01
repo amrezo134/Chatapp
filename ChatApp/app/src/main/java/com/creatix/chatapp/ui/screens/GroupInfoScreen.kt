@@ -476,7 +476,7 @@ private fun AddGroupMembersDialog(
     val selectedIds = remember { mutableStateListOf<String>() }
 
     val candidates = remember(allUsers, existingMemberIds, searchText) {
-        allUsers.filter { it.uid !in existingMemberIds }
+        allUsers.filter { it.uid !in existingMemberIds && !it.noGroupAdds }
             .filter {
                 searchText.isBlank() ||
                     it.displayName.contains(searchText, ignoreCase = true) ||

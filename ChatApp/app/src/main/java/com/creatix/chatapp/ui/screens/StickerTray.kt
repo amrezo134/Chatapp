@@ -42,6 +42,30 @@ fun StickerTray(
     onClose: () -> Unit
 ) {
     var showLibrary by remember { mutableStateOf(false) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val sp = remember { ctx.applicationContext.getSharedPreferences("sticker_marks", android.content.Context.MODE_PRIVATE) }
+    var favs by remember { mutableStateOf(sp.getStringSet("favs", emptySet())?.toSet() ?: emptySet()) }
+    var recents by remember { mutableStateOf((sp.getString("recents", "") ?: "").split(",").filter { it.isNotBlank() }) }
+    var menuFor by remember { mutableStateOf<Sticker?>(null) }
+    val ordered = remember(stickers, favs, recents) {
+        stickers.sortedWith(compareBy<Sticker>({ if (it.id in favs) 0 else 1 }, { val i = recents.indexOf(it.id); if (i < 0) 999 else i }))
+    }
+    menuFor?.let { st ->
+        AlertDialog(
+            onDismissRequest = { menuFor = null },
+            title = { Text("الملصق") },
+            text = {
+                Column {
+                    TextButton(onClick = {
+                        favs = if (st.id in favs) favs - st.id else favs + st.id
+                        sp.edit().putStringSet("favs", favs).apply(); menuFor = null
+                    }) { Text(if (st.id in favs) "شيل من المفضلة" else "⭐ ضيف للمفضلة") }
+                    TextButton(onClick = { menuFor = null; onDelete(st) }) { Text("مسح الملصق", color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { menuFor = null }) { Text("إغلاق") } }
+        )
+    }
     if (showLibrary) {
         StickerLibraryDialog(
             onPick = { showLibrary = false; onPick(it) },
@@ -72,7 +96,7 @@ fun StickerTray(
                     }
                 }
                 Text(
-                    "دوس على ملصق يتبعت · ضغطة طويلة تمسحه",
+                    "دوس على ملصق يتبعت · ضغطة طويلة للمفضلة أو المسح · المفضلة ثم الأحدث استخدامًا فوق",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -96,15 +120,19 @@ fun StickerTray(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(stickers, key = { it.id }) { st ->
+                        items(ordered, key = { it.id }) { st ->
                             Box(
                                 modifier = Modifier
                                     .aspectRatio(1f)
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(MaterialTheme.colorScheme.surfaceVariant)
                                     .combinedClickable(
-                                        onClick = { onPick(st) },
-                                        onLongClick = { onDelete(st) }
+                                        onClick = {
+                                            recents = (listOf(st.id) + recents.filter { it != st.id }).take(20)
+                                            sp.edit().putString("recents", recents.joinToString(",")).apply()
+                                            onPick(st)
+                                        },
+                                        onLongClick = { menuFor = st }
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -117,6 +145,9 @@ fun StickerTray(
                                         contentScale = ContentScale.Fit,
                                         modifier = Modifier.fillMaxSize().padding(4.dp)
                                     )
+                                }
+                                if (st.id in favs) {
+                                    Text("⭐", style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.TopStart).padding(3.dp))
                                 }
                                 if (st.hasSound) {
                                     Text(

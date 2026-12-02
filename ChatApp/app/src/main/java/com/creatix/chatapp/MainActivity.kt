@@ -44,7 +44,7 @@ import com.creatix.chatapp.viewmodel.AuthViewModel
 import com.creatix.chatapp.repository.AiChatRepository
 import com.creatix.chatapp.data.local.ChatDatabase
 
-class MainActivity : ComponentActivity() {
+class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     // الشات اللي لازم نفتحه لو اليوزر جاي من إشعار (state عشان يفضل يحدث الشاشة حتى لو مفيش recreate)
     private val pendingChatUid = mutableStateOf<String?>(null)
@@ -94,6 +94,10 @@ class MainActivity : ComponentActivity() {
             refreshFcmToken()
         }
 
+        com.creatix.chatapp.ui.AppLock.onColdStart(applicationContext)
+        addContentView(androidx.compose.ui.platform.ComposeView(this).apply {
+            setContent { ChatAppTheme { com.creatix.chatapp.ui.AppLockOverlay(this@MainActivity) } }
+        }, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
         setContent {
             ChatAppTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -115,10 +119,12 @@ class MainActivity : ComponentActivity() {
                     DisposableEffect(Unit) {
                         val observer = object : DefaultLifecycleObserver {
                             override fun onStart(owner: LifecycleOwner) {
+                                com.creatix.chatapp.ui.AppLock.onStarted(applicationContext)
                                 authViewModel.setOnlinePresence(true)
                             }
 
                             override fun onStop(owner: LifecycleOwner) {
+                                com.creatix.chatapp.ui.AppLock.onStopped()
                                 authViewModel.setOnlinePresence(false)
                             }
                         }

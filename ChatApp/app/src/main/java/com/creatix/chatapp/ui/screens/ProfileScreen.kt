@@ -227,6 +227,7 @@ fun ProfileScreen(
             }
 
             PrivacyCard(myUid)
+            com.creatix.chatapp.ui.AppLockCard()
             AppearanceNotifCard()
 
             Card(modifier = Modifier.fillMaxWidth()) {

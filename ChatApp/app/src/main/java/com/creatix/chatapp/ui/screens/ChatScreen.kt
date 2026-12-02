@@ -779,7 +779,7 @@ fun ChatScreen(
                         },
                         onDelete = { deleteTarget = message },
                         onReact = { emoji ->
-                            chatViewModel.toggleReaction(chatId, message, myUid, emoji)
+                            chatViewModel.toggleReaction(chatId, message, myUid, emoji, context)
                             chatViewModel.recordEmojiUsage(myUid, emoji)
                         },
                         onOpenImage = { url -> viewingImageUrl = url },

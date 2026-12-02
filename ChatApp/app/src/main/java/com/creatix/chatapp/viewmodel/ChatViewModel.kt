@@ -325,11 +325,12 @@ class ChatViewModel(
     }
 
     /** بيحدد تفاعل إيموجي على رسالة، أو بيشيله لو نفس الإيموجي متحدد قبل كده */
-    fun toggleReaction(chatId: String, message: Message, myUid: String, emoji: String) {
+    fun toggleReaction(chatId: String, message: Message, myUid: String, emoji: String, context: android.content.Context? = null) {
         viewModelScope.launch {
             try {
                 val newEmoji = if (message.reactions[myUid] == emoji) null else emoji
                 repository.setMessageReaction(chatId, message.id, myUid, newEmoji)
+                if (newEmoji != null && context != null) repository.notifyReaction(context.applicationContext, myUid, message.senderId, newEmoji)
             } catch (e: Exception) {
                 e.printStackTrace()
             }

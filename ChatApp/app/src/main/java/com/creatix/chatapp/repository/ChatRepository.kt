@@ -574,6 +574,12 @@ class ChatRepository {
             .await()
     }
 
+    /** تنبيه لصاحب الرسالة إن حد تفاعل عليها (شات خاص) */
+    suspend fun notifyReaction(context: Context, me: String, owner: String, emoji: String) {
+        if (owner.isBlank() || owner == me) return
+        notifyReceiver(context, me, owner, "تفاعل $emoji على رسالتك")
+    }
+
     /**
      * بيجيب توكن المستقبل واسم المرسل، وبيبعت الإشعار مباشرة.
      * لو فشل الإرسال (النت مقطوع، التوكن قديم..) الرسالة نفسها متأثرتش، بنسجل الخطأ بس.

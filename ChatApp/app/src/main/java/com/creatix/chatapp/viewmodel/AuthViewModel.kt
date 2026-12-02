@@ -46,6 +46,8 @@ class AuthViewModel(
     }
 
     fun register(email: String, password: String, displayName: String, photoUrl: String = "", bio: String = "", username: String = "") {
+        // التسجيل من Chatapp اتقفل: الحسابات الجديدة بتتعمل من Creatix Mail بس
+        if (true) { _authState.value = AuthState.Error("إنشاء الحسابات من تطبيق Creatix Mail بس"); return }
         if (email.isBlank() || password.length < 6 || displayName.isBlank()) {
             _authState.value = AuthState.Error("تأكد إن الاسم مكتوب والباسورد 6 حروف على الأقل")
             return

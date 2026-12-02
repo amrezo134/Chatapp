@@ -33,6 +33,7 @@ object ChatFlags {
     val archived = ChatFlagStore("archive_prefs")
     val favorites = ChatFlagStore("fav_prefs")
     val unreadMarks = ChatFlagStore("unread_mark_prefs")
+    val locked = ChatFlagStore("lock_prefs")
     /** قوايم مخصصة: العناصر بصيغة "اسم القايمة\u0001مفتاح المحادثة" */
     val lists = ChatFlagStore("lists_prefs")
     fun listNames(): List<String> = lists.keys.map { it.substringBefore('\u0001') }.distinct().sorted()

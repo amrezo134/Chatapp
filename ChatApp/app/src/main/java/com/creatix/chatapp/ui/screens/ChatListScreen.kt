@@ -80,6 +80,38 @@ fun ChatListScreen(
     var filter by remember { mutableStateOf("all") }
     var showJoin by remember { mutableStateOf(false) }
     var showStatus by remember { mutableStateOf(false) }
+    var gateKey by remember { mutableStateOf<String?>(null) }
+    var gateOpen by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var gatePin by remember { mutableStateOf("") }
+    var gateWrong by remember { mutableStateOf(false) }
+    val gateCtx = androidx.compose.ui.platform.LocalContext.current
+    com.creatix.chatapp.util.ChatFlags.locked.load(gateCtx)
+    fun gate(key: String, open: () -> Unit) {
+        if (key in com.creatix.chatapp.util.ChatFlags.locked.keys && com.creatix.chatapp.ui.AppLock.isEnabled(gateCtx)) {
+            gatePin = ""; gateWrong = false; gateKey = key; gateOpen = open
+        } else open()
+    }
+    fun toggleChatLock(key: String) {
+        if (!com.creatix.chatapp.ui.AppLock.isEnabled(gateCtx)) {
+            android.widget.Toast.makeText(gateCtx, "فعّل قفل التطبيق الأول من البروفايل", android.widget.Toast.LENGTH_LONG).show()
+        } else com.creatix.chatapp.util.ChatFlags.locked.set(gateCtx, key, key !in com.creatix.chatapp.util.ChatFlags.locked.keys)
+    }
+    if (gateKey != null) AlertDialog(
+        onDismissRequest = { gateKey = null },
+        title = { Text("🔒 الشات مقفول") },
+        text = {
+            OutlinedTextField(value = gatePin, onValueChange = { gatePin = it.filter(Char::isDigit).take(8); gateWrong = false },
+                label = { Text("الكود") }, singleLine = true, isError = gateWrong,
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword))
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (com.creatix.chatapp.ui.AppLock.check(gateCtx, gatePin)) { val o = gateOpen; gateKey = null; o?.invoke() } else { gateWrong = true; gatePin = "" }
+            }) { Text("فتح") }
+        },
+        dismissButton = { TextButton(onClick = { gateKey = null }) { Text("إلغاء") } }
+    )
     var listPickTarget by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         com.creatix.chatapp.util.ChatFlags.favorites.load(appCtx)
@@ -146,6 +178,9 @@ fun ChatListScreen(
             title = { Text(t.displayName) },
             text = {
                 Column {
+                    TextButton(onClick = { toggleChatLock(key); blockTarget = null }) {
+                        Text(if (key in com.creatix.chatapp.util.ChatFlags.locked.keys) "🔓 فك قفل الشات" else "🔒 قفل الشات")
+                    }
                     TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.pinned.set(appCtx, key, !isPinned); blockTarget = null }) {
                         Text(if (isPinned) "شيل التثبيت" else "ثبّت فوق")
                     }
@@ -199,6 +234,9 @@ fun ChatListScreen(
             title = { Text(g.name) },
             text = {
                 Column {
+                    TextButton(onClick = { toggleChatLock(key); groupMuteTarget = null }) {
+                        Text(if (key in com.creatix.chatapp.util.ChatFlags.locked.keys) "🔓 فك قفل الشات" else "🔒 قفل الشات")
+                    }
                     TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.pinned.set(appCtx, key, !isPinned); groupMuteTarget = null }) {
                         Text(if (isPinned) "شيل التثبيت" else "ثبّت فوق")
                     }
@@ -420,7 +458,7 @@ fun ChatListScreen(
                         CustomGroupRow(
                             group = group,
                             unreadCount = customGroupUnreadCounts[group.id] ?: 0,
-                            onClick = { com.creatix.chatapp.util.ChatFlags.unreadMarks.set(appCtx, com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}"), false); onOpenCustomGroup(group) },
+                            onClick = { com.creatix.chatapp.util.ChatFlags.unreadMarks.set(appCtx, com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}"), false); gate(com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}")) { onOpenCustomGroup(group) } },
                             onLongClick = { groupMuteTarget = group },
                             muted = com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in mutedKeys,
                             pinned = com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in pinnedKeys
@@ -455,7 +493,7 @@ fun ChatListScreen(
                             sharedTransitionScope = sharedTransitionScope,
                             animatedVisibilityScope = animatedVisibilityScope,
                             onOpenProfilePhoto = onOpenProfilePhoto,
-                            onClick = { com.creatix.chatapp.util.ChatFlags.unreadMarks.set(appCtx, com.creatix.chatapp.util.MuteStore.userKey(user.uid), false); onOpenChat(user) },
+                            onClick = { com.creatix.chatapp.util.ChatFlags.unreadMarks.set(appCtx, com.creatix.chatapp.util.MuteStore.userKey(user.uid), false); gate(com.creatix.chatapp.util.MuteStore.userKey(user.uid)) { onOpenChat(user) } },
                             onLongClick = { blockTarget = user },
                             muted = com.creatix.chatapp.util.MuteStore.userKey(user.uid) in mutedKeys,
                             pinned = com.creatix.chatapp.util.MuteStore.userKey(user.uid) in pinnedKeys

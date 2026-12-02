@@ -217,10 +217,11 @@ fun ViewOnceAction(tools: ChatTools) {
 
 /** قايمة ⋮ في الشات: تصدير المحادثة ومسحها (مسح عندي بس) */
 @Composable
-fun ChatMenuAction(onExport: () -> String, onClear: () -> Unit) {
+fun ChatMenuAction(onExport: () -> String, onClear: () -> Unit, media: List<MediaEntry> = emptyList()) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var open by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
+    var showMedia by remember { mutableStateOf(false) }
     IconButton(onClick = { open = true }) { Text("⋮", color = Color.White, fontSize = 22.sp) }
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
         DropdownMenuItem(text = { Text("تصدير المحادثة") }, onClick = {
@@ -231,8 +232,10 @@ fun ChatMenuAction(onExport: () -> String, onClear: () -> Unit) {
             }
             ctx.startActivity(android.content.Intent.createChooser(send, "تصدير المحادثة").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         })
+        DropdownMenuItem(text = { Text("الوسائط والملفات والروابط") }, onClick = { open = false; showMedia = true })
         DropdownMenuItem(text = { Text("مسح المحادثة (عندي بس)", color = MaterialTheme.colorScheme.error) }, onClick = { open = false; confirmClear = true })
     }
+    if (showMedia) MediaListDialog(media) { showMedia = false }
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
@@ -247,4 +250,53 @@ fun ChatMenuAction(onExport: () -> String, onClear: () -> Unit) {
 fun exportLine(ts: Long, sender: String, text: String, fileName: String): String {
     val t = android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", ts)
     return "[$t] $sender: " + text.ifBlank { if (fileName.isNotBlank()) "[ملف: $fileName]" else "[مرفق]" }
+}
+
+data class MediaEntry(val kind: String, val url: String, val name: String, val text: String)
+
+private val linkRegex = Regex("https?://[^\\s]+")
+
+@Composable
+fun MediaListDialog(items: List<MediaEntry>, onClose: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var tab by remember { mutableStateOf(0) }
+    val images = items.filter { it.kind == "image" && it.url.isNotBlank() && !it.name.startsWith("once_") && !it.name.startsWith("sticker") }
+    val files = items.filter { (it.kind == "document" || it.kind == "audio" || it.kind == "video") && it.url.isNotBlank() }
+    val links = items.flatMap { m -> linkRegex.findAll(m.text).map { it.value }.toList() }.distinct()
+    fun open(u: String) {
+        runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = {
+            Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = tab == 0, onClick = { tab = 0 }, label = { Text("صور (${images.size})") })
+                FilterChip(selected = tab == 1, onClick = { tab = 1 }, label = { Text("ملفات (${files.size})") })
+                FilterChip(selected = tab == 2, onClick = { tab = 2 }, label = { Text("روابط (${links.size})") })
+            }
+        },
+        text = {
+            Box(Modifier.heightIn(max = 420.dp)) {
+                when (tab) {
+                    0 -> androidx.compose.foundation.lazy.grid.LazyVerticalGrid(columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+                        items(images.size) { i ->
+                            coil.compose.AsyncImage(model = images[i].url, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                modifier = Modifier.aspectRatio(1f).clickable { open(images[i].url) })
+                        }
+                    }
+                    1 -> androidx.compose.foundation.lazy.LazyColumn {
+                        items(files.size) { i ->
+                            Text(files[i].name.ifBlank { "ملف" }, modifier = Modifier.fillMaxWidth().clickable { open(files[i].url) }.padding(vertical = 10.dp))
+                        }
+                    }
+                    else -> androidx.compose.foundation.lazy.LazyColumn {
+                        items(links.size) { i ->
+                            Text(links[i], color = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxWidth().clickable { open(links[i]) }.padding(vertical = 10.dp))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("إغلاق") } }
+    )
 }

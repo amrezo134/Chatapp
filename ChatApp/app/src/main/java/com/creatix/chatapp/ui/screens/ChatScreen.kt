@@ -452,7 +452,8 @@ fun ChatScreen(
                         ChatSearchAction(chatTools)
                         ChatMenuAction(
                             onExport = { shownMessages.filter { !it.deleted }.joinToString("\n") { exportLine(it.timestamp, if (it.senderId == myUid) "أنا" else otherUser.displayName, it.text, it.fileName) } },
-                            onClear = { shownMessages.forEach { chatTools.hideForMe(it.id) } }
+                            onClear = { shownMessages.forEach { chatTools.hideForMe(it.id) } },
+                            media = shownMessages.filter { !it.deleted }.map { MediaEntry(it.fileType, it.fileUrl, it.fileName, it.text) }
                         )
                         DisappearAction(chatTools)
                         ViewOnceAction(chatTools)

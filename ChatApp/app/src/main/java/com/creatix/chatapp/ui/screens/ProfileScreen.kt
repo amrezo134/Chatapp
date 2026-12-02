@@ -233,6 +233,8 @@ fun ProfileScreen(
             Spacer(Modifier.height(12.dp))
             StorageCard()
             Spacer(Modifier.height(12.dp))
+            LoginGuardCard()
+            Spacer(Modifier.height(12.dp))
             E2eeCard()
             CallLogCard()
 

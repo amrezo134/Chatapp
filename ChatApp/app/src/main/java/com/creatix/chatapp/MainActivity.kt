@@ -79,6 +79,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         com.creatix.chatapp.util.CrashReporter.install(applicationContext)
         com.creatix.chatapp.util.CrashReporter.showIfAny(this)
         MyFirebaseMessagingService.ensureNotificationChannel(applicationContext)
+        com.creatix.chatapp.ui.screens.ShareInbox.fromIntent(intent)
         pendingChatUid.value = intent?.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_CHAT_UID) ?: intent?.data?.takeIf { it.scheme == "chatapp" }?.lastPathSegment
         AiChatRepository.init(applicationContext)
         ChatDatabase.init(applicationContext)
@@ -228,6 +229,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        com.creatix.chatapp.ui.screens.ShareInbox.fromIntent(intent)
         pendingChatUid.value = intent.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_CHAT_UID) ?: intent.data?.takeIf { it.scheme == "chatapp" }?.lastPathSegment
     }
 }

@@ -71,6 +71,8 @@ fun AppNavigation(
         onPendingChatUidConsumed()
     }
 
+    if (authViewModel.isLoggedIn) authViewModel.currentUid?.let { ShareTargetPicker(chatViewModel, it) }
+
     SharedTransitionLayout {
         NavHost(navController = navController, startDestination = startDestination) {
 

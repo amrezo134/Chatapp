@@ -51,13 +51,16 @@ class PendingEdit(val bytes: ByteArray, val name: String, val mime: String, val 
  * بعد التعديل بيبعت عن طريق [onSend] (نفس مسار الإرسال القديم).
  */
 @Composable
-fun MediaEditHost(queue: SnapshotStateList<PendingEdit>, onSend: (ByteArray, String, String, String) -> Unit) {
+object EditOnce { var on by mutableStateOf(false) }
+
+@Composable
+fun MediaEditHost(queue: SnapshotStateList<PendingEdit>, allowOnce: Boolean = false, onSend: (ByteArray, String, String, String) -> Unit) {
     val cur = queue.firstOrNull() ?: return
     val base = cur.name.substringBeforeLast('.', cur.name)
     key(cur) {
         if (cur.type == "image") {
             ImageEditorDialog(
-                source = cur.bytes,
+                source = cur.bytes, allowOnce = allowOnce,
                 onDone = { b -> queue.remove(cur); onSend(b, "$base.jpg", "image/jpeg", "image") },
                 onSkip = { queue.remove(cur); onSend(cur.bytes, cur.name, cur.mime, "image") },
                 onCancel = { queue.remove(cur) }
@@ -143,7 +146,7 @@ private fun decodeForEdit(bytes: ByteArray): Bitmap? {
 }
 
 @Composable
-internal fun ImageEditorDialog(source: ByteArray, asPng: Boolean = false, onDone: (ByteArray) -> Unit, onSkip: () -> Unit, onCancel: () -> Unit) {
+internal fun ImageEditorDialog(source: ByteArray, asPng: Boolean = false, allowOnce: Boolean = false, onDone: (ByteArray) -> Unit, onSkip: () -> Unit, onCancel: () -> Unit) {
     val scope = rememberCoroutineScope()
     var bmp by remember { mutableStateOf<Bitmap?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -153,6 +156,7 @@ internal fun ImageEditorDialog(source: ByteArray, asPng: Boolean = false, onDone
     }
     if (failed) { LaunchedEffect(Unit) { onSkip() }; return }
 
+    LaunchedEffect(Unit) { EditOnce.on = false }
     val strokes = remember { mutableStateListOf<EStroke>() }
     val texts = remember { mutableStateListOf<EText>() }
     var mode by remember { mutableStateOf(EMode.NONE) }
@@ -363,6 +367,13 @@ internal fun ImageEditorDialog(source: ByteArray, asPng: Boolean = false, onDone
                             bmp = Bitmap.createBitmap(rb, 0, 0, rb.width, rb.height, Matrix().apply { postRotate(90f) }, true)
                             crop = floatArrayOf(0f, 0f, 1f, 1f)
                         }, label = { Text("تدوير") })
+                    }
+                    if (allowOnce) {
+                        Spacer(Modifier.height(4.dp))
+                        FilterChip(
+                            selected = EditOnce.on, onClick = { EditOnce.on = !EditOnce.on },
+                            label = { Text(if (EditOnce.on) "① مرة واحدة: شغال" else "① عرض مرة واحدة") }
+                        )
                     }
                 }
             }

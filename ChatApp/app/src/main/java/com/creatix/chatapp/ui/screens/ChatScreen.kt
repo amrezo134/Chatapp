@@ -176,9 +176,10 @@ fun ChatScreen(
     var captionUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var captionText by remember { mutableStateOf("") }
     fun sendNow(bytes: ByteArray, fileNameIn: String, mimeType: String, fileType: String) {
-        val once = chatTools.viewOnceNext && fileType == "image"
+        val once = (chatTools.viewOnceNext || EditOnce.on) && fileType == "image"
         val fileName = if (once) "once_$fileNameIn" else fileNameIn
-        if (once) chatTools.viewOnceNext = false
+        if (once) { chatTools.viewOnceNext = false }
+        EditOnce.on = false
         uploadingCount++
         coroutineScope.launch {
             try {
@@ -480,7 +481,6 @@ fun ChatScreen(
                         )
                         ScheduleMessageAction { t, d -> com.creatix.chatapp.services.ScheduledSendWorker.schedule(context, myUid, otherUser.uid, t, d) }
                         DisappearAction(chatTools)
-                        ViewOnceAction(chatTools)
                         IconButton(onClick = {
                             startCall(context, otherUser, video = false)
                         }) {
@@ -797,7 +797,7 @@ fun ChatScreen(
         }
     }
 
-    MediaEditHost(editQueue) { b, n, m, ty -> sendNow(b, n, m, ty) }
+    MediaEditHost(editQueue, allowOnce = true) { b, n, m, ty -> sendNow(b, n, m, ty) }
 
     if (showStickerTray) {
         StickerTray(

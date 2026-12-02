@@ -700,6 +700,11 @@ class ChatViewModel(
             try { repository.demoteCustomGroupAdmin(groupId, uid) } catch (e: Exception) { _groupInfoError.value = e.message ?: "فشل" }
         }
     }
+    fun setGroupCommunity(groupId: String, name: String) {
+        viewModelScope.launch {
+            try { repository.setCustomGroupCommunity(groupId, name) } catch (e: Exception) { _groupInfoError.value = e.message ?: "فشل" }
+        }
+    }
     fun setGroupOnlyAdminsSend(groupId: String, v: Boolean) {
         viewModelScope.launch {
             try { repository.setCustomGroupOnlyAdminsSend(groupId, v) } catch (e: Exception) { _groupInfoError.value = e.message ?: "فشل" }

@@ -444,6 +444,7 @@ fun ChatListScreen(
                     .filter { passes(com.creatix.chatapp.util.MuteStore.groupKey("cg_${it.id}"), customGroupUnreadCounts[it.id] ?: 0, true) }
                     .filter { (com.creatix.chatapp.util.MuteStore.groupKey("cg_${it.id}") in archivedKeys) == showArchived }
                     .sortedByDescending { com.creatix.chatapp.util.MuteStore.groupKey("cg_${it.id}") in pinnedKeys }
+                    .sortedWith(compareBy({ it.community.isBlank() }, { it.community }))
                 val usersShown = users
                     .filter { filter != "groups" && passes(com.creatix.chatapp.util.MuteStore.userKey(it.uid), unreadCounts[it.uid] ?: 0, false) }
                     .filter { (com.creatix.chatapp.util.MuteStore.userKey(it.uid) in archivedKeys) == showArchived || searchQuery.isNotBlank() }
@@ -462,6 +463,11 @@ fun ChatListScreen(
                         SectionLabel("الجروبات بتاعتي")
                     }
                     items(groupsShown, key = { "group_${it.id}" }) { group ->
+                        Column {
+                        val gi = groupsShown.indexOf(group)
+                        if (group.community.isNotBlank() && (gi == 0 || groupsShown[gi - 1].community != group.community)) {
+                            SectionLabel("🏘 ${group.community}")
+                        }
                         CustomGroupRow(
                             group = group,
                             unreadCount = customGroupUnreadCounts[group.id] ?: 0,
@@ -470,6 +476,7 @@ fun ChatListScreen(
                             muted = com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in mutedKeys,
                             pinned = com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in pinnedKeys
                         )
+                        }
                     }
                     item {
                         SectionLabel("المحادثات")

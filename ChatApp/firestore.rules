@@ -234,7 +234,7 @@ service cloud.firestore {
         // المشرف يقدر يظبط وسم الأعضاء، وصلاحية "المشرفين بس يبعتوا"
         (
           request.auth.uid in resource.data.adminIds &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(["tags", "onlyAdminsSend", "inviteCode", "joinApproval"])
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(["tags", "onlyAdminsSend", "inviteCode", "joinApproval", "community"])
         ) ||
         // أي مشرف يقدر يظبط الرسايل اللي بتختفي
         (

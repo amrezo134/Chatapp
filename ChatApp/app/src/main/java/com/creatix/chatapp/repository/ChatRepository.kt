@@ -999,6 +999,10 @@ class ChatRepository {
             .update("adminIds", com.google.firebase.firestore.FieldValue.arrayRemove(uid)).await()
     }
 
+    suspend fun setCustomGroupCommunity(groupId: String, name: String) {
+        db.collection("custom_groups").document(groupId).update("community", name.trim().take(30)).await()
+    }
+
     suspend fun setCustomGroupOnlyAdminsSend(groupId: String, value: Boolean) {
         db.collection("custom_groups").document(groupId).update("onlyAdminsSend", value).await()
     }

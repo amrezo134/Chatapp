@@ -287,6 +287,25 @@ fun GroupInfoScreen(
             if (group.isAdmin(myUid)) {
                 item { GroupInviteCard(group) }
                 item {
+                    var showCom by remember { mutableStateOf(false) }
+                    var comText by remember(group.community) { mutableStateOf(group.community) }
+                    TextButton(onClick = { showCom = true }, modifier = Modifier.padding(horizontal = 12.dp)) {
+                        Text("🏘 المجتمع: " + group.community.ifBlank { "مفيش (اضغط للتحديد)" })
+                    }
+                    if (showCom) AlertDialog(
+                        onDismissRequest = { showCom = false },
+                        title = { Text("اسم المجتمع") },
+                        text = {
+                            Column {
+                                Text("الجروبات اللي ليها نفس اسم المجتمع بتظهر مجمّعة تحت عنوانه في قايمة المحادثات.", style = MaterialTheme.typography.bodySmall)
+                                OutlinedTextField(value = comText, onValueChange = { comText = it.take(30) }, singleLine = true)
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { chatViewModel.setGroupCommunity(group.id, comText); showCom = false }) { Text("حفظ") } },
+                        dismissButton = { TextButton(onClick = { showCom = false }) { Text("إلغاء") } }
+                    )
+                }
+                item {
                     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("المشرفين بس يبعتوا رسايل", modifier = Modifier.weight(1f))
                         Switch(checked = group.onlyAdminsSend, onCheckedChange = { chatViewModel.setGroupOnlyAdminsSend(group.id, it) })

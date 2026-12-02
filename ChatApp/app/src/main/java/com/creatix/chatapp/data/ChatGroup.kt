@@ -17,7 +17,9 @@ data class ChatGroup(
     val tags: Map<String, String> = emptyMap(),
     val onlyAdminsSend: Boolean = false,
     val inviteCode: String = "",
-    val joinApproval: Boolean = true
+    val joinApproval: Boolean = true,
+    /** اسم المجتمع اللي الجروب تابع له (فاضي = مفيش) */
+    val community: String = ""
 ) {
     /** صاحب الجروب هو مشرف دايمًا حتى لو مش موجود صراحة في adminIds */
     fun isAdmin(uid: String): Boolean = uid.isNotBlank() && (uid == ownerId || adminIds.contains(uid))

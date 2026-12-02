@@ -20,6 +20,9 @@ abstract class MessageDao {
     )
     abstract fun observe(chatKey: String): Flow<List<MessageEntity>>
 
+    @Query("UPDATE cached_messages SET fileUrl = :url WHERE chatKey = :chatKey AND id = :id")
+    abstract suspend fun updateFileUrl(chatKey: String, id: String, url: String)
+
     @Query("SELECT COUNT(*) FROM cached_messages")
     abstract suspend fun count(): Int
 

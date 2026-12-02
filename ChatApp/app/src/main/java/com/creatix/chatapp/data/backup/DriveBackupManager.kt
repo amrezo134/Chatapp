@@ -95,7 +95,10 @@ object DriveBackupManager {
         val dao = ChatDatabase.dao() ?: throw Exception("الكاش المحلي مش جاهز")
         val token = accessToken(context) ?: throw Exception("سجّل دخولك بحساب جوجل الأول")
 
-        val messages = dao.getAll()
+        val messages = dao.getAll().map { m ->
+            // مرفق مشفر مفكوك محليًا: نحفظ رابطه الأصلي (مش مسار الجهاز)
+            if (m.fileUrl.startsWith("file:")) com.creatix.chatapp.util.E2eeMedia.originalUrl(m.fileUrl)?.let { m.copy(fileUrl = it) } ?: m else m
+        }
         val payload = JSONObject()
             .put("version", BACKUP_VERSION)
             .put("uid", uid)
@@ -119,7 +122,9 @@ object DriveBackupManager {
             })
         }
         val raw = payload.toString().toByteArray(Charsets.UTF_8)
-        val bytes = gzip(raw) // ضغط gzip — ملف النسخة بيبقى أصغر بحوالي 80-90%
+        val gz = gzip(raw) // ضغط gzip — ملف النسخة بيبقى أصغر بحوالي 80-90%
+        // لو التشفير التجريبي شغال: النسخة كلها بتتشفّر قبل ما تروح Drive
+        val bytes = if (com.creatix.chatapp.util.E2ee.enabled(context)) com.creatix.chatapp.util.E2ee.encryptBackup(context, gz) else gz
 
         val existingId = findBackupFileId(token)
         if (existingId == null) createBackupFile(token, bytes) else updateBackupFile(token, existingId, bytes)
@@ -141,7 +146,11 @@ object DriveBackupManager {
         val token = accessToken(context) ?: return@withContext null
         val fileId = findBackupFileId(token) ?: return@withContext null
         val body = downloadBackupFile(token, fileId) ?: return@withContext null
-        val root = JSONObject(String(gunzip(body), Charsets.UTF_8))
+        val plainBody = if (com.creatix.chatapp.util.E2ee.isEncryptedBackup(body))
+            com.creatix.chatapp.util.E2ee.decryptBackup(context, body)
+                ?: throw Exception("النسخة مشفرة: استرجع مفتاح التشفير الأول (الملف الشخصي > استرجاع المفتاح)")
+        else body
+        val root = JSONObject(String(gunzip(plainBody), Charsets.UTF_8))
         val array = root.optJSONArray("messages") ?: return@withContext null
         val entities = (0 until array.length()).map { MessageEntity.fromJson(array.getJSONObject(it)) }
         entities.chunked(500).forEach { dao.upsertAll(it) }

@@ -41,6 +41,19 @@ private fun sanitizeFileName(name: String): String {
 fun downloadFileToDevice(context: Context, url: String, fileName: String) {
     if (url.isBlank()) return
     val safeName = sanitizeFileName(fileName)
+    if (url.startsWith("file:")) {
+        // ملف محلي (مرفق مفكوك التشفير): ننسخه لمجلد التنزيلات الخاص بالتطبيق
+        try {
+            val src = java.io.File(Uri.parse(url).path ?: return)
+            val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: return
+            val dst = java.io.File(dir, safeName)
+            src.copyTo(dst, overwrite = true)
+            Toast.makeText(context, "اتحفظ في ${dst.absolutePath}", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Toast.makeText(context, "تعذر حفظ الملف: ${e.message}", Toast.LENGTH_SHORT).show()
+        }
+        return
+    }
     try {
         val request = DownloadManager.Request(Uri.parse(url))
             .setTitle(safeName)

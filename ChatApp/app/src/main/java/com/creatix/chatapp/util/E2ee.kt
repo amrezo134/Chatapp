@@ -119,4 +119,28 @@ object E2ee {
             true
         } catch (e: Exception) { false }
     }
+
+    // ---- تشفير نسخة Drive الاحتياطية: المفتاح مشتق من المفتاح الخاص (بيرجع بكلمة سر نسخة المفتاح) ----
+    private val BK_MAGIC = "E2BK1".toByteArray()
+
+    private fun backupKey(c: Context): SecretKeySpec? {
+        val priv = p(c).getString("priv", null) ?: return null
+        return SecretKeySpec(MessageDigest.getInstance("SHA-256").digest("chatapp-backup-v1".toByteArray() + unb64(priv)), "AES")
+    }
+
+    fun isEncryptedBackup(b: ByteArray) = b.size > BK_MAGIC.size + 12 && b.copyOfRange(0, BK_MAGIC.size).contentEquals(BK_MAGIC)
+
+    fun encryptBackup(c: Context, data: ByteArray): ByteArray {
+        val k = backupKey(c) ?: return data
+        val iv = ByteArray(12).also { SecureRandom().nextBytes(it) }
+        val ci = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, k, GCMParameterSpec(128, iv)) }
+        return BK_MAGIC + iv + ci.doFinal(data)
+    }
+
+    fun decryptBackup(c: Context, data: ByteArray): ByteArray? = try {
+        val k = backupKey(c) ?: return null
+        val iv = data.copyOfRange(BK_MAGIC.size, BK_MAGIC.size + 12)
+        Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, k, GCMParameterSpec(128, iv)) }
+            .doFinal(data.copyOfRange(BK_MAGIC.size + 12, data.size))
+    } catch (e: Exception) { null }
 }

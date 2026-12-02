@@ -1,5 +1,6 @@
 package com.creatix.chatapp.repository
 
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.emitAll
 import android.content.Context
 import com.creatix.chatapp.R
@@ -132,7 +133,9 @@ class ChatRepository {
                 text = com.creatix.chatapp.util.E2ee.decryptIfNeeded(raw.text),
                 replyToText = raw.replyToText
             ) else raw
-            MessageEntity.fromMessage(key, it, doc.metadata.hasPendingWrites(), serverTimestampMillis(doc))
+            val local = com.creatix.chatapp.util.E2eeMedia.localUri(com.creatix.chatapp.util.E2ee.appContext ?: return@let null, it.fileUrl, it.fileName)
+            val fin = if (local != null) it.copy(fileUrl = local) else it
+            MessageEntity.fromMessage(key, fin, doc.metadata.hasPendingWrites(), serverTimestampMillis(doc))
         }
     }
 
@@ -140,7 +143,9 @@ class ChatRepository {
         doc.toObject(GroupMessage::class.java)?.let { raw ->
             val it = if (raw.text.startsWith(com.creatix.chatapp.util.E2eeGroup.PREFIX) && key.startsWith("group:"))
                 raw.copy(text = com.creatix.chatapp.util.E2eeGroup.decrypt(key.removePrefix("group:"), raw.text)) else raw
-            MessageEntity.fromGroupMessage(key, it, doc.metadata.hasPendingWrites(), serverTimestampMillis(doc))
+            val local = com.creatix.chatapp.util.E2eeMedia.localUri(com.creatix.chatapp.util.E2ee.appContext ?: return@let null, it.fileUrl, it.fileName)
+            val fin = if (local != null) it.copy(fileUrl = local) else it
+            MessageEntity.fromGroupMessage(key, fin, doc.metadata.hasPendingWrites(), serverTimestampMillis(doc))
         }
     }
 
@@ -157,7 +162,8 @@ class ChatRepository {
         context: Context,
         bytes: ByteArray,
         fileName: String,
-        mimeType: String
+        mimeType: String,
+        plan: com.creatix.chatapp.util.E2eeMedia.Plan? = null
     ): String = withContext(Dispatchers.IO) {
         if (bytes.size > maxFileSizeBytes) {
             throw Exception("حجم الملف أكبر من 20 ميجا")
@@ -176,12 +182,15 @@ class ChatRepository {
         val idToken = FirebaseAuth.getInstance().currentUser
             ?.getIdToken(false)?.await()?.token ?: ""
 
-        val requestBody = finalBytes.toRequestBody(finalMime.toMediaTypeOrNull())
+        val encrypting = plan != null && !fileName.startsWith("sticker")
+        val sendBytes = if (encrypting) plan!!.encrypt(finalBytes) else finalBytes
+        if (sendBytes.size > maxFileSizeBytes) throw Exception("حجم الملف أكبر من 20 ميجا")
+        val requestBody = sendBytes.toRequestBody((if (encrypting) "application/octet-stream" else finalMime).toMediaTypeOrNull())
         val request = Request.Builder()
             .url("$uploadApiBase/upload")
             .addHeader("Authorization", "Bearer $idToken")
-            .addHeader("X-File-Name", finalName)
-            .addHeader("X-File-Type", finalMime)
+            .addHeader("X-File-Name", if (encrypting) "enc.bin" else finalName)
+            .addHeader("X-File-Type", if (encrypting) "application/octet-stream" else finalMime)
             .post(requestBody)
             .build()
 
@@ -189,7 +198,12 @@ class ChatRepository {
             if (response.code == 413) throw Exception("حجم الملف أكبر من 20 ميجا")
             if (!response.isSuccessful) throw Exception("فشل الرفع: ${response.code}")
             val json = JSONObject(response.body!!.string())
-            json.getString("url")
+            val u = json.getString("url")
+            if (encrypting) {
+                val tagged = u + plan!!.tag
+                com.creatix.chatapp.util.E2eeMedia.saveLocalCopy(context, tagged, fileName, finalBytes)
+                tagged
+            } else u
         }
     }
 
@@ -271,7 +285,12 @@ class ChatRepository {
             val id = meta.getString("id")
             if (!dataFile.exists()) { metaFile.delete(); cacheRemovePending(key, id); continue }
             try {
-                val url = uploadFileToCloudflare(app, dataFile.readBytes(), meta.getString("fileName"), meta.getString("mimeType"))
+                val plan = when (meta.getString("kind")) {
+                    "private" -> com.creatix.chatapp.util.E2eeMedia.planPrivate(app, meta.getString("receiverId"))
+                    "custom" -> com.creatix.chatapp.util.E2eeMedia.planGroup(app, meta.getString("groupId"))
+                    else -> null
+                }
+                val url = uploadFileToCloudflare(app, dataFile.readBytes(), meta.getString("fileName"), meta.getString("mimeType"), plan)
                 val fileName = meta.getString("fileName")
                 val fileType = meta.getString("fileType")
                 val dur = meta.optLong("durationMs")
@@ -332,7 +351,12 @@ class ChatRepository {
             keepMissingOnPrune = AppConfig.DELETE_AFTER_DELIVERY,
             onSynced = { entities -> ackAndPruneDelivered(chatId, myUid, entities) },
             toModel = { it.toMessage() }
-        )
+        ).onEach { list ->
+            val c = com.creatix.chatapp.util.E2ee.appContext
+            if (c != null) list.filter { com.creatix.chatapp.util.E2eeMedia.isEncrypted(it.fileUrl) }.forEach { m ->
+                bgScope.launch { com.creatix.chatapp.util.E2eeMedia.resolve(c, key, m.id, m.fileUrl, m.fileName, null) }
+            }
+        }
     }
 
     suspend fun getCurrentUserName(uid: String): String {
@@ -1069,7 +1093,12 @@ class ChatRepository {
         val inner = observeCachedMessages(key, query, groupMessageFromDoc(key)) { it.toGroupMessage() }
         return kotlinx.coroutines.flow.flow {
             E2ee_prefetch(groupId)
-            emitAll(inner)
+            emitAll(inner.onEach { list ->
+                val c = com.creatix.chatapp.util.E2ee.appContext
+                if (c != null) list.filter { com.creatix.chatapp.util.E2eeMedia.isEncrypted(it.fileUrl) }.forEach { m ->
+                    bgScope.launch { com.creatix.chatapp.util.E2eeMedia.resolve(c, key, m.id, m.fileUrl, m.fileName, groupId) }
+                }
+            })
         }
     }
 

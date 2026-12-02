@@ -20,7 +20,7 @@ object E2eeGroup {
     private val db get() = FirebaseFirestore.getInstance()
     private fun gk(gid: String, v: Int) = "gk_${gid}_$v"
     private fun latest(c: Context, gid: String) = E2ee.p(c).getInt("gkv_$gid", 0)
-    private fun cached(c: Context, gid: String, v: Int): ByteArray? = E2ee.p(c).getString(gk(gid, v), null)?.let { E2ee.unb64(it) }
+    internal fun cached(c: Context, gid: String, v: Int): ByteArray? = E2ee.p(c).getString(gk(gid, v), null)?.let { E2ee.unb64(it) }
     private fun store(c: Context, gid: String, v: Int, k: ByteArray) {
         E2ee.p(c).edit().putString(gk(gid, v), E2ee.b64(k)).putInt("gkv_$gid", maxOf(v, latest(c, gid))).apply()
     }

@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import kotlinx.coroutines.launch
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
@@ -64,6 +65,28 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         override fun onReceive(context: Context, intent: Intent) {
             val senderKey = intent.getStringExtra(EXTRA_SENDER_KEY) ?: return
             pendingMessages.remove(senderKey)
+        }
+    }
+
+    /** رد مباشر من الإشعار: بيبعت رسالة نصية للشخص من غير ما يفتح التطبيق */
+    class ReplyReceiver : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val peer = intent.getStringExtra(EXTRA_SENDER_KEY) ?: return
+            val text = androidx.core.app.RemoteInput.getResultsFromIntent(intent)?.getCharSequence("reply_text")?.toString()?.trim()
+            val me = FirebaseAuth.getInstance().currentUser?.uid
+            if (text.isNullOrBlank() || me == null) return
+            val pending = goAsync()
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                try {
+                    com.creatix.chatapp.data.local.ChatDatabase.init(context.applicationContext)
+                    com.creatix.chatapp.repository.ChatRepository().sendMessage(context.applicationContext, me, peer, text)
+                    clearConversation(context.applicationContext, peer)
+                } catch (e: Exception) {
+                    Log.e("FCM", "reply failed: ${e.message}")
+                } finally {
+                    pending.finish()
+                }
+            }
         }
     }
 
@@ -185,7 +208,24 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             messagingStyle.addMessage(line, System.currentTimeMillis(), sender)
         }
 
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        val replyBuilder = NotificationCompat.Builder(this, CHANNEL_ID)
+        if (senderUid.isNotBlank()) {
+            val replyIntent = Intent(this, ReplyReceiver::class.java).apply {
+                setPackage(packageName)
+                putExtra(EXTRA_SENDER_KEY, senderUid)
+            }
+            val replyPi = PendingIntent.getBroadcast(
+                this, notificationId, replyIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or
+                    (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+            )
+            val remote = androidx.core.app.RemoteInput.Builder("reply_text").setLabel("اكتب ردك").build()
+            replyBuilder.addAction(
+                NotificationCompat.Action.Builder(R.drawable.ic_notification, "رد", replyPi)
+                    .addRemoteInput(remote).setAllowGeneratedReplies(false).build()
+            )
+        }
+        val notification = replyBuilder
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(getColor(R.color.notification_color))
             .setStyle(messagingStyle)

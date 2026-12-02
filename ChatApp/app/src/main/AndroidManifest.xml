@@ -82,6 +82,10 @@
         android:name=".services.MyFirebaseMessagingService$DismissReceiver"
         android:exported="false" />
 
+    <receiver
+        android:name=".services.MyFirebaseMessagingService$ReplyReceiver"
+        android:exported="false" />
+
         <!-- الأيقونة واللون الافتراضي لأي إشعار يجي من Firebase مباشرة (Data-only messages) -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"

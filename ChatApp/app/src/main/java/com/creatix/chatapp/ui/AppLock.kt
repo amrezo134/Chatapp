@@ -25,6 +25,15 @@ object AppLock {
     private var stoppedAt = 0L
 
     private fun sp(c: Context) = c.applicationContext.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+    fun secure(c: Context) = sp(c).getBoolean("secure", false)
+    fun setSecure(c: Context, v: Boolean) { sp(c).edit().putBoolean("secure", v).apply(); applySecure(c) }
+    fun applySecure(c: Context) {
+        var x: Context? = c
+        while (x is android.content.ContextWrapper && x !is android.app.Activity) x = x.baseContext
+        val w = (x as? android.app.Activity)?.window ?: return
+        if (secure(c)) w.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        else w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+    }
     fun isEnabled(c: Context) = sp(c).getString("hash", null) != null
     fun useBio(c: Context) = sp(c).getBoolean("bio", false)
     fun setBio(c: Context, v: Boolean) { sp(c).edit().putBoolean("bio", v).apply() }
@@ -40,7 +49,7 @@ object AppLock {
         val s = sp(c)
         return s.getString("hash", null) == hash(pin, s.getString("salt", "") ?: "")
     }
-    fun disable(c: Context) { sp(c).edit().clear().apply(); locked = false }
+    fun disable(c: Context) { sp(c).edit().remove("hash").remove("salt").remove("bio").apply(); locked = false }
 
     fun onColdStart(c: Context) { locked = isEnabled(c) }
     fun onStopped() { stoppedAt = System.currentTimeMillis() }
@@ -100,6 +109,7 @@ fun AppLockCard() {
     var bio by remember { mutableStateOf(AppLock.useBio(ctx)) }
     var setting by remember { mutableStateOf(false) }
     var pin by remember { mutableStateOf("") }
+    var secure by remember { mutableStateOf(AppLock.secure(ctx)) }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text("قفل التطبيق", style = MaterialTheme.typography.titleMedium)
@@ -112,6 +122,10 @@ fun AppLockCard() {
             if (enabled && AppLock.bioAvailable(ctx)) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("افتح بالبصمة", modifier = Modifier.weight(1f))
                 Switch(checked = bio, onCheckedChange = { bio = it; AppLock.setBio(ctx, it) })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("امنع لقطات الشاشة وإخفاء التطبيق في الأحدث", modifier = Modifier.weight(1f))
+                Switch(checked = secure, onCheckedChange = { secure = it; AppLock.setSecure(ctx, it) })
             }
             if (enabled) Text("بيتقفل لو التطبيق فضل في الخلفية أكتر من 20 ثانية. لو نسيت الكود لازم تمسح بيانات التطبيق، وده بيمسح الرسايل المحفوظة، فاحفظه.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

@@ -2,6 +2,13 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // صندوق تطبيق الإيميل: أكواد التحقق. صاحب الحساب بس يقرا ويكتب ويحذف (Chatapp وتطبيق الإيميل بنفس الحساب)
+    match /mail/{userId}/inbox/{mailId} {
+      allow read, delete: if request.auth != null && request.auth.uid == userId;
+      allow create: if request.auth != null && request.auth.uid == userId &&
+        request.resource.data.keys().hasOnly(['code', 'purpose', 'from', 'at', 'used']);
+    }
+
     // ---------------- دوال مساعدة ----------------
 
     // الأدمن (عمرو) بالإيميل بتاع حسابه

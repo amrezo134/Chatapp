@@ -537,13 +537,13 @@ class ChatRepository {
             // من الـ worker: نستنى تأكيد السيرفر قبل ما نمسح الملف المحفوظ
             withTimeout(90_000L) { docRef.set(wireMessage).await() }
             cacheMarkSynced(privateKey(chatId), message.id)
-            notifyReceiver(context, senderId, receiverId, previewText)
+            notifyReceiver(context, senderId, receiverId, if (encPeer != null) wireMessage.text else previewText)
         } else docRef.set(wireMessage)
             .addOnSuccessListener {
                 bgScope.launch {
                     cacheMarkSynced(privateKey(chatId), message.id)
                     // بعد ما الرسالة اتسجلت على السيرفر، ابعت إشعار push للمستقبل
-                    notifyReceiver(context, senderId, receiverId, previewText)
+                    notifyReceiver(context, senderId, receiverId, if (encPeer != null) wireMessage.text else previewText)
                 }
             }
             .addOnFailureListener { e ->

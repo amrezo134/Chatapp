@@ -146,7 +146,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         val isGroupNotif = !groupKey.isNullOrBlank()
         if (isGroupNotif && !com.creatix.chatapp.util.NotifPrefs.groupsOn(applicationContext)) return
         if (!isGroupNotif && !com.creatix.chatapp.util.NotifPrefs.messagesOn(applicationContext)) return
-        val shownBody = if (com.creatix.chatapp.util.NotifPrefs.hideContent(applicationContext)) "رسالة جديدة" else body
+        val shownBody = if (com.creatix.chatapp.util.NotifPrefs.hideContent(applicationContext)) "رسالة جديدة" else com.creatix.chatapp.util.E2ee.decryptIfNeeded(body)
 
         try {
             showNotification(title, shownBody, senderUid)

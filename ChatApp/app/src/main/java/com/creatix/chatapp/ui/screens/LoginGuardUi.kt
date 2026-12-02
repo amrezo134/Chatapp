@@ -52,13 +52,16 @@ fun LoginCodeGate(onOk: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(true) }
     var attempt by remember { mutableStateOf(0) }
+    var reason by remember { mutableStateOf("") }
 
     LaunchedEffect(attempt) {
         if (uid == null) { onOk(); return@LaunchedEffect }
         busy = true; error = null
         try {
-            if (LoginGuard.needsCode(ctx, uid)) {
-                LoginGuard.issue(uid)
+            val why = LoginGuard.reasonForCode(ctx, uid)
+            if (why != null) {
+                reason = why
+                LoginGuard.issue(uid, why)
                 ask = true
             } else onOk()
         } catch (e: Exception) {
@@ -72,7 +75,7 @@ fun LoginCodeGate(onOk: () -> Unit) {
         title = { Text("اكتب الكود") },
         text = {
             Column {
-                Text("بعتنا كود من ٦ أرقام لتطبيق Creatix Mail. افتحه وانسخ الكود (صالح ١٠ دقايق).", style = MaterialTheme.typography.bodySmall)
+                Text((if (reason == "تفعيل الحساب") "لازم نتأكد من الإيميل. " else "") + "بعتنا كود من ٦ أرقام لتطبيق Creatix Mail. افتحه وسجل بنفس الحساب وانسخ الكود (صالح ١٠ دقايق).", style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(
                     value = input, onValueChange = { input = it.filter(Char::isDigit).take(6) },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -85,7 +88,7 @@ fun LoginCodeGate(onOk: () -> Unit) {
         confirmButton = {
             TextButton(enabled = !busy && input.length == 6 && uid != null, onClick = {
                 val r = LoginGuard.check(ctx, uid!!, input)
-                if (r == null) { ask = false; onOk() } else error = r
+                if (r == null) { ask = false; scope.launch { LoginGuard.finishVerify(uid); onOk() } } else error = r
             }) { Text("تأكيد") }
         },
         dismissButton = {

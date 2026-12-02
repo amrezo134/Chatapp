@@ -58,6 +58,7 @@ class AuthViewModel(
                     presenceRepository.goOnline()
                     // لو اليوزرنيم اتاخد، الحساب بيتعمل عادي وبيظهرله بانر يختار يوزرنيم تاني
                     val uid = currentUid
+                    if (uid != null) { try { com.creatix.chatapp.util.LoginGuard.markPending(uid) } catch (_: Exception) { } }
                     if (uid != null && username.isNotBlank()) {
                         com.creatix.chatapp.repository.SocialRepository()
                             .claimUsername(uid, username, displayName.trim(), photoUrl.trim())

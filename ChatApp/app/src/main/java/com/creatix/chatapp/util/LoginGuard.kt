@@ -24,13 +24,29 @@ object LoginGuard {
     fun isTrusted(c: Context, uid: String) = prefs(c).getBoolean("trusted_$uid", false)
     fun setTrusted(c: Context, uid: String, v: Boolean) = prefs(c).edit().putBoolean("trusted_$uid", v).apply()
 
-    suspend fun isEnabled(uid: String): Boolean {
-        val d = FirebaseFirestore.getInstance().collection("users").document(uid).get().await()
-        return d.getBoolean("codeLogin") == true
+    private suspend fun userDoc(uid: String) = FirebaseFirestore.getInstance().collection("users").document(uid).get().await()
+
+    suspend fun isEnabled(uid: String): Boolean = userDoc(uid).getBoolean("codeLogin") == true
+
+    /** حساب جديد لسه ما اتفعّلش بكود (لازم يتفعّل قبل أي استخدام). */
+    suspend fun markPending(uid: String) {
+        FirebaseFirestore.getInstance().collection("users").document(uid).set(mapOf("pendingVerify" to true), SetOptions.merge()).await()
     }
 
-    /** بيرمي Exception لو مقدرناش نقرا الإعداد (نقفل بدل ما نسمح). */
-    suspend fun needsCode(c: Context, uid: String): Boolean = !isTrusted(c, uid) && isEnabled(uid)
+    private suspend fun clearPending(uid: String) {
+        FirebaseFirestore.getInstance().collection("users").document(uid).set(mapOf("pendingVerify" to false), SetOptions.merge()).await()
+    }
+
+    /** null = مفيش حاجة مطلوبة، غير كده سبب الكود. بيرمي Exception لو مقدرناش نقرا الإعداد (نقفل بدل ما نسمح). */
+    suspend fun reasonForCode(c: Context, uid: String): String? {
+        val d = userDoc(uid)
+        if (d.getBoolean("pendingVerify") == true) return "تفعيل الحساب"
+        if (d.getBoolean("codeLogin") == true && !isTrusted(c, uid)) return "دخول من جهاز جديد"
+        return null
+    }
+
+    /** بعد كود صح لحساب جديد: نشيل علامة "مستني التفعيل". */
+    suspend fun finishVerify(uid: String) { try { clearPending(uid) } catch (_: Exception) { } }
 
     suspend fun setEnabled(c: Context, uid: String, on: Boolean) {
         FirebaseFirestore.getInstance().collection("users").document(uid)

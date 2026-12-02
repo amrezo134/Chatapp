@@ -156,6 +156,7 @@ fun ChatScreen(
 
     // ---- حالة قائمة الإرفاق والحوارات المرتبطة بيها ----
     var showAttachmentMenu by remember { mutableStateOf(false) }
+    val shareLocation = rememberLocationSharer { t -> chatViewModel.sendMessage(context = context, senderId = myUid, receiverId = otherUser.uid, text = t) }
     var showPollDialog by remember { mutableStateOf(false) }
     var showEventDialog by remember { mutableStateOf(false) }
     var isRecordingAudio by remember { mutableStateOf(false) }
@@ -887,6 +888,7 @@ fun ChatScreen(
                             contactPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
                         }
                     }
+                    AttachmentType.LOCATION -> shareLocation()
                     AttachmentType.POLL -> showPollDialog = true
                     AttachmentType.EVENT -> showEventDialog = true
                     AttachmentType.STICKER -> pickStickerLauncher.launch("image/png")

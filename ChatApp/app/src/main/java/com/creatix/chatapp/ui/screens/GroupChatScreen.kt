@@ -107,6 +107,7 @@ fun GroupChatScreen(
 
     // ---- حالة قائمة الإرفاق وتسجيل الصوت ----
     var showAttachmentMenu by remember { mutableStateOf(false) }
+    val shareLocation = rememberLocationSharer { t -> chatViewModel.sendGroupMessage(context, myUid, myName, t) }
     var isRecordingAudio by remember { mutableStateOf(false) }
     var uploadError by remember { mutableStateOf<String?>(null) }
     var uploadingCount by remember { mutableStateOf(0) }
@@ -594,6 +595,7 @@ fun GroupChatScreen(
                             audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                         }
                     }
+                    AttachmentType.LOCATION -> shareLocation()
                     else -> { /* مش مدعوم هنا (كاميرا/جهة اتصال/استطلاع/مناسبة/ملصق) */ }
                 }
             }

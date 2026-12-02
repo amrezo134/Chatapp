@@ -1,5 +1,6 @@
 package com.creatix.chatapp.repository
 
+import kotlinx.coroutines.flow.emitAll
 import android.content.Context
 import com.creatix.chatapp.R
 import com.creatix.chatapp.config.AppConfig
@@ -136,7 +137,9 @@ class ChatRepository {
     }
 
     private fun groupMessageFromDoc(key: String): (DocumentSnapshot) -> MessageEntity? = { doc ->
-        doc.toObject(GroupMessage::class.java)?.let {
+        doc.toObject(GroupMessage::class.java)?.let { raw ->
+            val it = if (raw.text.startsWith(com.creatix.chatapp.util.E2eeGroup.PREFIX) && key.startsWith("group:"))
+                raw.copy(text = com.creatix.chatapp.util.E2eeGroup.decrypt(key.removePrefix("group:"), raw.text)) else raw
             MessageEntity.fromGroupMessage(key, it, doc.metadata.hasPendingWrites(), serverTimestampMillis(doc))
         }
     }
@@ -1042,6 +1045,7 @@ class ChatRepository {
                 "adminIds" to com.google.firebase.firestore.FieldValue.arrayRemove(uid)
             )
         ).await()
+        com.creatix.chatapp.util.E2ee.appContext?.let { com.creatix.chatapp.util.E2eeGroup.rotate(it, groupId) }
     }
 
     /** بيخلي عضو في الجروب مشرف (صاحب الجروب بس) */
@@ -1062,7 +1066,16 @@ class ChatRepository {
         val query = db.collection("custom_groups").document(groupId)
             .collection("messages")
             .orderBy("timestamp", Query.Direction.ASCENDING)
-        return observeCachedMessages(key, query, groupMessageFromDoc(key)) { it.toGroupMessage() }
+        val inner = observeCachedMessages(key, query, groupMessageFromDoc(key)) { it.toGroupMessage() }
+        return kotlinx.coroutines.flow.flow {
+            E2ee_prefetch(groupId)
+            emitAll(inner)
+        }
+    }
+
+    private suspend fun E2ee_prefetch(groupId: String) {
+        val c = com.creatix.chatapp.util.E2ee.appContext ?: return
+        com.creatix.chatapp.util.E2eeGroup.fetchKeys(c, groupId)
     }
 
     /** إرسال رسالة في جروب مخصص */
@@ -1082,8 +1095,10 @@ class ChatRepository {
     ) {
         if (!canSend(context, senderId)) return
         val groupRef = db.collection("custom_groups").document(groupId)
+        val enc = if (com.creatix.chatapp.util.E2ee.enabled(context) && text.isNotBlank() && fileType.isBlank())
+            com.creatix.chatapp.util.E2eeGroup.prepareSend(context, groupId) else null
         val previewText = when {
-            text.isNotBlank() -> text
+            text.isNotBlank() -> if (enc != null) "🔒 رسالة مشفرة" else text
             fileType == "image" -> "صورة"
             fileType == "video" -> "فيديو"
             fileType == "audio" -> "مقطع صوتي"
@@ -1109,15 +1124,16 @@ class ChatRepository {
             durationMs = durationMs
         )
         cacheInsertPending(MessageEntity.fromGroupMessage(customGroupKey(groupId), message, true))
+        val wireMessage = if (enc != null) message.copy(text = com.creatix.chatapp.util.E2eeGroup.encrypt(enc.first, enc.second, text)) else message
         if (awaitServer) {
-            withTimeout(90_000L) { docRef.set(message).await() }
+            withTimeout(90_000L) { docRef.set(wireMessage).await() }
             cacheMarkSynced(customGroupKey(groupId), message.id)
-            notifyCustomGroupMembers(context, groupId, senderId, senderName, previewText)
-        } else docRef.set(message)
+            notifyCustomGroupMembers(context, groupId, senderId, senderName, if (enc != null) wireMessage.text else previewText)
+        } else docRef.set(wireMessage)
             .addOnSuccessListener {
                 bgScope.launch {
                     cacheMarkSynced(customGroupKey(groupId), message.id)
-                    notifyCustomGroupMembers(context, groupId, senderId, senderName, previewText)
+                    notifyCustomGroupMembers(context, groupId, senderId, senderName, if (enc != null) wireMessage.text else previewText)
                 }
             }
             .addOnFailureListener { e ->

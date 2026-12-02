@@ -283,6 +283,18 @@ service cloud.firestore {
         request.resource.data.memberIds.hasAll(resource.data.memberIds) &&
         request.auth.uid in request.resource.data.memberIds;
 
+      // مفاتيح تشفير الجروب (تجريبي): كل عضو يقرا نسخه، والمشرف يكتب ويقرا الكل
+      match /keys/{keyId} {
+        function isGroupAdmin() {
+          let g = get(/databases/$(database)/documents/custom_groups/$(groupId)).data;
+          return request.auth.uid == g.ownerId || request.auth.uid in g.get('adminIds', []);
+        }
+        allow read: if request.auth != null && (resource.data.uid == request.auth.uid || isGroupAdmin());
+        allow create: if request.auth != null && isGroupAdmin() &&
+          request.resource.data.keys().hasOnly(['uid', 'v', 'wrapped', 'by']);
+        allow delete: if request.auth != null && isGroupAdmin();
+      }
+
       // طلبات الانضمام بالكود
       match /joinRequests/{uid} {
         allow create: if request.auth != null && request.auth.uid == uid &&

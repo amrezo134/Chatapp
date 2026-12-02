@@ -29,9 +29,9 @@ object E2ee {
     const val PREFIX = "enc1:"
     const val LOCKED_TEXT = "🔒 رسالة مشفرة (المفتاح مش موجود على الجهاز ده)"
 
-    private fun p(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    private fun b64(b: ByteArray) = Base64.encodeToString(b, Base64.NO_WRAP)
-    private fun unb64(s: String) = Base64.decode(s, Base64.NO_WRAP)
+    internal fun p(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    internal fun b64(b: ByteArray) = Base64.encodeToString(b, Base64.NO_WRAP)
+    internal fun unb64(s: String) = Base64.decode(s, Base64.NO_WRAP)
 
     fun enabled(c: Context) = p(c).getBoolean("enabled", false) && p(c).contains("priv")
     fun setEnabled(c: Context, v: Boolean) { p(c).edit().putBoolean("enabled", v).apply() }
@@ -58,7 +58,7 @@ object E2ee {
         } catch (e: Exception) { null }
     }
 
-    private fun aesKey(c: Context, otherPubB64: String): SecretKeySpec {
+    internal fun aesKey(c: Context, otherPubB64: String): SecretKeySpec {
         val kf = KeyFactory.getInstance("EC")
         val priv = kf.generatePrivate(PKCS8EncodedKeySpec(unb64(p(c).getString("priv", "")!!)))
         val pub = kf.generatePublic(X509EncodedKeySpec(unb64(otherPubB64)))

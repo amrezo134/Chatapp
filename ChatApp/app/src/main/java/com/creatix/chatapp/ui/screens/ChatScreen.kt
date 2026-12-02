@@ -156,6 +156,7 @@ fun ChatScreen(
 
     // ---- حالة قائمة الإرفاق والحوارات المرتبطة بيها ----
     var showAttachmentMenu by remember { mutableStateOf(false) }
+    val startLive = rememberLiveLocationStarter { t -> chatViewModel.sendMessage(context = context, senderId = myUid, receiverId = otherUser.uid, text = t) }
     val shareLocation = rememberLocationSharer { t -> chatViewModel.sendMessage(context = context, senderId = myUid, receiverId = otherUser.uid, text = t) }
     var showPollDialog by remember { mutableStateOf(false) }
     var showEventDialog by remember { mutableStateOf(false) }
@@ -742,6 +743,7 @@ fun ChatScreen(
         }
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        LiveLocationBanner(otherUser.uid, otherUser.displayName, Modifier.align(Alignment.TopCenter).zIndex(2f))
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -946,6 +948,7 @@ fun ChatScreen(
                         if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) startVideoNote()
                         else vnPermLauncher.launch(android.Manifest.permission.CAMERA)
                     }
+                    AttachmentType.LIVE_LOCATION -> startLive()
                     AttachmentType.LOCATION -> shareLocation()
                     AttachmentType.POLL -> showPollDialog = true
                     AttachmentType.EVENT -> showEventDialog = true

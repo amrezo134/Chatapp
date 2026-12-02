@@ -622,6 +622,7 @@ fun GroupChatScreen(
                         if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) startVideoNote()
                         else vnPermLauncher.launch(android.Manifest.permission.CAMERA)
                     }
+                    AttachmentType.LIVE_LOCATION -> android.widget.Toast.makeText(context, "الموقع المباشر متاح في الشات الخاص بس", android.widget.Toast.LENGTH_SHORT).show()
                     AttachmentType.LOCATION -> shareLocation()
                     else -> { /* مش مدعوم هنا (كاميرا/جهة اتصال/استطلاع/مناسبة/ملصق) */ }
                 }

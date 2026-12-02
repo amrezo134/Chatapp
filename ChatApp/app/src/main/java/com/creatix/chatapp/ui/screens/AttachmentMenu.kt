@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.sp
 
 /** نوع الإرفاق - بيتبعت لـ onSelect لما المستخدم يدوس على أي زرار */
 enum class AttachmentType {
-    DOCUMENT, MEDIA, CAMERA, AUDIO, CONTACT, POLL, EVENT, STICKER, LOCATION, VIDEO_NOTE
+    DOCUMENT, MEDIA, CAMERA, AUDIO, CONTACT, POLL, EVENT, STICKER, LOCATION, VIDEO_NOTE, LIVE_LOCATION
 }
 
 private data class AttachmentItem(
@@ -52,6 +52,7 @@ private val attachmentItems = listOf(
     AttachmentItem(AttachmentType.POLL, "استطلاع رأي", Icons.Filled.Poll, Color(0xFFE8B400)),
     AttachmentItem(AttachmentType.EVENT, "مناسبة", Icons.Filled.Event, Color(0xFFE5484D)),
     AttachmentItem(AttachmentType.LOCATION, "الموقع", Icons.Filled.LocationOn, Color(0xFF1FA67A)),
+    AttachmentItem(AttachmentType.LIVE_LOCATION, "موقع مباشر", Icons.Filled.LocationOn, Color(0xFF138A5E)),
     AttachmentItem(AttachmentType.STICKER, "ملصق جديد", Icons.Filled.InsertEmoticon, Color(0xFF2ECC71)),
 )
 

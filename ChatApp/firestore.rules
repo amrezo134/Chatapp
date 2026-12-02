@@ -75,6 +75,14 @@ service cloud.firestore {
         allow delete: if request.auth != null && request.auth.uid == userId;
       }
 
+      // الموقع المباشر: صاحبه يكتب، وهو وأصحابه يقروا
+      match /live/{docId} {
+        allow read: if request.auth != null && (request.auth.uid == userId || isFriend(userId));
+        allow create, update: if request.auth != null && request.auth.uid == userId &&
+          request.resource.data.keys().hasOnly(['lat', 'lon', 'until', 'at']);
+        allow delete: if request.auth != null && request.auth.uid == userId;
+      }
+
       // قايمة المحظورين: بتاعتي أنا بس
       match /blocked/{otherId} {
         allow read, write: if request.auth != null && request.auth.uid == userId;

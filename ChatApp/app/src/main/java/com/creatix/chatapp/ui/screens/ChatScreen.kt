@@ -171,6 +171,9 @@ fun ChatScreen(
     var stickers by remember { mutableStateOf(StickerStore.load(context)) }
 
     // بيرفع الملف على Cloudflare وبيبعت الرسالة، وبيظهر رسالة خطأ لو فشل (كل ملف بيتبعت كرسالة مستقلة)
+    var pendingCaption by remember { mutableStateOf("") }
+    var captionUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var captionText by remember { mutableStateOf("") }
     fun sendNow(bytes: ByteArray, fileNameIn: String, mimeType: String, fileType: String) {
         val once = chatTools.viewOnceNext && fileType == "image"
         val fileName = if (once) "once_$fileNameIn" else fileNameIn
@@ -182,6 +185,11 @@ fun ChatScreen(
                     context, "private", "", myUid, otherUser.uid, "",
                     bytes, fileName, mimeType, fileType
                 )
+                if (pendingCaption.isNotBlank() && (fileType == "image" || fileType == "video")) {
+                    val cap = pendingCaption
+                    pendingCaption = ""
+                    chatViewModel.sendMessage(context = context, senderId = myUid, receiverId = otherUser.uid, text = cap)
+                }
             } catch (e: Exception) {
                 uploadError = e.message ?: "فشل تجهيز الملف"
             } finally {
@@ -242,9 +250,31 @@ fun ChatScreen(
         contract = ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris: List<Uri> ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        coroutineScope.launch {
-            uris.forEach { uri -> readAndUploadMedia(uri) }
-        }
+        captionText = ""
+        captionUris = uris
+    }
+    if (captionUris.isNotEmpty()) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { captionUris = emptyList() },
+            title = { Text("تعليق على الصورة (اختياري)") },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = captionText, onValueChange = { captionText = it },
+                    placeholder = { Text("اكتب تعليق...") }
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    val list = captionUris
+                    pendingCaption = captionText.trim()
+                    captionUris = emptyList()
+                    coroutineScope.launch { list.forEach { uri -> readAndUploadMedia(uri) } }
+                }) { Text("إرسال") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { captionUris = emptyList() }) { Text("إلغاء") }
+            }
+        )
     }
 
     // لواتشر اختيار ملصق (صورة PNG)

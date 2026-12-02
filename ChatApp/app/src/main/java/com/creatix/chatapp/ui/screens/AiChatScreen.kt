@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -512,20 +511,7 @@ private fun AiMessageBubble(
                     }
                 }
                 if (!isFromUser && !isError) {
-                    val ctx = androidx.compose.ui.platform.LocalContext.current
-                    val speaking = com.creatix.chatapp.ui.TtsSpeaker.speakingId == message.id
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = { com.creatix.chatapp.ui.TtsSpeaker.toggle(ctx, message.id, body) },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(
-                                if (speaking) Icons.Default.Stop else Icons.AutoMirrored.Filled.VolumeUp,
-                                contentDescription = if (speaking) "وقف القراءة" else "اقرأ الرد بصوت عالي",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
                         if (provider != null) {
                             Text(
                                 "via $provider",

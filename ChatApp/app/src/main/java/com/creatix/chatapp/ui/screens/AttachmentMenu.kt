@@ -46,7 +46,7 @@ private val attachmentItems = listOf(
     AttachmentItem(AttachmentType.DOCUMENT, "مستند", Icons.Filled.Description, Color(0xFF7F66FF)),
     AttachmentItem(AttachmentType.MEDIA, "الصور ومقاطع الفيديو", Icons.Filled.Image, Color(0xFF3E7BFA)),
     AttachmentItem(AttachmentType.CAMERA, "الكاميرا", Icons.Filled.CameraAlt, Color(0xFFE5484D)),
-    AttachmentItem(AttachmentType.VIDEO_NOTE, "فيديو نوت", androidx.compose.material.icons.Icons.Filled.PlayArrow, Color(0xFF8E44AD)),
+    AttachmentItem(AttachmentType.VIDEO_NOTE, "فيديو نوت", Icons.Filled.CameraAlt, Color(0xFF8E44AD)),
     AttachmentItem(AttachmentType.AUDIO, "مقطع صوتي", Icons.Filled.Headset, Color(0xFFFF9F5A)),
     AttachmentItem(AttachmentType.CONTACT, "جهة اتصال", Icons.Filled.Person, Color(0xFF3E9BFA)),
     AttachmentItem(AttachmentType.POLL, "استطلاع رأي", Icons.Filled.Poll, Color(0xFFE8B400)),

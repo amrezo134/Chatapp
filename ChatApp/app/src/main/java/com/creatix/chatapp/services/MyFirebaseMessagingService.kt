@@ -56,7 +56,23 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
                     CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH
                 )
                 manager.createNotificationChannel(channel)
+                val attrs = android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).build()
+                listOf(
+                    Triple("chat_snd_1", "رسائل (رنين)", android.media.RingtoneManager.TYPE_RINGTONE),
+                    Triple("chat_snd_2", "رسائل (منبه)", android.media.RingtoneManager.TYPE_ALARM),
+                    Triple("chat_snd_3", "رسائل (صامت)", -1)
+                ).forEach { (id, name, type) ->
+                    val ch = NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH)
+                    if (type == -1) { ch.setSound(null, null); ch.enableVibration(true) }
+                    else ch.setSound(android.media.RingtoneManager.getDefaultUri(type), attrs)
+                    manager.createNotificationChannel(ch)
+                }
             }
+        }
+        fun channelFor(context: Context, key: String): String {
+            val v = com.creatix.chatapp.util.ChatSoundStore.get(context, key)
+            return if (v in 1..3) "chat_snd_$v" else CHANNEL_ID
         }
     }
 
@@ -208,7 +224,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             messagingStyle.addMessage(line, System.currentTimeMillis(), sender)
         }
 
-        val replyBuilder = NotificationCompat.Builder(this, CHANNEL_ID)
+        val replyBuilder = NotificationCompat.Builder(this, channelFor(this, "u:$senderUid"))
         if (senderUid.isNotBlank()) {
             val replyIntent = Intent(this, ReplyReceiver::class.java).apply {
                 setPackage(packageName)

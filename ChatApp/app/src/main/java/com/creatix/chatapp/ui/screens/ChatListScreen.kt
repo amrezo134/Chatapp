@@ -197,6 +197,13 @@ fun ChatListScreen(
                     TextButton(onClick = { com.creatix.chatapp.util.MuteStore.setMuted(appCtx, key, !isMuted); blockTarget = null }) {
                         Text(if (isMuted) "إلغاء الكتم" else "كتم الإشعارات")
                     }
+                    TextButton(onClick = {
+                        val cur = com.creatix.chatapp.util.ChatSoundStore.get(appCtx, key)
+                        com.creatix.chatapp.util.ChatSoundStore.set(appCtx, key, (cur + 1) % 4)
+                        blockTarget = null
+                    }) {
+                        Text("🔔 صوت الإشعار: ${com.creatix.chatapp.util.ChatSoundStore.label(com.creatix.chatapp.util.ChatSoundStore.get(appCtx, key))} (اضغط للتغيير)")
+                    }
                     TextButton(onClick = { reportTarget = t; blockTarget = null }) {
                         Text("إبلاغ عن المستخدم", color = MaterialTheme.colorScheme.error)
                     }

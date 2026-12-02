@@ -64,8 +64,11 @@ jobs:
   mail:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repo
+      - name: Checkout Creatix Mail repo
         uses: actions/checkout@v5
+        with:
+          repository: amrezo134/Creatix-Mail
+          path: MailApp
 
       - name: Set up JDK 17
         uses: actions/setup-java@v5

@@ -1331,6 +1331,7 @@ private fun MessageBubble(
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
+                if (message.text.isNotBlank()) LinkPreviewCard(message.text, isMine)
                 if (message.edited) {
                     Text(
                         text = "(معدلة)",

@@ -84,10 +84,29 @@ fun ChatAppTheme(
 ) {
     val colorScheme = if (darkTheme) DarkColors else LightColors
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        shapes = Shapes,
-        content = content
-    )
+    val lookCtx = androidx.compose.ui.platform.LocalContext.current
+    com.creatix.chatapp.util.LookPrefs.load(lookCtx)
+    val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+            baseDensity.density, baseDensity.fontScale * com.creatix.chatapp.util.LookPrefs.fontScale
+        )
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            shapes = Shapes,
+            content = content
+        )
+    }
+}
+
+/** لون خلفية الشات حسب اختيار المستخدم (0 = الافتراضي) */
+@Composable
+fun chatWallpaperColor(default: Color): Color {
+    val light = listOf(0xFFE8F5E9, 0xFFE3F2FD, 0xFFFCE4EC, 0xFFFFF8E1)
+    val dark = listOf(0xFF14261A, 0xFF10202E, 0xFF2A1520, 0xFF2A2412)
+    val i = com.creatix.chatapp.util.LookPrefs.wallpaper
+    if (i <= 0 || i > 4) return default
+    return Color(if (appIsDark()) dark[i - 1] else light[i - 1])
 }

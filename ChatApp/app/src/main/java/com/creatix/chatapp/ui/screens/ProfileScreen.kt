@@ -229,6 +229,7 @@ fun ProfileScreen(
             PrivacyCard(myUid)
             com.creatix.chatapp.ui.AppLockCard()
             AppearanceNotifCard()
+            LookCard()
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
@@ -459,6 +460,43 @@ private fun AppearanceNotifCard() {
                 Text("إخفاء نص الرسالة في الإشعار", modifier = Modifier.weight(1f))
                 Switch(checked = hide, onCheckedChange = { hide = it; com.creatix.chatapp.util.NotifPrefs.set(ctx, "hide", it) })
             }
+        }
+    }
+}
+
+@Composable
+private fun LookCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val fs = com.creatix.chatapp.util.LookPrefs.fontScale
+    val wp = com.creatix.chatapp.util.LookPrefs.wallpaper
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("حجم الخط", fontWeight = FontWeight.SemiBold)
+            Row {
+                listOf(0.85f to "صغير", 1f to "عادي", 1.15f to "كبير", 1.3f to "كبير جدًا").forEach { (v, label) ->
+                    FilterChip(selected = fs == v, onClick = { com.creatix.chatapp.util.LookPrefs.setFont(ctx, v) },
+                        label = { Text(label) }, modifier = Modifier.padding(end = 6.dp))
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("خلفية الشات", fontWeight = FontWeight.SemiBold)
+            Row {
+                listOf(0 to "عادية", 1 to "أخضر", 2 to "أزرق", 3 to "وردي", 4 to "رملي").forEach { (v, label) ->
+                    FilterChip(selected = wp == v, onClick = { com.creatix.chatapp.util.LookPrefs.setWallpaper(ctx, v) },
+                        label = { Text(label) }, modifier = Modifier.padding(end = 4.dp))
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("عن التطبيق", fontWeight = FontWeight.SemiBold)
+            val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }
+            Text("Chatapp إصدار $ver", style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = {
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(android.content.Intent.EXTRA_TEXT, "جرّب تطبيق Chatapp: https://github.com/amrezo134/Chatapp/releases")
+                }
+                ctx.startActivity(android.content.Intent.createChooser(send, "ادعُ صديق").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }) { Text("ادعُ صديق") }
         }
     }
 }

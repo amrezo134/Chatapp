@@ -238,6 +238,7 @@ fun GroupChatScreen(
     com.creatix.chatapp.ui.AutoScrollToBottom(listState, messages.size)
 
     Scaffold(
+        containerColor = com.creatix.chatapp.ui.theme.chatWallpaperColor(MaterialTheme.colorScheme.background),
         topBar = {
             Box(modifier = Modifier.fillMaxWidth().background(ChatAppBrandGradient)) {
                 TopAppBar(

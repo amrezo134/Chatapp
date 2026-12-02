@@ -2,6 +2,7 @@ package com.creatix.chatapp.util
 
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -30,4 +31,18 @@ object NotifPrefs {
     fun groupsOn(c: Context) = p(c).getBoolean("groups", true)
     fun hideContent(c: Context) = p(c).getBoolean("hide", false)
     fun set(c: Context, key: String, v: Boolean) { p(c).edit().putBoolean(key, v).apply() }
+}
+
+/** حجم الخط وخلفية الشات: محفوظين على الجهاز */
+object LookPrefs {
+    private var loaded = false
+    var fontScale by mutableFloatStateOf(1f); private set
+    var wallpaper by mutableIntStateOf(0); private set
+    private fun p(c: Context) = c.applicationContext.getSharedPreferences("look_prefs", Context.MODE_PRIVATE)
+    fun load(c: Context) {
+        if (loaded) return
+        fontScale = p(c).getFloat("font", 1f); wallpaper = p(c).getInt("wall", 0); loaded = true
+    }
+    fun setFont(c: Context, v: Float) { fontScale = v; p(c).edit().putFloat("font", v).apply() }
+    fun setWallpaper(c: Context, v: Int) { wallpaper = v; p(c).edit().putInt("wall", v).apply() }
 }

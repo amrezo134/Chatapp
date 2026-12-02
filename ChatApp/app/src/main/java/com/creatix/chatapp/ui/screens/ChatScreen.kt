@@ -455,6 +455,7 @@ fun ChatScreen(
                             onClear = { shownMessages.forEach { chatTools.hideForMe(it.id) } },
                             media = shownMessages.filter { !it.deleted }.map { MediaEntry(it.fileType, it.fileUrl, it.fileName, it.text) }
                         )
+                        ScheduleMessageAction { t, d -> com.creatix.chatapp.services.ScheduledSendWorker.schedule(context, myUid, otherUser.uid, t, d) }
                         DisappearAction(chatTools)
                         ViewOnceAction(chatTools)
                         IconButton(onClick = {

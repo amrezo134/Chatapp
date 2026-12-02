@@ -300,3 +300,41 @@ fun MediaListDialog(items: List<MediaEntry>, onClose: () -> Unit) {
         confirmButton = { TextButton(onClick = onClose) { Text("إغلاق") } }
     )
 }
+
+/** ⏰ رسالة مجدولة: بتتبعت في الوقت اللي تختاره حتى لو التطبيق اتقفل */
+@Composable
+fun ScheduleMessageAction(onSchedule: (text: String, delayMs: Long) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    var text by remember { mutableStateOf("") }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    IconButton(onClick = { text = ""; open = true }) { Text("⏰", fontSize = 18.sp) }
+    if (open) {
+        fun pick(ms: Long) {
+            if (text.isBlank()) return
+            onSchedule(text.trim(), ms)
+            android.widget.Toast.makeText(ctx, "الرسالة اتجدولت", android.widget.Toast.LENGTH_SHORT).show()
+            open = false
+        }
+        fun tomorrow9(): Long {
+            val c = java.util.Calendar.getInstance()
+            c.add(java.util.Calendar.DAY_OF_YEAR, 1); c.set(java.util.Calendar.HOUR_OF_DAY, 9); c.set(java.util.Calendar.MINUTE, 0)
+            return c.timeInMillis - System.currentTimeMillis()
+        }
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text("جدولة رسالة") },
+            text = {
+                Column {
+                    OutlinedTextField(value = text, onValueChange = { text = it }, placeholder = { Text("اكتب الرسالة...") })
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(onClick = { pick(15 * 60_000L) }) { Text("بعد 15 دقيقة") }
+                    TextButton(onClick = { pick(60 * 60_000L) }) { Text("بعد ساعة") }
+                    TextButton(onClick = { pick(3 * 60 * 60_000L) }) { Text("بعد 3 ساعات") }
+                    TextButton(onClick = { pick(tomorrow9()) }) { Text("بكرة 9 الصبح") }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { open = false }) { Text("إلغاء") } }
+        )
+    }
+}

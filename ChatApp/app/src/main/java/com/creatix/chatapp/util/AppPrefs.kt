@@ -44,5 +44,7 @@ object LookPrefs {
         fontScale = p(c).getFloat("font", 1f); wallpaper = p(c).getInt("wall", 0); loaded = true
     }
     fun setFont(c: Context, v: Float) { fontScale = v; p(c).edit().putFloat("font", v).apply() }
+    fun hdPhotos(c: Context) = p(c).getBoolean("hd", false)
+    fun setHdPhotos(c: Context, v: Boolean) { p(c).edit().putBoolean("hd", v).apply() }
     fun setWallpaper(c: Context, v: Int) { wallpaper = v; p(c).edit().putInt("wall", v).apply() }
 }

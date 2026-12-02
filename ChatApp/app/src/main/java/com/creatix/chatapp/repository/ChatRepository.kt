@@ -159,7 +159,7 @@ class ChatRepository {
         // ضغط المرفق قبل الرفع (صور/فيديو/صوت) — لو الضغط فشل أو ما وفّرش حاجة بنرفع الأصلي
         // الملصقات بتترفع زي ما هي (من غير تحويل): التحويل كان بيضيّع الشفافية وممكن يفشل على فيديو قصير
         val compressed = if (fileName.startsWith("sticker")) null
-            else MediaCompressor.compressImageIfNeeded(bytes, fileName, mimeType)
+            else MediaCompressor.compressImageIfNeeded(bytes, fileName, mimeType, com.creatix.chatapp.util.LookPrefs.hdPhotos(context))
             ?: MediaCompressor.transcodeVideoIfNeeded(context, bytes, fileName, mimeType)
             ?: MediaCompressor.transcodeAudioIfNeeded(context, bytes, fileName, mimeType)
         val finalBytes = compressed?.first ?: bytes

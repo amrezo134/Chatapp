@@ -41,21 +41,23 @@ object MediaCompressor {
     private const val VIDEO_BITRATE = 1_500_000
 
     /** بيصغّر الصورة لو نوعها صورة (غير الجيف). بيرجع (الباتات، الاسم الجديد، النوع الجديد) أو null */
-    fun compressImageIfNeeded(bytes: ByteArray, fileName: String, mimeType: String): Triple<ByteArray, String, String>? {
+    fun compressImageIfNeeded(bytes: ByteArray, fileName: String, mimeType: String, hd: Boolean = false): Triple<ByteArray, String, String>? {
         if (!mimeType.startsWith("image/") || mimeType == "image/gif") return null
+        val maxSide = if (hd) 2560 else IMAGE_MAX_SIDE
+        val quality = if (hd) 92 else IMAGE_QUALITY
         return try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
 
             var sampleSize = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >= IMAGE_MAX_SIDE) sampleSize *= 2
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >= maxSide) sampleSize *= 2
             val decoded = BitmapFactory.decodeByteArray(
                 bytes, 0, bytes.size,
                 BitmapFactory.Options().apply { inSampleSize = sampleSize }
             ) ?: return null
 
-            val ratio = minOf(1f, IMAGE_MAX_SIDE.toFloat() / maxOf(decoded.width, decoded.height))
+            val ratio = minOf(1f, maxSide.toFloat() / maxOf(decoded.width, decoded.height))
             val bitmap = if (ratio < 1f) {
                 Bitmap.createScaledBitmap(
                     decoded,
@@ -69,7 +71,7 @@ object MediaCompressor {
             val format =
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY
                 else @Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP
-            bitmap.compress(format, IMAGE_QUALITY, out)
+            bitmap.compress(format, quality, out)
             val compressed = out.toByteArray()
             if (compressed.isEmpty() || compressed.size >= bytes.size) return null // مفيش توفير
             Triple(compressed, fileName.substringBeforeLast('.') + ".webp", "image/webp")

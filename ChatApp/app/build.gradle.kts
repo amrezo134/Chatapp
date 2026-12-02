@@ -30,8 +30,8 @@ android {
         applicationId = "com.creatix.chatapp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 35
-        versionName = "2.34"
+        versionCode = 36
+        versionName = "2.35"
 
         ndk {
             // مكتبة المكالمات بتيجي لكل المعالجات؛ بنسيب ARM بس (تليفونات حقيقية)
@@ -107,6 +107,7 @@ dependencies {
 
     // Coil
     implementation("io.coil-kt:coil-compose:2.6.0")
+    implementation("io.coil-kt:coil-gif:2.6.0")
     implementation("com.google.guava:guava:33.2.1-android")
 
     // Agora RTC (مكالمات صوت وفيديو) — النسخة الخفيفة من غير إضافات الصوت/الصورة الإضافية

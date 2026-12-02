@@ -1,6 +1,11 @@
 name: Build Mail APK
 
 on:
+  push:
+    branches: [ feature/room-cache ]
+    paths:
+      - 'MailApp/**'
+      - '.github/workflows/build-mail.yml'
   workflow_dispatch:
 
 jobs:

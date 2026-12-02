@@ -11,6 +11,7 @@ const USER_EXPAND_PER_DAY = 30;
 const GLOBAL_EXPAND_PER_DAY = 200;
 const REPORTS_TO_HIDE = 3;
 const MAX_PNG_BYTES = 1.5 * 1024 * 1024;
+const MAX_MP4_BYTES = 6 * 1024 * 1024;
 const LIST_LIMIT = 200;
 const LIST_CACHE_MS = 5 * 60 * 1000;
 const VISION_MODEL = "qwen/qwen3.8-27b";
@@ -60,6 +61,7 @@ function docToItem(d) {
     id: d.name.split("/").pop(),
     url: (f.url && f.url.stringValue) || "",
     key: (f.key && f.key.stringValue) || "",
+    thumb: (f.thumb && f.thumb.stringValue) || "",
     ownerUid: (f.ownerUid && f.ownerUid.stringValue) || "",
     caption: (f.caption && f.caption.stringValue) || "",
     tags: vals.map((v) => v.stringValue || "").filter(Boolean),
@@ -165,7 +167,7 @@ async function loadList(env, fs, origin) {
   if (!r.ok) throw new Error(`list HTTP ${r.status}`);
   const j = await r.json();
   const items = (j.documents || []).map(docToItem).filter((x) => x.status === "active" && x.url)
-    .map((x) => ({ id: x.id, url: x.url, ownerUid: x.ownerUid, caption: x.caption, tags: x.tags, createdAtMs: x.createdAtMs }));
+    .map((x) => ({ id: x.id, url: x.url, ownerUid: x.ownerUid, thumb: x.thumb, caption: x.caption, tags: x.tags, createdAtMs: x.createdAtMs }));
   listCache = { at: Date.now(), items };
   return items;
 }
@@ -201,7 +203,17 @@ export async function handleSticker(request, env, url, cors, deps) {
     // نشر ملصق: الجسم هو الـ PNG نفسه
     if (p === "/sticker/publish" && request.method === "POST") {
       if (!env.GROQ_API_KEY) return json({ error: "الخدمة مش جاهزة" }, 503, cors);
-      const png = await request.arrayBuffer();
+      let png, mp4 = null;
+      if ((request.headers.get("Content-Type") || "").includes("multipart/form-data")) {
+        const fd = await request.formData();
+        const fr = fd.get("frame"), vd = fd.get("video");
+        if (!fr || !vd || typeof fr === "string" || typeof vd === "string") return json({ error: "الملصق ناقص" }, 400, cors);
+        png = await fr.arrayBuffer();
+        mp4 = await vd.arrayBuffer();
+        if (mp4.byteLength < 1000 || mp4.byteLength > MAX_MP4_BYTES) {
+          return json({ error: "ملصق الفيديو لازم يكون أقل من 6 ميجا عشان ينشر في المكتبة" }, 400, cors);
+        }
+      } else png = await request.arrayBuffer();
       const head = new Uint8Array(png.slice(0, 4));
       if (png.byteLength < 100 || png.byteLength > MAX_PNG_BYTES ||
           !(head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47)) {
@@ -225,13 +237,16 @@ export async function handleSticker(request, env, url, cors, deps) {
       if (tags.tags.length === 0) return json({ error: "ما قدرتش أفهم الملصق، جرب صورة أوضح" }, 422, cors);
 
       const id = crypto.randomUUID().replace(/-/g, "").slice(0, 20);
-      const key = `library/${id}.png`;
-      await env.MEDIA_BUCKET.put(key, png, { httpMetadata: { contentType: "image/png" } });
+      const pngKey = `library/${id}.png`;
+      const key = mp4 ? `library/${id}.mp4` : pngKey;
+      await env.MEDIA_BUCKET.put(pngKey, png, { httpMetadata: { contentType: "image/png" } });
+      if (mp4) await env.MEDIA_BUCKET.put(key, mp4, { httpMetadata: { contentType: "video/mp4" } });
       const fileUrl = `${url.origin}/file/${key}`;
+      const thumbUrl = `${url.origin}/file/${pngKey}`;
       const w = await fetch(`${fs.base}/library_stickers?documentId=${id}`, {
         method: "POST", headers: fs.headers,
         body: JSON.stringify({ fields: {
-          url: { stringValue: fileUrl }, key: { stringValue: key }, ownerUid: { stringValue: uid },
+          url: { stringValue: fileUrl }, key: { stringValue: key }, thumb: { stringValue: mp4 ? thumbUrl : "" }, ownerUid: { stringValue: uid },
           caption: { stringValue: tags.caption }, tags: strArr(tags.tags),
           status: { stringValue: "active" }, reportCount: { integerValue: "0" },
           createdAt: { timestampValue: new Date().toISOString() },
@@ -239,10 +254,11 @@ export async function handleSticker(request, env, url, cors, deps) {
       });
       if (!w.ok) {
         await env.MEDIA_BUCKET.delete(key);
+        if (mp4) await env.MEDIA_BUCKET.delete(pngKey);
         return json({ error: "ما قدرتش أحفظ الملصق، جرب تاني" }, 502, cors);
       }
       listCache = { at: 0, items: null };
-      return json({ id, url: fileUrl, tags: tags.tags, caption: tags.caption }, 200, cors);
+      return json({ id, url: fileUrl, thumb: mp4 ? thumbUrl : "", tags: tags.tags, caption: tags.caption }, 200, cors);
     }
 
     // إبلاغ عن ملصق: بعد ٣ بلاغات من ٣ مستخدمين مختلفين بيختفي
@@ -278,6 +294,7 @@ export async function handleSticker(request, env, url, cors, deps) {
       const item = docToItem(await doc.json());
       if (item.ownerUid !== uid && !isAdmin) return json({ error: "مش ملصقك" }, 403, cors);
       if (item.key) await env.MEDIA_BUCKET.delete(item.key);
+      if (item.key && item.key.endsWith(".mp4")) await env.MEDIA_BUCKET.delete(item.key.replace(/\.mp4$/, ".png"));
       await fetch(`${fs.base}/library_stickers/${id}`, { method: "DELETE", headers: fs.headers });
       listCache = { at: 0, items: null };
       return json({ ok: true }, 200, cors);

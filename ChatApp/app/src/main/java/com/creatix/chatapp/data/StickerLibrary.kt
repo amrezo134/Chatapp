@@ -19,7 +19,8 @@ data class LibrarySticker(
     val url: String,
     val ownerUid: String,
     val caption: String,
-    val tags: List<String>
+    val tags: List<String>,
+    val thumb: String = ""
 )
 
 /**
@@ -67,7 +68,7 @@ object StickerLibrary {
             out.add(
                 LibrarySticker(
                     id = o.optString("id"), url = o.optString("url"), ownerUid = o.optString("ownerUid"),
-                    caption = o.optString("caption"),
+                    caption = o.optString("caption"), thumb = o.optString("thumb"),
                     tags = (0 until (tags?.length() ?: 0)).map { tags!!.getString(it) }
                 )
             )
@@ -89,6 +90,22 @@ object StickerLibrary {
             id = o.optString("id"), url = o.optString("url"),
             ownerUid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty(),
             caption = o.optString("caption"), tags = emptyList()
+        )
+    }
+
+    /** بينشر ملصق فيديو: لقطة PNG للبحث والعرض + ملف mp4. */
+    suspend fun publishVideo(poster: ByteArray, mp4: ByteArray): LibrarySticker {
+        val body = okhttp3.MultipartBody.Builder().setType(okhttp3.MultipartBody.FORM)
+            .addFormDataPart("frame", "frame.png", poster.toRequestBody("image/png".toMediaType()))
+            .addFormDataPart("video", "sticker.mp4", mp4.toRequestBody("video/mp4".toMediaType()))
+            .build()
+        val raw = call(Request.Builder().url("${AppConfig.WORKER_BASE_URL}/sticker/publish").post(body))
+        cache = null
+        val o = JSONObject(raw)
+        return LibrarySticker(
+            id = o.optString("id"), url = o.optString("url"),
+            ownerUid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty(),
+            caption = o.optString("caption"), tags = emptyList(), thumb = o.optString("thumb")
         )
     }
 

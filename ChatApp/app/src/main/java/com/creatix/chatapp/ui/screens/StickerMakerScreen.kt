@@ -58,6 +58,8 @@ fun StickerMakerScreen(
     var shown by remember { mutableStateOf<Bitmap?>(null) }
     var videoBytes by remember { mutableStateOf<ByteArray?>(null) }
     var videoMs by remember { mutableStateOf(0L) }
+    var muteVideo by remember { mutableStateOf(false) }
+    var videoHasSound by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 
@@ -128,11 +130,12 @@ fun StickerMakerScreen(
             try {
                 val sf = startFrame
                 val crop = cropRectFor(cropAspect, cropPan, sf?.width ?: 1, sf?.height ?: 1)
-                val bytes = com.creatix.chatapp.util.MediaCompressor.trimToSticker(context, uri, trimStartMs, trimEndMs, crop)
+                val bytes = com.creatix.chatapp.util.MediaCompressor.trimToSticker(context, uri, trimStartMs, trimEndMs, crop, muteVideo)
                 if (bytes == null) message = "معرفتش أجهّز الجزء ده من الفيديو، جرب فيديو تاني"
                 else if (bytes.size > 15 * 1024 * 1024) message = "الجزء ده لسه كبير بعد التصغير، جرب جزء تاني"
                 else {
                     videoBytes = bytes
+                    videoHasSound = !muteVideo
                     videoMs = clipLenMs
                     pickedVideo = null
                     startFrame = null
@@ -199,7 +202,7 @@ fun StickerMakerScreen(
             try {
                 val st = withContext(Dispatchers.IO) {
                     if (bmp != null) StickerStore.addPrivate(context, pngBytes(bmp), isVideo = false, hasSound = false)
-                    else StickerStore.addPrivate(context, vid!!, isVideo = true, hasSound = true)
+                    else StickerStore.addPrivate(context, vid!!, isVideo = true, hasSound = videoHasSound)
                 }
                 onSaved(st)
             } catch (e: Exception) {
@@ -212,13 +215,20 @@ fun StickerMakerScreen(
 
     // عام: بيتنشر في المكتبة عن طريق الـ Worker (بيتحلل بـ Groq مرة واحدة)، وبيتحفظ عندك كمان
     fun publishPublic() {
-        val bmp = shown ?: return
+        val bmp = shown
+        val vid = videoBytes
+        if (bmp == null && vid == null) return
         scope.launch {
             busy = true
             message = null
             try {
-                val lib = StickerLibrary.publish(withContext(Dispatchers.IO) { pngBytes(bmp) })
-                val st = Sticker(id = lib.id, url = lib.url)
+                val lib = if (bmp != null) StickerLibrary.publish(withContext(Dispatchers.IO) { pngBytes(bmp) })
+                else {
+                    if (vid!!.size > 6 * 1024 * 1024) throw Exception("ملصق الفيديو أكبر من 6 ميجا، قصّر الجزء أو احتفظ بيه ليك بس")
+                    val poster = withContext(Dispatchers.IO) { posterPng(context, vid) } ?: throw Exception("معرفتش أطلع لقطة من الفيديو")
+                    StickerLibrary.publishVideo(poster, vid)
+                }
+                val st = Sticker(id = lib.id, url = lib.url, isVideo = bmp == null, hasSound = bmp == null && videoHasSound)
                 StickerStore.add(context, st)
                 onSaved(st)
             } catch (e: Exception) {
@@ -230,7 +240,7 @@ fun StickerMakerScreen(
     }
 
     fun save() {
-        if (shown != null) askPublish = true else savePrivate()
+        if (shown != null || videoBytes != null) askPublish = true else savePrivate()
     }
 
     if (askPublish) {
@@ -314,14 +324,14 @@ fun StickerMakerScreen(
                             modifier = Modifier.fillMaxSize().padding(8.dp)
                         )
                         vid != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("🎬 ملصق صوتي", style = MaterialTheme.typography.titleMedium)
+                            Text(if (videoHasSound) "🎬 ملصق صوتي" else "🎬 ملصق فيديو (من غير صوت)", style = MaterialTheme.typography.titleMedium)
                             Text(
                                 "%.1f ثانية · %.1f ميجا".format(videoMs / 1000.0, vid.size / 1024.0 / 1024.0),
                                 style = MaterialTheme.typography.bodySmall
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "هيتشغّل في الشات ويطلع صوته لما حد يضغط عليه",
+                                if (videoHasSound) "هيتشغّل في الشات ويطلع صوته أول ما يظهر، والضغط عليه يفتحه بالصوت" else "هيتشغّل في الشات من غير صوت",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -367,6 +377,10 @@ fun StickerMakerScreen(
                         Slider(value = cropPan, onValueChange = { cropPan = it }, valueRange = 0f..1f, enabled = !busy)
                     }
                     Spacer(Modifier.height(6.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("اكتم صوت الملصق", Modifier.weight(1f))
+                        Switch(checked = muteVideo, onCheckedChange = { muteVideo = it }, enabled = !busy)
+                    }
                     VideoTimeline(
                         uri = pickedVideo!!, durationMs = pickedDurationMs,
                         startMs = trimStartMs, endMs = trimEndMs, maxSpanMs = 10_000L, enabled = !busy,
@@ -441,6 +455,21 @@ private fun videoDuration(context: android.content.Context, uri: Uri): Long {
         r.setDataSource(context, uri)
         r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
     } catch (e: Exception) { 0L } finally { try { r.release() } catch (_: Exception) { } }
+}
+
+private fun posterPng(context: android.content.Context, bytes: ByteArray): ByteArray? {
+    val f = java.io.File.createTempFile("poster_", ".mp4", context.cacheDir)
+    return try {
+        f.writeBytes(bytes)
+        val r = android.media.MediaMetadataRetriever()
+        try {
+            r.setDataSource(f.absolutePath)
+            val bmp = r.getFrameAtTime(300_000L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: r.getFrameAtTime(0L) ?: return null
+            val out = ByteArrayOutputStream()
+            bmp.compress(Bitmap.CompressFormat.PNG, 90, out)
+            out.toByteArray()
+        } finally { try { r.release() } catch (_: Exception) {} }
+    } catch (e: Exception) { null } finally { f.delete() }
 }
 
 private fun frameAt(context: android.content.Context, uri: Uri, ms: Long): Bitmap? {

@@ -85,13 +85,13 @@ object MediaCompressor {
      * ملصق فيديو: بياخد الجزء من [startMs] لـ [endMs] من أي فيديو (أي حجم)، ويصغّره (480p، بيتريت قليل، صوت AAC)
      * عشان الملصق يطلع صغير (حوالي ١-٣ ميجا لـ ١٠ ثواني). بيرجع بايتس الـ mp4 أو null لو فشل.
      */
-    suspend fun trimToSticker(context: Context, input: Uri, startMs: Long, endMs: Long, cropRect: FloatArray? = null): ByteArray? {
+    suspend fun trimToSticker(context: Context, input: Uri, startMs: Long, endMs: Long, cropRect: FloatArray? = null, muted: Boolean = false): ByteArray? {
         var output: File? = null
         return try {
             output = File.createTempFile("sticker_out_", ".mp4", context.cacheDir)
             val ok = runTransformer(
                 context, input, output.absolutePath, true,
-                clipStartMs = startMs, clipEndMs = endMs, maxHeight = 480, bitrate = 1_200_000, cropRect = cropRect
+                clipStartMs = startMs, clipEndMs = endMs, maxHeight = 480, bitrate = 1_200_000, cropRect = cropRect, removeAudio = muted
             )
             if (!ok) return null
             val r = output.readBytes()
@@ -172,7 +172,7 @@ object MediaCompressor {
         context: Context, input: Uri, outputPath: String, isVideo: Boolean,
         clipStartMs: Long = -1L, clipEndMs: Long = -1L,
         maxHeight: Int = VIDEO_MAX_HEIGHT, bitrate: Int = VIDEO_BITRATE,
-        cropRect: FloatArray? = null
+        cropRect: FloatArray? = null, removeAudio: Boolean = false
     ): Boolean = withContext(Dispatchers.Main) {
         suspendCancellableCoroutine { cont ->
             val encoderFactory = DefaultEncoderFactory.Builder(context)
@@ -208,6 +208,7 @@ object MediaCompressor {
                         ).build()
                     else MediaItem.fromUri(input)
                     val editedItem = EditedMediaItem.Builder(mediaItem)
+                        .setRemoveAudio(removeAudio)
                         .setEffects(Effects(emptyList(), listOfNotNull(
                             cropRect?.takeIf { it[2] - it[0] < 0.999f || it[3] - it[1] < 0.999f }?.let {
                                 Crop(-1f + 2f * it[0], -1f + 2f * it[2], 1f - 2f * it[3], 1f - 2f * it[1])

@@ -15,7 +15,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 
 /**
- * ملصق فيديو صغير: بيشتغل لوحده في الشات بلا صوت وبيعيد نفسه (زي الميم)، من غير أزرار تحكم.
+ * ملصق فيديو صغير: بيشتغل لوحده أول ما يظهر في الشات، الصوت بيطلع مرة واحدة بس (لو الملصق ليه صوت) وبعدها بيعيد نفسه صامت، من غير أزرار تحكم.
  * الضغط عليه (بيتعامل معاه الشات) بيفتح المشغل الكامل بالصوت.
  */
 @Composable
@@ -25,7 +25,12 @@ fun LoopingVideoSticker(url: String, modifier: Modifier = Modifier) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(Uri.parse(url)))
             repeatMode = Player.REPEAT_MODE_ONE
-            volume = 0f
+            volume = 1f
+            addListener(object : Player.Listener {
+                override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                    if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) volume = 0f
+                }
+            })
             playWhenReady = true
             prepare()
         }

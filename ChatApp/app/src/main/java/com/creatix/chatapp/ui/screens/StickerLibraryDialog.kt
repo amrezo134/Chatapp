@@ -131,13 +131,13 @@ fun StickerLibraryDialog(
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(MaterialTheme.colorScheme.surfaceVariant)
                                     .combinedClickable(
-                                        onClick = { onPick(Sticker(id = st.id, url = st.url)) },
+                                        onClick = { onPick(Sticker(id = st.id, url = st.url, isVideo = st.thumb.isNotBlank(), hasSound = st.thumb.isNotBlank())) },
                                         onLongClick = { menuFor = st }
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 AsyncImage(
-                                    model = st.url,
+                                    model = if (st.thumb.isNotBlank()) st.thumb else st.url,
                                     contentDescription = st.caption,
                                     contentScale = ContentScale.Fit,
                                     modifier = Modifier.fillMaxSize().padding(4.dp)

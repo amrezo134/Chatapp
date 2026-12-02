@@ -50,7 +50,6 @@ class PendingEdit(val bytes: ByteArray, val name: String, val mime: String, val 
  * بيعرض شاشة التعديل للمرفق الأول في الطابور: صورة (قص، تدوير، رسم، كتابة) أو فيديو (قص المدة).
  * بعد التعديل بيبعت عن طريق [onSend] (نفس مسار الإرسال القديم).
  */
-@Composable
 object EditOnce { var on by mutableStateOf(false) }
 
 @Composable

@@ -490,7 +490,7 @@ class ChatViewModel(
     val createGroupState: StateFlow<CreateGroupState> = _createGroupState
 
     /** بتعمل جروب جديد؛ لو نجح بيتغير الـ state لـ Success ومعاه id الجروب عشان ننتقل لشاشته */
-    fun createCustomGroup(name: String, ownerId: String, memberIds: List<String>) {
+    fun createCustomGroup(name: String, ownerId: String, memberIds: List<String>, channel: Boolean = false) {
         if (name.isBlank()) {
             _createGroupState.value = CreateGroupState.Error("اكتب اسم للجروب الأول")
             return
@@ -502,7 +502,9 @@ class ChatViewModel(
         _createGroupState.value = CreateGroupState.Loading
         viewModelScope.launch {
             try {
-                val groupId = repository.createCustomGroup(name.trim(), ownerId, memberIds)
+                val finalName = if (channel && !name.trim().startsWith("📢")) "📢 " + name.trim() else name.trim()
+                val groupId = repository.createCustomGroup(finalName, ownerId, memberIds)
+                if (channel) repository.makeChannel(groupId)
                 _createGroupState.value = CreateGroupState.Success(groupId)
             } catch (e: Exception) {
                 _createGroupState.value = CreateGroupState.Error(e.message ?: "حصل خطأ، حاول تاني")

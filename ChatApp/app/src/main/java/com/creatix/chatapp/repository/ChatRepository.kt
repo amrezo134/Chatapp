@@ -959,6 +959,15 @@ class ChatRepository {
         return docRef.id
     }
 
+    /** قناة = جروب المشرفين بس هم اللي بينشروا، وبكود دعوة بيدخل منه المتابعين من غير موافقة */
+    suspend fun makeChannel(groupId: String) {
+        val chars = "abcdefghijkmnpqrstuvwxyz23456789"
+        val r = java.security.SecureRandom()
+        val code = (1..8).map { chars[r.nextInt(chars.length)] }.joinToString("")
+        db.collection("custom_groups").document(groupId)
+            .update(mapOf("onlyAdminsSend" to true, "joinApproval" to false, "inviteCode" to code)).await()
+    }
+
     /** بيغيّر صورة بروفايل الجروب (مشرفين بس) */
     suspend fun updateCustomGroupPhoto(groupId: String, photoUrl: String) {
         db.collection("custom_groups").document(groupId)

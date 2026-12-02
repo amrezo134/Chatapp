@@ -39,6 +39,7 @@ fun CreateGroupScreen(
     val createState by chatViewModel.createGroupState.collectAsState()
 
     var groupName by remember { mutableStateOf("") }
+    var isChannel by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
     val selectedMemberIds = remember { mutableStateListOf<String>() }
 
@@ -92,7 +93,7 @@ fun CreateGroupScreen(
                 }
                 Button(
                     onClick = {
-                        chatViewModel.createCustomGroup(groupName, myUid, selectedMemberIds.toList())
+                        chatViewModel.createCustomGroup(groupName, myUid, selectedMemberIds.toList(), isChannel)
                     },
                     enabled = createState != CreateGroupState.Loading,
                     shape = RoundedCornerShape(16.dp),
@@ -128,6 +129,13 @@ fun CreateGroupScreen(
                 modifier = Modifier.fillMaxWidth().padding(16.dp)
             )
 
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("📢 اعمله قناة")
+                    Text("أنت بس اللي بتنشر والباقي بيقروا. بيتعمل كود دعوة تلقائي للمتابعين.", style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(checked = isChannel, onCheckedChange = { isChannel = it })
+            }
             OutlinedTextField(
                 value = searchText,
                 onValueChange = { searchText = it },

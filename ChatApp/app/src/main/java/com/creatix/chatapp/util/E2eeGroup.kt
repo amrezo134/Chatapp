@@ -81,8 +81,8 @@ object E2eeGroup {
                 if (!isAdmin) return null
                 v = 1
                 val k = ByteArray(32).also { SecureRandom().nextBytes(it) }
-                store(c, gid, v, k)
                 writeFor(c, gid, v, k, members)
+                store(c, gid, v, k)
             } else if (isAdmin) {
                 // أي عضو جديد ملوش مفتاح: المشرف بيغلّف له النسخة الحالية
                 val have = db.collection("custom_groups").document(gid).collection("keys").whereEqualTo("v", v).get().await()
@@ -105,8 +105,8 @@ object E2eeGroup {
             val members = (db.collection("custom_groups").document(gid).get().await().get("memberIds") as? List<*>)?.filterIsInstance<String>() ?: return
             val v = v0 + 1
             val k = ByteArray(32).also { SecureRandom().nextBytes(it) }
-            store(c, gid, v, k)
             writeFor(c, gid, v, k, members)
+            store(c, gid, v, k)
         } catch (e: Exception) { e.printStackTrace() }
     }
 

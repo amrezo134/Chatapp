@@ -43,6 +43,16 @@ fun StorageCard() {
             Text("الاستيكرز المحفوظة: ${fmt(stickerSize)}", style = MaterialTheme.typography.bodySmall)
             Text("المسح بيشيل الملفات المؤقتة بس. الرسايل والصور المستلمة مش بتتمس.", style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = {
+                val me = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+                if (me != null) {
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_TEXT, "كلمني على Chatapp (لازم نكون أصحاب): chatapp://chat/$me")
+                    }
+                    ctx.startActivity(android.content.Intent.createChooser(send, "شارك لينك الشات").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }) { Text("شارك لينك للاتصال بيا") }
+            TextButton(onClick = {
                 Thread {
                     ctx.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
                 }.start()

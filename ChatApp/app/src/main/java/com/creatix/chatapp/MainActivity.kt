@@ -79,7 +79,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         com.creatix.chatapp.util.CrashReporter.install(applicationContext)
         com.creatix.chatapp.util.CrashReporter.showIfAny(this)
         MyFirebaseMessagingService.ensureNotificationChannel(applicationContext)
-        pendingChatUid.value = intent?.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_CHAT_UID)
+        pendingChatUid.value = intent?.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_CHAT_UID) ?: intent?.data?.takeIf { it.scheme == "chatapp" }?.lastPathSegment
         AiChatRepository.init(applicationContext)
         ChatDatabase.init(applicationContext)
         try { if (com.creatix.chatapp.repository.ChatRepository().hasOutbox(applicationContext)) com.creatix.chatapp.services.OutboxWorker.enqueue(applicationContext) } catch (_: Exception) { }
@@ -228,6 +228,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        pendingChatUid.value = intent.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_CHAT_UID)
+        pendingChatUid.value = intent.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_CHAT_UID) ?: intent.data?.takeIf { it.scheme == "chatapp" }?.lastPathSegment
     }
 }

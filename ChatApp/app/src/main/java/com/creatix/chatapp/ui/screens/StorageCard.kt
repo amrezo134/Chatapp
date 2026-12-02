@@ -1,0 +1,48 @@
+package com.creatix.chatapp.ui.screens
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import java.io.File
+
+private fun dirSize(f: File): Long =
+    if (f.isFile) f.length() else (f.listFiles()?.sumOf { dirSize(it) } ?: 0L)
+
+private fun fmt(b: Long): String = when {
+    b >= 1024L * 1024 -> String.format(java.util.Locale.US, "%.1f MB", b / 1048576.0)
+    b >= 1024 -> "${b / 1024} KB"
+    else -> "$b B"
+}
+
+/** إدارة التخزين: بيمسح الملفات المؤقتة فقط. الرسايل والمحادثات مش بتتمس. */
+@Composable
+fun StorageCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var cacheSize by remember { mutableStateOf(-1L) }
+    var stickerSize by remember { mutableStateOf(0L) }
+    LaunchedEffect(cacheSize < 0) {
+        if (cacheSize < 0) {
+            val (c, s) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                dirSize(ctx.cacheDir) to dirSize(File(ctx.filesDir, "stickers"))
+            }
+            cacheSize = c; stickerSize = s
+        }
+    }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("التخزين", fontWeight = FontWeight.SemiBold)
+            Text("ملفات مؤقتة (صور مصغرة ومعاينات): ${if (cacheSize < 0) "..." else fmt(cacheSize)}", style = MaterialTheme.typography.bodySmall)
+            Text("الاستيكرز المحفوظة: ${fmt(stickerSize)}", style = MaterialTheme.typography.bodySmall)
+            Text("المسح بيشيل الملفات المؤقتة بس. الرسايل والصور المستلمة مش بتتمس.", style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = {
+                Thread {
+                    ctx.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+                }.start()
+                cacheSize = -1L
+            }) { Text("امسح الملفات المؤقتة") }
+        }
+    }
+}

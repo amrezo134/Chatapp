@@ -230,6 +230,8 @@ fun ProfileScreen(
             com.creatix.chatapp.ui.AppLockCard()
             AppearanceNotifCard()
             LookCard()
+            Spacer(Modifier.height(12.dp))
+            StorageCard()
             CallLogCard()
 
             Card(modifier = Modifier.fillMaxWidth()) {

@@ -126,7 +126,11 @@ class ChatRepository {
         doc.getTimestamp("serverTimestamp")?.toDate()?.time ?: 0L
 
     private fun messageFromDoc(key: String): (DocumentSnapshot) -> MessageEntity? = { doc ->
-        doc.toObject(Message::class.java)?.let {
+        doc.toObject(Message::class.java)?.let { raw ->
+            val it = if (raw.text.startsWith(com.creatix.chatapp.util.E2ee.PREFIX)) raw.copy(
+                text = com.creatix.chatapp.util.E2ee.decryptIfNeeded(raw.text),
+                replyToText = raw.replyToText
+            ) else raw
             MessageEntity.fromMessage(key, it, doc.metadata.hasPendingWrites(), serverTimestampMillis(doc))
         }
     }
@@ -459,8 +463,12 @@ class ChatRepository {
         val chatRef = db.collection("chats").document(chatId)
         val messageTimestamp = System.currentTimeMillis()
 
+        // تشفير تجريبي: نص عادي بس، ولو الطرف التاني نشر مفتاحه
+        val encPeer = if (com.creatix.chatapp.util.E2ee.enabled(context) && text.isNotBlank() && fileType.isBlank() &&
+            pollQuestion.isBlank() && eventTitle.isBlank() && contactName.isBlank())
+            com.creatix.chatapp.util.E2ee.peerPub(context, receiverId) else null
         val previewText = when {
-            text.isNotBlank() -> text
+            text.isNotBlank() -> if (encPeer != null) "🔒 رسالة مشفرة" else text
             fileType == "image" -> "صورة"
             fileType == "video" -> "فيديو"
             fileType == "audio" -> "مقطع صوتي"
@@ -505,6 +513,10 @@ class ChatRepository {
         // الرسالة بتظهر على طول بعلامة ساعة (pending). الكتابة في Firestore بتتحط في طابور محفوظ على التليفون،
         // فلو مفيش نت بتتبعت لوحدها أول ما النت يرجع حتى لو التطبيق اتقفل واتفتح.
         cacheInsertPending(MessageEntity.fromMessage(privateKey(chatId), message, true))
+        val wireMessage = if (encPeer != null) message.copy(
+            text = com.creatix.chatapp.util.E2ee.encrypt(context, encPeer, text),
+            replyToText = if (message.replyToText.isNotBlank()) "🔒" else ""
+        ) else message
 
         // مستند الشات الأول (القواعد محتاجاه): لو موجود بنحدّث آخر رسالة من غير ما نلمس participants، ولو لأ بنعمله
         val chatFull = mapOf(
@@ -523,10 +535,10 @@ class ChatRepository {
 
         if (awaitServer) {
             // من الـ worker: نستنى تأكيد السيرفر قبل ما نمسح الملف المحفوظ
-            withTimeout(90_000L) { docRef.set(message).await() }
+            withTimeout(90_000L) { docRef.set(wireMessage).await() }
             cacheMarkSynced(privateKey(chatId), message.id)
             notifyReceiver(context, senderId, receiverId, previewText)
-        } else docRef.set(message)
+        } else docRef.set(wireMessage)
             .addOnSuccessListener {
                 bgScope.launch {
                     cacheMarkSynced(privateKey(chatId), message.id)

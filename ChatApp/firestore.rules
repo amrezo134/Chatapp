@@ -75,6 +75,14 @@ service cloud.firestore {
         allow delete: if request.auth != null && request.auth.uid == userId;
       }
 
+      // مفاتيح التشفير التجريبي: المفتاح العام يقراه أصحابي، والنسخة الاحتياطية لصاحبها بس
+      match /keys/{docId} {
+        allow read: if request.auth != null && (request.auth.uid == userId || (docId == 'pub' && isFriend(userId)));
+        allow create, update: if request.auth != null && request.auth.uid == userId && docId in ['pub', 'backup'] &&
+          request.resource.data.keys().hasOnly(['pub', 'salt', 'iv', 'ct']);
+        allow delete: if request.auth != null && request.auth.uid == userId;
+      }
+
       // الموقع المباشر: صاحبه يكتب، وهو وأصحابه يقروا
       match /live/{docId} {
         allow read: if request.auth != null && (request.auth.uid == userId || isFriend(userId));

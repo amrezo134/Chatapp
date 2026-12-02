@@ -137,10 +137,12 @@ object E2ee {
         return BK_MAGIC + iv + ci.doFinal(data)
     }
 
-    fun decryptBackup(c: Context, data: ByteArray): ByteArray? = try {
+    fun decryptBackup(c: Context, data: ByteArray): ByteArray? {
+      return try {
         val k = backupKey(c) ?: return null
         val iv = data.copyOfRange(BK_MAGIC.size, BK_MAGIC.size + 12)
         Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, k, GCMParameterSpec(128, iv)) }
             .doFinal(data.copyOfRange(BK_MAGIC.size + 12, data.size))
     } catch (e: Exception) { null }
+    }
 }

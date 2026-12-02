@@ -840,6 +840,7 @@ private fun CustomGroupMessageBubble(
                 onReact = onReact,
                 onMoreReactions = { showFullEmojiPicker = true },
                 quickEmojis = quickEmojis,
+                translateText = message.text,
                 messageId = message.id,
                 senderId = message.senderId,
                 infoText = messageInfoText(message.timestamp, message.edited, null, isMine, message.reactions.size)

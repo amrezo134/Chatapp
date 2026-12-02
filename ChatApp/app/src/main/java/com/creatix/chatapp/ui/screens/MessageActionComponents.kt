@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import kotlinx.coroutines.launch
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,8 +60,20 @@ fun MessageActionsMenu(
     messageId: String? = null,
     senderId: String? = null,
     infoText: String? = null,
-    pinText: String? = null
+    pinText: String? = null,
+    translateText: String? = null
 ) {
+    var translating by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var translation by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val trScope = androidx.compose.runtime.rememberCoroutineScope()
+    if (translation != null) {
+        AlertDialog(
+            onDismissRequest = { translation = null },
+            title = { Text("الترجمة") },
+            text = { Text(translation ?: "") },
+            confirmButton = { TextButton(onClick = { translation = null }) { Text("إغلاق") } }
+        )
+    }
     var showInfo by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     if (showInfo && infoText != null) {
         AlertDialog(
@@ -128,6 +141,21 @@ fun MessageActionsMenu(
                 onCopy()
             }
         )
+        if (!translateText.isNullOrBlank()) {
+            DropdownMenuItem(
+                text = { Text(if (translating) "⏳ بترجم..." else "🌐 ترجمة") },
+                onClick = {
+                    onDismiss()
+                    translating = true
+                    trScope.launch {
+                        translation = try {
+                            com.creatix.chatapp.repository.AiChatRepository.translate(translateText)
+                        } catch (e: Exception) { "تعذرت الترجمة دلوقتي. جرّب تاني." }
+                        translating = false
+                    }
+                }
+            )
+        }
         DropdownMenuItem(
             text = { Text("إعادة توجيه") },
             onClick = {

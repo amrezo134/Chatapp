@@ -250,6 +250,18 @@ object AiChatRepository {
         }
     }
 
+    /** ترجمة رسالة: لو عربي -> إنجليزي، غير كده -> عربي. بيستخدم الـ AI المجاني على الـ Worker. */
+    suspend fun translate(text: String): String {
+        val isArabic = text.any { it in '\u0600'..'\u06FF' }
+        val target = if (isArabic) "English" else "Egyptian-friendly Arabic"
+        val r = callWorker(
+            listOf("user" to "Translate the following message to $target. Reply with the translation only.\n\n${text.take(2000)}"),
+            "You are a precise translator. Output only the translation.",
+            null
+        )
+        return r.text.trim()
+    }
+
     /** عنوان قصير للمحادثة بيتولد بالـ AI نفسه من أول سؤال وأول رد. null لو فشل (بنكمل بعنوان مؤقت). */
     suspend fun generateTitle(userText: String, aiText: String): String? {
         return try {

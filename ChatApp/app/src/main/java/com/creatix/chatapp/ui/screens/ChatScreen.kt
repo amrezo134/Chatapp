@@ -1189,6 +1189,7 @@ private fun MessageBubble(
                 onReact = onReact,
                 onMoreReactions = { showFullEmojiPicker = true },
                 quickEmojis = quickEmojis,
+                translateText = message.text,
                 messageId = message.id,
                 senderId = message.senderId,
                 infoText = messageInfoText(message.timestamp, message.edited, message.seen, isMine, message.reactions.size, ActiveChatTools.tools?.otherNoReceipts == true)

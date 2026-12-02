@@ -69,6 +69,7 @@ object CallManager {
     private var remoteView: SurfaceView? = null
     private var remoteUid = 0
     private var ringTimeout: Job? = null
+    private var declinedByMe = false
 
     private val handler = object : IRtcEngineEventHandler() {
         override fun onJoinChannelSuccess(channel: String?, uid: Int, elapsed: Int) {
@@ -181,6 +182,7 @@ object CallManager {
 
     /** المستقبل رفض */
     fun decline(context: Context) {
+        declinedByMe = true
         val st = _state.value
         scope.launch {
             sendToPeer(context, st.peerUid, mapOf("type" to CallPush.TYPE_DECLINE, "channel" to st.channel))
@@ -347,7 +349,23 @@ object CallManager {
             Log.e(TAG, "leave failed: ${e.message}")
         }
         remoteUid = 0
-        val hadCall = _state.value.phase != Phase.IDLE
+        val before = _state.value
+        val hadCall = before.phase != Phase.IDLE
+        if (before.phase == Phase.RINGING || before.phase == Phase.CONNECTING || before.phase == Phase.CONNECTED) {
+            try {
+                val connected = before.phase == Phase.CONNECTED
+                val now = System.currentTimeMillis()
+                val dur = if (connected && before.startedAt > 0) (now - before.startedAt) / 1000 else 0L
+                val outcome = when {
+                    connected -> "done"
+                    before.incoming && declinedByMe -> "declined"
+                    before.incoming -> "missed"
+                    else -> "unanswered"
+                }
+                appContext?.let { CallLog.add(it, CallLog.Entry(before.peerName, before.video, before.incoming, outcome, now, dur)) }
+            } catch (e: Exception) { Log.e(TAG, "call log failed: ${e.message}") }
+        }
+        declinedByMe = false
         _state.update {
             it.copy(
                 phase = if (hadCall) Phase.ENDED else Phase.IDLE,

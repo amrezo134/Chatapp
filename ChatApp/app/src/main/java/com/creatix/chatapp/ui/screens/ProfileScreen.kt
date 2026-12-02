@@ -230,6 +230,7 @@ fun ProfileScreen(
             com.creatix.chatapp.ui.AppLockCard()
             AppearanceNotifCard()
             LookCard()
+            CallLogCard()
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
@@ -498,5 +499,48 @@ private fun LookCard() {
                 ctx.startActivity(android.content.Intent.createChooser(send, "ادعُ صديق").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             }) { Text("ادعُ صديق") }
         }
+    }
+}
+
+@Composable
+private fun CallLogCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    var version by remember { mutableStateOf(0) }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("سجل المكالمات", fontWeight = FontWeight.SemiBold)
+            TextButton(onClick = { open = true }) { Text("افتح السجل") }
+        }
+    }
+    if (open) {
+        val items = remember(version) { com.creatix.chatapp.call.CallLog.all(ctx) }
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text("سجل المكالمات") },
+            text = {
+                if (items.isEmpty()) Text("مفيش مكالمات لسه")
+                else androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    items(items.size) { i ->
+                        val e = items[i]
+                        val arrow = if (e.incoming) "↙" else "↗"
+                        val kind = if (e.video) "فيديو" else "صوت"
+                        val res = when (e.outcome) {
+                            "done" -> "${e.durationSec / 60}:${"%02d".format(e.durationSec % 60)}"
+                            "missed" -> "فاتتك"
+                            "declined" -> "رفضتها"
+                            else -> "مفيش رد"
+                        }
+                        Column(Modifier.padding(vertical = 6.dp)) {
+                            Text("$arrow ${e.peerName.ifBlank { "؟" }} ($kind) - $res",
+                                color = if (e.outcome == "missed") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                            Text(android.text.format.DateFormat.format("yyyy-MM-dd hh:mm a", e.at).toString(), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { open = false }) { Text("إغلاق") } },
+            dismissButton = { TextButton(onClick = { com.creatix.chatapp.call.CallLog.clear(ctx); version++ }) { Text("مسح السجل") } }
+        )
     }
 }

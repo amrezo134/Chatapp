@@ -1,0 +1,16 @@
+{
+  "name": "chatapp-desktop",
+  "version": "1.0.0",
+  "description": "Chatapp للكمبيوتر",
+  "main": "main.js",
+  "author": "Amr Mostafa",
+  "license": "UNLICENSED",
+  "scripts": { "start": "electron ." },
+  "devDependencies": { "electron": "^31.0.0", "electron-builder": "^24.13.3" },
+  "build": {
+    "appId": "com.creatix.chatapp.desktop",
+    "productName": "Chatapp",
+    "files": ["main.js", "offline.html", "package.json"],
+    "win": { "target": ["portable"], "artifactName": "Chatapp-Desktop-${version}.exe" }
+  }
+}

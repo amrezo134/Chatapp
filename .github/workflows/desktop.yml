@@ -1,0 +1,32 @@
+name: desktop
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "رقم النسخة مثلا 1.0.0"
+        required: true
+        default: "1.0.0"
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: build exe
+        working-directory: desktop
+        shell: bash
+        run: |
+          npm version "${{ github.event.inputs.version }}" --no-git-tag-version --allow-same-version
+          npm install
+          npx electron-builder --win portable --publish never
+      - name: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="Desktop_v${{ github.event.inputs.version }}"
+          gh release create "$TAG" desktop/dist/*.exe --target "${{ github.sha }}" --title "Chatapp Desktop ${{ github.event.inputs.version }}" --notes "نسخة ويندوز: ملف واحد من غير تثبيت. بتفتح نسخة الويب (آخر نسخة دايمًا)." --prerelease=false --latest=false

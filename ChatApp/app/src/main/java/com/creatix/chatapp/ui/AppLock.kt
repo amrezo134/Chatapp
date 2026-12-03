@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import java.security.MessageDigest
+import com.creatix.chatapp.ui.theme.chatSwitchColors
 
 /** قفل التطبيق: كود (PIN) وبصمة اختيارية. الكود متخزن كـ hash بس على التليفون. */
 object AppLock {
@@ -115,17 +116,17 @@ fun AppLockCard() {
             Text("قفل التطبيق", style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("اقفل التطبيق بكود", modifier = Modifier.weight(1f))
-                Switch(checked = enabled, onCheckedChange = { on ->
+                Switch(colors = chatSwitchColors(), checked = enabled, onCheckedChange = { on ->
                     if (on) { pin = ""; setting = true } else { AppLock.disable(ctx); enabled = false; bio = false }
                 })
             }
             if (enabled && AppLock.bioAvailable(ctx)) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("افتح بالبصمة", modifier = Modifier.weight(1f))
-                Switch(checked = bio, onCheckedChange = { bio = it; AppLock.setBio(ctx, it) })
+                Switch(colors = chatSwitchColors(), checked = bio, onCheckedChange = { bio = it; AppLock.setBio(ctx, it) })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("امنع لقطات الشاشة وإخفاء التطبيق في الأحدث", modifier = Modifier.weight(1f))
-                Switch(checked = secure, onCheckedChange = { secure = it; AppLock.setSecure(ctx, it) })
+                Switch(colors = chatSwitchColors(), checked = secure, onCheckedChange = { secure = it; AppLock.setSecure(ctx, it) })
             }
             if (enabled) Text("بيتقفل لو التطبيق فضل في الخلفية أكتر من 20 ثانية. لو نسيت الكود لازم تمسح بيانات التطبيق، وده بيمسح الرسايل المحفوظة، فاحفظه.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

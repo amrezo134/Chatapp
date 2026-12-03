@@ -17,6 +17,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import com.creatix.chatapp.ui.theme.chatSwitchColors
 
 private fun newCode(): String {
     val chars = "abcdefghijkmnpqrstuvwxyz23456789"
@@ -67,7 +68,7 @@ fun GroupInviteCard(group: ChatGroup) {
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("موافقة المشرف على الانضمام", modifier = Modifier.weight(1f))
-                    Switch(checked = group.joinApproval, onCheckedChange = { ref.update("joinApproval", it) })
+                    Switch(colors = chatSwitchColors(), checked = group.joinApproval, onCheckedChange = { ref.update("joinApproval", it) })
                 }
             }
             if (requests.isNotEmpty()) {

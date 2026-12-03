@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import com.creatix.chatapp.util.E2ee
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
+import com.creatix.chatapp.ui.theme.chatSwitchColors
 
 /** بطاقة التشفير التجريبي (E2EE) في الملف الشخصي */
 @Composable
@@ -29,7 +30,7 @@ fun E2eeCard() {
             Text("نسخة تجريبية: بيشفّر الرسايل النصية في الشات الخاص بس. جرّبه على موبايلين قبل ما تعتمد عليه. الصور والملفات والجروبات مش مشفرة.", style = MaterialTheme.typography.bodySmall)
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text("تفعيل التشفير على الجهاز ده", modifier = Modifier.weight(1f))
-                Switch(checked = on, onCheckedChange = { v ->
+                Switch(colors = chatSwitchColors(), checked = on, onCheckedChange = { v ->
                     if (v) {
                         scope.launch {
                             try {

@@ -44,6 +44,8 @@ import com.creatix.chatapp.viewmodel.ChatViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.creatix.chatapp.ui.theme.chatSwitchColors
+import com.creatix.chatapp.ui.theme.chatCheckboxColors
 
 /**
  * شاشة معلومات الجروب: صورة الجروب، بايوه، وقائمة الأعضاء.
@@ -308,7 +310,7 @@ fun GroupInfoScreen(
                 item {
                     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("المشرفين بس يبعتوا رسايل", modifier = Modifier.weight(1f))
-                        Switch(checked = group.onlyAdminsSend, onCheckedChange = { chatViewModel.setGroupOnlyAdminsSend(group.id, it) })
+                        Switch(colors = chatSwitchColors(), checked = group.onlyAdminsSend, onCheckedChange = { chatViewModel.setGroupOnlyAdminsSend(group.id, it) })
                     }
                 }
             }
@@ -576,7 +578,7 @@ private fun AddGroupMembersDialog(
                                     .padding(vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Checkbox(checked = isSelected, onCheckedChange = null)
+                                Checkbox(colors = chatCheckboxColors(), checked = isSelected, onCheckedChange = null)
                                 Spacer(Modifier.width(6.dp))
                                 Text(user.displayName.ifBlank { user.email }, style = MaterialTheme.typography.bodyMedium)
                             }

@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.io.File
+import com.creatix.chatapp.ui.theme.chatSwitchColors
 
 private fun dirSize(f: File): Long =
     if (f.isFile) f.length() else (f.listFiles()?.sumOf { dirSize(it) } ?: 0L)
@@ -37,7 +38,7 @@ fun StorageCard() {
             var hd by remember { mutableStateOf(com.creatix.chatapp.util.LookPrefs.hdPhotos(ctx)) }
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text("إرسال الصور بجودة عالية (HD)", modifier = Modifier.weight(1f))
-                Switch(checked = hd, onCheckedChange = { hd = it; com.creatix.chatapp.util.LookPrefs.setHdPhotos(ctx, it) })
+                Switch(colors = chatSwitchColors(), checked = hd, onCheckedChange = { hd = it; com.creatix.chatapp.util.LookPrefs.setHdPhotos(ctx, it) })
             }
             Text("ملفات مؤقتة (صور مصغرة ومعاينات): ${if (cacheSize < 0) "..." else fmt(cacheSize)}", style = MaterialTheme.typography.bodySmall)
             Text("الاستيكرز المحفوظة: ${fmt(stickerSize)}", style = MaterialTheme.typography.bodySmall)

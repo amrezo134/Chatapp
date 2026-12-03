@@ -25,6 +25,7 @@ import com.creatix.chatapp.ui.theme.ChatAppBrandGradient
 import com.creatix.chatapp.viewmodel.AuthViewModel
 import com.creatix.chatapp.viewmodel.ChatViewModel
 import com.creatix.chatapp.viewmodel.CreateGroupState
+import com.creatix.chatapp.ui.theme.chatSwitchColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -134,7 +135,7 @@ fun CreateGroupScreen(
                     Text("📢 اعمله قناة")
                     Text("أنت بس اللي بتنشر والباقي بيقروا. بيتعمل كود دعوة تلقائي للمتابعين.", style = MaterialTheme.typography.bodySmall)
                 }
-                Switch(checked = isChannel, onCheckedChange = { isChannel = it })
+                Switch(colors = chatSwitchColors(), checked = isChannel, onCheckedChange = { isChannel = it })
             }
             OutlinedTextField(
                 value = searchText,

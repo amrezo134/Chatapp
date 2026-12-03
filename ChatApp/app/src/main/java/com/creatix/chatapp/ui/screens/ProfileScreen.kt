@@ -42,6 +42,7 @@ import com.creatix.chatapp.viewmodel.ChatViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.creatix.chatapp.ui.theme.chatSwitchColors
 
 /**
  * صفحة "الملف الشخصي": بتتفتح من زرار التلات نقط في قائمة المحادثات.
@@ -249,7 +250,7 @@ fun ProfileScreen(
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f)
                         )
-                        Switch(checked = backupEnabled, onCheckedChange = { want ->
+                        Switch(colors = chatSwitchColors(), checked = backupEnabled, onCheckedChange = { want ->
                             if (want && DriveBackupManager.signedInAccount(context) == null) {
                                 val client = GoogleSignIn.getClient(context, DriveBackupManager.signInOptions())
                                 driveSignInLauncher.launch(client.signInIntent)
@@ -393,7 +394,7 @@ private fun PrivacyCard(myUid: String) {
     fun row(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Switch(checked = checked, onCheckedChange = onChange)
+            Switch(colors = chatSwitchColors(), checked = checked, onCheckedChange = onChange)
         }
     }
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -461,15 +462,15 @@ private fun AppearanceNotifCard() {
             Text("الإشعارات (على الجهاز ده)", fontWeight = FontWeight.SemiBold)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text("إشعارات الرسايل", modifier = Modifier.weight(1f))
-                Switch(checked = msgOn, onCheckedChange = { msgOn = it; com.creatix.chatapp.util.NotifPrefs.set(ctx, "messages", it) })
+                Switch(colors = chatSwitchColors(), checked = msgOn, onCheckedChange = { msgOn = it; com.creatix.chatapp.util.NotifPrefs.set(ctx, "messages", it) })
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text("إشعارات الجروبات", modifier = Modifier.weight(1f))
-                Switch(checked = grpOn, onCheckedChange = { grpOn = it; com.creatix.chatapp.util.NotifPrefs.set(ctx, "groups", it) })
+                Switch(colors = chatSwitchColors(), checked = grpOn, onCheckedChange = { grpOn = it; com.creatix.chatapp.util.NotifPrefs.set(ctx, "groups", it) })
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text("إخفاء نص الرسالة في الإشعار", modifier = Modifier.weight(1f))
-                Switch(checked = hide, onCheckedChange = { hide = it; com.creatix.chatapp.util.NotifPrefs.set(ctx, "hide", it) })
+                Switch(colors = chatSwitchColors(), checked = hide, onCheckedChange = { hide = it; com.creatix.chatapp.util.NotifPrefs.set(ctx, "hide", it) })
             }
         }
     }

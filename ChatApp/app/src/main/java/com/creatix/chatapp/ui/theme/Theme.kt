@@ -2,7 +2,9 @@ package com.creatix.chatapp.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -51,6 +53,28 @@ private val DarkColors = darkColorScheme(
     outline = DarkOutline,
     error = ErrorRed,
     onError = Color.White,
+)
+
+/** ألوان مفاتيح التبديل: حدود ومسار واضحة في الوضعين الفاتح والداكن
+ *  (المفتاح المطفي كان بيختفي على الكروت الداكنة لأن الحدود كانت قريبة جدًا من لون الخلفية) */
+@Composable
+fun chatSwitchColors() = SwitchDefaults.colors(
+    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+    checkedTrackColor = MaterialTheme.colorScheme.primary,
+    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+    uncheckedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    disabledUncheckedThumbColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+    disabledUncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+    disabledUncheckedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+)
+
+/** ألوان مربعات الاختيار: حدود واضحة في الوضعين */
+@Composable
+fun chatCheckboxColors() = CheckboxDefaults.colors(
+    checkedColor = MaterialTheme.colorScheme.primary,
+    uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    checkmarkColor = MaterialTheme.colorScheme.onPrimary,
 )
 
 /** تدرج لوني موحّد يُستخدم في الـ AppBar الرئيسي وشاشات الدخول والزرار الرئيسي */

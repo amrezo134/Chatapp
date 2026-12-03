@@ -38,6 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import com.creatix.chatapp.ui.theme.chatSwitchColors
 
 /**
  * صانع الملصقات: من صورة (مع قص الخلفية) أو من فيديو قصير بصوت.
@@ -379,7 +380,7 @@ fun StickerMakerScreen(
                     Spacer(Modifier.height(6.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("اكتم صوت الملصق", Modifier.weight(1f))
-                        Switch(checked = muteVideo, onCheckedChange = { muteVideo = it }, enabled = !busy)
+                        Switch(colors = chatSwitchColors(), checked = muteVideo, onCheckedChange = { muteVideo = it }, enabled = !busy)
                     }
                     VideoTimeline(
                         uri = pickedVideo!!, durationMs = pickedDurationMs,

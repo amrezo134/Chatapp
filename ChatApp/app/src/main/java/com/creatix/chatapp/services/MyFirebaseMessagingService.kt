@@ -148,7 +148,12 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         val isGroupNotif = !groupKey.isNullOrBlank()
         if (isGroupNotif && !com.creatix.chatapp.util.NotifPrefs.groupsOn(applicationContext)) return
         if (!isGroupNotif && !com.creatix.chatapp.util.NotifPrefs.messagesOn(applicationContext)) return
-        val shownBody = if (com.creatix.chatapp.util.NotifPrefs.hideContent(applicationContext)) "رسالة جديدة" else com.creatix.chatapp.util.E2eeGroup.decryptForTopic(groupKey.orEmpty(), com.creatix.chatapp.util.E2ee.decryptIfNeeded(body))
+        // الإشعار اللي جاي من السيرفر عام ("رسالة جديدة"): نص الرسالة بنجيبه إحنا على التليفون ونفكّه محليًا
+        val shownBody = if (com.creatix.chatapp.util.NotifPrefs.hideContent(applicationContext)) "رسالة جديدة" else {
+            val generic = body.isBlank() || body == "رسالة جديدة"
+            val local = if (generic) fetchPreview(senderUid, groupKey, fromUid) else null
+            local ?: com.creatix.chatapp.util.E2eeGroup.decryptForTopic(groupKey.orEmpty(), com.creatix.chatapp.util.E2ee.decryptIfNeeded(body)).ifBlank { "رسالة جديدة" }
+        }
 
         try {
             showNotification(title, shownBody, senderUid)
@@ -157,6 +162,49 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         }
     }
 
+
+    /**
+     * بيجيب آخر رسالة من المرسل من Firestore (بحساب المستخدم المسجّل على التليفون) ويفك تشفيرها محليًا.
+     * لو أي حاجة فشلت (مفيش نت، الرسالة اتمسحت، التشفير مقفول) بيرجع null والإشعار يفضل "رسالة جديدة".
+     */
+    private fun fetchPreview(senderUid: String, groupKey: String?, fromUid: String?): String? {
+        return try {
+            val me = FirebaseAuth.getInstance().currentUser?.uid ?: return null
+            val db = FirebaseFirestore.getInstance()
+            val col = when {
+                groupKey == "global_group" -> db.collection("groups").document(com.creatix.chatapp.data.GLOBAL_GROUP_ID).collection("messages")
+                groupKey?.startsWith("cg_") == true -> db.collection("custom_groups").document(groupKey.removePrefix("cg_")).collection("messages")
+                senderUid.isNotBlank() -> db.collection("chats").document(com.creatix.chatapp.data.chatIdFor(senderUid, me)).collection("messages")
+                else -> return null
+            }
+            val who = if (!groupKey.isNullOrBlank()) fromUid.orEmpty() else senderUid
+            val snap = com.google.android.gms.tasks.Tasks.await(
+                col.orderBy("timestamp", com.google.firebase.firestore.Query.Direction.DESCENDING).limit(6).get(),
+                8, java.util.concurrent.TimeUnit.SECONDS
+            )
+            val doc = snap.documents.firstOrNull { it.getString("senderId") == who && it.getBoolean("deleted") != true } ?: return null
+            val raw = doc.getString("text").orEmpty()
+            if (raw.isNotBlank()) {
+                val dec = com.creatix.chatapp.util.E2eeGroup.decryptForTopic(groupKey.orEmpty(), com.creatix.chatapp.util.E2ee.decryptIfNeeded(raw))
+                if (dec == raw && raw.startsWith("enc")) return null
+                if (dec.startsWith("enc1:") || dec.startsWith("🔒")) return null
+                return dec.take(200)
+            }
+            when (doc.getString("fileType").orEmpty()) {
+                "image" -> "📷 صورة"
+                "video" -> "🎥 فيديو"
+                "audio" -> "🎤 رسالة صوتية"
+                "document" -> "📄 مستند"
+                "sticker" -> "ملصق"
+                "contact" -> "👤 جهة اتصال"
+                "poll" -> "📊 استطلاع"
+                "event" -> "📅 مناسبة"
+                else -> if (doc.getString("fileUrl").orEmpty().isNotBlank()) "📎 مرفق" else null
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
 
     /** أحداث المكالمة الجاية من الطرف التاني */
     private fun handleCallEvent(type: String, data: Map<String, String>) {

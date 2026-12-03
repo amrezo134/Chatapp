@@ -45,7 +45,7 @@
     <aside id="sidebar">
       <header>
         <span class="logo-sm">💬 Chatapp</span>
-        <button id="logoutBtn" class="link">خروج</button>
+        <span><button id="panelBtn" class="link">👥 أصحاب وبروفايل<span id="reqBadge" class="badge hidden"></span></button> <button id="logoutBtn" class="link">خروج</button></span>
       </header>
       <input id="searchInput" type="search" placeholder="🔎 دوّر على محادثة" class="search">
       <div id="friendsList"></div>
@@ -57,7 +57,7 @@
         <p class="muted small">الرسايل بتتحفظ على المتصفح ده بس وبتتمسح لما تعمل خروج. <a href="privacy.html">سياسة الخصوصية</a></p>
       </div>
       <div id="chatView" class="hidden">
-        <header id="chatHeaderBar"><button id="backBtn" class="link backbtn">→</button><span id="chatHeader"></span></header>
+        <header id="chatHeaderBar"><button id="backBtn" class="link backbtn">→</button><span id="chatHeader"></span><span class="spacer"></span><button id="unfriendBtn" class="link hidden">إلغاء الصداقة</button><button id="blockBtn" class="link hidden">حظر</button></header>
         <div id="messages"></div>
         <div id="replyBar" class="hidden"><span id="replyText"></span><button id="replyCancel" class="link">✕</button></div>
         <footer>
@@ -68,6 +68,39 @@
         </footer>
       </div>
     </main>
+  </div>
+
+  
+  <div id="panel" class="hidden">
+    <div class="panel-card">
+      <div class="panel-head"><b>الأصحاب والبروفايل</b><button id="panelClose" class="link">✕</button></div>
+      <div class="tabs">
+        <button class="tab active" data-tab="reqs">الطلبات</button>
+        <button class="tab" data-tab="add">إضافة صديق</button>
+        <button class="tab" data-tab="status">الحالات</button>
+        <button class="tab" data-tab="me">بروفايلي</button>
+      </div>
+      <div id="tab-reqs" class="tabbody"></div>
+      <div id="tab-add" class="tabbody hidden">
+        <input id="addName" placeholder="اليوزرنيم (من غير @)">
+        <button id="addLookup" class="primary">دوّر</button>
+        <div id="addResult"></div>
+      </div>
+      <div id="tab-status" class="tabbody hidden">
+        <div class="row"><input id="statusText" maxlength="200" placeholder="اكتب حالة (بتفضل ٢٤ ساعة)"><button id="statusPost" class="primary">انشر</button></div>
+        <div id="statusList"></div>
+      </div>
+      <div id="tab-me" class="tabbody hidden">
+        <div id="meAvatar" class="avatar big"></div>
+        <button id="mePhotoBtn" class="link">غيّر الصورة</button>
+        <input id="mePhoto" type="file" accept="image/*" class="hidden">
+        <p class="muted small" id="meInfo"></p>
+        <label class="muted small">الاسم</label><input id="meName" maxlength="40">
+        <label class="muted small">النبذة</label><input id="meBio" maxlength="120">
+        <button id="meSave" class="primary">حفظ</button>
+        <p class="muted small"><a href="privacy.html">سياسة الخصوصية</a></p>
+      </div>
+    </div>
   </div>
 
   <div id="toast" class="hidden"></div>

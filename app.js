@@ -16,7 +16,7 @@ import {
   onAuthStateChanged, setPersistence, browserLocalPersistence
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getFirestore, doc, getDoc, setDoc, addDoc, updateDoc, deleteField, collection, getDocs,
+  getFirestore, doc, getDoc, setDoc, addDoc, updateDoc, deleteField, writeBatch, deleteDoc, collection, getDocs,
   query, orderBy, limitToLast, onSnapshot, serverTimestamp, where
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -450,3 +450,185 @@ $("fileInput").onchange = async () => {
   } catch (e) { toast(friendlyError(e)); }
   $("attachBtn").disabled = false;
 };
+
+
+// ---------- أصحاب، طلبات، حالات، بروفايل ----------
+const panel = $("panel");
+let reqUnsub = null;
+function openPanel(tab) { panel.classList.remove("hidden"); showTab(tab || "reqs"); }
+$("panelBtn").onclick = () => openPanel("reqs");
+$("panelClose").onclick = () => panel.classList.add("hidden");
+document.querySelectorAll(".tab").forEach((b) => { b.onclick = () => showTab(b.dataset.tab); });
+function showTab(t) {
+  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === t));
+  document.querySelectorAll(".tabbody").forEach((x) => x.classList.toggle("hidden", x.id !== "tab-" + t));
+  if (t === "status") loadStatuses();
+  if (t === "me") loadProfile();
+}
+
+function watchRequests() {
+  if (reqUnsub) reqUnsub();
+  const q = query(collection(db, "requests"), where("to", "==", me.uid), where("status", "==", "pending"));
+  reqUnsub = onSnapshot(q, (snap) => {
+    const n = snap.size;
+    $("reqBadge").textContent = n; $("reqBadge").classList.toggle("hidden", n === 0);
+    const box = $("tab-reqs"); box.innerHTML = "";
+    if (!n) { box.innerHTML = "<p class='muted'>مفيش طلبات صداقة جديدة</p>"; return; }
+    snap.forEach((d) => {
+      const r = d.data();
+      const row = document.createElement("div"); row.className = "item";
+      const name = document.createElement("span"); name.textContent = (r.fromName || "مستخدم") + (r.fromUsername ? " (@" + r.fromUsername + ")" : "");
+      const ok = document.createElement("button"); ok.className = "primary"; ok.textContent = "قبول";
+      const no = document.createElement("button"); no.className = "link"; no.textContent = "رفض";
+      ok.onclick = async () => {
+        try {
+          const b = writeBatch(db);
+          b.update(doc(db, "requests", d.id), { status: "accepted" });
+          b.set(doc(db, "users", me.uid, "friends", r.from), { since: Date.now() });
+          b.set(doc(db, "users", r.from, "friends", me.uid), { since: Date.now() });
+          await b.commit(); toast("اتقبل"); loadConversations();
+        } catch (e) { toast(friendlyError(e)); }
+      };
+      no.onclick = async () => {
+        try { await updateDoc(doc(db, "requests", d.id), { status: "declined", declinedAt: Date.now() }); } catch (e) { toast(friendlyError(e)); }
+      };
+      const act = document.createElement("span"); act.append(ok, no);
+      row.append(name, act); box.appendChild(row);
+    });
+  }, () => {});
+}
+
+$("addLookup").onclick = async () => {
+  const out = $("addResult"); out.innerHTML = "";
+  const name = $("addName").value.trim().replace(/^@/, "").toLowerCase();
+  if (!/^[a-z0-9_.]{3,20}$/.test(name)) { out.textContent = "اليوزرنيم حروف إنجليزي صغيرة وأرقام (٣ لـ ٢٠)"; return; }
+  try {
+    const d = await getDoc(doc(db, "usernames", name));
+    if (!d.exists()) { out.textContent = "مفيش حد بالاسم ده"; return; }
+    const u = d.data();
+    if (u.uid === me.uid) { out.textContent = "ده حسابك أنت"; return; }
+    const row = document.createElement("div"); row.className = "item";
+    const nm = document.createElement("span"); nm.textContent = (u.displayName || name) + " (@" + name + ")";
+    const b = document.createElement("button"); b.className = "primary"; b.textContent = "ابعت طلب صداقة";
+    b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const id = me.uid + "_" + u.uid;
+        const old = await getDoc(doc(db, "requests", id));
+        if (old.exists()) {
+          const st = old.data().status;
+          if (st === "pending") { toast("الطلب اتبعت قبل كده"); return; }
+          if (st === "accepted") { toast("انتوا أصحاب بالفعل"); return; }
+          if (st === "declined" && Date.now() - (old.data().declinedAt || 0) < 7 * 86400000) { toast("الطلب اترفض قريب، جرب بعد أيام"); return; }
+        }
+        const my = (await getDoc(doc(db, "users", me.uid))).data() || {};
+        await setDoc(doc(db, "requests", id), { from: me.uid, to: u.uid, status: "pending", fromName: myName, fromUsername: my.username || "", fromPhoto: my.photoUrl || "", createdAt: Date.now() });
+        toast("اتبعت الطلب");
+      } catch (e) { toast("ما قدرناش نبعت الطلب (ممكن الشخص ده حاظرك)"); }
+      b.disabled = false;
+    };
+    row.append(nm, b); out.appendChild(row);
+  } catch (e) { out.textContent = friendlyError(e); }
+};
+
+async function loadStatuses() {
+  const box = $("statusList"); box.innerHTML = "<p class='muted'>بتحميل...</p>";
+  const since = Date.now() - 86400000;
+  const people = [{ uid: me.uid, name: "أنا" }, ...allConvs.filter((c) => c.type === "private").map((c) => ({ uid: c.id, name: c.name }))];
+  const items = [];
+  await Promise.all(people.map(async (p) => {
+    try {
+      const s = await getDocs(collection(db, "users", p.uid, "statuses"));
+      s.forEach((d) => { const x = d.data(); if ((x.at || 0) > since) items.push({ ...x, who: p.name, id: d.id, uid: p.uid }); });
+    } catch (e) { /* مفيش صلاحية */ }
+  }));
+  items.sort((a, b) => b.at - a.at);
+  box.innerHTML = "";
+  if (!items.length) { box.innerHTML = "<p class='muted'>مفيش حالات في آخر ٢٤ ساعة</p>"; return; }
+  for (const x of items) {
+    const row = document.createElement("div"); row.className = "item";
+    const body = document.createElement("div");
+    const t = document.createElement("div"); t.innerHTML = "<b></b> <span class='muted small'></span>";
+    t.querySelector("b").textContent = x.who; t.querySelector("span").textContent = new Date(x.at).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+    body.appendChild(t);
+    if (x.text) { const p = document.createElement("div"); p.textContent = x.text; body.appendChild(p); }
+    if (x.imageUrl && /^https:\/\//.test(x.imageUrl)) { const i = document.createElement("img"); i.src = x.imageUrl; i.className = "media"; i.style.maxWidth = "100%"; body.appendChild(i); }
+    row.appendChild(body);
+    if (x.uid === me.uid) {
+      const del = document.createElement("button"); del.className = "link"; del.textContent = "مسح";
+      del.onclick = async () => { try { await deleteDoc(doc(db, "users", me.uid, "statuses", x.id)); loadStatuses(); } catch (e) { toast(friendlyError(e)); } };
+      row.appendChild(del);
+    }
+    box.appendChild(row);
+  }
+}
+$("statusPost").onclick = async () => {
+  const text = $("statusText").value.trim(); if (!text) return;
+  try {
+    await addDoc(collection(db, "users", me.uid, "statuses"), { name: myName, text, imageUrl: "", bg: "#1e88e5", at: Date.now() });
+    $("statusText").value = ""; loadStatuses();
+  } catch (e) { toast(friendlyError(e)); }
+};
+
+let myDoc = {};
+async function loadProfile() {
+  myDoc = (await getDoc(doc(db, "users", me.uid))).data() || {};
+  $("meName").value = myDoc.displayName || ""; $("meBio").value = myDoc.bio || "";
+  $("meInfo").textContent = (me.email || "") + (myDoc.username ? "  ·  @" + myDoc.username : "");
+  const av = $("meAvatar"); av.innerHTML = "";
+  if (myDoc.photoUrl) { const i = document.createElement("img"); i.src = myDoc.photoUrl; av.appendChild(i); } else av.textContent = (myDoc.displayName || "?").charAt(0);
+}
+$("meSave").onclick = async () => {
+  const name = $("meName").value.trim(); if (!name) { toast("اكتب اسم"); return; }
+  try {
+    await updateDoc(doc(db, "users", me.uid), { displayName: name, bio: $("meBio").value.trim() });
+    if (myDoc.username) { try { await updateDoc(doc(db, "usernames", myDoc.username), { displayName: name }); } catch (e) { /* مش مانع */ } }
+    myName = name; toast("اتحفظ");
+  } catch (e) { toast(friendlyError(e)); }
+};
+$("mePhotoBtn").onclick = () => $("mePhoto").click();
+$("mePhoto").onchange = async () => {
+  const f = $("mePhoto").files[0]; $("mePhoto").value = ""; if (!f) return;
+  if (f.size > 5 * 1024 * 1024) { toast("الصورة أكبر من 5 ميجا"); return; }
+  toast("بيترفع...");
+  try {
+    const token = await auth.currentUser.getIdToken();
+    const r = await fetch(WORKER + "/upload", { method: "POST", headers: { "Authorization": "Bearer " + token, "X-File-Name": f.name, "X-File-Type": f.type || "image/jpeg" }, body: f });
+    if (!r.ok) throw new Error("upload");
+    const { url } = await r.json();
+    await updateDoc(doc(db, "users", me.uid), { photoUrl: url });
+    if (myDoc.username) { try { await updateDoc(doc(db, "usernames", myDoc.username), { photoUrl: url }); } catch (e) { /* مش مانع */ } }
+    toast("اتغيّرت الصورة"); loadProfile();
+  } catch (e) { toast(friendlyError(e)); }
+};
+
+// إلغاء صداقة / حظر من هيدر الشات
+function updateHeaderButtons() {
+  const p = current && current.type === "private";
+  $("unfriendBtn").classList.toggle("hidden", !p); $("blockBtn").classList.toggle("hidden", !p);
+}
+$("unfriendBtn").onclick = async () => {
+  if (!current || !confirm("تلغي الصداقة؟")) return;
+  try {
+    const b = writeBatch(db);
+    b.delete(doc(db, "users", me.uid, "friends", current.id)); b.delete(doc(db, "users", current.id, "friends", me.uid));
+    await b.commit(); toast("اتلغت الصداقة"); closeChat(); loadConversations();
+  } catch (e) { toast(friendlyError(e)); }
+};
+$("blockBtn").onclick = async () => {
+  if (!current || !confirm("تحظر " + current.name + "؟")) return;
+  try {
+    const b = writeBatch(db);
+    b.set(doc(db, "users", me.uid, "blocked", current.id), { at: Date.now(), name: current.name.slice(0, 60) });
+    b.delete(doc(db, "users", me.uid, "friends", current.id)); b.delete(doc(db, "users", current.id, "friends", me.uid));
+    await b.commit(); toast("اتحظر"); closeChat(); loadConversations();
+  } catch (e) { toast(friendlyError(e)); }
+};
+function closeChat() {
+  if (unsubscribeChat) unsubscribeChat(); current = null;
+  $("chatView").classList.add("hidden"); $("emptyState").classList.remove("hidden"); $("appView").classList.remove("chat-open");
+}
+const _openChat = openChat;
+openChat = function (c) { _openChat(c); updateHeaderButtons(); };
+const _enterApp = enterApp;
+enterApp = async function () { await _enterApp(); watchRequests(); };

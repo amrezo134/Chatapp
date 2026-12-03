@@ -195,3 +195,17 @@ img.sticker, video.sticker { width: 150px; height: 150px; object-fit: contain; d
 #toast { position: fixed; bottom: 20px; inset-inline-start: 50%; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 18px; border-radius: 20px; z-index: 50; }
 #attachBtn { font-size: 20px; }
 @media (max-width: 700px) { .backbtn { display: inline-block; } }
+
+.spacer { flex: 1; }
+.badge { background: #e53935; color: #fff; border-radius: 10px; padding: 0 6px; font-size: 11px; margin-inline-start: 4px; }
+#panel { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 40; display: flex; align-items: center; justify-content: center; }
+.panel-card { background: var(--surface, #fff); color: inherit; width: min(480px, 94vw); max-height: 88vh; overflow-y: auto; border-radius: 14px; padding: 14px; }
+.panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px; }
+.tab { border: 0; background: rgba(127,127,127,.18); border-radius: 14px; padding: 6px 12px; cursor: pointer; color: inherit; }
+.tab.active { background: #1e88e5; color: #fff; }
+.tabbody input { width: 100%; box-sizing: border-box; margin: 4px 0; }
+.tabbody .row { display: flex; gap: 6px; }
+.item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid rgba(127,127,127,.2); }
+.item button { margin-inline-start: 4px; }
+.avatar.big { width: 72px; height: 72px; font-size: 28px; }

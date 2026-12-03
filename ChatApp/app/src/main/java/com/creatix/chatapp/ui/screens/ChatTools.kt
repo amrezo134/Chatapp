@@ -264,7 +264,7 @@ fun MediaListDialog(items: List<MediaEntry>, onClose: () -> Unit) {
     val files = items.filter { (it.kind == "document" || it.kind == "audio" || it.kind == "video") && it.url.isNotBlank() }
     val links = items.flatMap { m -> linkRegex.findAll(m.text).map { it.value }.toList() }.distinct()
     var viewing by remember { mutableStateOf<String?>(null) }
-    val download = rememberFileDownloader()
+    val download = com.creatix.chatapp.util.rememberFileDownloader()
     viewing?.let { u ->
         androidx.compose.ui.window.Dialog(onDismissRequest = { viewing = null }) {
             coil.compose.AsyncImage(model = u, contentDescription = null, modifier = Modifier.fillMaxWidth().clickable { viewing = null })

@@ -137,7 +137,7 @@ object Repo {
         if (m.fileType == "sticker") parts.add("🏷 ملصق")
         else if (m.fileUrl.isNotEmpty() || m.fileType.isNotEmpty() && m.fileType !in listOf("poll", "contact", "event")) {
             val kind = when (m.fileType) { "image" -> "🖼 صورة"; "video" -> "🎬 فيديو"; "audio" -> "🎵 مقطع صوتي"; else -> "📄 ملف" }
-            parts.add(kind + (if (m.fileName.isNotEmpty() && m.fileName != "enc.bin") " " + m.fileName else "") + " (بيتفتح من الموبايل أو الويب)")
+            parts.add(kind + " (بيتفتح من الموبايل أو الويب)")
         }
         if (m.pollQuestion.isNotEmpty()) parts.add("📊 " + m.pollQuestion)
         if (m.contactName.isNotEmpty()) parts.add("👤 " + m.contactName)
@@ -150,7 +150,7 @@ object Repo {
 }
 
 object Updater {
-    const val VERSION = "1.0.0"
+    const val VERSION = "1.0.1"
     /** بيرجّع (رقم النسخة، رابط التنزيل) لو فيه نسخة أحدث */
     fun check(): Pair<String, String>? = try {
         val (c, b) = Http.call("GET", "https://api.github.com/repos/amrezo134/Chatapp/releases?per_page=30", null, mapOf("Accept" to "application/vnd.github+json"))

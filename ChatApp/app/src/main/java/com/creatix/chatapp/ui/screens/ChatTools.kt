@@ -263,6 +263,13 @@ fun MediaListDialog(items: List<MediaEntry>, onClose: () -> Unit) {
     val images = items.filter { it.kind == "image" && it.url.isNotBlank() && !it.name.startsWith("once_") && !it.name.startsWith("sticker") }
     val files = items.filter { (it.kind == "document" || it.kind == "audio" || it.kind == "video") && it.url.isNotBlank() }
     val links = items.flatMap { m -> linkRegex.findAll(m.text).map { it.value }.toList() }.distinct()
+    var viewing by remember { mutableStateOf<String?>(null) }
+    val download = rememberFileDownloader()
+    viewing?.let { u ->
+        androidx.compose.ui.window.Dialog(onDismissRequest = { viewing = null }) {
+            coil.compose.AsyncImage(model = u, contentDescription = null, modifier = Modifier.fillMaxWidth().clickable { viewing = null })
+        }
+    }
     fun open(u: String) {
         runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
@@ -281,12 +288,12 @@ fun MediaListDialog(items: List<MediaEntry>, onClose: () -> Unit) {
                     0 -> androidx.compose.foundation.lazy.grid.LazyVerticalGrid(columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
                         items(images.size) { i ->
                             coil.compose.AsyncImage(model = images[i].url, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                                modifier = Modifier.aspectRatio(1f).clickable { open(images[i].url) })
+                                modifier = Modifier.aspectRatio(1f).clickable { viewing = images[i].url })
                         }
                     }
                     1 -> androidx.compose.foundation.lazy.LazyColumn {
                         items(files.size) { i ->
-                            Text(files[i].name.ifBlank { "ملف" }, modifier = Modifier.fillMaxWidth().clickable { open(files[i].url) }.padding(vertical = 10.dp))
+                            Text(files[i].name.ifBlank { "ملف" }, modifier = Modifier.fillMaxWidth().clickable { download(files[i].url, files[i].name) }.padding(vertical = 10.dp))
                         }
                     }
                     else -> androidx.compose.foundation.lazy.LazyColumn {

@@ -161,56 +161,15 @@ fun VideoPlayerDialog(url: String, onDismiss: () -> Unit) {
  */
 @Composable
 fun DocumentViewerDialog(url: String, fileName: String, onDismiss: () -> Unit) {
-    var isLoading by remember { mutableStateOf(true) }
-    val viewerUrl = "https://docs.google.com/viewer?url=${Uri.encode(url)}&embedded=true"
+    // مفيش فتح للرابط برا التطبيق ولا بعت للرابط لأي خدمة: الملف بيتنزل بتوكن الدخول وبتفتحه من التنزيلات
     val download = rememberFileDownloader()
-
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(modifier = Modifier.fillMaxSize().background(Color.White)) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color(0xFF1E1E1E))
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color.White)
-                    }
-                    Text(
-                        fileName.ifBlank { "مستند" },
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        maxLines = 1,
-                        modifier = Modifier.weight(1f)
-                    )
-                    IconButton(onClick = { download(url, fileName.ifBlank { fileNameFromUrl(url, "document") }) }) {
-                        Icon(Icons.Default.Download, contentDescription = "تحميل", tint = Color.White)
-                    }
-                }
-                Box(modifier = Modifier.fillMaxSize()) {
-                    AndroidView(
-                        factory = { ctx ->
-                            WebView(ctx).apply {
-                                settings.javaScriptEnabled = true
-                                webViewClient = object : WebViewClient() {
-                                    override fun onPageFinished(view: WebView?, url: String?) {
-                                        isLoading = false
-                                    }
-                                }
-                                loadUrl(viewerUrl)
-                            }
-                        },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    if (isLoading) {
-                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                    }
-                }
-            }
-        }
-    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { androidx.compose.material3.Text("📄 " + fileName.ifBlank { "مستند" }) },
+        text = { androidx.compose.material3.Text("الملف بيتحفظ في مجلد التنزيلات وتفتحه من هناك.") },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { download(url, fileName.ifBlank { "document" }); onDismiss() }) { androidx.compose.material3.Text("تحميل") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { androidx.compose.material3.Text("إغلاق") } }
+    )
 }
 
 /**

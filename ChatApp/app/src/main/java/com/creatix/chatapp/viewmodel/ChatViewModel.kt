@@ -1,5 +1,7 @@
 package com.creatix.chatapp.viewmodel
 
+import com.creatix.chatapp.util.friendlyError
+
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -69,7 +71,7 @@ class ChatViewModel(
                 repository.updateUserPhoto(uid, url)
                 _myProfile.value = _myProfile.value?.copy(photoUrl = url) ?: repository.getCurrentUser(uid)
             } catch (e: Exception) {
-                _groupInfoError.value = e.message ?: "فشل تحديث صورة البروفايل"
+                _groupInfoError.value = friendlyError(e, "فشل تحديث صورة البروفايل")
             }
         }
     }
@@ -81,7 +83,7 @@ class ChatViewModel(
                 repository.updateUserBio(uid, bio.trim())
                 _myProfile.value = _myProfile.value?.copy(bio = bio.trim()) ?: repository.getCurrentUser(uid)
             } catch (e: Exception) {
-                _groupInfoError.value = e.message ?: "فشل تحديث البايو"
+                _groupInfoError.value = friendlyError(e, "فشل تحديث البايو")
             }
         }
     }
@@ -514,7 +516,7 @@ class ChatViewModel(
                 if (channel) repository.makeChannel(groupId)
                 _createGroupState.value = CreateGroupState.Success(groupId)
             } catch (e: Exception) {
-                _createGroupState.value = CreateGroupState.Error(e.message ?: "حصل خطأ، حاول تاني")
+                _createGroupState.value = CreateGroupState.Error(friendlyError(e, "حصل خطأ، حاول تاني"))
             }
         }
     }
@@ -670,7 +672,7 @@ class ChatViewModel(
                 val url = repository.uploadFileToCloudflare(context.applicationContext, bytes, fileName, mimeType)
                 repository.updateCustomGroupPhoto(groupId, url)
             } catch (e: Exception) {
-                _groupInfoError.value = e.message ?: "فشل تحديث صورة الجروب"
+                _groupInfoError.value = friendlyError(e, "فشل تحديث صورة الجروب")
             }
         }
     }
@@ -681,7 +683,7 @@ class ChatViewModel(
             try {
                 repository.updateCustomGroupBio(groupId, bio.trim())
             } catch (e: Exception) {
-                _groupInfoError.value = e.message ?: "فشل تحديث بايو الجروب"
+                _groupInfoError.value = friendlyError(e, "فشل تحديث بايو الجروب")
             }
         }
     }
@@ -696,29 +698,29 @@ class ChatViewModel(
                 val names = users.value.filter { it.uid in newMemberIds }.joinToString("، ") { it.displayName.ifBlank { "عضو" } }
                 repository.postCustomGroupSystemLine(groupId, me, myDisplayName.value, "${myDisplayName.value} ضاف $names")
             } catch (e: Exception) {
-                _groupInfoError.value = e.message ?: "فشل إضافة الأعضاء"
+                _groupInfoError.value = friendlyError(e, "فشل إضافة الأعضاء")
             }
         }
     }
 
     fun demoteGroupAdmin(groupId: String, uid: String) {
         viewModelScope.launch {
-            try { repository.demoteCustomGroupAdmin(groupId, uid) } catch (e: Exception) { _groupInfoError.value = e.message ?: "فشل" }
+            try { repository.demoteCustomGroupAdmin(groupId, uid) } catch (e: Exception) { _groupInfoError.value = friendlyError(e, "فشل") }
         }
     }
     fun setGroupCommunity(groupId: String, name: String) {
         viewModelScope.launch {
-            try { repository.setCustomGroupCommunity(groupId, name) } catch (e: Exception) { _groupInfoError.value = e.message ?: "فشل" }
+            try { repository.setCustomGroupCommunity(groupId, name) } catch (e: Exception) { _groupInfoError.value = friendlyError(e, "فشل") }
         }
     }
     fun setGroupOnlyAdminsSend(groupId: String, v: Boolean) {
         viewModelScope.launch {
-            try { repository.setCustomGroupOnlyAdminsSend(groupId, v) } catch (e: Exception) { _groupInfoError.value = e.message ?: "فشل" }
+            try { repository.setCustomGroupOnlyAdminsSend(groupId, v) } catch (e: Exception) { _groupInfoError.value = friendlyError(e, "فشل") }
         }
     }
     fun setGroupMemberTag(groupId: String, uid: String, tag: String) {
         viewModelScope.launch {
-            try { repository.setCustomGroupMemberTag(groupId, uid, tag) } catch (e: Exception) { _groupInfoError.value = e.message ?: "فشل" }
+            try { repository.setCustomGroupMemberTag(groupId, uid, tag) } catch (e: Exception) { _groupInfoError.value = friendlyError(e, "فشل") }
         }
     }
 
@@ -729,7 +731,7 @@ class ChatViewModel(
                 repository.postCustomGroupSystemLine(groupId, myUid, myDisplayName.value, "${myDisplayName.value} خرج من الجروب")
                 repository.removeCustomGroupMember(groupId, myUid)
             }
-            catch (e: Exception) { _groupInfoError.value = e.message ?: "فشل الخروج من الجروب" }
+            catch (e: Exception) { _groupInfoError.value = friendlyError(e, "فشل الخروج من الجروب") }
         }
     }
 
@@ -737,7 +739,7 @@ class ChatViewModel(
     fun removeGroupMember(groupId: String, uid: String) {
         viewModelScope.launch {
             try { repository.removeCustomGroupMember(groupId, uid) }
-            catch (e: Exception) { _groupInfoError.value = e.message ?: "فشل شيل العضو" }
+            catch (e: Exception) { _groupInfoError.value = friendlyError(e, "فشل شيل العضو") }
         }
     }
 
@@ -747,7 +749,7 @@ class ChatViewModel(
             try {
                 repository.promoteCustomGroupMember(groupId, uid)
             } catch (e: Exception) {
-                _groupInfoError.value = e.message ?: "فشل ترقية العضو"
+                _groupInfoError.value = friendlyError(e, "فشل ترقية العضو")
             }
         }
     }
@@ -759,7 +761,7 @@ class ChatViewModel(
                 repository.deleteCustomGroup(groupId)
                 onDeleted()
             } catch (e: Exception) {
-                _groupInfoError.value = e.message ?: "فشل حذف الجروب"
+                _groupInfoError.value = friendlyError(e, "فشل حذف الجروب")
             }
         }
     }

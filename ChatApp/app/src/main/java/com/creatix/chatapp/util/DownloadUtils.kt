@@ -50,7 +50,7 @@ fun downloadFileToDevice(context: Context, url: String, fileName: String) {
             src.copyTo(dst, overwrite = true)
             Toast.makeText(context, "اتحفظ في ${dst.absolutePath}", Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
-            Toast.makeText(context, "تعذر حفظ الملف: ${e.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "تعذر حفظ الملف: ${friendlyError(e)}", Toast.LENGTH_SHORT).show()
         }
         return
     }
@@ -66,7 +66,7 @@ fun downloadFileToDevice(context: Context, url: String, fileName: String) {
         manager.enqueue(request)
         Toast.makeText(context, "جاري تحميل \"$safeName\" إلى مجلد التنزيلات", Toast.LENGTH_SHORT).show()
     } catch (e: Exception) {
-        Toast.makeText(context, "تعذر تحميل الملف: ${e.message}", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "تعذر تحميل الملف: ${friendlyError(e)}", Toast.LENGTH_SHORT).show()
     }
 }
 

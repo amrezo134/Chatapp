@@ -1,5 +1,7 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.util.friendlyError
+
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -36,7 +38,7 @@ fun E2eeCard() {
                             try {
                                 E2ee.ensureKeys(ctx); E2ee.publish(ctx, uid); E2ee.setEnabled(ctx, true); on = true
                                 toast("اتفعّل. اعمل نسخة احتياطية للمفتاح دلوقتي.")
-                            } catch (e: Exception) { toast("فشل التفعيل: ${e.message}") }
+                            } catch (e: Exception) { toast("فشل التفعيل: ${friendlyError(e)}") }
                         }
                     } else { E2ee.setEnabled(ctx, false); on = false }
                 })
@@ -63,7 +65,7 @@ fun E2eeCard() {
                             if (mode == "backup") { E2ee.backup(ctx, uid, p); toast("اتعملت النسخة الاحتياطية") }
                             else if (E2ee.restore(ctx, uid, p)) { E2ee.publish(ctx, uid); on = true; toast("اتسترجع المفتاح") }
                             else toast("كلمة السر غلط أو مفيش نسخة")
-                        } catch (e: Exception) { toast("فشل: ${e.message}") }
+                        } catch (e: Exception) { toast("فشل: ${friendlyError(e)}") }
                     }
                 }) { Text("تأكيد") }
             },

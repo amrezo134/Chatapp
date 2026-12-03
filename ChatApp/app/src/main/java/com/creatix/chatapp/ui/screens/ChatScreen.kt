@@ -1,5 +1,7 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.util.friendlyError
+
 import androidx.compose.ui.zIndex
 import androidx.compose.runtime.DisposableEffect
 import android.Manifest
@@ -193,7 +195,7 @@ fun ChatScreen(
                     chatViewModel.sendMessage(context = context, senderId = myUid, receiverId = otherUser.uid, text = cap)
                 }
             } catch (e: Exception) {
-                uploadError = e.message ?: "فشل تجهيز الملف"
+                uploadError = friendlyError(e, "فشل تجهيز الملف")
             } finally {
                 uploadingCount--
             }
@@ -827,7 +829,7 @@ fun ChatScreen(
                     )
                     } catch (e: Throwable) {
                         if (e is kotlinx.coroutines.CancellationException) throw e
-                        uploadError = e.message ?: "فشل إرسال الملصق"
+                        uploadError = friendlyError(e, "فشل إرسال الملصق")
                     }
                 }
             },

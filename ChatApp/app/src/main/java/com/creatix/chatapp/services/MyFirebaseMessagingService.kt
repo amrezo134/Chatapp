@@ -1,5 +1,7 @@
 package com.creatix.chatapp.services
 
+import com.creatix.chatapp.util.friendlyError
+
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -98,7 +100,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
                     com.creatix.chatapp.repository.ChatRepository().sendMessage(context.applicationContext, me, peer, text)
                     clearConversation(context.applicationContext, peer)
                 } catch (e: Exception) {
-                    Log.e("FCM", "reply failed: ${e.message}")
+                    Log.e("FCM", "reply failed: ${friendlyError(e)}")
                 } finally {
                     pending.finish()
                 }
@@ -151,7 +153,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         try {
             showNotification(title, shownBody, senderUid)
         } catch (e: Exception) {
-            Log.e("FCM", "showNotification failed: ${e.javaClass.simpleName} - ${e.message}", e)
+            Log.e("FCM", "showNotification failed: ${e.javaClass.simpleName} - ${friendlyError(e)}", e)
         }
     }
 
@@ -258,9 +260,9 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             NotificationManagerCompat.from(this).notify(notificationId, notification)
         } catch (e: SecurityException) {
             // المستخدم لسه ما ادّاش إذن الإشعارات (أندرويد 13+)
-Log.w("FCM", "Notification permission not granted: ${e.message}")
+Log.w("FCM", "Notification permission not granted: ${friendlyError(e)}")
         } catch (e: Exception) {
-Log.e("FCM", "notify() failed: ${e.javaClass.simpleName} - ${e.message}", e)
+Log.e("FCM", "notify() failed: ${e.javaClass.simpleName} - ${friendlyError(e)}", e)
         }
     }
 

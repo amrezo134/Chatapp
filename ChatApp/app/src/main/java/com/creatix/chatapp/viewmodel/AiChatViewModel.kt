@@ -1,5 +1,7 @@
 package com.creatix.chatapp.viewmodel
 
+import com.creatix.chatapp.util.friendlyError
+
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -226,7 +228,7 @@ class AiChatViewModel : ViewModel() {
                 aiProvider = reply.provider
             }.onFailure { error ->
                 val m = AiChatMessage(
-                    text = error.message ?: "حصل خطأ، حاول تاني",
+                    text = friendlyError(error, "حصل خطأ، حاول تاني"),
                     isFromUser = false,
                     isError = true
                 )

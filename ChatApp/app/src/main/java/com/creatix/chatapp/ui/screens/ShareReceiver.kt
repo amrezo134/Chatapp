@@ -1,5 +1,7 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.util.friendlyError
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -87,7 +89,7 @@ fun ShareTargetPicker(chatViewModel: ChatViewModel, myUid: String) {
                     else chatViewModel.queueAttachment(context, "private", "", myUid, id, "", bytes, name, mime, type)
                 } catch (e: Exception) {
                     failed++
-                    Toast.makeText(context, e.message ?: "فشل إرسال ملف", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, friendlyError(e, "فشل إرسال ملف"), Toast.LENGTH_LONG).show()
                 }
             }
             if (d.text.isNotBlank()) {

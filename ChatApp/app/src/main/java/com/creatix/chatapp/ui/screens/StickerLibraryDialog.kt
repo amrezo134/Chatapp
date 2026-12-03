@@ -1,5 +1,7 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.util.friendlyError
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -57,7 +59,7 @@ fun StickerLibraryDialog(
             all = StickerLibrary.list()
             shown = all
         } catch (e: Exception) {
-            error = e.message ?: "ما قدرتش أحمّل المكتبة"
+            error = friendlyError(e, "ما قدرتش أحمّل المكتبة")
         } finally {
             loading = false
         }
@@ -171,7 +173,7 @@ fun StickerLibraryDialog(
                                 all = all.filterNot { it.id == st.id }
                                 shown = shown.filterNot { it.id == st.id }
                                 info = "اتمسح من المكتبة"
-                            } catch (e: Exception) { info = e.message }
+                            } catch (e: Exception) { info = friendlyError(e) }
                         }
                     }) { Text("احذف من المكتبة") }
                 }
@@ -182,7 +184,7 @@ fun StickerLibraryDialog(
                             try {
                                 StickerLibrary.report(st.id)
                                 info = "تم الإبلاغ، شكرًا"
-                            } catch (e: Exception) { info = e.message }
+                            } catch (e: Exception) { info = friendlyError(e) }
                         }
                     }) { Text("ابلّغ عن الملصق") }
                 }

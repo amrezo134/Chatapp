@@ -1,5 +1,7 @@
 package com.creatix.chatapp.repository
 
+import com.creatix.chatapp.util.friendlyError
+
 import com.creatix.chatapp.data.ChatUser
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -110,7 +112,7 @@ class AuthRepository {
         } catch (e: com.google.firebase.auth.FirebaseAuthInvalidCredentialsException) {
             Result.failure(Exception("الباسورد غلط"))
         } catch (e: Exception) {
-            Result.failure(Exception("ما قدرناش نحذف الحساب: ${e.message ?: "جرب تاني"}"))
+            Result.failure(Exception("ما قدرناش نحذف الحساب: ${friendlyError(e, "جرب تاني")}"))
         }
     }
 

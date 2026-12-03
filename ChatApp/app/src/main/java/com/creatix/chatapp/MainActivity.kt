@@ -1,5 +1,7 @@
 package com.creatix.chatapp
 
+import com.creatix.chatapp.util.friendlyError
+
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -159,7 +161,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                                     val n = DriveBackupManager.backupNow(context, uid)
                                     Toast.makeText(context, "اتعملت أول نسخة احتياطية ($n رسالة)", Toast.LENGTH_LONG).show()
                                 } catch (e: Exception) {
-                                    Toast.makeText(context, "الباك اب اتفعّل، بس أول نسخة فشلت: ${e.message}", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, "الباك اب اتفعّل، بس أول نسخة فشلت: ${friendlyError(e)}", Toast.LENGTH_LONG).show()
                                 }
                             }
                         }

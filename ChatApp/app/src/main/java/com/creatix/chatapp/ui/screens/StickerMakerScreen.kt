@@ -1,5 +1,7 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.util.friendlyError
+
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
@@ -207,7 +209,7 @@ fun StickerMakerScreen(
                 }
                 onSaved(st)
             } catch (e: Exception) {
-                message = "ما قدرتش أحفظ الملصق: ${e.message ?: "جرب تاني"}"
+                message = "ما قدرتش أحفظ الملصق: ${friendlyError(e, "جرب تاني")}"
             } finally {
                 busy = false
             }
@@ -233,7 +235,7 @@ fun StickerMakerScreen(
                 StickerStore.add(context, st)
                 onSaved(st)
             } catch (e: Exception) {
-                message = e.message ?: "النشر فشل، جرب تاني"
+                message = friendlyError(e, "النشر فشل، جرب تاني")
             } finally {
                 busy = false
             }

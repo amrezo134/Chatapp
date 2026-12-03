@@ -1,5 +1,7 @@
 package com.creatix.chatapp.viewmodel
 
+import com.creatix.chatapp.util.friendlyError
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.creatix.chatapp.repository.AuthRepository
@@ -40,7 +42,7 @@ class AuthViewModel(
                     presenceRepository.goOnline()
                     AuthState.Success
                 },
-                onFailure = { AuthState.Error(it.message ?: "حصل خطأ في تسجيل الدخول") }
+                onFailure = { AuthState.Error(friendlyError(it, "حصل خطأ في تسجيل الدخول")) }
             )
         }
     }
@@ -67,7 +69,7 @@ class AuthViewModel(
                     }
                     AuthState.Success
                 },
-                onFailure = { AuthState.Error(it.message ?: "حصل خطأ في إنشاء الحساب") }
+                onFailure = { AuthState.Error(friendlyError(it, "حصل خطأ في إنشاء الحساب")) }
             )
         }
     }

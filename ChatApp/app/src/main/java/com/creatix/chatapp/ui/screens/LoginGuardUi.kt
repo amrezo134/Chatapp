@@ -1,5 +1,7 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.util.friendlyError
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -62,7 +64,7 @@ fun LoginCodeGate(onOk: () -> Unit, onSignedOut: (() -> Unit)? = null) {
             }
         } catch (e: Exception) {
             ask = true
-            error = "معرفتش أتحقق من الحماية: ${e.message ?: "جرب تاني"}"
+            error = "معرفتش أتحقق من الحماية: ${friendlyError(e, "جرب تاني")}"
         } finally { busy = false }
     }
     if (!ask) return

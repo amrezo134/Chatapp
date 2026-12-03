@@ -1,5 +1,7 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.util.friendlyError
+
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -223,7 +225,7 @@ fun ProfileScreen(
                             lastBackupAt = DriveBackupManager.lastBackupAt(context)
                             "اتعملت نسخة من $n رسالة"
                         } catch (e: Exception) {
-                            "فشل النسخ: ${e.message}"
+                            "فشل النسخ: ${friendlyError(e)}"
                         }
                         backupBusy = false
                     }
@@ -285,7 +287,7 @@ fun ProfileScreen(
                                         lastBackupAt = DriveBackupManager.lastBackupAt(context)
                                         "اتعملت نسخة من $n رسالة"
                                     } catch (e: Exception) {
-                                        "فشل النسخ: ${e.message}"
+                                        "فشل النسخ: ${friendlyError(e)}"
                                     }
                                     backupBusy = false
                                 }
@@ -300,7 +302,7 @@ fun ProfileScreen(
                                         val n = DriveBackupManager.restoreNow(context)
                                         if (n == null) "مفيش نسخة احتياطية على Drive" else "اتسترجعت $n رسالة"
                                     } catch (e: Exception) {
-                                        "فشل الاسترجاع: ${e.message}"
+                                        "فشل الاسترجاع: ${friendlyError(e)}"
                                     }
                                     backupBusy = false
                                 }

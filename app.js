@@ -210,6 +210,7 @@ async function cacheClear() {
   const tx = d.transaction(["msgs", "kv"], "readwrite"); tx.objectStore("msgs").clear(); tx.objectStore("kv").clear();
   await new Promise((r) => { tx.oncomplete = r; tx.onerror = r; });
   e2e = null; aesCache.clear(); gkeys.clear(); gLatest.clear(); mediaCache.clear();
+  blobCache.forEach((p) => p.then((u) => { if (String(u).startsWith('blob:')) URL.revokeObjectURL(u); }).catch(() => {})); blobCache.clear();
 }
 
 function toast(msg) {
@@ -276,17 +277,72 @@ function renderConvs() {
 $("searchInput").addEventListener("input", renderConvs);
 
 const isEncrypted = (m) => !m._dec && !m._blob && ((m.text || "").startsWith("enc1:") || (m.text || "").startsWith("encg") || m.fileName === "enc.bin" || /#e1\||#eg\d/.test(m.fileUrl || ""));
+// ---- الوسائط: بتتحمّل بطلب موثّق (توكن الدخول) وبتتعرض من blob: جوه الصفحة، فمفيش رابط السيرفر ولا اسم الملف بيظهر ----
+const blobCache = new Map();
+function blobFor(url) {
+  if (!url.startsWith(WORKER + "/file/")) return Promise.resolve(url);
+  if (blobCache.has(url)) return blobCache.get(url);
+  const p = (async () => {
+    const token = await auth.currentUser.getIdToken();
+    const r = await fetch(url, { headers: { "Authorization": "Bearer " + token } });
+    if (!r.ok) throw new Error("file " + r.status);
+    return URL.createObjectURL(await r.blob());
+  })();
+  blobCache.set(url, p); p.catch(() => blobCache.delete(url));
+  return p;
+}
+function lazySrc(el, url, failText) {
+  blobFor(url).then((b) => { el.src = b; }).catch(() => { if (failText) el.alt = failText; el.classList.add("broken"); });
+}
+const extOf = (m) => { const e = ((m.fileName || "").split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, ""); return e && e.length <= 5 ? e : "bin"; };
+async function saveGeneric(m, url) {
+  try {
+    const b = await blobFor(url); const a = document.createElement("a");
+    a.href = b; a.download = "Chatapp-" + Date.now() + "." + extOf(m); document.body.appendChild(a); a.click(); a.remove();
+  } catch (e) { toast(friendlyError(e)); }
+}
+function openViewer(m, url) {
+  const ov = document.createElement("div"); ov.className = "viewer";
+  const img = document.createElement("img"); img.alt = "";
+  const bar = document.createElement("div"); bar.className = "viewer-bar";
+  const dl = document.createElement("button"); dl.className = "link"; dl.textContent = "⬇ حفظ"; dl.onclick = () => saveGeneric(m, url);
+  const cl = document.createElement("button"); cl.className = "link"; cl.textContent = "✕ إغلاق";
+  const close = () => { ov.remove(); document.removeEventListener("keydown", onKey); };
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  cl.onclick = close; ov.onclick = (e) => { if (e.target === ov) close(); }; document.addEventListener("keydown", onKey);
+  bar.append(dl, cl); ov.append(bar, img); document.body.appendChild(ov);
+  img.oncontextmenu = (e) => e.preventDefault();
+  blobFor(url).then((b) => { img.src = b; }).catch(() => { img.replaceWith(Object.assign(document.createElement("div"), { className: "muted", textContent: "الصورة مش متاحة (ممكن تكون اتمسحت)" })); });
+}
+const isOnceMsg = (m) => m.fileType === "image" && /^once_/.test(m.fileName || "");
+const onceSeen = (m) => localStorage.getItem("once_" + m.id) === "1";
 function mediaNode(m) {
   const url = m.fileUrl;
   if (!url || !/^(https:|blob:)/.test(url)) return null;
-  if (m.fileType === "sticker") {
-    if (/\.mp4(\?|$)|video/i.test(url + (m.fileName || ""))) { const v = document.createElement("video"); v.src = url; v.loop = true; v.muted = true; v.autoplay = true; v.playsInline = true; v.className = "sticker"; return v; }
-    const i = document.createElement("img"); i.src = url; i.className = "sticker"; i.alt = "ملصق"; return i;
+  if (isOnceMsg(m)) {
+    const d = document.createElement("button"); d.className = "link";
+    if (m.senderId === me.uid) { d.textContent = "📷 صورة مرة واحدة (اتبعتت)"; d.disabled = true; return d; }
+    const refresh = () => { d.textContent = onceSeen(m) ? "📷 اتفتحت (مرة واحدة)" : "📷 صورة مرة واحدة، اضغط للفتح"; d.disabled = onceSeen(m); };
+    refresh();
+    d.onclick = () => { if (onceSeen(m)) return; localStorage.setItem("once_" + m.id, "1"); refresh(); openViewer(m, url); };
+    return d;
   }
-  if (m.fileType === "image") { const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; const i = document.createElement("img"); i.src = url; i.className = "media"; i.alt = m.fileName || "صورة"; a.appendChild(i); return a; }
-  if (m.fileType === "video") { const v = document.createElement("video"); v.src = url; v.controls = true; v.className = "media"; return v; }
-  if (m.fileType === "audio") { const a = document.createElement("audio"); a.src = url; a.controls = true; return a; }
-  const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; a.textContent = "📄 " + (m.fileName || "ملف"); return a;
+  if (m.fileType === "sticker") {
+    if (/\.mp4(\?|$)|video/i.test(url + (m.fileName || ""))) { const v = document.createElement("video"); v.loop = true; v.muted = true; v.autoplay = true; v.playsInline = true; v.className = "sticker"; lazySrc(v, url); return v; }
+    const i = document.createElement("img"); i.className = "sticker"; i.alt = "ملصق"; lazySrc(i, url, "ملصق"); return i;
+  }
+  if (m.fileType === "image") {
+    const i = document.createElement("img"); i.className = "media"; i.alt = "صورة"; i.style.cursor = "zoom-in"; lazySrc(i, url, "صورة");
+    i.onclick = (e) => { e.stopPropagation(); openViewer(m, url); }; return i;
+  }
+  if (m.fileType === "video") {
+    const b = document.createElement("button"); b.className = "link"; b.textContent = "▶ فيديو، اضغط للتشغيل";
+    b.onclick = (e) => { e.stopPropagation(); const v = document.createElement("video"); v.controls = true; v.className = "media"; b.replaceWith(v); lazySrc(v, url); v.oncontextmenu = null; };
+    return b;
+  }
+  if (m.fileType === "audio") { const a = document.createElement("audio"); a.controls = true; lazySrc(a, url); return a; }
+  const b = document.createElement("button"); b.className = "link"; b.textContent = "📄 ملف (اضغط للحفظ)";
+  b.onclick = (e) => { e.stopPropagation(); saveGeneric(m, url); }; return b;
 }
 
 function renderMessage(m) {
@@ -598,7 +654,7 @@ async function loadStatuses() {
     t.querySelector("b").textContent = x.who; t.querySelector("span").textContent = new Date(x.at).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
     body.appendChild(t);
     if (x.text) { const p = document.createElement("div"); p.textContent = x.text; if (!x.imageUrl && typeof x.bg === "number") { p.style.cssText = "background:#" + ((x.bg & 0xFFFFFF) >>> 0).toString(16).padStart(6, "0") + ";color:#fff;padding:12px;border-radius:10px;margin-top:4px"; } body.appendChild(p); }
-    if (x.imageUrl && /^https:\/\//.test(x.imageUrl)) { const i = document.createElement("img"); i.src = x.imageUrl; i.className = "media"; i.style.maxWidth = "100%"; body.appendChild(i); }
+    if (x.imageUrl && /^https:\/\//.test(x.imageUrl)) { const i = document.createElement("img"); i.className = "media"; i.style.maxWidth = "100%"; lazySrc(i, x.imageUrl); body.appendChild(i); }
     row.appendChild(body);
     if (x.uid === me.uid) {
       const del = document.createElement("button"); del.className = "link"; del.textContent = "مسح";
@@ -810,7 +866,7 @@ async function decryptMsg(m, conv) {
       (async () => {
         try {
           const key = await mediaKey(url.slice(at + 1), conv); if (!key) { mediaCache.set(url, ""); return; }
-          const r = await fetch(url.slice(0, at)); if (!r.ok) { mediaCache.set(url, ""); return; }
+          const r = await fetch(url.slice(0, at), { headers: { "Authorization": "Bearer " + await auth.currentUser.getIdToken() } }); if (!r.ok) { mediaCache.set(url, ""); return; }
           const plain = await gcmDec(key, new Uint8Array(await r.arrayBuffer()));
           const ext = (m.fileName || "").split(".").pop().toLowerCase();
           const mime = MIME[ext] || { image: "image/jpeg", video: "video/mp4", audio: "audio/mp4" }[m.fileType] || "application/octet-stream";

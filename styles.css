@@ -218,3 +218,8 @@ img.sticker, video.sticker { width: 150px; height: 150px; object-fit: contain; d
 .pollbar { position: absolute; inset-block: 0; inset-inline-start: 0; background: rgba(30,136,229,.45); }
 .pollopt span { position: relative; }
 .friend .badge { align-self: center; }
+
+.viewer { position: fixed; inset: 0; background: rgba(0,0,0,.88); z-index: 60; display: flex; align-items: center; justify-content: center; }
+.viewer img { max-width: 94vw; max-height: 88vh; border-radius: 8px; }
+.viewer-bar { position: absolute; top: 10px; inset-inline-end: 14px; display: flex; gap: 10px; }
+img.broken { opacity: .4; }

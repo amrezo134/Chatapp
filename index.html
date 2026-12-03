@@ -27,7 +27,7 @@
       <div class="logo">🛡️ التحقق بخطوتين</div>
       <p id="gateText" class="muted"></p>
       <div id="mailPinSetup" class="hidden">
-        <p>حماية حسابك إجبارية. افتح تطبيق <b>Creatix Mail</b> على موبايلك (أو نزّله)، سجل دخول بنفس الإيميل والباسورد، واعمل رمز PIN. بعدها ارجع هنا واضغط "تم".</p>
+        <p>حماية حسابك إجبارية. افتح تطبيق <b>Creatix Mail</b> على موبايلك (أو نزّله)، سجل دخول بنفس الإيميل والباسورد، واعمل الـ 12 كلمة استرجاع (أو وافق على الجهاز من جهاز قديم). بعدها ارجع هنا واضغط "تم".</p>
         <button id="pinDoneBtn" class="primary">تم، تحقق</button>
       </div>
       <div id="codeEntry" class="hidden">
@@ -47,23 +47,30 @@
         <span class="logo-sm">💬 Chatapp</span>
         <button id="logoutBtn" class="link">خروج</button>
       </header>
+      <input id="searchInput" type="search" placeholder="🔎 دوّر على محادثة" class="search">
       <div id="friendsList"></div>
     </aside>
     <main id="chatPane">
       <div id="emptyState" class="center-view">
         <p class="muted">اختار محادثة من القايمة 👈</p>
         <p class="muted small">🔒 الرسايل المشفرة بتتقرا من الموبايل بس في النسخة دي</p>
+        <p class="muted small">الرسايل بتتحفظ على المتصفح ده بس وبتتمسح لما تعمل خروج. <a href="privacy.html">سياسة الخصوصية</a></p>
       </div>
       <div id="chatView" class="hidden">
-        <header id="chatHeader"></header>
+        <header id="chatHeaderBar"><button id="backBtn" class="link backbtn">→</button><span id="chatHeader"></span></header>
         <div id="messages"></div>
+        <div id="replyBar" class="hidden"><span id="replyText"></span><button id="replyCancel" class="link">✕</button></div>
         <footer>
+          <button id="attachBtn" class="link" title="إرفاق ملف">📎</button>
+          <input id="fileInput" type="file" class="hidden">
           <input id="msgInput" type="text" placeholder="اكتب رسالة...">
           <button id="sendBtn" class="primary">إرسال</button>
         </footer>
       </div>
     </main>
   </div>
+
+  <div id="toast" class="hidden"></div>
 
   <div id="loading" class="center-view">
     <div class="spinner"></div>

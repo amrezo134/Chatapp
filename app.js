@@ -16,8 +16,8 @@ import {
   onAuthStateChanged, setPersistence, browserLocalPersistence
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getFirestore, doc, getDoc, setDoc, addDoc, collection, getDocs,
-  query, orderBy, limitToLast, onSnapshot, serverTimestamp
+  getFirestore, doc, getDoc, setDoc, addDoc, updateDoc, deleteField, collection, getDocs,
+  query, orderBy, limitToLast, onSnapshot, serverTimestamp, where
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // نفس مشروع الموبايل (chatapp-dc50b). المفتاح ده مفتاح ويب عام بتصميم Firebase مش سر.
@@ -127,7 +127,7 @@ async function runGate(uid) {
       (reason === "تفعيل الحساب" ? "لازم نتأكد من حسابك. " :
        reason === "تفعيل حماية الدخول" ? "الحماية بخطوتين إجبارية لكل الحسابات. " :
        "الجهاز ده جديد على حسابك. ") +
-      "بعتنا كود من ٦ أرقام لتطبيق Creatix Mail على موبايلك: افتحه، اكتب رمز الـ PIN، وهتلاقي الكود في الوارد (صالح ١٠ دقايق).";
+      "بعتنا كود من ٦ أرقام لتطبيق Creatix Mail على موبايلك: افتحه (أول مرة وافق على الجهاز من جهازك القديم أو اكتب كلمات الاسترجاع)، وهتلاقي الكود في الوارد (صالح ١٠ دقايق).";
     $("codeEntry").classList.remove("hidden");
     $("codeInput").focus();
   } catch (e) {
@@ -170,7 +170,6 @@ $("loginBtn").onclick = async () => {
   } finally { $("loginBtn").disabled = false; }
 };
 $("password").addEventListener("keydown", (e) => { if (e.key === "Enter") $("loginBtn").click(); });
-$("logoutBtn").onclick = () => signOut(auth);
 
 onAuthStateChanged(auth, (user) => {
   if (!user) { show("login"); return; }
@@ -178,113 +177,276 @@ onAuthStateChanged(auth, (user) => {
 });
 
 // ---------- التطبيق ----------
-let me = null;
-let unsubscribeChat = null;
-let currentFriend = null;
+const WORKER = "https://chatapp-upload-api.amrezo134.workers.dev";
+const GLOBAL_ID = "global_group";
+const EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+let me = null, myName = "", unsubscribeChat = null, current = null, allConvs = [], replyTo = null, lastRender = [];
+
+// ---- كاش الرسايل على المتصفح ده (IndexedDB): السيرفر بيمسح الرسايل الخاصة بعد ما تتسلّم للموبايل،
+// فالنسخة هنا هي اللي بتخلّي الشات ظاهر. بتتمسح لما تعمل خروج.
+const idbP = new Promise((res) => {
+  try {
+    const r = indexedDB.open("chatapp-web", 1);
+    r.onupgradeneeded = () => { const st = r.result.createObjectStore("msgs", { keyPath: "k" }); st.createIndex("conv", "conv"); };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => res(null);
+  } catch (e) { res(null); }
+});
+async function cachePut(conv, msgs) {
+  const d = await idbP; if (!d) return;
+  const tx = d.transaction("msgs", "readwrite"); const st = tx.objectStore("msgs");
+  for (const m of msgs) st.put({ k: conv + "|" + m.id, conv, m });
+  await new Promise((r) => { tx.oncomplete = r; tx.onerror = r; });
+}
+async function cacheGet(conv) {
+  const d = await idbP; if (!d) return [];
+  return new Promise((res) => {
+    const q = d.transaction("msgs").objectStore("msgs").index("conv").getAll(conv);
+    q.onsuccess = () => res(q.result.map((x) => x.m)); q.onerror = () => res([]);
+  });
+}
+async function cacheClear() {
+  const d = await idbP; if (!d) return;
+  const tx = d.transaction("msgs", "readwrite"); tx.objectStore("msgs").clear();
+  await new Promise((r) => { tx.oncomplete = r; tx.onerror = r; });
+}
+
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add("hidden"), 3500);
+}
+
+$("logoutBtn").onclick = async () => { if (unsubscribeChat) unsubscribeChat(); await cacheClear(); signOut(auth); };
+
+const convPath = (c) =>
+  c.type === "private" ? ["chats", chatIdFor(me.uid, c.id), "messages"]
+  : c.type === "global" ? ["groups", GLOBAL_ID, "messages"]
+  : ["custom_groups", c.id, "messages"];
+const convKey = (c) => me.uid + ":" + c.type + ":" + c.id;
 
 async function enterApp() {
   me = auth.currentUser;
   show("app");
-  await loadFriends();
+  try { const d = (await getDoc(doc(db, "users", me.uid))).data() || {}; myName = d.displayName || d.username || "مستخدم"; } catch (e) { myName = "مستخدم"; }
+  await loadConversations();
 }
 
-async function loadFriends() {
+async function loadConversations() {
   const list = $("friendsList");
   list.innerHTML = "<p class='muted' style='padding:16px'>بتحميل...</p>";
-  const friendsSnap = await getDocs(collection(db, "users", me.uid, "friends"));
-  const uids = friendsSnap.docs.map((d) => d.id);
-  if (uids.length === 0) {
-    list.innerHTML = "<p class='muted' style='padding:16px'>مفيش أصحاب لسه — ضيفهم من الموبايل الأول</p>";
-    return;
-  }
-  const users = await Promise.all(uids.map(async (u) => {
-    try {
-      const d = (await getDoc(doc(db, "users", u))).data() || {};
-      return { uid: u, name: d.displayName || d.username || "مستخدم", photo: d.photoUrl || "", online: d.online === true };
-    } catch (e) { return { uid: u, name: "مستخدم", photo: "", online: false }; }
-  }));
-  users.sort((a, b) => a.name.localeCompare(b.name, "ar"));
+  const convs = [{ type: "global", id: GLOBAL_ID, name: "🌍 الجروب العام", photo: "", online: false }];
+  try {
+    const gs = await getDocs(query(collection(db, "custom_groups"), where("memberIds", "array-contains", me.uid)));
+    gs.forEach((d) => { const g = d.data(); convs.push({ type: "custom", id: d.id, name: "👥 " + (g.name || "جروب"), photo: g.photoUrl || "", online: false }); });
+  } catch (e) { /* الجروبات مش مانعة باقي القايمة */ }
+  try {
+    const friendsSnap = await getDocs(collection(db, "users", me.uid, "friends"));
+    const users = await Promise.all(friendsSnap.docs.map(async (f) => {
+      try {
+        const d = (await getDoc(doc(db, "users", f.id))).data() || {};
+        return { type: "private", id: f.id, name: d.displayName || d.username || "مستخدم", photo: d.photoUrl || "", online: d.online === true };
+      } catch (e) { return { type: "private", id: f.id, name: "مستخدم", photo: "", online: false }; }
+    }));
+    users.sort((a, b) => a.name.localeCompare(b.name, "ar"));
+    convs.push(...users);
+  } catch (e) { toast(friendlyError(e)); }
+  allConvs = convs;
+  renderConvs();
+}
+
+function renderConvs() {
+  const list = $("friendsList");
+  const q = $("searchInput").value.trim().toLowerCase();
   list.innerHTML = "";
-  for (const u of users) {
+  for (const c of allConvs) {
+    if (q && !c.name.toLowerCase().includes(q)) continue;
     const el = document.createElement("div");
-    el.className = "friend";
+    el.className = "friend" + (current && current.type === c.type && current.id === c.id ? " active" : "");
     el.innerHTML =
-      `<div class="avatar">${u.photo ? `<img src="${esc(u.photo)}" alt="">` : esc(u.name.charAt(0))}</div>` +
-      `<div><div class="name">${esc(u.name)}</div>` +
-      `<div class="muted small">${u.online ? "🟢 متصل" : ""}</div></div>`;
-    el.onclick = () => openChat(u, el);
+      `<div class="avatar">${c.photo ? `<img src="${esc(c.photo)}" alt="">` : esc(c.name.replace(/^\S+\s/, "").charAt(0) || "?")}</div>` +
+      `<div><div class="name">${esc(c.name)}</div><div class="muted small">${c.online ? "🟢 متصل" : ""}</div></div>`;
+    el.onclick = () => openChat(c);
     list.appendChild(el);
   }
+  if (!list.children.length) list.innerHTML = "<p class='muted' style='padding:16px'>مفيش نتايج</p>";
+}
+$("searchInput").addEventListener("input", renderConvs);
+
+const isEncrypted = (m) => (m.text || "").startsWith("enc1:") || (m.text || "").startsWith("encg1:") || m.fileName === "enc.bin";
+function mediaNode(m) {
+  const url = m.fileUrl;
+  if (!url || !/^https:\/\//.test(url)) return null;
+  if (m.fileType === "sticker") {
+    if (/\.mp4(\?|$)|video/i.test(url + (m.fileName || ""))) { const v = document.createElement("video"); v.src = url; v.loop = true; v.muted = true; v.autoplay = true; v.playsInline = true; v.className = "sticker"; return v; }
+    const i = document.createElement("img"); i.src = url; i.className = "sticker"; i.alt = "ملصق"; return i;
+  }
+  if (m.fileType === "image") { const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; const i = document.createElement("img"); i.src = url; i.className = "media"; i.alt = m.fileName || "صورة"; a.appendChild(i); return a; }
+  if (m.fileType === "video") { const v = document.createElement("video"); v.src = url; v.controls = true; v.className = "media"; return v; }
+  if (m.fileType === "audio") { const a = document.createElement("audio"); a.src = url; a.controls = true; return a; }
+  const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; a.textContent = "📄 " + (m.fileName || "ملف"); return a;
 }
 
 function renderMessage(m) {
   const mine = m.senderId === me.uid;
+  const sticker = m.fileType === "sticker" && !m.deleted && !isEncrypted(m) && m.fileUrl;
   const div = document.createElement("div");
-  let text = m.text || "";
-  let cls = "msg " + (mine ? "mine" : "theirs");
-  if (m.deleted) { text = "🚫 تم حذف الرسالة"; cls += " locked"; }
-  else if (text.startsWith("enc1:")) { text = "🔒 رسالة مشفرة — اتقراها من الموبايل"; cls += " locked"; }
-  else if (m.fileType) { text = "📎 " + ({ image: "صورة", video: "فيديو", audio: "مقطع صوتي", document: "مستند", sticker: "ملصق" }[m.fileType] || "ملف") + " — اعرضه من الموبايل"; cls += " locked"; }
-  else if (m.pollQuestion) { text = "📊 استطلاع: " + m.pollQuestion; }
-  else if (m.contactName) { text = "👤 جهة اتصال: " + m.contactName; }
-  div.className = cls;
+  div.className = "msg " + (mine ? "mine" : "theirs") + (sticker ? " stickermsg" : "");
+  div.dataset.id = m.id;
+  if (m.deleted) { div.classList.add("locked"); div.textContent = "🚫 تم حذف الرسالة"; return div; }
+  if (current && current.type !== "private" && !mine && m.senderName) { const n = document.createElement("div"); n.className = "sender"; n.textContent = m.senderName; div.appendChild(n); }
+  if (m.replyToId || m.replyToText) {
+    const r = document.createElement("div"); r.className = "quote";
+    r.textContent = (m.replyToSenderName ? m.replyToSenderName + ": " : "") + ((m.replyToText || "").startsWith("sticker") ? "ملصق" : (m.replyToText || "رسالة"));
+    div.appendChild(r);
+  }
+  if (m.fileUrl && m.fileName === "enc.bin" || isEncrypted(m) && !m.fileUrl) {
+    const t = document.createElement("div"); t.className = "locked"; t.textContent = "🔒 رسالة مشفرة، تتقرا من الموبايل بس"; div.appendChild(t);
+  } else {
+    const node = m.fileUrl ? mediaNode(m) : null;
+    if (node) div.appendChild(node);
+    if (m.text) { const t = document.createElement("div"); t.textContent = m.text; div.appendChild(t); }
+    if (m.pollQuestion) { const t = document.createElement("div"); t.textContent = "📊 استطلاع: " + m.pollQuestion + " (صوّت من الموبايل)"; div.appendChild(t); }
+    if (m.contactName) { const t = document.createElement("div"); t.textContent = "👤 " + m.contactName + (m.contactPhone ? " - " + m.contactPhone : ""); div.appendChild(t); }
+    if (m.eventTitle) { const t = document.createElement("div"); t.textContent = "📅 " + m.eventTitle; div.appendChild(t); }
+  }
+  const meta = document.createElement("span"); meta.className = "time";
   const t = new Date(m.timestamp || Date.now());
-  const time = t.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
-  div.innerHTML = `${esc(text)}<span class="time">${time}${mine ? (m.seen ? " ✓✓" : " ✓") : ""}</span>`;
+  meta.textContent = (m.edited ? "(معدلة) " : "") + t.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }) + (mine && current && current.type === "private" ? (m.seen ? " ✓✓" : " ✓") : "");
+  div.appendChild(meta);
+  const rx = m.reactions && Object.values(m.reactions);
+  if (rx && rx.length) { const r = document.createElement("div"); r.className = "reacts"; r.textContent = rx.join(" "); div.appendChild(r); }
+  div.onclick = (e) => { if (e.target.closest("a,video,audio,button")) return; toggleActions(div, m, mine); };
   return div;
 }
 
-function openChat(friend, el) {
-  currentFriend = friend;
-  document.querySelectorAll(".friend").forEach((f) => f.classList.remove("active"));
-  if (el) el.classList.add("active");
+function toggleActions(div, m, mine) {
+  const old = div.querySelector(".actions");
+  document.querySelectorAll(".actions").forEach((a) => a.remove());
+  if (old) return;
+  const bar = document.createElement("div"); bar.className = "actions";
+  const add = (label, fn) => { const b = document.createElement("button"); b.textContent = label; b.onclick = (e) => { e.stopPropagation(); bar.remove(); fn(); }; bar.appendChild(b); };
+  add("↩ رد", () => setReply(m));
+  for (const em of EMOJIS) add(em, () => react(m, em));
+  if (m.reactions && m.reactions[me.uid]) add("شيل التفاعل", () => react(m, null));
+  if (mine && m.text && !m.fileUrl) add("✏ تعديل", () => editMessage(m));
+  if (mine) add("🗑 حذف", () => deleteMessage(m));
+  div.appendChild(bar);
+}
+const msgRef = (m) => doc(db, ...convPath(current), m.id);
+async function react(m, emoji) {
+  try { await updateDoc(msgRef(m), { ["reactions." + me.uid]: emoji === null ? deleteField() : emoji }); } catch (e) { toast(friendlyError(e)); }
+}
+async function editMessage(m) {
+  const nt = prompt("عدّل الرسالة", m.text);
+  if (nt === null || !nt.trim() || nt === m.text) return;
+  try { await updateDoc(msgRef(m), { text: nt.trim(), edited: true }); } catch (e) { toast(friendlyError(e)); }
+}
+async function deleteMessage(m) {
+  if (!confirm("تمسح الرسالة عند الطرفين؟")) return;
+  try { await updateDoc(msgRef(m), { text: "", deleted: true, fileUrl: "", fileName: "", fileType: "" }); } catch (e) { toast(friendlyError(e)); }
+}
+function setReply(m) {
+  replyTo = m;
+  $("replyBar").classList.remove("hidden");
+  $("replyText").textContent = "رد على: " + (m.text || (m.fileType ? (m.fileType === "sticker" ? "ملصق" : "مرفق") : "رسالة")).slice(0, 80);
+  $("msgInput").focus();
+}
+$("replyCancel").onclick = () => { replyTo = null; $("replyBar").classList.add("hidden"); };
+
+async function paint(conv) {
+  const cached = await cacheGet(convKey(conv));
+  cached.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+  lastRender = cached;
+  const box = $("messages");
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  box.innerHTML = "";
+  for (const m of cached) box.appendChild(renderMessage(m));
+  if (atBottom) box.scrollTop = box.scrollHeight;
+}
+
+function openChat(conv) {
+  current = conv; replyTo = null; $("replyBar").classList.add("hidden");
+  renderConvs();
   $("appView").classList.add("chat-open");
   $("emptyState").classList.add("hidden");
   $("chatView").classList.remove("hidden");
-  $("chatHeader").textContent = friend.name;
-  const box = $("messages");
-  box.innerHTML = "";
+  $("chatHeader").textContent = conv.name;
+  $("messages").innerHTML = "";
   if (unsubscribeChat) unsubscribeChat();
-  const chatId = chatIdFor(me.uid, friend.uid);
-  const q = query(collection(db, "chats", chatId, "messages"), orderBy("timestamp", "asc"), limitToLast(100));
-  // ملاحظة: الويب بيقرا بس — الموبايل هو اللي بيمسح الرسايل بعد الاستلام (الأرشيف على الموبايل)
-  unsubscribeChat = onSnapshot(q, (snap) => {
-    box.innerHTML = "";
-    snap.forEach((d) => box.appendChild(renderMessage({ id: d.id, ...d.data() })));
-    box.scrollTop = box.scrollHeight;
-  });
+  const key = convKey(conv);
+  const q = query(collection(db, ...convPath(conv)), orderBy("timestamp", "asc"), limitToLast(150));
+  let first = true;
+  unsubscribeChat = onSnapshot(q, async (snap) => {
+    const msgs = []; snap.forEach((d) => msgs.push({ id: d.id, ...d.data() }));
+    await cachePut(key, msgs);
+    if (current !== conv) return;
+    if (!first && document.hidden && "Notification" in window && Notification.permission === "granted") {
+      snap.docChanges().forEach((c) => { if (c.type === "added" && c.doc.data().senderId !== me.uid) new Notification(conv.name, { body: "رسالة جديدة" }); });
+    }
+    first = false;
+    await paint(conv);
+  }, (e) => { toast(friendlyError(e)); paint(conv); });
+  paint(conv);
+  if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
+}
+$("backBtn").onclick = () => { $("appView").classList.remove("chat-open"); };
+
+function baseMessage(extra) {
+  const ref = doc(collection(db, ...convPath(current)));
+  const msg = {
+    id: ref.id, senderId: me.uid, receiverId: current.type === "private" ? current.id : "",
+    senderName: myName, text: "", timestamp: Date.now(), seen: false,
+    fileUrl: "", fileName: "", fileType: "", durationMs: 0, contactName: "", contactPhone: "",
+    pollQuestion: "", pollOptions: [], pollVotes: {}, eventTitle: "", eventTimestamp: 0,
+    replyToId: replyTo ? replyTo.id : "", replyToText: replyTo ? (replyTo.text || (replyTo.fileType === "sticker" ? "ملصق" : replyTo.fileType ? "مرفق" : "")) : "",
+    replyToSenderName: replyTo ? (replyTo.senderName || (replyTo.senderId === me.uid ? "أنا" : current.name)) : "",
+    edited: false, deleted: false, forwarded: false, reactions: {}, serverTimestamp: serverTimestamp(), ...extra
+  };
+  if (current.type === "private") msg.expireAt = new Date(Date.now() + 30 * 86400000);
+  return { ref, msg };
+}
+
+async function sendMessage(extra, preview) {
+  if (!current) return;
+  const { ref, msg } = baseMessage(extra);
+  const parentRef = doc(db, ...convPath(current).slice(0, 2));
+  if (current.type === "private") {
+    await setDoc(parentRef, { participants: [me.uid, current.id], lastMessage: preview, lastTimestamp: msg.timestamp }, { merge: true });
+  } else {
+    try { await setDoc(parentRef, { lastMessage: preview, lastTimestamp: msg.timestamp }, { merge: true }); } catch (e) { /* مش مانع */ }
+  }
+  await setDoc(ref, msg);
+  replyTo = null; $("replyBar").classList.add("hidden");
 }
 
 async function sendCurrentMessage() {
   const input = $("msgInput");
   const text = input.value.trim();
-  if (!text || !currentFriend) return;
+  if (!text || !current) return;
   input.value = "";
-  const chatId = chatIdFor(me.uid, currentFriend.uid);
-  const chatRef = doc(db, "chats", chatId);
-  const ts = Date.now();
-  // مستند الشات الأول (القواعد محتاجاه) زي الموبايل بالظبط
-  await setDoc(chatRef, {
-    participants: [me.uid, currentFriend.uid],
-    lastMessage: text,
-    lastTimestamp: ts
-  }, { merge: true });
-  const msgRef = doc(collection(db, "chats", chatId, "messages"));
-  await setDoc(msgRef, {
-    id: msgRef.id,
-    senderId: me.uid,
-    receiverId: currentFriend.uid,
-    text,
-    timestamp: ts,
-    seen: false,
-    fileUrl: "", fileName: "", fileType: "", durationMs: 0,
-    contactName: "", contactPhone: "",
-    pollQuestion: "", pollOptions: [], pollVotes: {},
-    eventTitle: "", eventTimestamp: 0,
-    replyToId: "", replyToText: "", replyToSenderName: "",
-    edited: false, deleted: false, forwarded: false, reactions: {},
-    serverTimestamp: serverTimestamp()
-  });
+  try { await sendMessage({ text }, text); } catch (e) { input.value = text; toast(friendlyError(e)); }
 }
 $("sendBtn").onclick = sendCurrentMessage;
 $("msgInput").addEventListener("keydown", (e) => { if (e.key === "Enter") sendCurrentMessage(); });
+
+$("attachBtn").onclick = () => $("fileInput").click();
+$("fileInput").onchange = async () => {
+  const f = $("fileInput").files[0]; $("fileInput").value = "";
+  if (!f || !current) return;
+  if (f.size > 20 * 1024 * 1024) { toast("حجم الملف أكبر من 20 ميجا"); return; }
+  const type = f.type.startsWith("image/") ? "image" : f.type.startsWith("video/") ? "video" : f.type.startsWith("audio/") ? "audio" : "document";
+  $("attachBtn").disabled = true; toast("بيترفع...");
+  try {
+    const token = await auth.currentUser.getIdToken();
+    const r = await fetch(WORKER + "/upload", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + token, "X-File-Name": f.name, "X-File-Type": f.type || "application/octet-stream", "X-Expire": "1" },
+      body: f
+    });
+    if (!r.ok) throw new Error(r.status === 413 ? "حجم الملف أكبر من 20 ميجا" : "فشل الرفع");
+    const { url } = await r.json();
+    await sendMessage({ fileUrl: url, fileName: f.name, fileType: type }, { image: "صورة", video: "فيديو", audio: "مقطع صوتي", document: "مستند" }[type]);
+    toast("اتبعت");
+  } catch (e) { toast(friendlyError(e)); }
+  $("attachBtn").disabled = false;
+};

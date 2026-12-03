@@ -19,12 +19,12 @@ object AuthToken {
 
     fun init() {
         val auth = FirebaseAuth.getInstance()
-        auth.addIdTokenListener { a ->
+        auth.addIdTokenListener(FirebaseAuth.IdTokenListener { a ->
             val u = a.currentUser
             if (u == null) token = null
-            else u.getIdToken(false).addOnSuccessListener { token = it.token }
-        }
-        auth.currentUser?.getIdToken(false)?.addOnSuccessListener { token = it.token }
+            else u.getIdToken(false).addOnSuccessListener { r -> token = r.token }
+        })
+        auth.currentUser?.getIdToken(false)?.addOnSuccessListener { r -> token = r.token }
     }
 
     /** التوكن الحالي، ولو مش متاح ومش على الـ main thread بنجيبه بالانتظار */

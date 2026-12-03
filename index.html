@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chatapp للويب</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="root">
+
+  <!-- شاشة الدخول -->
+  <div id="loginView" class="center-view hidden">
+    <div class="card login-card">
+      <div class="logo">💬 Chatapp</div>
+      <p class="muted">نسخة الويب — سجل دخول بنفس حساب الموبايل</p>
+      <input id="email" type="email" placeholder="الإيميل" autocomplete="username">
+      <input id="password" type="password" placeholder="الباسورد" autocomplete="current-password">
+      <div id="loginError" class="error"></div>
+      <button id="loginBtn" class="primary">تسجيل الدخول</button>
+    </div>
+  </div>
+
+  <!-- بوابة كود التحقق -->
+  <div id="gateView" class="center-view hidden">
+    <div class="card login-card">
+      <div class="logo">🛡️ التحقق بخطوتين</div>
+      <p id="gateText" class="muted"></p>
+      <div id="mailPinSetup" class="hidden">
+        <p>حماية حسابك إجبارية. افتح تطبيق <b>Creatix Mail</b> على موبايلك (أو نزّله)، سجل دخول بنفس الإيميل والباسورد، واعمل رمز PIN. بعدها ارجع هنا واضغط "تم".</p>
+        <button id="pinDoneBtn" class="primary">تم، تحقق</button>
+      </div>
+      <div id="codeEntry" class="hidden">
+        <input id="codeInput" inputmode="numeric" maxlength="6" placeholder="الكود (٦ أرقام)">
+        <div id="gateError" class="error"></div>
+        <button id="codeBtn" class="primary">تأكيد</button>
+        <button id="resendBtn" class="link">ابعت كود جديد</button>
+      </div>
+      <button id="gateLogout" class="link">تسجيل خروج</button>
+    </div>
+  </div>
+
+  <!-- التطبيق -->
+  <div id="appView" class="hidden">
+    <aside id="sidebar">
+      <header>
+        <span class="logo-sm">💬 Chatapp</span>
+        <button id="logoutBtn" class="link">خروج</button>
+      </header>
+      <div id="friendsList"></div>
+    </aside>
+    <main id="chatPane">
+      <div id="emptyState" class="center-view">
+        <p class="muted">اختار محادثة من القايمة 👈</p>
+        <p class="muted small">🔒 الرسايل المشفرة بتتقرا من الموبايل بس في النسخة دي</p>
+      </div>
+      <div id="chatView" class="hidden">
+        <header id="chatHeader"></header>
+        <div id="messages"></div>
+        <footer>
+          <input id="msgInput" type="text" placeholder="اكتب رسالة...">
+          <button id="sendBtn" class="primary">إرسال</button>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <div id="loading" class="center-view">
+    <div class="spinner"></div>
+  </div>
+
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

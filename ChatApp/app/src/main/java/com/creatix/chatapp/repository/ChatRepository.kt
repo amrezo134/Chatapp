@@ -163,7 +163,8 @@ class ChatRepository {
         bytes: ByteArray,
         fileName: String,
         mimeType: String,
-        plan: com.creatix.chatapp.util.E2eeMedia.Plan? = null
+        plan: com.creatix.chatapp.util.E2eeMedia.Plan? = null,
+        expire: Boolean = false
     ): String = withContext(Dispatchers.IO) {
         if (bytes.size > maxFileSizeBytes) {
             throw Exception("حجم الملف أكبر من 20 ميجا")
@@ -191,6 +192,7 @@ class ChatRepository {
             .addHeader("Authorization", "Bearer $idToken")
             .addHeader("X-File-Name", if (encrypting) "enc.bin" else finalName)
             .addHeader("X-File-Type", if (encrypting) "application/octet-stream" else finalMime)
+            .apply { if (expire) addHeader("X-Expire", "1") }
             .post(requestBody)
             .build()
 
@@ -290,7 +292,7 @@ class ChatRepository {
                     "custom" -> com.creatix.chatapp.util.E2eeMedia.planGroup(app, meta.getString("groupId"))
                     else -> null
                 }
-                val url = uploadFileToCloudflare(app, dataFile.readBytes(), meta.getString("fileName"), meta.getString("mimeType"), plan)
+                val url = uploadFileToCloudflare(app, dataFile.readBytes(), meta.getString("fileName"), meta.getString("mimeType"), plan, expire = true)
                 val fileName = meta.getString("fileName")
                 val fileType = meta.getString("fileType")
                 val dur = meta.optLong("durationMs")
@@ -540,10 +542,12 @@ class ChatRepository {
         // الرسالة بتظهر على طول بعلامة ساعة (pending). الكتابة في Firestore بتتحط في طابور محفوظ على التليفون،
         // فلو مفيش نت بتتبعت لوحدها أول ما النت يرجع حتى لو التطبيق اتقفل واتفتح.
         cacheInsertPending(MessageEntity.fromMessage(privateKey(chatId), message, true))
+        val expiry = java.util.Date(System.currentTimeMillis() + 30L * 86400000L)
         val wireMessage = if (encPeer != null) message.copy(
             text = com.creatix.chatapp.util.E2ee.encrypt(context, encPeer, text),
-            replyToText = if (message.replyToText.isNotBlank()) "🔒" else ""
-        ) else message
+            replyToText = if (message.replyToText.isNotBlank()) "🔒" else "",
+            expireAt = expiry
+        ) else message.copy(expireAt = expiry)
 
         // مستند الشات الأول (القواعد محتاجاه): لو موجود بنحدّث آخر رسالة من غير ما نلمس participants، ولو لأ بنعمله
         val chatFull = mapOf(

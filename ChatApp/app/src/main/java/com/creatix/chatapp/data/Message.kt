@@ -29,6 +29,8 @@ data class Message(
     val deleted: Boolean = false,
     val forwarded: Boolean = false,
     val reactions: Map<String, String> = emptyMap(), // userId -> emoji
+    /** ينتهي على السيرفر بعد ٣٠ يوم لو الرسالة متسلّمتش (Firestore TTL على الحقل ده). */
+    val expireAt: java.util.Date? = null,
 
     /**
      * وقت السيرفر لحظة تسجيل الرسالة — بيتكتب من Firestore نفسه مش من التليفون، وبنستخدمه

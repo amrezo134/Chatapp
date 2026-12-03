@@ -25,7 +25,9 @@ jobs:
             GROQ_API_KEY
             STATS_SA_JSON
             AGORA_APP_CERTIFICATE
+            FCM_SA_JSON
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           STATS_SA_JSON: ${{ secrets.STATS_SA_JSON }}
           AGORA_APP_CERTIFICATE: ${{ secrets.AGORA_APP_CERTIFICATE }}
+          FCM_SA_JSON: ${{ secrets.FCM_SERVICE_ACCOUNT_JSON }}

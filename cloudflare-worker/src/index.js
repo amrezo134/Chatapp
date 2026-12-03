@@ -225,10 +225,62 @@ function tooMany(uid, bucket, max, windowMs) {
   return false;
 }
 
+// مسح مرفقات الرسايل اللي عدّى عليها ٣٠ يوم (اللي اترفعت بعلامة exp بس). الباقي مبيتلمسش.
+async function cleanupExpiredMedia(env) {
+  const now = Date.now();
+  let cursor, deleted = 0;
+  for (let page = 0; page < 20; page++) {
+    const l = await env.MEDIA_BUCKET.list({ cursor, limit: 500, include: ["customMetadata"] });
+    const dead = l.objects.filter((o) => o.customMetadata && o.customMetadata.exp && Number(o.customMetadata.exp) < now).map((o) => o.key);
+    if (dead.length) { await env.MEDIA_BUCKET.delete(dead); deleted += dead.length; }
+    if (!l.truncated) break;
+    cursor = l.cursor;
+  }
+  console.log("media cleanup deleted", deleted);
+}
+
+// إرسال Push عن طريق الـ Worker: مفتاح FCM بقى هنا كسر في Cloudflare، مش جوه التطبيق.
+let fcmCache = { at: 0, token: "", pid: "" };
+async function handlePush(request, env, cors) {
+  const u = await requireUser(request, env, cors);
+  if (u.res) return u.res;
+  if (tooMany(u.uid, "push", 120, 60000)) return new Response("كتير أوي", { status: 429, headers: cors });
+  if (!env.FCM_SA_JSON) return new Response("push not configured", { status: 503, headers: cors });
+  let b;
+  try { b = await request.json(); } catch (e) { return new Response("bad request", { status: 400, headers: cors }); }
+  const kind = b.kind, target = String(b.target || "");
+  const raw = b.data && typeof b.data === "object" ? b.data : {};
+  const keys = Object.keys(raw).slice(0, 20);
+  const data = {};
+  for (const k of keys) data[String(k).slice(0, 40)] = String(raw[k]).slice(0, 1000);
+  if ("senderId" in data) data.senderId = u.uid;
+  if ("fromUid" in data) data.fromUid = u.uid;
+  const message = { data, android: { priority: "high" } };
+  if (kind === "topic") {
+    if (!/^(global_group|cg_[A-Za-z0-9_-]{1,60})$/.test(target)) return new Response("bad topic", { status: 400, headers: cors });
+    message.topic = target;
+  } else if (kind === "token") {
+    if (target.length < 20 || target.length > 400) return new Response("bad token", { status: 400, headers: cors });
+    message.token = target;
+  } else return new Response("bad kind", { status: 400, headers: cors });
+  const rawSa = env.FCM_SA_JSON.trim();
+  const sa = JSON.parse(rawSa.startsWith("{") ? rawSa : new TextDecoder().decode(Uint8Array.from(atob(rawSa), (c) => c.charCodeAt(0))));
+  if (Date.now() - fcmCache.at > 50 * 60 * 1000 || fcmCache.pid !== sa.project_id) {
+    fcmCache = { at: Date.now(), token: await googleAccessToken(sa, "https://www.googleapis.com/auth/firebase.messaging"), pid: sa.project_id };
+  }
+  const r = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${fcmCache.token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ message }),
+  });
+  return new Response(JSON.stringify({ ok: r.ok }), { status: r.ok ? 200 : 502, headers: { ...cors, "Content-Type": "application/json" } });
+}
+
 export default {
   // كل نص ساعة (Cron Trigger مجاني) بنحدّث عدد الأعضاء
   async scheduled(event, env, ctx) {
     ctx.waitUntil(refreshMemberCount(env).catch((e) => console.log("stats error", String(e))));
+    ctx.waitUntil(cleanupExpiredMedia(env).catch((e) => console.log("cleanup error", String(e))));
   },
 
   async fetch(request, env) {
@@ -236,12 +288,14 @@ export default {
     const cors = {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type,Authorization,X-File-Name,X-File-Type,X-Lang",
+      "Access-Control-Allow-Headers": "Content-Type,Authorization,X-File-Name,X-File-Type,X-Lang,X-Expire",
     };
 
     if (request.method === "OPTIONS") {
       return new Response(null, { headers: cors });
     }
+
+    if (url.pathname === "/push" && request.method === "POST") return handlePush(request, env, cors);
 
     // مكتبة الملصقات العامة (قايمة، نشر، بلاغ، حذف، كلمات قريبة)
     if (url.pathname.startsWith("/sticker/")) {
@@ -306,8 +360,11 @@ export default {
         return new Response("حجم الملف أكبر من 20 ميجا", { status: 413, headers: cors });
       }
 
+      // مرفقات الرسايل (X-Expire: 1) بتتمسح تلقائيًا بعد ٣٠ يوم. الصور الشخصية والملصقات مبتتمسحش.
+      const expire = request.headers.get("X-Expire") === "1";
       await env.MEDIA_BUCKET.put(key, body, {
         httpMetadata: { contentType: fileType },
+        customMetadata: expire ? { exp: String(Date.now() + 30 * 86400000) } : {},
       });
 
       const publicUrl = `${url.origin}/file/${key}`;

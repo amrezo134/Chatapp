@@ -280,6 +280,22 @@ $("searchInput").addEventListener("input", renderConvs);
 const isEncrypted = (m) => !m._dec && !m._blob && ((m.text || "").startsWith("enc1:") || (m.text || "").startsWith("encg") || m.fileName === "enc.bin" || /#e1\||#eg\d/.test(m.fileUrl || ""));
 // ---- الوسائط: بتتحمّل بطلب موثّق (توكن الدخول) وبتتعرض من blob: جوه الصفحة، فمفيش رابط السيرفر ولا اسم الملف بيظهر ----
 const blobCache = new Map();
+const blobMime = new Map();
+function sniffMime(u8, fallback) {
+  const h = (i) => u8[i];
+  const str = (a, b) => String.fromCharCode(...u8.slice(a, b));
+  if (h(0) === 0x89 && str(1, 4) === "PNG") return "image/png";
+  if (h(0) === 0xFF && h(1) === 0xD8) return "image/jpeg";
+  if (str(0, 3) === "GIF") return "image/gif";
+  if (str(0, 4) === "RIFF" && str(8, 12) === "WEBP") return "image/webp";
+  if (str(4, 8) === "ftyp") { const b = str(8, 12); return /^(heic|heix|mif1)/.test(b) ? "image/heic" : /^(M4A|m4a)/.test(b) ? "audio/mp4" : "video/mp4"; }
+  if (h(0) === 0x1A && h(1) === 0x45 && h(2) === 0xDF && h(3) === 0xA3) return "video/webm";
+  if (str(0, 4) === "OggS") return "audio/ogg";
+  if (str(0, 3) === "ID3" || (h(0) === 0xFF && (h(1) & 0xE0) === 0xE0)) return "audio/mpeg";
+  if (str(0, 4) === "RIFF" && str(8, 12) === "WAVE") return "audio/wav";
+  if (str(0, 4) === "%PDF") return "application/pdf";
+  return fallback || "application/octet-stream";
+}
 function blobFor(url) {
   if (!url.startsWith(WORKER + "/file/")) return Promise.resolve(url);
   if (blobCache.has(url)) return blobCache.get(url);
@@ -287,7 +303,11 @@ function blobFor(url) {
     const token = await auth.currentUser.getIdToken();
     const r = await fetch(url, { headers: { "Authorization": "Bearer " + token } });
     if (!r.ok) throw new Error("file " + r.status);
-    return URL.createObjectURL(await r.blob());
+    const buf = await r.arrayBuffer();
+    const mime = sniffMime(new Uint8Array(buf.slice(0, 16)), (r.headers.get("Content-Type") || "").split(";")[0]);
+    const u = URL.createObjectURL(new Blob([buf], { type: mime }));
+    blobMime.set(u, mime);
+    return u;
   })();
   blobCache.set(url, p); p.catch(() => blobCache.delete(url));
   return p;
@@ -329,8 +349,14 @@ function mediaNode(m) {
     return d;
   }
   if (m.fileType === "sticker") {
-    if (/\.mp4(\?|$)|video/i.test(url + (m.fileName || ""))) { const v = document.createElement("video"); v.loop = true; v.muted = true; v.autoplay = true; v.playsInline = true; v.className = "sticker"; lazySrc(v, url); return v; }
-    const i = document.createElement("img"); i.className = "sticker"; i.alt = "ملصق"; lazySrc(i, url, "ملصق"); return i;
+    const box = document.createElement("span"); box.className = "stickerbox";
+    blobFor(url).then((u) => {
+      const isV = (blobMime.get(u) || "").startsWith("video/");
+      const el = document.createElement(isV ? "video" : "img"); el.className = "sticker";
+      if (isV) { el.loop = true; el.muted = true; el.autoplay = true; el.playsInline = true; } else el.alt = "ملصق";
+      el.src = u; box.appendChild(el); if (isV) el.play().catch(() => {});
+    }).catch(() => { box.textContent = "ملصق"; });
+    return box;
   }
   if (m.fileType === "image") {
     const i = document.createElement("img"); i.className = "media"; i.alt = "صورة"; i.style.cursor = "zoom-in"; lazySrc(i, url, "صورة");
@@ -922,13 +948,21 @@ function renderEncTab() {
   const _oc2 = openChat;
   openChat = function (c) { _oc2(c); refreshEncBadge(); };
   const _ea = enterApp;
-  enterApp = async function () { me = auth.currentUser; await loadE2e(); await _ea(); };
+  enterApp = async function () { me = auth.currentUser; await loadE2e(); await _ea(); startHeartbeat(); };
 }
 
 // ================= علامات "غير مقروء" =================
 const unread = {}; let unreadUnsubs = [];
 const lrKey = (c) => "lr_" + me.uid + "_" + c.type + ":" + c.id;
 function updateTitle() { const n = Object.values(unread).reduce((a, b) => a + b, 0); document.title = (n ? "(" + n + ") " : "") + "Chatapp"; }
+let hbTimer = null;
+function startHeartbeat() {
+  if (hbTimer) clearInterval(hbTimer);
+  const beat = () => { if (me && !document.hidden) setDoc(doc(db, "users", me.uid), { webSyncUntil: Date.now() + 4 * 60 * 1000 }, { merge: true }).catch(() => {}); };
+  beat(); hbTimer = setInterval(beat, 60 * 1000);
+  document.addEventListener("visibilitychange", beat);
+  window.addEventListener("pagehide", () => { if (me) setDoc(doc(db, "users", me.uid), { webSyncUntil: 0 }, { merge: true }).catch(() => {}); });
+}
 function watchUnread() {
   unreadUnsubs.forEach((u) => u()); unreadUnsubs = [];
   for (const c of allConvs) {
@@ -938,6 +972,15 @@ function watchUnread() {
       if (c.type === "private") {
         const q = query(collection(db, ...convPath(c)), where("receiverId", "==", me.uid), where("seen", "==", false));
         unreadUnsubs.push(onSnapshot(q, (s) => upd(s.docs.filter((d) => !d.data().deleted).length), () => {}));
+        // مزامنة الرسايل الواصلة: نحفظها عندنا الأول، وبعدها نمسح نسخة السيرفر لو الموبايل استلمها
+        const inq = query(collection(db, ...convPath(c)), where("receiverId", "==", me.uid));
+        unreadUnsubs.push(onSnapshot(inq, async (s) => {
+          const ms = []; s.forEach((d) => ms.push({ id: d.id, ...d.data() }));
+          if (!ms.length) return;
+          await cachePut(convKey(c), ms);
+          if (current && convKey(current) === convKey(c)) paint(current);
+          for (const d of s.docs) { const x = d.data(); if (Array.isArray(x.deliveredTo) && x.deliveredTo.includes(me.uid)) deleteDoc(d.ref).catch(() => {}); }
+        }, () => {}));
       } else {
         if (!localStorage.getItem(lrKey(c))) localStorage.setItem(lrKey(c), String(Date.now()));
         const q = query(collection(db, ...convPath(c)), orderBy("timestamp", "asc"), limitToLast(30));

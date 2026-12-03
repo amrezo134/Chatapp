@@ -223,3 +223,4 @@ img.sticker, video.sticker { width: 150px; height: 150px; object-fit: contain; d
 .viewer img { max-width: 94vw; max-height: 88vh; border-radius: 8px; }
 .viewer-bar { position: absolute; top: 10px; inset-inline-end: 14px; display: flex; gap: 10px; }
 img.broken { opacity: .4; }
+.stickerbox{display:inline-block}

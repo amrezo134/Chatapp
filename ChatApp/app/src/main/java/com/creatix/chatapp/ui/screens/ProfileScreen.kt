@@ -8,6 +8,8 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -103,6 +105,7 @@ fun ProfileScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -352,7 +355,7 @@ fun ProfileScreen(
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.error
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer
                 ),
                 modifier = Modifier.fillMaxWidth().height(50.dp)
             ) {
@@ -433,6 +436,7 @@ private fun PrivacyCard(myUid: String) {
 }
 
 /** الوضع الليلي + إعدادات الإشعارات (على الجهاز ده) */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AppearanceNotifCard() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -443,7 +447,7 @@ private fun AppearanceNotifCard() {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text("الشكل", fontWeight = FontWeight.SemiBold)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            FlowRow {
                 listOf(0 to "زي النظام", 1 to "فاتح", 2 to "داكن (ليلي)").forEach { (m, label) ->
                     FilterChip(
                         selected = mode == m,
@@ -471,6 +475,7 @@ private fun AppearanceNotifCard() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LookCard() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -479,7 +484,7 @@ private fun LookCard() {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text("حجم الخط", fontWeight = FontWeight.SemiBold)
-            Row {
+            FlowRow {
                 listOf(0.85f to "صغير", 1f to "عادي", 1.15f to "كبير", 1.3f to "كبير جدًا").forEach { (v, label) ->
                     FilterChip(selected = fs == v, onClick = { com.creatix.chatapp.util.LookPrefs.setFont(ctx, v) },
                         label = { Text(label) }, modifier = Modifier.padding(end = 6.dp))
@@ -487,7 +492,7 @@ private fun LookCard() {
             }
             Spacer(Modifier.height(8.dp))
             Text("خلفية الشات", fontWeight = FontWeight.SemiBold)
-            Row {
+            FlowRow {
                 listOf(0 to "عادية", 1 to "أخضر", 2 to "أزرق", 3 to "وردي", 4 to "رملي").forEach { (v, label) ->
                     FilterChip(selected = wp == v, onClick = { com.creatix.chatapp.util.LookPrefs.setWallpaper(ctx, v) },
                         label = { Text(label) }, modifier = Modifier.padding(end = 4.dp))

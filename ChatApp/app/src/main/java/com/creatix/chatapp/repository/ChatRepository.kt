@@ -985,6 +985,14 @@ class ChatRepository {
         awaitClose { listener.remove() }
     }
 
+    /** بيجيب جروب مخصص واحد بالـ id (لاسترجاع شاشة الجروب بعد ما النظام يعيد تشغيل العملية) */
+    suspend fun getCustomGroup(groupId: String): ChatGroup? = try {
+        db.collection("custom_groups").document(groupId).get().await().toObject(ChatGroup::class.java)
+    } catch (e: Exception) {
+        e.printStackTrace()
+        null
+    }
+
     /** بيعمل جروب جديد، وبيحط صاحب الجروب نفسه ضمن الأعضاء والمشرفين تلقائيًا */
     suspend fun createCustomGroup(name: String, ownerId: String, memberIds: List<String>): String {
         val docRef = db.collection("custom_groups").document()

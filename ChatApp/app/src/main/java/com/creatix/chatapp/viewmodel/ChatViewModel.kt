@@ -145,6 +145,8 @@ class ChatViewModel(
     /** بتجيب بيانات يوزر معين بالـ uid مباشرة (مستخدمة لما نفتح شات من إشعار) */
     suspend fun fetchUserByUid(uid: String): ChatUser? = repository.getCurrentUser(uid)
 
+    suspend fun fetchCustomGroupById(groupId: String): ChatGroup? = repository.getCustomGroup(groupId)
+
     // ---------------------------------------------------------------
     // البحث عن مستخدم بالاسم
     // ---------------------------------------------------------------
@@ -477,7 +479,11 @@ class ChatViewModel(
     private val _myCustomGroups = MutableStateFlow<List<ChatGroup>>(emptyList())
     val myCustomGroups: StateFlow<List<ChatGroup>> = _myCustomGroups
 
+    private var observingCustomGroups = false
+
     fun observeMyCustomGroups(myUid: String) {
+        if (observingCustomGroups) return
+        observingCustomGroups = true
         viewModelScope.launch {
             try {
                 repository.observeMyCustomGroups(myUid).collect { _myCustomGroups.value = it }

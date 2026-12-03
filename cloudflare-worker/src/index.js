@@ -327,7 +327,7 @@ export default {
     ctx.waitUntil(cleanupExpiredMedia(env).catch((e) => console.log("cleanup error", String(e))));
   },
 
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const cors = {
       "Access-Control-Allow-Origin": "*",
@@ -408,7 +408,13 @@ export default {
       const expire = request.headers.get("X-Expire") === "1";
       await env.MEDIA_BUCKET.put(key, body, {
         httpMetadata: { contentType: fileType },
-        customMetadata: expire ? { exp: String(Date.now() + 30 * 86400000) } : {},
+        // "مرة واحدة": بتتمسح أول ما حد غير صاحبها يفتحها، ولو محدش فتحها بعد ٢٤ ساعة (الكرون)
+        customMetadata: (() => {
+          const m = { up: u.uid };
+          if (fileName.startsWith("once_")) m.exp = String(Date.now() + 24 * 3600 * 1000);
+          else if (expire) m.exp = String(Date.now() + 30 * 86400000);
+          return m;
+        })(),
       });
 
       const publicUrl = `${url.origin}/file/${key}`;
@@ -646,13 +652,23 @@ export default {
     // جلب ملف: GET /file/xxxx
     if (url.pathname.startsWith("/file/") && request.method === "GET") {
       const key = decodeURIComponent(url.pathname.replace("/file/", ""));
+      // صور "مرة واحدة" لازم تسجيل دخول دايمًا. باقي الملفات: لو الطلب جاي بتوكن بنتحقق منه،
+      // ولو REQUIRE_FILE_AUTH=1 بقى إجباري لكل الملفات (بنشغّله بعد ما التطبيقات القديمة تتحدّث).
+      const isOnce = /_once_[^\/]*$/.test(key);
+      let viewer = null;
+      if (isOnce || env.REQUIRE_FILE_AUTH === "1" || request.headers.get("Authorization")) {
+        const u = await requireUser(request, env, cors);
+        if (u.res) return u.res;
+        viewer = u.uid;
+      }
       const object = await env.MEDIA_BUCKET.get(key);
       if (!object) return new Response("Not found", { status: 404, headers: cors });
+      if (isOnce && (object.customMetadata || {}).up !== viewer) ctx.waitUntil(env.MEDIA_BUCKET.delete(key));
 
       const headers = new Headers(cors);
       object.writeHttpMetadata(headers);
       headers.set("etag", object.httpEtag);
-      headers.set("Cache-Control", "public, max-age=31536000");
+      headers.set("Cache-Control", isOnce ? "no-store" : viewer ? "private, max-age=3600" : "public, max-age=31536000");
       // أمان: أي ملف مش صورة/فيديو/صوت/PDF يتحمّل تحميل بس (مايتفتحش كصفحة على دومين الـ Worker)
       headers.set("X-Content-Type-Options", "nosniff");
       headers.set("Content-Security-Policy", "sandbox; default-src 'none'");

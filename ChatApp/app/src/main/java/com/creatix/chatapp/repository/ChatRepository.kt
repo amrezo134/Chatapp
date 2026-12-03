@@ -774,12 +774,18 @@ class ChatRepository {
         }
         if (incoming.isEmpty()) return
 
+        // لو نسخة الويب مفتوحة (بتبعت نبضة users/{uid}.webSyncUntil) منمسحش الرسالة، الويب هو اللي بيمسحها بعد ما يحفظها عنده
+        val webOpen = try {
+            (db.collection("users").document(myUid).get().await().getLong("webSyncUntil") ?: 0L) > System.currentTimeMillis()
+        } catch (e: Exception) { false }
+
         for (entity in incoming) {
             try {
                 val ref = db.collection("chats").document(chatId)
                     .collection("messages").document(entity.id)
                 // 1) إقرار الاستلام — بيحصل هنا بس، يعني بعد ما الكتابة في Room نجحت
                 ref.update("deliveredTo", com.google.firebase.firestore.FieldValue.arrayUnion(myUid)).await()
+                if (webOpen) continue
                 deliveredAckedIds.add(entity.id)
 
                 // 2) مسح نسخة السيرفر — النسخة المحلية عند الطرفين هي الباقية (والباك اب لو مفعّل)

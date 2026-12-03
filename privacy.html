@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>سياسة الخصوصية / Privacy Policy - Chatapp & Creatix Mail</title>
+<style>
+body{font-family:system-ui,Segoe UI,Tahoma,sans-serif;max-width:780px;margin:0 auto;padding:20px;line-height:1.8;color:#1b1b1b;background:#fafafa}
+h1{font-size:1.6rem}h2{font-size:1.2rem;margin-top:1.6em;border-bottom:1px solid #ddd;padding-bottom:4px}
+.en{direction:ltr;text-align:left}
+section{background:#fff;border:1px solid #e5e5e5;border-radius:10px;padding:8px 18px;margin:18px 0}
+li{margin:4px 0}.note{background:#fff7e0;border:1px solid #f0dca0;border-radius:8px;padding:8px 12px}
+</style>
+</head>
+<body>
+<p><a href="#en">English version below</a> · آخر تحديث: 3 ديسمبر 2026</p>
+
+<section>
+<h1>سياسة الخصوصية: Chatapp و Creatix Mail</h1>
+<p>الصفحة دي بتشرح بالبساطة إيه اللي التطبيقين بيحفظوه، وفين، ولحد إمتى. كتبناها على قد ما الكود بيعمل فعلًا، من غير وعود زيادة.</p>
+
+<h2>1. إيه اللي بنجمعه</h2>
+<ul>
+<li><b>حسابك:</b> الإيميل والباسورد (الباسورد بيتحفظ عند Firebase Authentication من جوجل ومبنشوفوش)، اسم العرض، اليوزرنيم، صورة البروفايل، النبذة (bio).</li>
+<li><b>اجتماعيات:</b> قايمة أصحابك وطلبات الصداقة وقايمة المحظورين.</li>
+<li><b>الحالة:</b> متصل/آخر ظهور.</li>
+<li><b>رسايلك:</b> الشات الخاص والجروبات والمرفقات (صور، فيديو، صوت، ملفات، ملصقات، موقع، جهات اتصال).</li>
+<li><b>توكن الإشعارات (FCM)</b> الخاص بجهازك.</li>
+<li><b>مفاتيح التشفير العامة</b> لو فعّلت التشفير. المفتاح الخاص بيفضل على جهازك (ومحفوظ بشكل مشفّر في النسخة الاحتياطية لو فعّلتها).</li>
+<li>مفيش إعلانات، ومفيش تتبع لأغراض دعائية، ومبنبيعش بياناتك.</li>
+</ul>
+
+<h2>2. فين بتتخزن</h2>
+<ul>
+<li><b>على تليفونك:</b> نسخة رسايلك المستلمة والمرسلة (قاعدة بيانات التطبيق).</li>
+<li><b>Google Firebase:</b> الحساب، الأصحاب، الرسايل اللي لسه ما اتسلمتش، رسايل الجروبات، حالة الاتصال، توكن الإشعارات.</li>
+<li><b>Cloudflare (Workers و R2):</b> المرفقات اللي بترفعها، وهي وسيط لإرسال الإشعارات ولطلبات الذكاء الاصطناعي.</li>
+<li><b>Groq:</b> بيعالج نص أو صوت بتبعته لمساعد الذكاء الاصطناعي أو الترجمة أو تحويل الصوت لنص (فقط لما تستخدم الميزة دي).</li>
+<li><b>Agora:</b> بيمرّر صوت وصورة المكالمات الحية. التطبيق مبيسجّلش المكالمات.</li>
+<li><b>Google Drive (اختياري):</b> لو فعّلت النسخ الاحتياطي، نسخة من رسايلك بتتحط في مساحة التطبيق المخفية في حسابك على Drive، مش على سيرفرنا.</li>
+<li><b>GitHub:</b> بنزّل منه ملفات التطبيق والتحديثات. GitHub بيشوف عنوان الـ IP بتاعك زي أي موقع.</li>
+</ul>
+
+<h2>3. لحد إمتى بنحتفظ بالرسايل</h2>
+<ul>
+<li><b>الشات الخاص:</b> أول ما جهاز المستلم يحفظ الرسالة عنده، نسخة السيرفر بتتمسح فورًا. بعد كده النسخ الباقية على تليفونك وتليفون الطرف التاني (ونسخة Drive لو مفعّلة).</li>
+<li><b>الرسايل اللي لسه ما اتسلمتش</b> (المستلم مفتحش التطبيق): بتتمسح من السيرفر تلقائيًا بعد 30 يوم من إرسالها.</li>
+<li><b>المرفقات المرفوعة مع الرسايل:</b> بتتمسح من التخزين بعد 30 يوم من رفعها (ده بيسري على الرفع من النسخة 2.58 وبعدها). الملفات القديمة اللي اترفعت قبل كده ممكن تفضل. صور البروفايل والملصقات المنشورة مبتتمسحش تلقائيًا.</li>
+<li><b>رسايل الجروبات (العام والمخصصة):</b> بتفضل على السيرفر لحد ما صاحب الرسالة أو أدمن الجروب يمسحها. مفيش مسح تلقائي ليها حاليًا.</li>
+<li><b>كل أصحاب الجروب</b> بيشوفوا رسايل الجروب، والجروب العام كل المسجلين بيشوفوه.</li>
+</ul>
+
+<h2>4. الإشعارات</h2>
+<p>الإشعارات بتعدّي من خلال Google Firebase Cloud Messaging. الإشعار بيحتوي على اسم المرسل (أو اسم الجروب) وجملة عامة "رسالة جديدة". <b>نص الرسالة مبيتبعتش مع الإشعار.</b></p>
+
+<h2>5. التشفير: إيه المضمون وإيه لأ</h2>
+<ul>
+<li>كل الاتصال بالسيرفرات بيتم عبر HTTPS.</li>
+<li>التشفير من طرف لطرف (E2EE) <b>اختياري</b> ومتاح لما تفعّله في الإعدادات، وبيحمي نص ومرفقات الشات اللي بيحصل فيه التفعيل. بيانات زي مين بيكلم مين، ووقت الرسالة، وحجمها، وصورة البروفايل، والحالة <b>مش</b> مشفّرة من طرف لطرف.</li>
+<li>الرسايل اللي مش متفعّل لها التشفير بتتخزن على سيرفرات جوجل (لحد ما تتسلم) بدون تشفير من طرفنا، وفريق الإدارة تقنيًا يقدر يوصل لها.</li>
+</ul>
+
+<h2>6. الصلاحيات اللي التطبيق بيطلبها</h2>
+<p>الكاميرا والميكروفون (للتصوير والمكالمات والصوت)، الموقع (فقط لما تشارك موقعك)، جهات الاتصال (فقط لما تشارك جهة اتصال)، الإشعارات، وتثبيت التحديثات من جوه التطبيق. مبنستخدمهمش في الخلفية لأي غرض تاني.</p>
+
+<h2>7. حقوقك وحذف حسابك</h2>
+<ul>
+<li>تقدر تمسح حسابك من جوه التطبيق: <b>الإعدادات ثم حذف الحساب</b>، وبتكتب الباسورد للتأكيد. بيتمسح حسابك وأصحابك وبياناتك الشخصية. اليوزرنيم بيفضل محجوز عشان محدش ياخد اسمك. رسايلك في الجروبات اللي كتبتها ممكن تفضل ما لم يمسحها أدمن الجروب.</li>
+<li>تقدر تمسح رسايلك اللي كتبتها في أي وقت (حذف الرسالة).</li>
+<li>لأي طلب خصوصية: افتح مشكلة على <a href="https://github.com/amrezo134/Chatapp/issues">github.com/amrezo134/Chatapp/issues</a>.</li>
+<li>التطبيق مش موجّه للأطفال أقل من 13 سنة.</li>
+</ul>
+</section>
+
+<section>
+<h1>Creatix Mail</h1>
+<p>Creatix Mail هو صندوق وارد لأكواد التحقق الخاصة بدخول Chatapp، مش خدمة إيميل عامة.</p>
+<ul>
+<li><b>اللي بنحفظه:</b> عنوان الإيميل، اسمك وتاريخ ميلادك والنوع اللي بتكتبهم عند التسجيل، رسايل الوارد (أكواد التحقق صالحة 10 دقايق)، وقايمة أجهزتك الموثوقة.</li>
+<li><b>الحماية:</b> الأكواد بتتشفّر بمفتاح العام بتاعك، والمفتاح الخاص مخزّن مشفّر. الجهاز الجديد لازم الجهاز القديم يوافق عليه، أو بتستخدم <b>12 كلمة استرجاع</b>. الكلمات دي ملناش وصول ليها ومحدش يقدر يسترجعها لك لو ضاعت.</li>
+<li><b>تشغيل في الخلفية:</b> التطبيق بيشغّل خدمة بتفحص الوارد كل فترة قصيرة عشان يوصلك الكود، وبيظهر لها إشعار دايم.</li>
+<li><b>التخزين:</b> Google Firebase. الوارد بيفضل لحد ما تمسحه، والحساب بتخرج منه من التطبيق.</li>
+<li><b>التحديثات:</b> بتتنزل من GitHub.</li>
+<li>الحماية بتفترض إن الأكواد بتتشفّر لو التطبيقين محدّثين. لو فيه نسخة قديمة، ممكن الكود يتخزن غير مشفّر لحد ما تتحدّث.</li>
+</ul>
+</section>
+
+<section>
+<h2>تغيير السياسة</h2>
+<p>لو غيّرنا حاجة مهمة هنحدّث التاريخ فوق وننبّه جوه التطبيق.</p>
+</section>
+
+<hr>
+
+<div class="en" id="en" dir="ltr">
+<section>
+<h1>Privacy Policy: Chatapp &amp; Creatix Mail</h1>
+<p>Last updated: December 3, 2026. This page says what the apps store, where, and for how long. It matches what the code does. We do not make promises beyond that.</p>
+
+<h2>1. What we collect</h2>
+<ul>
+<li><b>Account:</b> email and password (the password is held by Google Firebase Authentication; we never see it), display name, username, profile photo, bio.</li>
+<li><b>Social data:</b> friends, friend requests, blocked list.</li>
+<li><b>Presence:</b> online / last seen.</li>
+<li><b>Messages</b> in private chats and groups, with attachments (photos, video, audio, files, stickers, location, shared contacts).</li>
+<li>Your device's <b>push token (FCM)</b>.</li>
+<li><b>Public encryption keys</b> if you turn encryption on. The private key stays on your device (and is stored encrypted in the backup if you enable it).</li>
+<li>No ads, no advertising trackers, and we do not sell your data.</li>
+</ul>
+
+<h2>2. Where it is stored</h2>
+<ul>
+<li><b>Your phone:</b> your copy of sent and received messages (the app database).</li>
+<li><b>Google Firebase:</b> account, friends, messages not yet delivered, group messages, presence, push token.</li>
+<li><b>Cloudflare (Workers and R2):</b> files you upload. It also relays push notifications and AI requests.</li>
+<li><b>Groq:</b> processes text or audio you send to the AI assistant, translation or voice-to-text, only when you use those features.</li>
+<li><b>Agora:</b> carries live voice and video call media. The app does not record calls.</li>
+<li><b>Google Drive (optional):</b> if you enable backup, a copy of your messages goes into the app's hidden folder in your own Drive, not to our servers.</li>
+<li><b>GitHub:</b> hosts the app downloads and updates. GitHub sees your IP address like any website.</li>
+</ul>
+
+<h2>3. How long we keep messages</h2>
+<ul>
+<li><b>Private chats:</b> once the recipient's phone has saved a message, the server copy is deleted right away. After that the remaining copies are on the two phones (and in Drive backup if enabled).</li>
+<li><b>Undelivered messages</b> (recipient has not opened the app) are deleted from the server automatically 30 days after sending.</li>
+<li><b>Files uploaded with messages</b> are deleted from storage 30 days after upload (applies to uploads from version 2.58 onward). Older uploads may remain. Profile photos and published stickers are not deleted automatically.</li>
+<li><b>Group messages</b> (global and custom groups) stay on the server until the author or a group admin deletes them. There is no automatic expiry for them at the moment.</li>
+<li>All group members can read group messages. The global group is readable by every signed-in user.</li>
+</ul>
+
+<h2>4. Notifications</h2>
+<p>Push notifications go through Google Firebase Cloud Messaging. A notification contains the sender (or group) name and the generic text "new message". <b>The message text is never sent in the notification.</b></p>
+
+<h2>5. Encryption: what is and is not guaranteed</h2>
+<ul>
+<li>All connections to servers use HTTPS.</li>
+<li>End-to-end encryption is <b>optional</b>. When you turn it on in settings, it protects the text and attachments of that chat. Metadata such as who talks to whom, message time and size, profile photo and presence are <b>not</b> end-to-end encrypted.</li>
+<li>Messages without encryption turned on are stored on Google's servers (until delivered) without encryption from our side, and technically the service operator can access them.</li>
+</ul>
+
+<h2>6. Permissions</h2>
+<p>Camera and microphone (photos, calls, voice), location (only when you share it), contacts (only when you share a contact), notifications, and installing updates from inside the app. We do not use them in the background for anything else.</p>
+
+<h2>7. Your rights and deleting your account</h2>
+<ul>
+<li>Delete your account in the app: <b>Settings, then Delete account</b>, and confirm with your password. Your account, friends and personal data are removed. The username stays reserved so nobody can take your name. Messages you posted in groups may remain unless a group admin deletes them.</li>
+<li>You can delete your own messages at any time.</li>
+<li>For privacy requests, open an issue at <a href="https://github.com/amrezo134/Chatapp/issues">github.com/amrezo134/Chatapp/issues</a>.</li>
+<li>The apps are not aimed at children under 13.</li>
+</ul>
+</section>
+
+<section>
+<h1>Creatix Mail</h1>
+<p>Creatix Mail is an inbox for Chatapp sign-in codes. It is not a general email service.</p>
+<ul>
+<li><b>What we store:</b> your mail address, the name, birth date and gender you enter when signing up, your inbox messages (verification codes are valid for 10 minutes), and the list of your trusted devices.</li>
+<li><b>Protection:</b> codes are encrypted to your public key and the private key is stored encrypted. A new device must be approved by an old trusted device, or you use your <b>12-word recovery phrase</b>. We cannot see or recover those words if you lose them.</li>
+<li><b>Background service:</b> the app runs a service that checks the inbox every short while so codes reach you in time. It shows a permanent notification.</li>
+<li><b>Storage:</b> Google Firebase. Inbox messages stay until you delete them.</li>
+<li><b>Updates:</b> downloaded from GitHub.</li>
+<li>Codes are encrypted only when both apps are up to date. With an old version a code may be stored unencrypted until you update.</li>
+</ul>
+</section>
+
+<section>
+<h2>Changes</h2>
+<p>If something important changes, we will update the date above and tell you in the app.</p>
+</section>
+</div>
+</body>
+</html>

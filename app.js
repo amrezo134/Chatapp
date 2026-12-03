@@ -1,3 +1,14 @@
+
+// رسالة خطأ ودودة: مفيش نصوص تقنية ولا أسماء سيرفرات
+function friendlyError(e) {
+  const code = String((e && e.code) || ""), msg = String((e && e.message) || "");
+  if (code === "auth/network-request-failed" || code === "unavailable" || /network|resolve host|failed to fetch|offline|timeout|unavailable/i.test(msg) || (typeof navigator !== "undefined" && navigator.onLine === false))
+    return "مفيش اتصال بالإنترنت، اتأكد من النت وحاول تاني";
+  if (code === "auth/too-many-requests") return "محاولات كتير، استنى شوية وجرب تاني";
+  if (code === "permission-denied") return "مش مسموح لك بالعملية دي";
+  if (/[\u0600-\u06FF]/.test(msg) && msg.length < 160) return msg;
+  return "حصل خطأ، حاول تاني";
+}
 // Chatapp للويب — نسخة اليوم الأول: دخول + تحقق بخطوتين + محادثات خاصة نصية لايف
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
@@ -121,7 +132,7 @@ async function runGate(uid) {
     $("codeInput").focus();
   } catch (e) {
     $("gateText").textContent = "معرفتش أتحقق من الحماية. اتأكد من النت وجرب تاني.";
-    $("gateError").textContent = e.message || "";
+    $("gateError").textContent = friendlyError(e);
     $("codeEntry").classList.remove("hidden");
   }
 }
@@ -155,7 +166,7 @@ $("loginBtn").onclick = async () => {
     $("loginError").textContent =
       e.code === "auth/invalid-credential" || e.code === "auth/wrong-password" || e.code === "auth/user-not-found"
         ? "الإيميل أو الباسورد غلط"
-        : "حصل خطأ: " + (e.message || e.code || "");
+        : friendlyError(e);
   } finally { $("loginBtn").disabled = false; }
 };
 $("password").addEventListener("keydown", (e) => { if (e.key === "Enter") $("loginBtn").click(); });

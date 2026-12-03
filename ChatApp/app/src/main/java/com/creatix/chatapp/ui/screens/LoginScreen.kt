@@ -45,9 +45,7 @@ fun LoginScreen(
 
     LaunchedEffect(Unit) { visible = true }
 
-    LaunchedEffect(state) {
-        if (state is AuthState.Success) onLoginSuccess()
-    }
+    if (state is AuthState.Success) LoginCodeGate(onOk = onLoginSuccess)
 
     val isLoading = state is AuthState.Loading
 

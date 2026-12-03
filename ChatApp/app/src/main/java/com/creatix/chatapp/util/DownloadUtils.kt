@@ -22,38 +22,47 @@ import androidx.core.content.ContextCompat
  * أدوات تحميل الملفات المرسلة (صور / فيديو / مستندات / صوت) لمجلد التنزيلات بتاع الجهاز.
  */
 
-/** بيستخرج اسم ملف من الرابط لو الاسم الأصلي مش متوفر */
-fun fileNameFromUrl(url: String, fallback: String): String {
-    return try {
-        val last = Uri.parse(url).lastPathSegment?.substringAfterLast('/')
-        if (!last.isNullOrBlank()) last else fallback
-    } catch (e: Exception) {
-        fallback
-    }
-}
+/** اسم عام للملف: مبنستخدمش جزء من رابط السيرفر خالص */
+fun fileNameFromUrl(url: String, fallback: String): String = fallback
 
+/** اسم تنزيل محايد: Chatapp-تاريخ.امتداد (الامتداد بس من الاسم الأصلي) */
 private fun sanitizeFileName(name: String): String {
-    val safe = name.ifBlank { "ملف_${System.currentTimeMillis()}" }
-    return safe.replace(Regex("[\\\\/:*?\"<>|]"), "_")
+    val ext = name.substringAfterLast('.', "").filter { it.isLetterOrDigit() }.take(5).lowercase()
+    val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
+    return "Chatapp-$stamp" + if (ext.isNotEmpty()) ".$ext" else ""
 }
 
 /** بينزل الملف فعليًا عن طريق DownloadManager (بيظهر في شريط الإشعارات وفي مجلد "التنزيلات") */
 fun downloadFileToDevice(context: Context, url: String, fileName: String) {
     if (url.isBlank()) return
     val safeName = sanitizeFileName(fileName)
+    if (url.startsWith("file:")) {
+        // ملف محلي (مرفق مفكوك التشفير): ننسخه لمجلد التنزيلات الخاص بالتطبيق
+        try {
+            val src = java.io.File(Uri.parse(url).path ?: return)
+            val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: return
+            val dst = java.io.File(dir, safeName)
+            src.copyTo(dst, overwrite = true)
+            Toast.makeText(context, "اتحفظ في ${dst.absolutePath}", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Toast.makeText(context, "تعذر حفظ الملف: ${friendlyError(e)}", Toast.LENGTH_SHORT).show()
+        }
+        return
+    }
     try {
         val request = DownloadManager.Request(Uri.parse(url))
-            .setTitle(safeName)
+            .setTitle("Chatapp")
             .setDescription("جاري تحميل الملف...")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, safeName)
             .setAllowedOverMetered(true)
             .setAllowedOverRoaming(true)
+        com.creatix.chatapp.util.AuthToken.headersFor(url).forEach { (k, v) -> request.addRequestHeader(k, v) }
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         manager.enqueue(request)
-        Toast.makeText(context, "جاري تحميل \"$safeName\" إلى مجلد التنزيلات", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "جاري تحميل الملف إلى مجلد التنزيلات", Toast.LENGTH_SHORT).show()
     } catch (e: Exception) {
-        Toast.makeText(context, "تعذر تحميل الملف: ${e.message}", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "تعذر تحميل الملف: ${friendlyError(e)}", Toast.LENGTH_SHORT).show()
     }
 }
 

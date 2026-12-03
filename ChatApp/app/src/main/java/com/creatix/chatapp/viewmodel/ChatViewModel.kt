@@ -1,5 +1,7 @@
 package com.creatix.chatapp.viewmodel
 
+import com.creatix.chatapp.util.friendlyError
+
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -21,6 +23,11 @@ class ChatViewModel(
     private val repository: ChatRepository = ChatRepository(),
     private val presenceRepository: PresenceRepository = PresenceRepository()
 ) : ViewModel() {
+
+    /** أي فشل في الإرسال (نت، صلاحيات..) يتسجل بدل ما يقفل التطبيق */
+    private val sendErrorHandler = kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
+        android.util.Log.e("ChatViewModel", "send failed", e)
+    }
 
     private val _users = MutableStateFlow<List<ChatUser>>(emptyList())
     val users: StateFlow<List<ChatUser>> = _users
@@ -57,14 +64,14 @@ class ChatViewModel(
     }
 
     /** بيرفع صورة اخترتها من التليفون ويحدّث بيها صورة البروفايل بتاعتي */
-    fun updateMyPhoto(uid: String, bytes: ByteArray, fileName: String, mimeType: String) {
+    fun updateMyPhoto(context: Context, uid: String, bytes: ByteArray, fileName: String, mimeType: String) {
         viewModelScope.launch {
             try {
-                val url = repository.uploadFileToCloudflare(bytes, fileName, mimeType)
+                val url = repository.uploadFileToCloudflare(context.applicationContext, bytes, fileName, mimeType)
                 repository.updateUserPhoto(uid, url)
                 _myProfile.value = _myProfile.value?.copy(photoUrl = url) ?: repository.getCurrentUser(uid)
             } catch (e: Exception) {
-                _groupInfoError.value = e.message ?: "فشل تحديث صورة البروفايل"
+                _groupInfoError.value = friendlyError(e, "فشل تحديث صورة البروفايل")
             }
         }
     }
@@ -76,7 +83,7 @@ class ChatViewModel(
                 repository.updateUserBio(uid, bio.trim())
                 _myProfile.value = _myProfile.value?.copy(bio = bio.trim()) ?: repository.getCurrentUser(uid)
             } catch (e: Exception) {
-                _groupInfoError.value = e.message ?: "فشل تحديث البايو"
+                _groupInfoError.value = friendlyError(e, "فشل تحديث البايو")
             }
         }
     }
@@ -139,6 +146,8 @@ class ChatViewModel(
 
     /** بتجيب بيانات يوزر معين بالـ uid مباشرة (مستخدمة لما نفتح شات من إشعار) */
     suspend fun fetchUserByUid(uid: String): ChatUser? = repository.getCurrentUser(uid)
+
+    suspend fun fetchCustomGroupById(groupId: String): ChatGroup? = repository.getCustomGroup(groupId)
 
     // ---------------------------------------------------------------
     // البحث عن مستخدم بالاسم
@@ -210,7 +219,7 @@ class ChatViewModel(
         viewModelScope.launch {
             repository.ensureChatDocument(myUid, otherUid)
             try {
-                repository.observeMessages(chatId).collect { list ->
+                repository.observeMessages(chatId, myUid).collect { list ->
                     _messages.value = list
                     repository.markMessagesAsSeen(chatId, myUid, list)
                 }
@@ -234,7 +243,7 @@ class ChatViewModel(
         durationMs: Long = 0L
     ) {
         if (text.isBlank() && fileUrl.isBlank()) return
-        viewModelScope.launch {
+        viewModelScope.launch(sendErrorHandler) {
             repository.sendMessage(
                 context.applicationContext,
                 senderId,
@@ -251,13 +260,22 @@ class ChatViewModel(
         }
     }
 
+    /** مرفق في شات خاص / جروب: بيتحفظ على التليفون ويظهر فورًا بعلامة ساعة ويتبعت لوحده لما النت يكون موجود */
+    suspend fun queueAttachment(
+        context: Context, kind: String, groupId: String, senderId: String, receiverId: String, senderName: String,
+        bytes: ByteArray, fileName: String, mimeType: String, fileType: String, durationMs: Long = 0L
+    ) = repository.queueAttachment(
+        context.applicationContext, kind, groupId, senderId, receiverId, senderName,
+        bytes, fileName, mimeType, fileType, durationMs
+    )
+
     /** بترفع بايتات ملف على Cloudflare وترجع رابطه - بتستخدمها الشاشة قبل ما تبعت رسالة فيها مرفق */
-    suspend fun uploadFile(bytes: ByteArray, fileName: String, mimeType: String): String =
-        repository.uploadFileToCloudflare(bytes, fileName, mimeType)
+    suspend fun uploadFile(context: Context, bytes: ByteArray, fileName: String, mimeType: String): String =
+        repository.uploadFileToCloudflare(context.applicationContext, bytes, fileName, mimeType)
 
     /** إرسال رسالة "مشاركة جهة اتصال" */
     fun sendContactMessage(context: Context, senderId: String, otherUid: String, contactName: String, contactPhone: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(sendErrorHandler) {
             repository.sendMessage(
                 context.applicationContext, senderId, otherUid, text = "",
                 contactName = contactName, contactPhone = contactPhone
@@ -267,7 +285,7 @@ class ChatViewModel(
 
     /** إرسال رسالة "استطلاع رأي" */
     fun sendPollMessage(context: Context, senderId: String, otherUid: String, question: String, options: List<String>) {
-        viewModelScope.launch {
+        viewModelScope.launch(sendErrorHandler) {
             repository.sendMessage(
                 context.applicationContext, senderId, otherUid, text = "",
                 pollQuestion = question, pollOptions = options
@@ -277,7 +295,7 @@ class ChatViewModel(
 
     /** إرسال رسالة "مناسبة" */
     fun sendEventMessage(context: Context, senderId: String, otherUid: String, eventTitle: String, eventTimestamp: Long) {
-        viewModelScope.launch {
+        viewModelScope.launch(sendErrorHandler) {
             repository.sendMessage(
                 context.applicationContext, senderId, otherUid, text = "",
                 eventTitle = eventTitle, eventTimestamp = eventTimestamp
@@ -311,11 +329,12 @@ class ChatViewModel(
     }
 
     /** بيحدد تفاعل إيموجي على رسالة، أو بيشيله لو نفس الإيموجي متحدد قبل كده */
-    fun toggleReaction(chatId: String, message: Message, myUid: String, emoji: String) {
+    fun toggleReaction(chatId: String, message: Message, myUid: String, emoji: String, context: android.content.Context? = null) {
         viewModelScope.launch {
             try {
                 val newEmoji = if (message.reactions[myUid] == emoji) null else emoji
                 repository.setMessageReaction(chatId, message.id, myUid, newEmoji)
+                if (newEmoji != null && context != null) repository.notifyReaction(context.applicationContext, myUid, message.senderId, newEmoji)
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -358,7 +377,7 @@ class ChatViewModel(
         durationMs: Long = 0L
     ) {
         if (text.isBlank() && fileUrl.isBlank()) return
-        viewModelScope.launch {
+        viewModelScope.launch(sendErrorHandler) {
             repository.sendGroupMessage(
                 context.applicationContext, senderId, senderName, text.trim(),
                 forwarded = forwarded,
@@ -462,7 +481,11 @@ class ChatViewModel(
     private val _myCustomGroups = MutableStateFlow<List<ChatGroup>>(emptyList())
     val myCustomGroups: StateFlow<List<ChatGroup>> = _myCustomGroups
 
+    private var observingCustomGroups = false
+
     fun observeMyCustomGroups(myUid: String) {
+        if (observingCustomGroups) return
+        observingCustomGroups = true
         viewModelScope.launch {
             try {
                 repository.observeMyCustomGroups(myUid).collect { _myCustomGroups.value = it }
@@ -476,7 +499,7 @@ class ChatViewModel(
     val createGroupState: StateFlow<CreateGroupState> = _createGroupState
 
     /** بتعمل جروب جديد؛ لو نجح بيتغير الـ state لـ Success ومعاه id الجروب عشان ننتقل لشاشته */
-    fun createCustomGroup(name: String, ownerId: String, memberIds: List<String>) {
+    fun createCustomGroup(name: String, ownerId: String, memberIds: List<String>, channel: Boolean = false) {
         if (name.isBlank()) {
             _createGroupState.value = CreateGroupState.Error("اكتب اسم للجروب الأول")
             return
@@ -488,10 +511,12 @@ class ChatViewModel(
         _createGroupState.value = CreateGroupState.Loading
         viewModelScope.launch {
             try {
-                val groupId = repository.createCustomGroup(name.trim(), ownerId, memberIds)
+                val finalName = if (channel && !name.trim().startsWith("📢")) "📢 " + name.trim() else name.trim()
+                val groupId = repository.createCustomGroup(finalName, ownerId, memberIds)
+                if (channel) repository.makeChannel(groupId)
                 _createGroupState.value = CreateGroupState.Success(groupId)
             } catch (e: Exception) {
-                _createGroupState.value = CreateGroupState.Error(e.message ?: "حصل خطأ، حاول تاني")
+                _createGroupState.value = CreateGroupState.Error(friendlyError(e, "حصل خطأ، حاول تاني"))
             }
         }
     }
@@ -526,7 +551,7 @@ class ChatViewModel(
         durationMs: Long = 0L
     ) {
         if (text.isBlank() && fileUrl.isBlank()) return
-        viewModelScope.launch {
+        viewModelScope.launch(sendErrorHandler) {
             repository.sendCustomGroupMessage(
                 context.applicationContext, groupId, senderId, senderName, text.trim(),
                 forwarded = forwarded,
@@ -641,13 +666,13 @@ class ChatViewModel(
     }
 
     /** بيرفع صورة جديدة للجروب ويحدّثها (مشرفين بس، الـ Firestore rules بترفض غير كده) */
-    fun updateGroupPhoto(groupId: String, bytes: ByteArray, fileName: String, mimeType: String) {
+    fun updateGroupPhoto(context: Context, groupId: String, bytes: ByteArray, fileName: String, mimeType: String) {
         viewModelScope.launch {
             try {
-                val url = repository.uploadFileToCloudflare(bytes, fileName, mimeType)
+                val url = repository.uploadFileToCloudflare(context.applicationContext, bytes, fileName, mimeType)
                 repository.updateCustomGroupPhoto(groupId, url)
             } catch (e: Exception) {
-                _groupInfoError.value = e.message ?: "فشل تحديث صورة الجروب"
+                _groupInfoError.value = friendlyError(e, "فشل تحديث صورة الجروب")
             }
         }
     }
@@ -658,7 +683,7 @@ class ChatViewModel(
             try {
                 repository.updateCustomGroupBio(groupId, bio.trim())
             } catch (e: Exception) {
-                _groupInfoError.value = e.message ?: "فشل تحديث بايو الجروب"
+                _groupInfoError.value = friendlyError(e, "فشل تحديث بايو الجروب")
             }
         }
     }
@@ -669,9 +694,52 @@ class ChatViewModel(
         viewModelScope.launch {
             try {
                 repository.addMembersToCustomGroup(groupId, newMemberIds)
+                val me = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+                val names = users.value.filter { it.uid in newMemberIds }.joinToString("، ") { it.displayName.ifBlank { "عضو" } }
+                repository.postCustomGroupSystemLine(groupId, me, myDisplayName.value, "${myDisplayName.value} ضاف $names")
             } catch (e: Exception) {
-                _groupInfoError.value = e.message ?: "فشل إضافة الأعضاء"
+                _groupInfoError.value = friendlyError(e, "فشل إضافة الأعضاء")
             }
+        }
+    }
+
+    fun demoteGroupAdmin(groupId: String, uid: String) {
+        viewModelScope.launch {
+            try { repository.demoteCustomGroupAdmin(groupId, uid) } catch (e: Exception) { _groupInfoError.value = friendlyError(e, "فشل") }
+        }
+    }
+    fun setGroupCommunity(groupId: String, name: String) {
+        viewModelScope.launch {
+            try { repository.setCustomGroupCommunity(groupId, name) } catch (e: Exception) { _groupInfoError.value = friendlyError(e, "فشل") }
+        }
+    }
+    fun setGroupOnlyAdminsSend(groupId: String, v: Boolean) {
+        viewModelScope.launch {
+            try { repository.setCustomGroupOnlyAdminsSend(groupId, v) } catch (e: Exception) { _groupInfoError.value = friendlyError(e, "فشل") }
+        }
+    }
+    fun setGroupMemberTag(groupId: String, uid: String, tag: String) {
+        viewModelScope.launch {
+            try { repository.setCustomGroupMemberTag(groupId, uid, tag) } catch (e: Exception) { _groupInfoError.value = friendlyError(e, "فشل") }
+        }
+    }
+
+    /** خروج من جروب */
+    fun leaveGroup(groupId: String, myUid: String) {
+        viewModelScope.launch {
+            try {
+                repository.postCustomGroupSystemLine(groupId, myUid, myDisplayName.value, "${myDisplayName.value} خرج من الجروب")
+                repository.removeCustomGroupMember(groupId, myUid)
+            }
+            catch (e: Exception) { _groupInfoError.value = friendlyError(e, "فشل الخروج من الجروب") }
+        }
+    }
+
+    /** صاحب الجروب بيشيل عضو */
+    fun removeGroupMember(groupId: String, uid: String) {
+        viewModelScope.launch {
+            try { repository.removeCustomGroupMember(groupId, uid) }
+            catch (e: Exception) { _groupInfoError.value = friendlyError(e, "فشل شيل العضو") }
         }
     }
 
@@ -681,7 +749,7 @@ class ChatViewModel(
             try {
                 repository.promoteCustomGroupMember(groupId, uid)
             } catch (e: Exception) {
-                _groupInfoError.value = e.message ?: "فشل ترقية العضو"
+                _groupInfoError.value = friendlyError(e, "فشل ترقية العضو")
             }
         }
     }
@@ -693,7 +761,7 @@ class ChatViewModel(
                 repository.deleteCustomGroup(groupId)
                 onDeleted()
             } catch (e: Exception) {
-                _groupInfoError.value = e.message ?: "فشل حذف الجروب"
+                _groupInfoError.value = friendlyError(e, "فشل حذف الجروب")
             }
         }
     }

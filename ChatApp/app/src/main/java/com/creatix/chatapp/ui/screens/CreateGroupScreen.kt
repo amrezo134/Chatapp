@@ -25,6 +25,7 @@ import com.creatix.chatapp.ui.theme.ChatAppBrandGradient
 import com.creatix.chatapp.viewmodel.AuthViewModel
 import com.creatix.chatapp.viewmodel.ChatViewModel
 import com.creatix.chatapp.viewmodel.CreateGroupState
+import com.creatix.chatapp.ui.theme.chatSwitchColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,6 +40,7 @@ fun CreateGroupScreen(
     val createState by chatViewModel.createGroupState.collectAsState()
 
     var groupName by remember { mutableStateOf("") }
+    var isChannel by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
     val selectedMemberIds = remember { mutableStateListOf<String>() }
 
@@ -58,9 +60,9 @@ fun CreateGroupScreen(
 
     val filteredUsers = remember(users, searchText) {
         if (searchText.isBlank()) {
-            users
+            users.filter { !it.noGroupAdds }
         } else {
-            users.filter {
+            users.filter { !it.noGroupAdds }.filter {
                 it.displayName.contains(searchText, ignoreCase = true) ||
                     it.email.contains(searchText, ignoreCase = true)
             }
@@ -82,7 +84,7 @@ fun CreateGroupScreen(
             }
         },
         bottomBar = {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.navigationBarsPadding().imePadding().padding(16.dp)) {
                 if (createState is CreateGroupState.Error) {
                     Text(
                         (createState as CreateGroupState.Error).message,
@@ -92,7 +94,7 @@ fun CreateGroupScreen(
                 }
                 Button(
                     onClick = {
-                        chatViewModel.createCustomGroup(groupName, myUid, selectedMemberIds.toList())
+                        chatViewModel.createCustomGroup(groupName, myUid, selectedMemberIds.toList(), isChannel)
                     },
                     enabled = createState != CreateGroupState.Loading,
                     shape = RoundedCornerShape(16.dp),
@@ -128,6 +130,13 @@ fun CreateGroupScreen(
                 modifier = Modifier.fillMaxWidth().padding(16.dp)
             )
 
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("📢 اعمله قناة")
+                    Text("أنت بس اللي بتنشر والباقي بيقروا. بيتعمل كود دعوة تلقائي للمتابعين.", style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(colors = chatSwitchColors(), checked = isChannel, onCheckedChange = { isChannel = it })
+            }
             OutlinedTextField(
                 value = searchText,
                 onValueChange = { searchText = it },

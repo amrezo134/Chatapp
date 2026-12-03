@@ -1,5 +1,9 @@
 package com.creatix.chatapp.data
 
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.Exclude
+import com.google.firebase.firestore.ServerTimestamp
+
 data class Message(
     val id: String = "",
     val senderId: String = "",
@@ -24,7 +28,21 @@ data class Message(
     val edited: Boolean = false,
     val deleted: Boolean = false,
     val forwarded: Boolean = false,
-    val reactions: Map<String, String> = emptyMap() // userId -> emoji
+    val reactions: Map<String, String> = emptyMap(), // userId -> emoji
+    /** ينتهي على السيرفر بعد ٣٠ يوم لو الرسالة متسلّمتش (Firestore TTL على الحقل ده). */
+    val expireAt: java.util.Date? = null,
+
+    /**
+     * وقت السيرفر لحظة تسجيل الرسالة — بيتكتب من Firestore نفسه مش من التليفون، وبنستخدمه
+     * في ترتيب الرسايل بس عشان فرق الساعات بين الأجهزة ما يبوظش الترتيب. العرض على الشاشة
+     * بيفضل بوقت التليفون (timestamp). بيبقى null في الرسايل القديمة ولو الكتابة لسه pending.
+     */
+    @get:ServerTimestamp
+    val serverTimestamp: Timestamp? = null,
+
+    /** محلي بس (مش بيتكتب في Firestore): الرسالة لسه ماوصلتش للسيرفر، بتظهر بعلامة ساعة */
+    @get:Exclude
+    val pending: Boolean = false
 )
 
 fun chatIdFor(uidA: String, uidB: String): String {

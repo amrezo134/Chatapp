@@ -54,6 +54,14 @@ fun ProfilePhotoScreen(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    // زي واتساب: لقطة الشاشة ممنوعة دايمًا على صورة البروفايل الكبيرة، حتى لو الخيار العام مقفول
+    DisposableEffect(Unit) {
+        var x: android.content.Context? = context
+        while (x is android.content.ContextWrapper && x !is android.app.Activity) x = x.baseContext
+        val w = (x as? android.app.Activity)?.window
+        w?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { com.creatix.chatapp.ui.AppLock.applySecure(context) }
+    }
     var menuExpanded by remember { mutableStateOf(false) }
     var showBioEditor by remember { mutableStateOf(false) }
     var isUploadingPhoto by remember { mutableStateOf(false) }
@@ -70,7 +78,7 @@ fun ProfilePhotoScreen(
             val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.readBytes() }
             val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
             if (bytes != null) {
-                chatViewModel.updateMyPhoto(myUid, bytes, "profile.${mime.substringAfterLast('/')}", mime)
+                chatViewModel.updateMyPhoto(context, myUid, bytes, "profile.${mime.substringAfterLast('/')}", mime)
             }
             isUploadingPhoto = false
         }

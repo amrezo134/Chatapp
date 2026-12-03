@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- المسارات اللي الـ FileProvider بيسمح بمشاركتها مع مُثبّت النظام (ملف التحديث بس) -->
+<paths>
+    <external-files-path name="downloads" path="Download/" />
+    <cache-path name="cache" path="." />
+</paths>

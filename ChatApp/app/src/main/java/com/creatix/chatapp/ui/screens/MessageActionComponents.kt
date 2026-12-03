@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import kotlinx.coroutines.launch
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,11 +53,41 @@ fun MessageActionsMenu(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onReply: (() -> Unit)? = null,
+    onPin: (() -> Unit)? = null,
     onReact: ((String) -> Unit)? = null,
     onMoreReactions: (() -> Unit)? = null,
-    quickEmojis: List<String> = QUICK_REACTION_EMOJIS
+    quickEmojis: List<String> = QUICK_REACTION_EMOJIS,
+    messageId: String? = null,
+    senderId: String? = null,
+    infoText: String? = null,
+    pinText: String? = null,
+    translateText: String? = null,
+    onAddSticker: (() -> Unit)? = null
 ) {
+    var translating by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var translation by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val trScope = androidx.compose.runtime.rememberCoroutineScope()
+    if (translation != null) {
+        AlertDialog(
+            onDismissRequest = { translation = null },
+            title = { Text("الترجمة") },
+            text = { Text(translation ?: "") },
+            confirmButton = { TextButton(onClick = { translation = null }) { Text("إغلاق") } }
+        )
+    }
+    var showInfo by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (showInfo && infoText != null) {
+        AlertDialog(
+            onDismissRequest = { showInfo = false },
+            title = { Text("معلومات الرسالة") },
+            text = { Text(infoText) },
+            confirmButton = { TextButton(onClick = { showInfo = false }) { Text("إغلاق") } }
+        )
+    }
+    val menuCtx = androidx.compose.ui.platform.LocalContext.current
+    val tools = ActiveChatTools.tools
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        if (onAddSticker != null) DropdownMenuItem(text = { Text("إضافة للمفضلة") }, onClick = { onDismiss(); onAddSticker() })
         if (onReact != null) {
             Row(
                 modifier = Modifier
@@ -112,6 +143,21 @@ fun MessageActionsMenu(
                 onCopy()
             }
         )
+        if (!translateText.isNullOrBlank()) {
+            DropdownMenuItem(
+                text = { Text(if (translating) "⏳ بترجم..." else "🌐 ترجمة") },
+                onClick = {
+                    onDismiss()
+                    translating = true
+                    trScope.launch {
+                        translation = try {
+                            com.creatix.chatapp.repository.AiChatRepository.translate(translateText)
+                        } catch (e: Exception) { "تعذرت الترجمة دلوقتي. جرّب تاني." }
+                        translating = false
+                    }
+                }
+            )
+        }
         DropdownMenuItem(
             text = { Text("إعادة توجيه") },
             onClick = {
@@ -119,6 +165,53 @@ fun MessageActionsMenu(
                 onForward()
             }
         )
+        if (onPin != null) {
+            DropdownMenuItem(
+                text = { Text("📌 تثبيت") },
+                onClick = {
+                    onDismiss()
+                    onPin()
+                }
+            )
+        }
+        if (tools != null && !messageId.isNullOrBlank()) {
+            val starred = tools.isStarred(messageId)
+            DropdownMenuItem(
+                text = { Text(if (starred) "⭐ شيل النجمة" else "⭐ نجمة") },
+                onClick = { onDismiss(); tools.toggleStar(messageId) }
+            )
+            if (onPin == null && tools.onPinMessage != null) DropdownMenuItem(
+                text = { Text("📌 تثبيت") },
+                onClick = { onDismiss(); tools.onPinMessage?.invoke(messageId) }
+            )
+            if (infoText != null) DropdownMenuItem(
+                text = { Text("ℹ️ معلومات") },
+                onClick = { onDismiss(); showInfo = true }
+            )
+            DropdownMenuItem(
+                text = { Text("تحديد") },
+                onClick = { onDismiss(); tools.startSelect(messageId) }
+            )
+            DropdownMenuItem(
+                text = { Text("حذف عندي بس") },
+                onClick = { onDismiss(); tools.hideForMe(messageId) }
+            )
+        }
+        val me = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+        if (tools != null && !messageId.isNullOrBlank() && !senderId.isNullOrBlank() && me != null && senderId != me) {
+            DropdownMenuItem(
+                text = { Text("إبلاغ عن الرسالة", color = MaterialTheme.colorScheme.error) },
+                onClick = {
+                    onDismiss()
+                    com.google.firebase.firestore.FirebaseFirestore.getInstance().collection("reports").add(
+                        mapOf("reporter" to me, "target" to senderId, "reason" to "رسالة", "messageId" to tools.key(messageId),
+                            "at" to System.currentTimeMillis())
+                    ).addOnSuccessListener {
+                        android.widget.Toast.makeText(menuCtx, "تم إرسال البلاغ للأدمن", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+            )
+        }
         if (canEdit) {
             DropdownMenuItem(
                 text = { Text("تعديل") },
@@ -377,4 +470,15 @@ fun DeleteMessageConfirmDialog(
             TextButton(onClick = onDismiss) { Text("إلغاء") }
         }
     )
+}
+
+/** نص "معلومات الرسالة": وقت الإرسال والحالة. seen = null يعني جروب (مفيش تتبع قراءة لكل واحد). */
+fun messageInfoText(timestamp: Long, edited: Boolean, seen: Boolean?, isMine: Boolean, reactions: Int, hideSeen: Boolean = false): String {
+    val fmt = { t: Long -> android.text.format.DateFormat.format("yyyy-MM-dd hh:mm a", t).toString() }
+    val sb = StringBuilder("الوقت: ${fmt(timestamp)}")
+    if (edited) sb.append("\nاتعدلت")
+    if (isMine && seen != null) sb.append(if (seen && !hideSeen) "\nالحالة: اتقرت" else "\nالحالة: وصلت")
+    if (isMine && seen == null) sb.append("\nالجروب مبيسجلش مين قرأ ولا وقت القراءة")
+    if (reactions > 0) sb.append("\nالتفاعلات: $reactions")
+    return sb.toString()
 }

@@ -44,6 +44,8 @@ import com.creatix.chatapp.viewmodel.ChatViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.creatix.chatapp.ui.theme.chatSwitchColors
+import com.creatix.chatapp.ui.theme.chatCheckboxColors
 
 /**
  * شاشة معلومات الجروب: صورة الجروب، بايوه، وقائمة الأعضاء.
@@ -88,6 +90,9 @@ fun GroupInfoScreen(
     var showBioEditor by remember { mutableStateOf(false) }
     var showAddMembers by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var removeTarget by remember { mutableStateOf<ChatUser?>(null) }
+    var showLeaveConfirm by remember { mutableStateOf(false) }
+    var tagTarget by remember { mutableStateOf<ChatUser?>(null) }
     var isUploadingPhoto by remember { mutableStateOf(false) }
 
     val pickPhotoLauncher = rememberLauncherForActivityResult(
@@ -99,7 +104,7 @@ fun GroupInfoScreen(
             val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.readBytes() }
             val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
             if (bytes != null) {
-                chatViewModel.updateGroupPhoto(group.id, bytes, "group.${mime.substringAfterLast('/')}", mime)
+                chatViewModel.updateGroupPhoto(context, group.id, bytes, "group.${mime.substringAfterLast('/')}", mime)
             }
             isUploadingPhoto = false
         }
@@ -196,7 +201,7 @@ fun GroupInfoScreen(
                     Text(group.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        "${group.memberIds.size} عضو",
+                        com.creatix.chatapp.ui.memberCountLabel(group.memberIds.size),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -258,10 +263,57 @@ fun GroupInfoScreen(
                     isTargetOwner = group.isOwner(member.uid),
                     isTargetAdmin = group.isAdmin(member.uid),
                     canPromote = isOwner && member.uid != myUid && !group.isAdmin(member.uid),
-                    onPromote = { chatViewModel.promoteGroupMember(group.id, member.uid) }
+                    onPromote = { chatViewModel.promoteGroupMember(group.id, member.uid) },
+                    canRemove = isOwner && member.uid != myUid,
+                    onRemove = { removeTarget = member },
+                    tag = group.tags[member.uid].orEmpty(),
+                    canDemote = isOwner && member.uid != myUid && group.adminIds.contains(member.uid),
+                    onDemote = { chatViewModel.demoteGroupAdmin(group.id, member.uid) },
+                    canTag = group.isAdmin(myUid),
+                    onTag = { tagTarget = member }
                 )
             }
 
+            if (!isOwner) {
+                item {
+                    Spacer(Modifier.height(24.dp))
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                        OutlinedButton(
+                            onClick = { showLeaveConfirm = true },
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                        ) { Text("الخروج من الجروب", fontWeight = FontWeight.SemiBold) }
+                    }
+                }
+            }
+            if (group.isAdmin(myUid)) {
+                item { GroupInviteCard(group) }
+                item {
+                    var showCom by remember { mutableStateOf(false) }
+                    var comText by remember(group.community) { mutableStateOf(group.community) }
+                    TextButton(onClick = { showCom = true }, modifier = Modifier.padding(horizontal = 12.dp)) {
+                        Text("🏘 المجتمع: " + group.community.ifBlank { "مفيش (اضغط للتحديد)" })
+                    }
+                    if (showCom) AlertDialog(
+                        onDismissRequest = { showCom = false },
+                        title = { Text("اسم المجتمع") },
+                        text = {
+                            Column {
+                                Text("الجروبات اللي ليها نفس اسم المجتمع بتظهر مجمّعة تحت عنوانه في قايمة المحادثات.", style = MaterialTheme.typography.bodySmall)
+                                OutlinedTextField(value = comText, onValueChange = { comText = it.take(30) }, singleLine = true)
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { chatViewModel.setGroupCommunity(group.id, comText); showCom = false }) { Text("حفظ") } },
+                        dismissButton = { TextButton(onClick = { showCom = false }) { Text("إلغاء") } }
+                    )
+                }
+                item {
+                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("المشرفين بس يبعتوا رسايل", modifier = Modifier.weight(1f))
+                        Switch(colors = chatSwitchColors(), checked = group.onlyAdminsSend, onCheckedChange = { chatViewModel.setGroupOnlyAdminsSend(group.id, it) })
+                    }
+                }
+            }
             if (isOwner) {
                 item {
                     Spacer(Modifier.height(24.dp))
@@ -279,6 +331,42 @@ fun GroupInfoScreen(
                 }
             }
         }
+    }
+
+    removeTarget?.let { m ->
+        AlertDialog(
+            onDismissRequest = { removeTarget = null },
+            title = { Text("تشيل ${m.displayName.ifBlank { m.email }} من الجروب؟") },
+            confirmButton = {
+                TextButton(onClick = { chatViewModel.removeGroupMember(group.id, m.uid); removeTarget = null }) {
+                    Text("شيله", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { removeTarget = null }) { Text("إلغاء") } }
+        )
+    }
+    tagTarget?.let { m ->
+        var tagText by remember(m.uid) { mutableStateOf(group.tags[m.uid].orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { tagTarget = null },
+            title = { Text("وسم ${m.displayName.ifBlank { m.email }}") },
+            text = { OutlinedTextField(value = tagText, onValueChange = { tagText = it.take(20) }, singleLine = true, label = { Text("مثلاً: المدير، صاحب الفكرة") }) },
+            confirmButton = { TextButton(onClick = { chatViewModel.setGroupMemberTag(group.id, m.uid, tagText); tagTarget = null }) { Text("حفظ") } },
+            dismissButton = { TextButton(onClick = { tagTarget = null }) { Text("إلغاء") } }
+        )
+    }
+    if (showLeaveConfirm) {
+        AlertDialog(
+            onDismissRequest = { showLeaveConfirm = false },
+            title = { Text("تخرج من الجروب؟") },
+            text = { Text("مش هتشوف رسايله تاني إلا لو حد ضافك من جديد.") },
+            confirmButton = {
+                TextButton(onClick = { showLeaveConfirm = false; chatViewModel.leaveGroup(group.id, myUid); onBack() }) {
+                    Text("اخرج", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { showLeaveConfirm = false }) { Text("إلغاء") } }
+        )
     }
 
     if (showBioEditor) {
@@ -341,7 +429,14 @@ private fun GroupMemberRow(
     isTargetOwner: Boolean,
     isTargetAdmin: Boolean,
     canPromote: Boolean,
-    onPromote: () -> Unit
+    onPromote: () -> Unit,
+    canRemove: Boolean = false,
+    onRemove: () -> Unit = {},
+    tag: String = "",
+    canDemote: Boolean = false,
+    onDemote: () -> Unit = {},
+    canTag: Boolean = false,
+    onTag: () -> Unit = {}
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     Row(
@@ -371,6 +466,9 @@ private fun GroupMemberRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            if (tag.isNotBlank()) {
+                Text("🏷 $tag", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+            }
             if (isTargetOwner || isTargetAdmin) {
                 Text(
                     if (isTargetOwner) "صاحب الجروب" else "مشرف",
@@ -379,15 +477,27 @@ private fun GroupMemberRow(
                 )
             }
         }
-        if (canPromote) {
+        if (canPromote || canRemove || canDemote || canTag) {
             Box {
                 IconButton(onClick = { menuExpanded = true }) {
                     Icon(Icons.Default.MoreVert, contentDescription = "خيارات")
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                    DropdownMenuItem(
+                    if (canPromote) DropdownMenuItem(
                         text = { Text("خليه مشرف") },
                         onClick = { menuExpanded = false; onPromote() }
+                    )
+                    if (canDemote) DropdownMenuItem(
+                        text = { Text("شيل المشرف") },
+                        onClick = { menuExpanded = false; onDemote() }
+                    )
+                    if (canTag) DropdownMenuItem(
+                        text = { Text("وسم العضو") },
+                        onClick = { menuExpanded = false; onTag() }
+                    )
+                    if (canRemove) DropdownMenuItem(
+                        text = { Text("شيله من الجروب") },
+                        onClick = { menuExpanded = false; onRemove() }
                     )
                 }
             }
@@ -428,7 +538,7 @@ private fun AddGroupMembersDialog(
     val selectedIds = remember { mutableStateListOf<String>() }
 
     val candidates = remember(allUsers, existingMemberIds, searchText) {
-        allUsers.filter { it.uid !in existingMemberIds }
+        allUsers.filter { it.uid !in existingMemberIds && !it.noGroupAdds }
             .filter {
                 searchText.isBlank() ||
                     it.displayName.contains(searchText, ignoreCase = true) ||
@@ -468,7 +578,7 @@ private fun AddGroupMembersDialog(
                                     .padding(vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Checkbox(checked = isSelected, onCheckedChange = null)
+                                Checkbox(colors = chatCheckboxColors(), checked = isSelected, onCheckedChange = null)
                                 Spacer(Modifier.width(6.dp))
                                 Text(user.displayName.ifBlank { user.email }, style = MaterialTheme.typography.bodyMedium)
                             }

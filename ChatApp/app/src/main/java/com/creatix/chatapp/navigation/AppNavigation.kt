@@ -2,6 +2,9 @@ package com.creatix.chatapp.navigation
 
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -9,11 +12,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.creatix.chatapp.data.ChatUser
 import com.creatix.chatapp.data.ChatGroup
 import com.creatix.chatapp.services.MyFirebaseMessagingService
@@ -21,19 +28,36 @@ import com.creatix.chatapp.ui.screens.*
 import com.creatix.chatapp.viewmodel.AuthViewModel
 import com.creatix.chatapp.viewmodel.ChatViewModel
 
+/**
+ * مهم: المسارات بتحمل الـ id بتاع الشاشة (chat/{uid} إلخ) مش حالة في الذاكرة.
+ * لو النظام قتل العملية والتطبيق رجع على شاشة محادثة، الـ NavController بيسترجع المسار
+ * والشاشة بتجيب بياناتها من الكاش/السيرفر تاني — من غير المسار بالـ id كانت الشاشة بتفضل سودا.
+ */
 private object Routes {
     const val LOGIN = "login"
     const val REGISTER = "register"
     const val CHAT_LIST = "chat_list"
-    const val CHAT = "chat"
+    const val CHAT = "chat/{uid}"
     const val GROUP_CHAT = "group_chat"
     const val CREATE_GROUP = "create_group"
-    const val CUSTOM_GROUP_CHAT = "custom_group_chat"
-    const val GROUP_INFO = "group_info"
-    const val GROUP_PHOTO = "group_photo"
+    const val CUSTOM_GROUP_CHAT = "cgroup/{gid}"
+    const val GROUP_INFO = "group_info/{gid}"
+    const val GROUP_PHOTO = "group_photo/{gid}"
     const val PROFILE = "profile"
-    const val PROFILE_PHOTO = "profile_photo"
+    const val PROFILE_PHOTO = "profile_photo/{uid}?own={own}"
     const val AI_CHAT = "ai_chat"
+
+    fun chat(uid: String) = "chat/$uid"
+    fun customGroup(gid: String) = "cgroup/$gid"
+    fun groupInfo(gid: String) = "group_info/$gid"
+    fun groupPhoto(gid: String) = "group_photo/$gid"
+    fun profilePhoto(uid: String, own: Boolean) = "profile_photo/$uid?own=$own"
+}
+
+/** شاشة انتظار بسيطة لحد ما بيانات الشاشة المسترجعة توصل (بدل الشاشة السودا). */
+@Composable
+private fun LoadingPane() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -46,12 +70,23 @@ fun AppNavigation(
     val navController: NavHostController = rememberNavController()
     val chatViewModel = remember { ChatViewModel() }
     val context = LocalContext.current
-    var selectedUser by remember { mutableStateOf<ChatUser?>(null) }
-    var profilePhotoUser by remember { mutableStateOf<ChatUser?>(null) }
-    var isViewingOwnPhoto by remember { mutableStateOf(false) }
-    var selectedGroup by remember { mutableStateOf<ChatGroup?>(null) }
 
     val startDestination = if (authViewModel.isLoggedIn) Routes.CHAT_LIST else Routes.LOGIN
+
+    // الحماية بخطوتين إجبارية: أي حساب مسجل لسه ما فعّلهاش (أو داخل من جهاز جديد)
+    // لازم يعدي بكود من Creatix Mail قبل ما يشوف أي شاشة — حتى لو الجلسة لسه شغالة.
+    var guardPassed by remember { mutableStateOf(!authViewModel.isLoggedIn) }
+    if (!guardPassed) {
+        LoadingPane()
+        LoginCodeGate(
+            onOk = { guardPassed = true },
+            onSignedOut = {
+                guardPassed = true
+                navController.navigate(Routes.LOGIN) { popUpTo(0) { inclusive = true } }
+            }
+        )
+        return
+    }
 
     // لو جاي فاتح التطبيق من إشعار رسالة، نفتحله المحادثة بتاعة اللي بعتها على طول
     LaunchedEffect(pendingChatUid) {
@@ -62,14 +97,15 @@ fun AppNavigation(
             ?: chatViewModel.fetchUserByUid(uid)
 
         if (user != null) {
-            selectedUser = user
-            navController.navigate(Routes.CHAT) {
+            navController.navigate(Routes.chat(uid)) {
                 popUpTo(Routes.CHAT_LIST)
             }
         }
         MyFirebaseMessagingService.clearConversation(context, uid)
         onPendingChatUidConsumed()
     }
+
+    if (authViewModel.isLoggedIn) authViewModel.currentUid?.let { ShareTargetPicker(chatViewModel, it) }
 
     SharedTransitionLayout {
         NavHost(navController = navController, startDestination = startDestination) {
@@ -104,21 +140,17 @@ fun AppNavigation(
                     authViewModel = authViewModel,
                     chatViewModel = chatViewModel,
                     onOpenChat = { user ->
-                        selectedUser = user
-                        navController.navigate(Routes.CHAT)
+                        navController.navigate(Routes.chat(user.uid))
                     },
                     onOpenGroupChat = { navController.navigate(Routes.GROUP_CHAT) },
                     onOpenCustomGroup = { group ->
-                        selectedGroup = group
-                        navController.navigate(Routes.CUSTOM_GROUP_CHAT)
+                        navController.navigate(Routes.customGroup(group.id))
                     },
                     onOpenCreateGroup = { navController.navigate(Routes.CREATE_GROUP) },
                     onOpenProfile = { navController.navigate(Routes.PROFILE) },
                     onOpenAiChat = { navController.navigate(Routes.AI_CHAT) },
                     onOpenProfilePhoto = { user ->
-                        profilePhotoUser = user
-                        isViewingOwnPhoto = false
-                        navController.navigate(Routes.PROFILE_PHOTO)
+                        navController.navigate(Routes.profilePhoto(user.uid, false))
                     },
                     sharedTransitionScope = this@SharedTransitionLayout,
                     animatedVisibilityScope = this@composable
@@ -136,30 +168,37 @@ fun AppNavigation(
                         }
                     },
                     onOpenMyPhoto = {
-                        profilePhotoUser = chatViewModel.myProfile.value
-                        isViewingOwnPhoto = true
-                        navController.navigate(Routes.PROFILE_PHOTO)
+                        authViewModel.currentUid?.let { navController.navigate(Routes.profilePhoto(it, true)) }
                     },
                     sharedTransitionScope = this@SharedTransitionLayout,
                     animatedVisibilityScope = this@composable
                 )
             }
 
-            composable(Routes.CHAT) {
-                selectedUser?.let { user ->
-                    ChatScreen(
+            composable(Routes.CHAT) { entry ->
+                val uid = entry.arguments?.getString("uid").orEmpty()
+                var user by remember(uid) { mutableStateOf<ChatUser?>(null) }
+                var failed by remember(uid) { mutableStateOf(false) }
+                LaunchedEffect(uid) {
+                    user = chatViewModel.users.value.find { it.uid == uid }
+                        ?: chatViewModel.fetchUserByUid(uid)
+                    if (user == null) failed = true
+                }
+                val u = user
+                when {
+                    u != null -> ChatScreen(
                         authViewModel = authViewModel,
                         chatViewModel = chatViewModel,
-                        otherUser = user,
+                        otherUser = u,
                         onBack = { navController.popBackStack() },
                         onOpenProfilePhoto = {
-                            profilePhotoUser = user
-                            isViewingOwnPhoto = false
-                            navController.navigate(Routes.PROFILE_PHOTO)
+                            navController.navigate(Routes.profilePhoto(u.uid, false))
                         },
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = this@composable
                     )
+                    failed -> LaunchedEffect(Unit) { navController.popBackStack() }
+                    else -> LoadingPane()
                 }
             }
 
@@ -189,41 +228,60 @@ fun AppNavigation(
                 )
             }
 
-            composable(Routes.CUSTOM_GROUP_CHAT) {
-                selectedGroup?.let { group ->
-                    val myGroups by chatViewModel.myCustomGroups.collectAsState()
-                    val liveGroup = myGroups.find { it.id == group.id } ?: group
-                    CustomGroupChatScreen(
+            composable(Routes.CUSTOM_GROUP_CHAT) { entry ->
+                val gid = entry.arguments?.getString("gid").orEmpty()
+                val myGroups by chatViewModel.myCustomGroups.collectAsState()
+                var fetched by remember(gid) { mutableStateOf<ChatGroup?>(null) }
+                var failed by remember(gid) { mutableStateOf(false) }
+                LaunchedEffect(gid) {
+                    authViewModel.currentUid?.let { chatViewModel.observeMyCustomGroups(it) }
+                    if (chatViewModel.myCustomGroups.value.none { it.id == gid }) {
+                        fetched = chatViewModel.fetchCustomGroupById(gid)
+                        if (fetched == null && chatViewModel.myCustomGroups.value.none { it.id == gid }) failed = true
+                    }
+                }
+                val group = myGroups.find { it.id == gid } ?: fetched
+                when {
+                    group != null -> CustomGroupChatScreen(
                         authViewModel = authViewModel,
                         chatViewModel = chatViewModel,
-                        group = liveGroup,
+                        group = group,
                         onBack = { navController.popBackStack() },
                         onOpenGroupInfo = {
-                            selectedGroup = liveGroup
-                            navController.navigate(Routes.GROUP_INFO)
+                            navController.navigate(Routes.groupInfo(group.id))
                         },
                         onOpenGroupPhoto = {
-                            selectedGroup = liveGroup
-                            navController.navigate(Routes.GROUP_PHOTO)
+                            navController.navigate(Routes.groupPhoto(group.id))
                         },
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = this@composable
                     )
+                    failed -> LaunchedEffect(Unit) { navController.popBackStack() }
+                    else -> LoadingPane()
                 }
             }
 
-            composable(Routes.GROUP_INFO) {
-                selectedGroup?.let { group ->
-                    val myGroups by chatViewModel.myCustomGroups.collectAsState()
-                    val liveGroup = myGroups.find { it.id == group.id } ?: group
-                    GroupInfoScreen(
+            composable(Routes.GROUP_INFO) { entry ->
+                val gid = entry.arguments?.getString("gid").orEmpty()
+                val myGroups by chatViewModel.myCustomGroups.collectAsState()
+                var fetched by remember(gid) { mutableStateOf<ChatGroup?>(null) }
+                var failed by remember(gid) { mutableStateOf(false) }
+                LaunchedEffect(gid) {
+                    authViewModel.currentUid?.let { chatViewModel.observeMyCustomGroups(it) }
+                    if (chatViewModel.myCustomGroups.value.none { it.id == gid }) {
+                        fetched = chatViewModel.fetchCustomGroupById(gid)
+                        if (fetched == null && chatViewModel.myCustomGroups.value.none { it.id == gid }) failed = true
+                    }
+                }
+                val group = myGroups.find { it.id == gid } ?: fetched
+                when {
+                    group != null -> GroupInfoScreen(
                         authViewModel = authViewModel,
                         chatViewModel = chatViewModel,
-                        group = liveGroup,
+                        group = group,
                         onBack = { navController.popBackStack() },
                         onOpenGroupPhoto = {
-                            selectedGroup = liveGroup
-                            navController.navigate(Routes.GROUP_PHOTO)
+                            navController.navigate(Routes.groupPhoto(group.id))
                         },
                         onGroupDeleted = {
                             navController.navigate(Routes.CHAT_LIST) {
@@ -233,38 +291,69 @@ fun AppNavigation(
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = this@composable
                     )
+                    failed -> LaunchedEffect(Unit) { navController.popBackStack() }
+                    else -> LoadingPane()
                 }
             }
 
-            composable(Routes.GROUP_PHOTO) {
-                selectedGroup?.let { group ->
-                    ProfilePhotoScreen(
-                        photoUrl = group.photoUrl,
-                        displayName = group.name,
-                        sharedKey = "group-photo-${group.id}",
+            composable(Routes.GROUP_PHOTO) { entry ->
+                val gid = entry.arguments?.getString("gid").orEmpty()
+                var group by remember(gid) { mutableStateOf<ChatGroup?>(null) }
+                var failed by remember(gid) { mutableStateOf(false) }
+                LaunchedEffect(gid) {
+                    group = chatViewModel.myCustomGroups.value.find { it.id == gid }
+                        ?: chatViewModel.fetchCustomGroupById(gid)
+                    if (group == null) failed = true
+                }
+                val g = group
+                when {
+                    g != null -> ProfilePhotoScreen(
+                        photoUrl = g.photoUrl,
+                        displayName = g.name,
+                        sharedKey = "group-photo-${g.id}",
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = this@composable,
                         onBack = { navController.popBackStack() }
                     )
+                    failed -> LaunchedEffect(Unit) { navController.popBackStack() }
+                    else -> LoadingPane()
                 }
             }
 
-            composable(Routes.PROFILE_PHOTO) {
+            composable(
+                route = Routes.PROFILE_PHOTO,
+                arguments = listOf(navArgument("own") { type = NavType.BoolType; defaultValue = false })
+            ) { entry ->
+                val uid = entry.arguments?.getString("uid").orEmpty()
+                val own = entry.arguments?.getBoolean("own") == true
                 val myProfileLive by chatViewModel.myProfile.collectAsState()
-                val user = if (isViewingOwnPhoto) (myProfileLive ?: profilePhotoUser) else profilePhotoUser
-                user?.let { u ->
-                    ProfilePhotoScreen(
-                        photoUrl = u.photoUrl,
-                        displayName = u.displayName.ifBlank { u.email },
-                        sharedKey = "profile-${u.uid}",
+                var fetched by remember(uid) { mutableStateOf<ChatUser?>(null) }
+                var failed by remember(uid) { mutableStateOf(false) }
+                LaunchedEffect(uid, own) {
+                    if (own) {
+                        chatViewModel.loadMyProfile(uid)
+                    } else {
+                        fetched = chatViewModel.users.value.find { it.uid == uid }
+                            ?: chatViewModel.fetchUserByUid(uid)
+                        if (fetched == null) failed = true
+                    }
+                }
+                val user = if (own) myProfileLive else fetched
+                when {
+                    user != null -> ProfilePhotoScreen(
+                        photoUrl = user.photoUrl,
+                        displayName = user.displayName.ifBlank { user.email },
+                        sharedKey = "profile-${user.uid}",
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = this@composable,
                         onBack = { navController.popBackStack() },
-                        isOwnProfile = isViewingOwnPhoto,
-                        currentBio = u.bio,
+                        isOwnProfile = own,
+                        currentBio = user.bio,
                         myUid = authViewModel.currentUid,
                         chatViewModel = chatViewModel
                     )
+                    failed -> LaunchedEffect(Unit) { navController.popBackStack() }
+                    else -> LoadingPane()
                 }
             }
         }

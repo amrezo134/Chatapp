@@ -1,5 +1,7 @@
 package com.creatix.chatapp.viewmodel
 
+import com.creatix.chatapp.util.friendlyError
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.creatix.chatapp.repository.AuthRepository
@@ -40,12 +42,14 @@ class AuthViewModel(
                     presenceRepository.goOnline()
                     AuthState.Success
                 },
-                onFailure = { AuthState.Error(it.message ?: "حصل خطأ في تسجيل الدخول") }
+                onFailure = { AuthState.Error(friendlyError(it, "حصل خطأ في تسجيل الدخول")) }
             )
         }
     }
 
-    fun register(email: String, password: String, displayName: String, photoUrl: String = "", bio: String = "") {
+    fun register(email: String, password: String, displayName: String, photoUrl: String = "", bio: String = "", username: String = "") {
+        // التسجيل من Chatapp اتقفل: الحسابات الجديدة بتتعمل من Creatix Mail بس
+        if (true) { _authState.value = AuthState.Error("إنشاء الحسابات من تطبيق Creatix Mail بس"); return }
         if (email.isBlank() || password.length < 6 || displayName.isBlank()) {
             _authState.value = AuthState.Error("تأكد إن الاسم مكتوب والباسورد 6 حروف على الأقل")
             return
@@ -56,10 +60,28 @@ class AuthViewModel(
             _authState.value = result.fold(
                 onSuccess = {
                     presenceRepository.goOnline()
+                    // لو اليوزرنيم اتاخد، الحساب بيتعمل عادي وبيظهرله بانر يختار يوزرنيم تاني
+                    val uid = currentUid
+                    if (uid != null) { try { com.creatix.chatapp.util.LoginGuard.markPending(uid) } catch (_: Exception) { } }
+                    if (uid != null && username.isNotBlank()) {
+                        com.creatix.chatapp.repository.SocialRepository()
+                            .claimUsername(uid, username, displayName.trim(), photoUrl.trim())
+                    }
                     AuthState.Success
                 },
-                onFailure = { AuthState.Error(it.message ?: "حصل خطأ في إنشاء الحساب") }
+                onFailure = { AuthState.Error(friendlyError(it, "حصل خطأ في إنشاء الحساب")) }
             )
+        }
+    }
+
+    fun deleteAccount(password: String, onDone: (String?) -> Unit) {
+        viewModelScope.launch {
+            val r = repository.deleteAccount(password)
+            if (r.isSuccess) {
+                presenceRepository.goOffline()
+                _authState.value = AuthState.Idle
+                onDone(null)
+            } else onDone(r.exceptionOrNull()?.message ?: "حصل خطأ")
         }
     }
 

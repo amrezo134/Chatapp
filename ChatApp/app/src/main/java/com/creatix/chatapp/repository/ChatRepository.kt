@@ -1,26 +1,41 @@
 package com.creatix.chatapp.repository
 
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.emitAll
 import android.content.Context
 import com.creatix.chatapp.R
+import com.creatix.chatapp.config.AppConfig
 import com.creatix.chatapp.data.ChatUser
 import com.creatix.chatapp.data.Message
 import com.creatix.chatapp.data.chatIdFor
 import com.creatix.chatapp.data.GroupMessage
 import com.creatix.chatapp.data.GLOBAL_GROUP_ID
 import com.creatix.chatapp.data.ChatGroup
+import com.creatix.chatapp.data.local.ChatDatabase
+import com.creatix.chatapp.data.local.MessageEntity
 import com.creatix.chatapp.services.FcmPushSender
+import com.creatix.chatapp.util.MediaCompressor
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withTimeout
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -34,6 +49,107 @@ class ChatRepository {
     private val db = FirebaseFirestore.getInstance()
 
     // ---------------------------------------------------------------
+    // الكاش المحلي (Room / SQLite): الـ UI بيقرا منه، وFirestore بيحدّثه
+    // ---------------------------------------------------------------
+
+    private fun privateKey(chatId: String) = "chat:$chatId"
+    private fun customGroupKey(groupId: String) = "group:$groupId"
+    private val globalKey = "global"
+
+    /**
+     * ترتيب زمني تصاعدي مضمون لكل الرسايل مهما كان مصدرها (Firestore أو كاش Room).
+     * مفتاح الترتيب هو وقت السيرفر (serverTimestamp) لو موجود — عشان فرق الساعات بين الأجهزة
+     * ما يبوظش الترتيب — وبنرجع لوقت التليفون للرسايل القديمة واللي لسه pending.
+     * ولو رسالتين ليهم نفس الميلي ثانية بنفصل بينهم بالـ id عشان الترتيب يبقى ثابت ومتكررش.
+     */
+    private val chronological = compareBy<MessageEntity>({ it.sortTimestampMillis() }, { it.id })
+
+    /**
+     * بيرجع رسايل الشات من Room مرتبة بالوقت. لقطات Firestore بتتكتب في Room بالترتيب.
+     * لو Room مش متفعّل (ChatDatabase.init ما اتناداش) بنرجع للسلوك القديم مباشرة من Firestore.
+     */
+    private fun <T> observeCachedMessages(
+        chatKey: String,
+        query: Query,
+        fromDoc: (DocumentSnapshot) -> MessageEntity?,
+        keepMissingOnPrune: Boolean = false,
+        onSynced: suspend (List<MessageEntity>) -> Unit = {},
+        toModel: (MessageEntity) -> T
+    ): Flow<List<T>> = channelFlow {
+        val dao = ChatDatabase.dao()
+        val updates = Channel<List<MessageEntity>>(Channel.UNLIMITED)
+        val listener: ListenerRegistration = query.addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                // مع الكاش المحلي مش بنقفل الـ Flow لو النت قطع؛ بنكمل نعرض اللي متخزن
+                if (dao == null) close(error)
+                return@addSnapshotListener
+            }
+            val entities = snapshot?.documents?.mapNotNull(fromDoc) ?: emptyList()
+            if (dao == null) trySend(entities.sortedWith(chronological).map(toModel)) else updates.trySend(entities)
+        }
+        if (dao != null) {
+            launch(Dispatchers.IO) {
+                for (entities in updates) {
+                    try {
+                        dao.replaceSynced(chatKey, entities, keepMissingOnPrune)
+                        // الكتابة في Room نجحت — ساعتها بس نقدر نأكد الاستلام للسيرفر (لوضع الحذف بعد الاستلام)
+                        try { onSynced(entities) } catch (e: Exception) { e.printStackTrace() }
+                    } catch (e: Exception) { e.printStackTrace() }
+                }
+            }
+            launch {
+                dao.observe(chatKey).collect { rows -> send(rows.sortedWith(chronological).map(toModel)) }
+            }
+        }
+        awaitClose {
+            listener.remove()
+            updates.close()
+        }
+    }
+
+    private suspend fun cacheInsertPending(entity: MessageEntity) {
+        try { ChatDatabase.dao()?.upsert(entity) } catch (e: Exception) { e.printStackTrace() }
+    }
+
+    private suspend fun cacheMarkSynced(chatKey: String, id: String) {
+        try { ChatDatabase.dao()?.markSynced(chatKey, id) } catch (e: Exception) { e.printStackTrace() }
+    }
+
+    /** نطاق على مستوى التطبيق: بيكمّل شغل ما بعد الإرسال (علامة التأكيد والإشعار) حتى لو الشاشة اتقفلت */
+    private val bgScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** لو السيرفر رفض الكتابة (صلاحيات مثلًا) نشيل الرسالة المعلّقة من الكاش بدل ما تفضل ساعة ملهاش لازمة */
+    private suspend fun cacheRemovePending(chatKey: String, id: String) {
+        try { ChatDatabase.dao()?.deletePending(chatKey, id) } catch (e: Exception) { e.printStackTrace() }
+    }
+
+    /** وقت السيرفر من المستند، أو 0 لو الكتابة لسه pending أو الحقل مش موجود (رسايل قديمة) */
+    private fun serverTimestampMillis(doc: DocumentSnapshot): Long =
+        doc.getTimestamp("serverTimestamp")?.toDate()?.time ?: 0L
+
+    private fun messageFromDoc(key: String): (DocumentSnapshot) -> MessageEntity? = { doc ->
+        doc.toObject(Message::class.java)?.let { raw ->
+            val it = if (raw.text.startsWith(com.creatix.chatapp.util.E2ee.PREFIX)) raw.copy(
+                text = com.creatix.chatapp.util.E2ee.decryptIfNeeded(raw.text),
+                replyToText = raw.replyToText
+            ) else raw
+            val local = com.creatix.chatapp.util.E2eeMedia.localUri(com.creatix.chatapp.util.E2ee.appContext ?: return@let null, it.fileUrl, it.fileName)
+            val fin = if (local != null) it.copy(fileUrl = local) else it
+            MessageEntity.fromMessage(key, fin, doc.metadata.hasPendingWrites(), serverTimestampMillis(doc))
+        }
+    }
+
+    private fun groupMessageFromDoc(key: String): (DocumentSnapshot) -> MessageEntity? = { doc ->
+        doc.toObject(GroupMessage::class.java)?.let { raw ->
+            val it = if (raw.text.startsWith(com.creatix.chatapp.util.E2eeGroup.PREFIX) && key.startsWith("group:"))
+                raw.copy(text = com.creatix.chatapp.util.E2eeGroup.decrypt(key.removePrefix("group:"), raw.text)) else raw
+            val local = com.creatix.chatapp.util.E2eeMedia.localUri(com.creatix.chatapp.util.E2ee.appContext ?: return@let null, it.fileUrl, it.fileName)
+            val fin = if (local != null) it.copy(fileUrl = local) else it
+            MessageEntity.fromGroupMessage(key, fin, doc.metadata.hasPendingWrites(), serverTimestampMillis(doc))
+        }
+    }
+
+    // ---------------------------------------------------------------
     // رفع الملفات على Cloudflare (يستخدمها كل أنواع المرفقات: مستند، صورة، فيديو، صوت، ملصق)
     // ---------------------------------------------------------------
 
@@ -43,23 +159,40 @@ class ChatRepository {
 
     /** بيرفع الملف على الـ Worker وبيرجع رابطه العام. بيرمي Exception لو فشل الرفع أو الحجم أكبر من 20 ميجا. */
     suspend fun uploadFileToCloudflare(
+        context: Context,
         bytes: ByteArray,
         fileName: String,
-        mimeType: String
+        mimeType: String,
+        plan: com.creatix.chatapp.util.E2eeMedia.Plan? = null,
+        expire: Boolean = false
     ): String = withContext(Dispatchers.IO) {
         if (bytes.size > maxFileSizeBytes) {
             throw Exception("حجم الملف أكبر من 20 ميجا")
         }
 
+        // ضغط المرفق قبل الرفع (صور/فيديو/صوت) — لو الضغط فشل أو ما وفّرش حاجة بنرفع الأصلي
+        // الملصقات بتترفع زي ما هي (من غير تحويل): التحويل كان بيضيّع الشفافية وممكن يفشل على فيديو قصير
+        val compressed = if (fileName.startsWith("sticker")) null
+            else MediaCompressor.compressImageIfNeeded(bytes, fileName, mimeType, com.creatix.chatapp.util.LookPrefs.hdPhotos(context))
+            ?: MediaCompressor.transcodeVideoIfNeeded(context, bytes, fileName, mimeType)
+            ?: MediaCompressor.transcodeAudioIfNeeded(context, bytes, fileName, mimeType)
+        val finalBytes = compressed?.first ?: bytes
+        val finalName = compressed?.second ?: fileName
+        val finalMime = compressed?.third ?: mimeType
+
         val idToken = FirebaseAuth.getInstance().currentUser
             ?.getIdToken(false)?.await()?.token ?: ""
 
-        val requestBody = bytes.toRequestBody(mimeType.toMediaTypeOrNull())
+        val encrypting = plan != null && !fileName.startsWith("sticker")
+        val sendBytes = if (encrypting) plan!!.encrypt(finalBytes) else finalBytes
+        if (sendBytes.size > maxFileSizeBytes) throw Exception("حجم الملف أكبر من 20 ميجا")
+        val requestBody = sendBytes.toRequestBody((if (encrypting) "application/octet-stream" else finalMime).toMediaTypeOrNull())
         val request = Request.Builder()
             .url("$uploadApiBase/upload")
             .addHeader("Authorization", "Bearer $idToken")
-            .addHeader("X-File-Name", fileName)
-            .addHeader("X-File-Type", mimeType)
+            .addHeader("X-File-Name", if (encrypting) "enc.bin" else finalName)
+            .addHeader("X-File-Type", if (encrypting) "application/octet-stream" else finalMime)
+            .apply { if (expire) addHeader("X-Expire", "1") }
             .post(requestBody)
             .build()
 
@@ -67,38 +200,165 @@ class ChatRepository {
             if (response.code == 413) throw Exception("حجم الملف أكبر من 20 ميجا")
             if (!response.isSuccessful) throw Exception("فشل الرفع: ${response.code}")
             val json = JSONObject(response.body!!.string())
-            json.getString("url")
+            val u = json.getString("url")
+            if (encrypting) {
+                val tagged = u + plan!!.tag
+                com.creatix.chatapp.util.E2eeMedia.saveLocalCopy(context, tagged, fileName, finalBytes)
+                tagged
+            } else u
         }
     }
 
-    /** يجيب بيانات كل اليوزرز (لعمل شات جديد) */
-    fun observeUsers(currentUid: String): Flow<List<ChatUser>> = callbackFlow {
-        val listener = db.collection("users")
-            .addSnapshotListener { snapshot, error ->
-                if (error != null) { close(error); return@addSnapshotListener }
-                val users = snapshot?.documents
-                    ?.mapNotNull { it.toObject(ChatUser::class.java) }
-                    ?.filter { it.uid != currentUid }
-                    ?: emptyList()
-                trySend(users)
-            }
-        awaitClose { listener.remove() }
+    // ---------------------------------------------------------------
+    // صندوق الصادر: المرفقات (صورة/فيديو/صوت/ملصق/ملف) بتتحفظ على التليفون وتظهر فورًا بعلامة ساعة،
+    // وبعدين OutboxWorker بيرفعها ويبعتها لوحده أول ما النت يكون موجود (حتى بعد قفل التطبيق).
+    // ---------------------------------------------------------------
+
+    private fun outboxDir(context: Context) = java.io.File(context.applicationContext.filesDir, "outbox").apply { mkdirs() }
+
+    /** kind: "private" (receiverId = الطرف التاني) أو "global" أو "custom" (groupId) */
+    suspend fun queueAttachment(
+        context: Context,
+        kind: String,
+        groupId: String,
+        senderId: String,
+        receiverId: String,
+        senderName: String,
+        bytes: ByteArray,
+        fileName: String,
+        mimeType: String,
+        fileType: String,
+        durationMs: Long = 0L
+    ) = withContext(Dispatchers.IO) {
+        if (bytes.size > maxFileSizeBytes) throw Exception("حجم الملف أكبر من 20 ميجا")
+        val app = context.applicationContext
+        val id = when (kind) {
+            "private" -> db.collection("chats").document(chatIdFor(senderId, receiverId)).collection("messages").document().id
+            "global" -> db.collection("groups").document(GLOBAL_GROUP_ID).collection("messages").document().id
+            else -> db.collection("custom_groups").document(groupId).collection("messages").document().id
+        }
+        val ext = fileName.substringAfterLast('.', "bin").take(8).filter { it.isLetterOrDigit() }.ifBlank { "bin" }
+        val dir = outboxDir(app)
+        val dataFile = java.io.File(dir, "$id.$ext")
+        dataFile.writeBytes(bytes)
+        val ts = System.currentTimeMillis()
+        val meta = JSONObject()
+            .put("id", id).put("kind", kind).put("groupId", groupId)
+            .put("senderId", senderId).put("receiverId", receiverId).put("senderName", senderName)
+            .put("fileName", fileName).put("mimeType", mimeType).put("fileType", fileType)
+            .put("durationMs", durationMs).put("timestamp", ts).put("dataFile", dataFile.name)
+        java.io.File(dir, "$id.json").writeText(meta.toString())
+
+        // الرسالة تظهر فورًا (علامة ساعة) والملف بيتعرض من التليفون
+        val localUrl = android.net.Uri.fromFile(dataFile).toString()
+        if (kind == "private") {
+            val m = Message(id = id, senderId = senderId, receiverId = receiverId, text = "", timestamp = ts,
+                fileUrl = localUrl, fileName = fileName, fileType = fileType, durationMs = durationMs)
+            cacheInsertPending(MessageEntity.fromMessage(privateKey(chatIdFor(senderId, receiverId)), m, true))
+        } else {
+            val m = GroupMessage(id = id, senderId = senderId, senderName = senderName, text = "", timestamp = ts,
+                fileUrl = localUrl, fileName = fileName, fileType = fileType, durationMs = durationMs)
+            val key = if (kind == "global") globalKey else customGroupKey(groupId)
+            cacheInsertPending(MessageEntity.fromGroupMessage(key, m, true))
+        }
+        com.creatix.chatapp.services.OutboxWorker.enqueue(app)
     }
 
-    /** بث لحظي (real-time) للرسائل بتاعة شات معين */
-    fun observeMessages(chatId: String): Flow<List<Message>> = callbackFlow {
-        val listener: ListenerRegistration = db.collection("chats")
-            .document(chatId)
+    private fun outboxKey(meta: JSONObject): String = when (meta.getString("kind")) {
+        "private" -> privateKey(chatIdFor(meta.getString("senderId"), meta.getString("receiverId")))
+        "global" -> globalKey
+        else -> customGroupKey(meta.getString("groupId"))
+    }
+
+    fun hasOutbox(context: Context): Boolean =
+        outboxDir(context).listFiles { f -> f.name.endsWith(".json") }?.isNotEmpty() == true
+
+    /** بيرفع ويبعت كل اللي في الصندوق بالترتيب. true = خلص كله، false = لسه فيه حاجة (نعيد المحاولة لما النت يرجع) */
+    suspend fun processOutbox(context: Context): Boolean {
+        val app = context.applicationContext
+        val dir = outboxDir(app)
+        val items = (dir.listFiles { f -> f.name.endsWith(".json") } ?: emptyArray())
+            .mapNotNull { f -> try { f to JSONObject(f.readText()) } catch (e: Exception) { f.delete(); null } }
+            .sortedBy { it.second.optLong("timestamp") }
+        var allDone = true
+        for ((metaFile, meta) in items) {
+            val dataFile = java.io.File(dir, meta.getString("dataFile"))
+            val key = outboxKey(meta)
+            val id = meta.getString("id")
+            if (!dataFile.exists()) { metaFile.delete(); cacheRemovePending(key, id); continue }
+            try {
+                val plan = when (meta.getString("kind")) {
+                    "private" -> com.creatix.chatapp.util.E2eeMedia.planPrivate(app, meta.getString("receiverId"))
+                    "custom" -> com.creatix.chatapp.util.E2eeMedia.planGroup(app, meta.getString("groupId"))
+                    else -> null
+                }
+                val url = uploadFileToCloudflare(app, dataFile.readBytes(), meta.getString("fileName"), meta.getString("mimeType"), plan, expire = true)
+                val fileName = meta.getString("fileName")
+                val fileType = meta.getString("fileType")
+                val dur = meta.optLong("durationMs")
+                when (meta.getString("kind")) {
+                    "private" -> sendMessage(
+                        app, meta.getString("senderId"), meta.getString("receiverId"), "",
+                        fileUrl = url, fileName = fileName, fileType = fileType, durationMs = dur,
+                        presetId = id, awaitServer = true
+                    )
+                    "global" -> sendGroupMessage(
+                        app, meta.getString("senderId"), meta.getString("senderName"), "",
+                        fileUrl = url, fileName = fileName, fileType = fileType, durationMs = dur,
+                        presetId = id, awaitServer = true
+                    )
+                    else -> sendCustomGroupMessage(
+                        app, meta.getString("groupId"), meta.getString("senderId"), meta.getString("senderName"), "",
+                        fileUrl = url, fileName = fileName, fileType = fileType, durationMs = dur,
+                        presetId = id, awaitServer = true
+                    )
+                }
+                dataFile.delete(); metaFile.delete()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e("ChatRepository", "outbox item failed", e)
+                val msg = e.message ?: ""
+                val permanent = msg.contains("أكبر من 20") ||
+                    Regex("فشل الرفع: (400|403|404|413|415)").containsMatchIn(msg) ||
+                    (e is com.google.firebase.firestore.FirebaseFirestoreException &&
+                        e.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED)
+                if (permanent) {
+                    // مش هينفع مهما حاولنا: نشيله من الصندوق وعلامة الساعة
+                    dataFile.delete(); metaFile.delete(); cacheRemovePending(key, id)
+                } else allDone = false
+            }
+        }
+        return allDone
+    }
+
+    /** يجيب بيانات كل اليوزرز (لعمل شات جديد) */
+    fun observeUsers(currentUid: String): Flow<List<ChatUser>> = SocialRepository().observeFriends(currentUid)
+
+    /**
+     * بث لحظي (real-time) للرسائل بتاعة شات معين.
+     * الاستعلام بيفضل مرتب بـ timestamp (وقت التليفون) عشان الرسايل القديمة اللي مفيهاش
+     * serverTimestamp تفضل ظاهرة في النتايج، والترتيب النهائي بيتم محليًا بمفتاح السيرفر.
+     * myUid محتاجينه لوضع "الحذف بعد الاستلام" عشان نعرف الرسايل الجاية لينا.
+     */
+    fun observeMessages(chatId: String, myUid: String): Flow<List<Message>> {
+        val key = privateKey(chatId)
+        val query = db.collection("chats").document(chatId)
             .collection("messages")
             .orderBy("timestamp", Query.Direction.ASCENDING)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null) { close(error); return@addSnapshotListener }
-                val messages = snapshot?.documents
-                    ?.mapNotNull { it.toObject(Message::class.java) }
-                    ?: emptyList()
-                trySend(messages)
+        return observeCachedMessages(
+            chatKey = key,
+            query = query,
+            fromDoc = messageFromDoc(key),
+            keepMissingOnPrune = AppConfig.DELETE_AFTER_DELIVERY,
+            onSynced = { entities -> ackAndPruneDelivered(chatId, myUid, entities) },
+            toModel = { it.toMessage() }
+        ).onEach { list ->
+            val c = com.creatix.chatapp.util.E2ee.appContext
+            if (c != null) list.filter { com.creatix.chatapp.util.E2eeMedia.isEncrypted(it.fileUrl) }.forEach { m ->
+                bgScope.launch { com.creatix.chatapp.util.E2eeMedia.resolve(c, key, m.id, m.fileUrl, m.fileName, null) }
             }
-        awaitClose { listener.remove() }
+        }
     }
 
     suspend fun getCurrentUserName(uid: String): String {
@@ -187,6 +447,24 @@ class ChatRepository {
             e.printStackTrace()
         }
     }
+    /** بيمنع الإرسال لو المستخدم لسه معملش يوزرنيم (بيقدر يقرا بس) */
+    private suspend fun canSend(context: Context, uid: String): Boolean {
+        // الأول من الكاش المحلي (سريع ومش بيستنى النت)، وبعدين السيرفر
+        val cachedHas = try {
+            !db.collection("users").document(uid).get(Source.CACHE).await().getString("username").isNullOrBlank()
+        } catch (e: Exception) { false }
+        if (cachedHas) return true
+        val has = try {
+            !db.collection("users").document(uid).get().await().getString("username").isNullOrBlank()
+        } catch (e: Exception) { true } // لو مفيش نت، القواعد على السيرفر هي اللي بتحكم
+        if (!has) {
+            withContext(Dispatchers.Main) {
+                android.widget.Toast.makeText(context, "اعمل يوزرنيم الأول عشان تقدر تبعت رسايل", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+        return has
+    }
+
     /** إرسال رسالة (لازم مستند الشات يتعمل الأول عشان قواعد الأمان) - بتدعم النص والمرفقات كلها */
     suspend fun sendMessage(
         context: Context,
@@ -205,14 +483,21 @@ class ChatRepository {
         pollQuestion: String = "",
         pollOptions: List<String> = emptyList(),
         eventTitle: String = "",
-        eventTimestamp: Long = 0L
+        eventTimestamp: Long = 0L,
+        presetId: String? = null,
+        awaitServer: Boolean = false
     ) {
+        if (!canSend(context, senderId)) return
         val chatId = chatIdFor(senderId, receiverId)
         val chatRef = db.collection("chats").document(chatId)
         val messageTimestamp = System.currentTimeMillis()
 
+        // تشفير تجريبي: نص عادي بس، ولو الطرف التاني نشر مفتاحه
+        val encPeer = if (com.creatix.chatapp.util.E2ee.enabled(context) && text.isNotBlank() && fileType.isBlank() &&
+            pollQuestion.isBlank() && eventTitle.isBlank() && contactName.isBlank())
+            com.creatix.chatapp.util.E2ee.peerPub(context, receiverId) else null
         val previewText = when {
-            text.isNotBlank() -> text
+            text.isNotBlank() -> if (encPeer != null) "🔒 رسالة مشفرة" else text
             fileType == "image" -> "صورة"
             fileType == "video" -> "فيديو"
             fileType == "audio" -> "مقطع صوتي"
@@ -224,16 +509,7 @@ class ChatRepository {
             else -> text
         }
 
-        chatRef.set(
-            mapOf(
-                "participants" to listOf(senderId, receiverId),
-                "lastMessage" to previewText,
-                "lastTimestamp" to messageTimestamp
-            ),
-            SetOptions.merge()
-        ).await()
-
-        val docRef = chatRef.collection("messages").document()
+        val docRef = if (presetId != null) chatRef.collection("messages").document(presetId) else chatRef.collection("messages").document()
         val message = Message(
             id = docRef.id,
             senderId = senderId,
@@ -255,6 +531,7 @@ class ChatRepository {
                 it.text.ifBlank {
                     when {
                         it.fileType == "image" -> "صورة"
+                        it.fileType == "sticker" -> "ملصق"
                         it.fileType.isNotBlank() -> it.fileName
                         else -> ""
                     }
@@ -263,10 +540,48 @@ class ChatRepository {
             replyToSenderName = if (replyTo != null) replyToSenderName else "",
             forwarded = forwarded
         )
-        docRef.set(message).await()
+        // الرسالة بتظهر على طول بعلامة ساعة (pending). الكتابة في Firestore بتتحط في طابور محفوظ على التليفون،
+        // فلو مفيش نت بتتبعت لوحدها أول ما النت يرجع حتى لو التطبيق اتقفل واتفتح.
+        cacheInsertPending(MessageEntity.fromMessage(privateKey(chatId), message, true))
+        val expiry = java.util.Date(System.currentTimeMillis() + 30L * 86400000L)
+        val wireMessage = if (encPeer != null) message.copy(
+            text = com.creatix.chatapp.util.E2ee.encrypt(context, encPeer, text),
+            replyToText = if (message.replyToText.isNotBlank()) "🔒" else "",
+            expireAt = expiry
+        ) else message.copy(expireAt = expiry)
 
-        // بعد ما الرسالة اتسجلت، ابعت إشعار push مباشر للمستقبل (بدون سيرفر)
-        notifyReceiver(context, senderId, receiverId, previewText)
+        // مستند الشات الأول (القواعد محتاجاه): لو موجود بنحدّث آخر رسالة من غير ما نلمس participants، ولو لأ بنعمله
+        val chatFull = mapOf(
+            "participants" to listOf(senderId, receiverId),
+            "lastMessage" to previewText,
+            "lastTimestamp" to messageTimestamp
+        )
+        val chatExists = try { chatRef.get(Source.CACHE).await().exists() } catch (e: Exception) { false } ||
+            (withTimeoutOrNull(3000L) { try { chatRef.get(Source.SERVER).await().exists() } catch (e: Exception) { false } } ?: false)
+        if (chatExists) {
+            chatRef.update(mapOf("lastMessage" to previewText, "lastTimestamp" to messageTimestamp))
+                .addOnFailureListener { chatRef.set(chatFull, SetOptions.merge()) }
+        } else {
+            chatRef.set(chatFull, SetOptions.merge())
+        }
+
+        if (awaitServer) {
+            // من الـ worker: نستنى تأكيد السيرفر قبل ما نمسح الملف المحفوظ
+            withTimeout(90_000L) { docRef.set(wireMessage).await() }
+            cacheMarkSynced(privateKey(chatId), message.id)
+            notifyReceiver(context, senderId, receiverId, if (encPeer != null) wireMessage.text else previewText)
+        } else docRef.set(wireMessage)
+            .addOnSuccessListener {
+                bgScope.launch {
+                    cacheMarkSynced(privateKey(chatId), message.id)
+                    // بعد ما الرسالة اتسجلت على السيرفر، ابعت إشعار push للمستقبل
+                    notifyReceiver(context, senderId, receiverId, if (encPeer != null) wireMessage.text else previewText)
+                }
+            }
+            .addOnFailureListener { e ->
+                android.util.Log.e("ChatRepository", "send failed", e)
+                bgScope.launch { cacheRemovePending(privateKey(chatId), message.id) }
+            }
     }
 
     /** تعديل نص رسالة في شات خاص (بيستخدمها صاحب الرسالة بس من الـ UI) */
@@ -301,6 +616,12 @@ class ChatRepository {
                 )
             )
             .await()
+    }
+
+    /** تنبيه لصاحب الرسالة إن حد تفاعل عليها (شات خاص) */
+    suspend fun notifyReaction(context: Context, me: String, owner: String, emoji: String) {
+        if (owner.isBlank() || owner == me) return
+        notifyReceiver(context, me, owner, "تفاعل $emoji على رسالتك")
     }
 
     /**
@@ -392,13 +713,87 @@ class ChatRepository {
         val unseen = messages.filter { it.receiverId == myUid && !it.seen }
         if (unseen.isEmpty()) return
 
-        val batch = db.batch()
-        unseen.forEach { message ->
-            val ref = db.collection("chats").document(chatId)
-                .collection("messages").document(message.id)
-            batch.update(ref, "seen", true)
+        try {
+            val batch = db.batch()
+            unseen.forEach { message ->
+                val ref = db.collection("chats").document(chatId)
+                    .collection("messages").document(message.id)
+                batch.update(ref, "seen", true)
+            }
+            batch.commit().await()
+        } catch (e: Exception) {
+            // في وضع "الحذف بعد الاستلام" ممكن رسالة تكون اتمسحت من السيرفر قبل ما تتعلّم مقروءة — مش مشكلة
+            e.printStackTrace()
         }
-        batch.commit().await()
+    }
+
+    // ---------------------------------------------------------------
+    // حذف الرسايل بعد الاستلام (Delete after delivery)
+    // مطفي افتراضيًا من AppConfig.DELETE_AFTER_DELIVERY لحد ما نبني نظام الباك اب.
+    // الفكرة: المستلم بيأكد الاستلام (deliveredTo) بعد ما الرسالة تتخزن فعلًا في كاش Room
+    // على تليفونه، وبعدها بيمسح نسخة السيرفر فورًا — المسح إجباري عشان السيرفر ميتمليش،
+    // وحماية الرسايل من الضياع جاية من باك اب Google Drive (مفعّل افتراضيًا)، مش من شرط هنا.
+    // الشاتات الخاصة بس؛ الجروبات (العام والمخصص) مش بتتمسح أصلًا في الوضع ده.
+    // ---------------------------------------------------------------
+
+    /** رسايل أكدنا استلامها في الجلسة دي، عشان منكررش كتابة الإقرار مع كل لقطة */
+    private val deliveredAckedIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * هل اليوزر مفعّل الباك اب؟ (users/{uid}.backupEnabled — افتراضيًا لأ)
+     * عند أي خطأ في القراءة بنرجع false — أمان: طالما مش متأكدين إن الباك اب شغال، منمسحش من السيرفر.
+     */
+    suspend fun isBackupEnabled(uid: String): Boolean {
+        return try {
+            db.collection("users").document(uid).get().await().getBoolean("backupEnabled") == true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+
+    /** تفعيل/تعطيل باك اب Google Drive لليوزر — مستقل عن وضع الحذف بعد الاستلام */
+    suspend fun setBackupEnabled(uid: String, enabled: Boolean) {
+        db.collection("users").document(uid)
+            .set(mapOf("backupEnabled" to enabled), SetOptions.merge())
+            .await()
+    }
+
+    /**
+     * بتتنادى بعد ما لقطة رسايل الشات الخاص تتكتب بنجاح في Room (وده شرط أساسي —
+     * ممنوع نأكد استلام رسالة مش متخزنة محليًا). لكل رسالة جاية لي:
+     * 1) بنكتب إقرار استلام deliveredTo على مستند الرسالة.
+     * 2) بنمسح نسخة السيرفر فورًا (المسح إجباري).
+     * لو الإقرار أو المسح فشل، الرسالة بتفضل على السيرفر وبنحاول تاني مع اللقطة الجاية
+     * (أو بعد إعادة تشغيل التطبيق) — أمان أولًا: مسح غلط = فقدان رسالة للأبد.
+     */
+    private suspend fun ackAndPruneDelivered(chatId: String, myUid: String, entities: List<MessageEntity>) {
+        if (!AppConfig.DELETE_AFTER_DELIVERY) return
+        val incoming = entities.filter {
+            it.receiverId == myUid && !it.deleted && it.id !in deliveredAckedIds
+        }
+        if (incoming.isEmpty()) return
+
+        // لو نسخة الويب مفتوحة (بتبعت نبضة users/{uid}.webSyncUntil) منمسحش الرسالة، الويب هو اللي بيمسحها بعد ما يحفظها عنده
+        val webOpen = try {
+            (db.collection("users").document(myUid).get().await().getLong("webSyncUntil") ?: 0L) > System.currentTimeMillis()
+        } catch (e: Exception) { false }
+
+        for (entity in incoming) {
+            try {
+                val ref = db.collection("chats").document(chatId)
+                    .collection("messages").document(entity.id)
+                // 1) إقرار الاستلام — بيحصل هنا بس، يعني بعد ما الكتابة في Room نجحت
+                ref.update("deliveredTo", com.google.firebase.firestore.FieldValue.arrayUnion(myUid)).await()
+                if (webOpen) continue
+                deliveredAckedIds.add(entity.id)
+
+                // 2) مسح نسخة السيرفر — النسخة المحلية عند الطرفين هي الباقية (والباك اب لو مفعّل)
+                ref.delete().await()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
     }
     // ---------------------------------------------------------------
     // ميزة "بيكتب دلوقتي..." للجروب العام (ممكن أكتر من شخص يكتبوا مع بعض)
@@ -460,18 +855,11 @@ class ChatRepository {
     // ---------------------------------------------------------------
 
     /** بث لحظي لرسائل الجروب العام */
-    fun observeGroupMessages(): Flow<List<GroupMessage>> = callbackFlow {
-        val listener = db.collection("groups").document(GLOBAL_GROUP_ID)
+    fun observeGroupMessages(): Flow<List<GroupMessage>> {
+        val query = db.collection("groups").document(GLOBAL_GROUP_ID)
             .collection("messages")
             .orderBy("timestamp", Query.Direction.ASCENDING)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null) { close(error); return@addSnapshotListener }
-                val messages = snapshot?.documents
-                    ?.mapNotNull { it.toObject(GroupMessage::class.java) }
-                    ?: emptyList()
-                trySend(messages)
-            }
-        awaitClose { listener.remove() }
+        return observeCachedMessages(globalKey, query, groupMessageFromDoc(globalKey)) { it.toGroupMessage() }
     }
 
     /** إرسال رسالة في الجروب العام */
@@ -484,8 +872,11 @@ class ChatRepository {
         fileUrl: String = "",
         fileName: String = "",
         fileType: String = "",
-        durationMs: Long = 0L
+        durationMs: Long = 0L,
+        presetId: String? = null,
+        awaitServer: Boolean = false
     ) {
+        if (!canSend(context, senderId)) return
         val groupRef = db.collection("groups").document(GLOBAL_GROUP_ID)
         val previewText = when {
             text.isNotBlank() -> text
@@ -496,9 +887,9 @@ class ChatRepository {
             fileType == "sticker" -> "ملصق"
             else -> text
         }
-        groupRef.set(mapOf("lastMessage" to previewText, "lastTimestamp" to System.currentTimeMillis()), SetOptions.merge()).await()
+        groupRef.set(mapOf("lastMessage" to previewText, "lastTimestamp" to System.currentTimeMillis()), SetOptions.merge())
 
-        val docRef = groupRef.collection("messages").document()
+        val docRef = if (presetId != null) groupRef.collection("messages").document(presetId) else groupRef.collection("messages").document()
         val message = GroupMessage(
             id = docRef.id,
             senderId = senderId,
@@ -510,10 +901,22 @@ class ChatRepository {
             fileType = fileType,
             durationMs = durationMs
         )
-        docRef.set(message).await()
-
-        // بعد ما الرسالة اتسجلت، ابعت إشعار push لكل أعضاء الجروب (كل المستخدمين ما عدا اللي بعت)
-        notifyGroupMembers(context, senderId, senderName, previewText)
+        cacheInsertPending(MessageEntity.fromGroupMessage(globalKey, message, true))
+        if (awaitServer) {
+            withTimeout(90_000L) { docRef.set(message).await() }
+            cacheMarkSynced(globalKey, message.id)
+            notifyGroupMembers(context, senderId, senderName, previewText)
+        } else docRef.set(message)
+            .addOnSuccessListener {
+                bgScope.launch {
+                    cacheMarkSynced(globalKey, message.id)
+                    notifyGroupMembers(context, senderId, senderName, previewText)
+                }
+            }
+            .addOnFailureListener { e ->
+                android.util.Log.e("ChatRepository", "group send failed", e)
+                bgScope.launch { cacheRemovePending(globalKey, message.id) }
+            }
     }
 
     /** تعديل نص رسالة في الجروب العام */
@@ -556,35 +959,15 @@ class ChatRepository {
      */
     private suspend fun notifyGroupMembers(context: Context, senderId: String, senderName: String, text: String) {
         try {
-            val usersSnapshot = db.collection("users").get().await()
-            val projectId = context.getString(R.string.project_id)
-
-            coroutineScope {
-                usersSnapshot.documents
-                    .filter { it.id != senderId }
-                    .mapNotNull { doc ->
-                        val token = doc.getString("fcmToken")
-                        if (token.isNullOrBlank()) null else token
-                    }
-                    .map { token ->
-                        async {
-                            try {
-                                FcmPushSender.sendNotification(
-                                    context = context,
-                                    projectId = projectId,
-                                    targetToken = token,
-                                    title = "الجروب العام - $senderName",
-                                    body = text,
-                                    senderId = senderId
-                                )
-                            } catch (e: Exception) {
-                                logDebug("group_notify_error", e.message ?: e.toString())
-                            }
-                        }
-                    }
-                    .awaitAll()
-            }
-            logDebug("success", "group notification sent by $senderId")
+            FcmPushSender.sendToTopic(
+                context = context,
+                projectId = context.getString(R.string.project_id),
+                topic = "global_group",
+                title = "الجروب العام - $senderName",
+                body = text,
+                senderId = senderId
+            )
+            logDebug("success", "group topic notification sent by $senderId")
         } catch (e: Exception) {
             logDebug("error", e.message ?: e.toString())
         }
@@ -604,9 +987,21 @@ class ChatRepository {
                     ?.mapNotNull { it.toObject(ChatGroup::class.java) }
                     ?.sortedByDescending { it.lastTimestamp }
                     ?: emptyList()
+                // اشتراك في إشعارات كل جروب أنا عضو فيه (من غير ما نكشف توكنات حد)
+                groups.forEach {
+                    com.google.firebase.messaging.FirebaseMessaging.getInstance().subscribeToTopic("cg_${it.id}")
+                }
                 trySend(groups)
             }
         awaitClose { listener.remove() }
+    }
+
+    /** بيجيب جروب مخصص واحد بالـ id (لاسترجاع شاشة الجروب بعد ما النظام يعيد تشغيل العملية) */
+    suspend fun getCustomGroup(groupId: String): ChatGroup? = try {
+        db.collection("custom_groups").document(groupId).get().await().toObject(ChatGroup::class.java)
+    } catch (e: Exception) {
+        e.printStackTrace()
+        null
     }
 
     /** بيعمل جروب جديد، وبيحط صاحب الجروب نفسه ضمن الأعضاء والمشرفين تلقائيًا */
@@ -626,6 +1021,15 @@ class ChatRepository {
         )
         docRef.set(group).await()
         return docRef.id
+    }
+
+    /** قناة = جروب المشرفين بس هم اللي بينشروا، وبكود دعوة بيدخل منه المتابعين من غير موافقة */
+    suspend fun makeChannel(groupId: String) {
+        val chars = "abcdefghijkmnpqrstuvwxyz23456789"
+        val r = java.security.SecureRandom()
+        val code = (1..8).map { chars[r.nextInt(chars.length)] }.joinToString("")
+        db.collection("custom_groups").document(groupId)
+            .update(mapOf("onlyAdminsSend" to true, "joinApproval" to false, "inviteCode" to code)).await()
     }
 
     /** بيغيّر صورة بروفايل الجروب (مشرفين بس) */
@@ -648,6 +1052,45 @@ class ChatRepository {
             .await()
     }
 
+    suspend fun demoteCustomGroupAdmin(groupId: String, uid: String) {
+        db.collection("custom_groups").document(groupId)
+            .update("adminIds", com.google.firebase.firestore.FieldValue.arrayRemove(uid)).await()
+    }
+
+    suspend fun setCustomGroupCommunity(groupId: String, name: String) {
+        db.collection("custom_groups").document(groupId).update("community", name.trim().take(30)).await()
+    }
+
+    suspend fun setCustomGroupOnlyAdminsSend(groupId: String, value: Boolean) {
+        db.collection("custom_groups").document(groupId).update("onlyAdminsSend", value).await()
+    }
+
+    suspend fun setCustomGroupMemberTag(groupId: String, uid: String, tag: String) {
+        db.collection("custom_groups").document(groupId).update(
+            if (tag.isBlank()) mapOf("tags.$uid" to com.google.firebase.firestore.FieldValue.delete()) else mapOf("tags.$uid" to tag.take(20))
+        ).await()
+    }
+
+    /** سطر "فلان ضاف / خرج" جوه الشات (من غير إشعار) */
+    suspend fun postCustomGroupSystemLine(groupId: String, myUid: String, myName: String, text: String) {
+        try {
+            db.collection("custom_groups").document(groupId).collection("messages").add(
+                GroupMessage(senderId = myUid, senderName = myName, text = text, fileType = "system")
+            ).await()
+        } catch (e: Exception) { e.printStackTrace() }
+    }
+
+    /** خروج عضو من الجروب، أو صاحب الجروب بيشيل عضو */
+    suspend fun removeCustomGroupMember(groupId: String, uid: String) {
+        db.collection("custom_groups").document(groupId).update(
+            mapOf(
+                "memberIds" to com.google.firebase.firestore.FieldValue.arrayRemove(uid),
+                "adminIds" to com.google.firebase.firestore.FieldValue.arrayRemove(uid)
+            )
+        ).await()
+        com.creatix.chatapp.util.E2ee.appContext?.let { com.creatix.chatapp.util.E2eeGroup.rotate(it, groupId) }
+    }
+
     /** بيخلي عضو في الجروب مشرف (صاحب الجروب بس) */
     suspend fun promoteCustomGroupMember(groupId: String, uid: String) {
         db.collection("custom_groups").document(groupId)
@@ -661,18 +1104,26 @@ class ChatRepository {
     }
 
     /** بث لحظي لرسائل جروب مخصص معين */
-    fun observeCustomGroupMessages(groupId: String): Flow<List<GroupMessage>> = callbackFlow {
-        val listener = db.collection("custom_groups").document(groupId)
+    fun observeCustomGroupMessages(groupId: String): Flow<List<GroupMessage>> {
+        val key = customGroupKey(groupId)
+        val query = db.collection("custom_groups").document(groupId)
             .collection("messages")
             .orderBy("timestamp", Query.Direction.ASCENDING)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null) { close(error); return@addSnapshotListener }
-                val messages = snapshot?.documents
-                    ?.mapNotNull { it.toObject(GroupMessage::class.java) }
-                    ?: emptyList()
-                trySend(messages)
-            }
-        awaitClose { listener.remove() }
+        val inner = observeCachedMessages(key, query, groupMessageFromDoc(key)) { it.toGroupMessage() }
+        return kotlinx.coroutines.flow.flow {
+            E2ee_prefetch(groupId)
+            emitAll(inner.onEach { list ->
+                val c = com.creatix.chatapp.util.E2ee.appContext
+                if (c != null) list.filter { com.creatix.chatapp.util.E2eeMedia.isEncrypted(it.fileUrl) }.forEach { m ->
+                    bgScope.launch { com.creatix.chatapp.util.E2eeMedia.resolve(c, key, m.id, m.fileUrl, m.fileName, groupId) }
+                }
+            })
+        }
+    }
+
+    private suspend fun E2ee_prefetch(groupId: String) {
+        val c = com.creatix.chatapp.util.E2ee.appContext ?: return
+        com.creatix.chatapp.util.E2eeGroup.fetchKeys(c, groupId)
     }
 
     /** إرسال رسالة في جروب مخصص */
@@ -686,11 +1137,16 @@ class ChatRepository {
         fileUrl: String = "",
         fileName: String = "",
         fileType: String = "",
-        durationMs: Long = 0L
+        durationMs: Long = 0L,
+        presetId: String? = null,
+        awaitServer: Boolean = false
     ) {
+        if (!canSend(context, senderId)) return
         val groupRef = db.collection("custom_groups").document(groupId)
+        val enc = if (com.creatix.chatapp.util.E2ee.enabled(context) && text.isNotBlank() && fileType.isBlank())
+            com.creatix.chatapp.util.E2eeGroup.prepareSend(context, groupId) else null
         val previewText = when {
-            text.isNotBlank() -> text
+            text.isNotBlank() -> if (enc != null) "🔒 رسالة مشفرة" else text
             fileType == "image" -> "صورة"
             fileType == "video" -> "فيديو"
             fileType == "audio" -> "مقطع صوتي"
@@ -701,9 +1157,9 @@ class ChatRepository {
         groupRef.set(
             mapOf("lastMessage" to previewText, "lastTimestamp" to System.currentTimeMillis()),
             SetOptions.merge()
-        ).await()
+        )
 
-        val docRef = groupRef.collection("messages").document()
+        val docRef = if (presetId != null) groupRef.collection("messages").document(presetId) else groupRef.collection("messages").document()
         val message = GroupMessage(
             id = docRef.id,
             senderId = senderId,
@@ -715,9 +1171,23 @@ class ChatRepository {
             fileType = fileType,
             durationMs = durationMs
         )
-        docRef.set(message).await()
-
-        notifyCustomGroupMembers(context, groupId, senderId, senderName, previewText)
+        cacheInsertPending(MessageEntity.fromGroupMessage(customGroupKey(groupId), message, true))
+        val wireMessage = if (enc != null) message.copy(text = com.creatix.chatapp.util.E2eeGroup.encrypt(enc.first, enc.second, text)) else message
+        if (awaitServer) {
+            withTimeout(90_000L) { docRef.set(wireMessage).await() }
+            cacheMarkSynced(customGroupKey(groupId), message.id)
+            notifyCustomGroupMembers(context, groupId, senderId, senderName, if (enc != null) wireMessage.text else previewText)
+        } else docRef.set(wireMessage)
+            .addOnSuccessListener {
+                bgScope.launch {
+                    cacheMarkSynced(customGroupKey(groupId), message.id)
+                    notifyCustomGroupMembers(context, groupId, senderId, senderName, if (enc != null) wireMessage.text else previewText)
+                }
+            }
+            .addOnFailureListener { e ->
+                android.util.Log.e("ChatRepository", "group send failed", e)
+                bgScope.launch { cacheRemovePending(customGroupKey(groupId), message.id) }
+            }
     }
 
     /** تعديل نص رسالة في جروب مخصص */
@@ -763,36 +1233,16 @@ class ChatRepository {
         text: String
     ) {
         try {
-            val groupDoc = db.collection("custom_groups").document(groupId).get().await()
-            val group = groupDoc.toObject(ChatGroup::class.java) ?: return
-            val projectId = context.getString(R.string.project_id)
-
-            coroutineScope {
-                group.memberIds
-                    .filter { it != senderId }
-                    .map { uid ->
-                        async {
-                            try {
-                                val userDoc = db.collection("users").document(uid).get().await()
-                                val token = userDoc.getString("fcmToken")
-                                if (!token.isNullOrBlank()) {
-                                    FcmPushSender.sendNotification(
-                                        context = context,
-                                        projectId = projectId,
-                                        targetToken = token,
-                                        title = "${group.name} - $senderName",
-                                        body = text,
-                                        senderId = senderId
-                                    )
-                                }
-                            } catch (e: Exception) {
-                                logDebug("custom_group_notify_error", e.message ?: e.toString())
-                            }
-                        }
-                    }
-                    .awaitAll()
-            }
-            logDebug("success", "custom group notification sent by $senderId")
+            val groupName = db.collection("custom_groups").document(groupId).get().await().getString("name") ?: "جروب"
+            FcmPushSender.sendToTopic(
+                context = context,
+                projectId = context.getString(R.string.project_id),
+                topic = "cg_$groupId",
+                title = "$groupName - $senderName",
+                body = text,
+                senderId = senderId
+            )
+            logDebug("success", "custom group topic notification sent by $senderId")
         } catch (e: Exception) {
             logDebug("error", e.message ?: e.toString())
         }

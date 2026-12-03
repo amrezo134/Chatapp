@@ -4,29 +4,88 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <!-- التحديث من جوه التطبيق (مش من Google Play): محتاجين إذن التثبيت، والمستخدم بيديه مرة واحدة -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
 
     
     <application
-        android:allowBackup="true"
+        android:name=".ChatApplication"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="Creatix Chat"
         android:theme="@style/Theme.ChatApp"
         android:supportsRtl="true">
 
+        <!-- بنشارك ملف الـ APK اللي اتنزّل مع مُثبّت النظام من غير ما نفتح ملفات التطبيق -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.ChatApp">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="chatapp" android:host="chat" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
         </activity>
+
+    <activity
+        android:name=".call.CallActivity"
+        android:exported="false"
+        android:launchMode="singleTask"
+        android:excludeFromRecents="true"
+        android:showWhenLocked="true"
+        android:turnScreenOn="true"
+        android:theme="@style/Theme.ChatApp" />
+
+    <service
+        android:name=".call.CallService"
+        android:exported="false"
+        android:foregroundServiceType="microphone|camera" />
+
+    <receiver
+        android:name=".call.CallNotifications$DeclineReceiver"
+        android:exported="false" />
 
     <service
         android:name=".services.MyFirebaseMessagingService"
@@ -38,6 +97,10 @@
 
     <receiver
         android:name=".services.MyFirebaseMessagingService$DismissReceiver"
+        android:exported="false" />
+
+    <receiver
+        android:name=".services.MyFirebaseMessagingService$ReplyReceiver"
         android:exported="false" />
 
         <!-- الأيقونة واللون الافتراضي لأي إشعار يجي من Firebase مباشرة (Data-only messages) -->

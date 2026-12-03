@@ -1,0 +1,34 @@
+package com.creatix.chatapp
+
+import android.app.Application
+import android.os.Build
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import coil.decode.GifDecoder
+import coil.decode.ImageDecoderDecoder
+
+/** بيخلي صور GIF تتحرك في كل التطبيق */
+class ChatApplication : Application(), ImageLoaderFactory {
+    override fun onCreate() {
+        super.onCreate()
+        com.creatix.chatapp.util.E2ee.appContext = applicationContext
+        try { com.creatix.chatapp.util.AuthToken.init() } catch (_: Exception) { }
+    }
+
+    override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
+        .components {
+            if (Build.VERSION.SDK_INT >= 28) add(ImageDecoderDecoder.Factory()) else add(GifDecoder.Factory())
+        }
+        // صور "مرة واحدة" (وأي ملف لما السيرفر يطلب تسجيل دخول) محتاجة توكن الدخول مع الطلب
+        .okHttpClient {
+            okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+                val req = chain.request()
+                if (com.creatix.chatapp.util.AuthToken.isWorkerFile(req.url.host, req.url.encodedPath)) {
+                    val tok = com.creatix.chatapp.util.AuthToken.current()
+                    if (tok != null) return@addInterceptor chain.proceed(req.newBuilder().header("Authorization", "Bearer $tok").build())
+                }
+                chain.proceed(req)
+            }.build()
+        }
+        .build()
+}

@@ -2,7 +2,9 @@ package com.creatix.chatapp.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -53,6 +55,28 @@ private val DarkColors = darkColorScheme(
     onError = Color.White,
 )
 
+/** ألوان مفاتيح التبديل: حدود ومسار واضحة في الوضعين الفاتح والداكن
+ *  (المفتاح المطفي كان بيختفي على الكروت الداكنة لأن الحدود كانت قريبة جدًا من لون الخلفية) */
+@Composable
+fun chatSwitchColors() = SwitchDefaults.colors(
+    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+    checkedTrackColor = MaterialTheme.colorScheme.primary,
+    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+    uncheckedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    disabledUncheckedThumbColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+    disabledUncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+    disabledUncheckedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+)
+
+/** ألوان مربعات الاختيار: حدود واضحة في الوضعين */
+@Composable
+fun chatCheckboxColors() = CheckboxDefaults.colors(
+    checkedColor = MaterialTheme.colorScheme.primary,
+    uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    checkmarkColor = MaterialTheme.colorScheme.onPrimary,
+)
+
 /** تدرج لوني موحّد يُستخدم في الـ AppBar الرئيسي وشاشات الدخول والزرار الرئيسي */
 val ChatAppBrandGradient
     @Composable get() = Brush.linearGradient(listOf(GradientStart, GradientMid, GradientEnd))
@@ -63,19 +87,50 @@ val ChatAppSentBubbleGradient
 
 /** لون فقاعة الرسالة المستقبَلة حسب الوضع (فاتح/داكن) */
 val ColorScheme.bubbleReceived: Color
-    @Composable get() = if (isSystemInDarkTheme()) BubbleReceivedDark else BubbleReceivedLight
+    @Composable get() = if (appIsDark()) BubbleReceivedDark else BubbleReceivedLight
+
+/** الوضع الفعلي حسب اختيار المستخدم (زي النظام / فاتح / داكن) */
+@Composable
+fun appIsDark(): Boolean {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    com.creatix.chatapp.util.ThemePrefs.load(ctx)
+    return when (com.creatix.chatapp.util.ThemePrefs.mode) {
+        1 -> false
+        2 -> true
+        else -> isSystemInDarkTheme()
+    }
+}
 
 @Composable
 fun ChatAppTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = appIsDark(),
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColors else LightColors
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        shapes = Shapes,
-        content = content
-    )
+    val lookCtx = androidx.compose.ui.platform.LocalContext.current
+    com.creatix.chatapp.util.LookPrefs.load(lookCtx)
+    val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+            baseDensity.density, baseDensity.fontScale * com.creatix.chatapp.util.LookPrefs.fontScale
+        )
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            shapes = Shapes,
+            content = content
+        )
+    }
+}
+
+/** لون خلفية الشات حسب اختيار المستخدم (0 = الافتراضي) */
+@Composable
+fun chatWallpaperColor(default: Color): Color {
+    val light = listOf(0xFFE8F5E9, 0xFFE3F2FD, 0xFFFCE4EC, 0xFFFFF8E1)
+    val dark = listOf(0xFF14261A, 0xFF10202E, 0xFF2A1520, 0xFF2A2412)
+    val i = com.creatix.chatapp.util.LookPrefs.wallpaper
+    if (i <= 0 || i > 4) return default
+    return Color(if (appIsDark()) dark[i - 1] else light[i - 1])
 }

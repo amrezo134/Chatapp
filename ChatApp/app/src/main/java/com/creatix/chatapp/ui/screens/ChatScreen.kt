@@ -1,5 +1,9 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.util.friendlyError
+
+import androidx.compose.ui.zIndex
+import androidx.compose.runtime.DisposableEffect
 import android.Manifest
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
@@ -32,9 +36,13 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import android.widget.Toast
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Reply
 import androidx.compose.material.icons.filled.Send
@@ -43,6 +51,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -61,7 +70,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.creatix.chatapp.data.StickerStore
 import coil.compose.AsyncImage
+import com.creatix.chatapp.call.CallActivity
 import com.creatix.chatapp.data.ChatUser
 import com.creatix.chatapp.data.Message
 import com.creatix.chatapp.data.chatIdFor
@@ -96,24 +107,59 @@ fun ChatScreen(
     val quickEmojis by chatViewModel.quickReactionEmojis.collectAsState()
     val chatId = remember { chatIdFor(myUid, otherUser.uid) }
     val messages by chatViewModel.messages.collectAsState()
+    val chatTools = rememberChatTools("chat:$chatId")
+    DisposableEffect(chatTools) { ActiveChatTools.tools = chatTools; onDispose { if (ActiveChatTools.tools === chatTools) ActiveChatTools.tools = null } }
+    chatTools.otherNoReceipts = otherUser.noReadReceipts
+    val shownMessages = chatTools.apply(messages, { it.id }, { it.text }, { it.timestamp })
+    val pinScope = rememberCoroutineScope()
+    DisposableEffect(chatId) {
+        val ref = com.google.firebase.firestore.FirebaseFirestore.getInstance().collection("chats").document(chatId)
+        val reg = ref.addSnapshotListener { d, _ ->
+            @Suppress("UNCHECKED_CAST")
+            chatTools.pins = (d?.get("pins") as? List<Map<String, String>>) ?: emptyList()
+            chatTools.disappearMs = d?.getLong("disappearMs") ?: 0L
+            chatTools.disappearSince = d?.getLong("disappearSince") ?: 0L
+        }
+        chatTools.onSetDisappear = { ms -> ref.update(mapOf("disappearMs" to ms, "disappearSince" to System.currentTimeMillis())) }
+        chatTools.onPinMessage = { id ->
+            messages.firstOrNull { it.id == id }?.let { m ->
+                val np = (chatTools.pins.filter { it["id"] != id } + mapOf("id" to id, "text" to m.text.ifBlank { "📎 مرفق" }.take(80), "by" to myUid)).takeLast(3)
+                ref.update("pins", np)
+            }
+        }
+        chatTools.onUnpin = { id -> ref.update("pins", chatTools.pins.filter { it["id"] != id }) }
+        onDispose { reg.remove() }
+    }
+
     val otherUserTyping by chatViewModel.otherUserTyping.collectAsState()
     val allUsers by chatViewModel.users.collectAsState()
     val myCustomGroups by chatViewModel.myCustomGroups.collectAsState()
     val myDisplayName by chatViewModel.myDisplayName.collectAsState()
-    var text by remember { mutableStateOf("") }
+    var text by remember { mutableStateOf(com.creatix.chatapp.util.ChatFlags.draft(context, "chat:$chatId")) }
+    var tfv by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue("")) }
+    var composerFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(text) { if (tfv.text != text) tfv = androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(text.length)) }
     var replyingTo by remember { mutableStateOf<Message?>(null) }
     var editingMessage by remember { mutableStateOf<Message?>(null) }
+    LaunchedEffect(text) { if (editingMessage == null) com.creatix.chatapp.util.ChatFlags.setDraft(context, "chat:$chatId", text) }
     var forwardTarget by remember { mutableStateOf<Message?>(null) }
     var deleteTarget by remember { mutableStateOf<Message?>(null) }
     var viewingImageUrl by remember { mutableStateOf<String?>(null) }
     var viewingVideoUrl by remember { mutableStateOf<String?>(null) }
     var viewingDocument by remember { mutableStateOf<Pair<String, String>?>(null) }
     val listState = rememberLazyListState()
+    chatTools.scrollTo = { id ->
+        val i = shownMessages.indexOfFirst { it.id == id }
+        if (i >= 0) pinScope.launch { listState.animateScrollToItem(i) }
+    }
+    val openedAt = remember { System.currentTimeMillis() - 2000L }
     val coroutineScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
 
     // ---- حالة قائمة الإرفاق والحوارات المرتبطة بيها ----
     var showAttachmentMenu by remember { mutableStateOf(false) }
+    val startLive = rememberLiveLocationStarter { t -> chatViewModel.sendMessage(context = context, senderId = myUid, receiverId = otherUser.uid, text = t) }
+    val shareLocation = rememberLocationSharer { t -> chatViewModel.sendMessage(context = context, senderId = myUid, receiverId = otherUser.uid, text = t) }
     var showPollDialog by remember { mutableStateOf(false) }
     var showEventDialog by remember { mutableStateOf(false) }
     var isRecordingAudio by remember { mutableStateOf(false) }
@@ -122,28 +168,48 @@ fun ChatScreen(
     var mediaRecorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var audioFile by remember { mutableStateOf<File?>(null) }
 
+    // ---- الملصقات: صندوق محلي + صانع ملصقات ----
+    var showStickerTray by remember { mutableStateOf(false) }
+    var showStickerMaker by remember { mutableStateOf(false) }
+    var stickers by remember { mutableStateOf(StickerStore.load(context)) }
+
     // بيرفع الملف على Cloudflare وبيبعت الرسالة، وبيظهر رسالة خطأ لو فشل (كل ملف بيتبعت كرسالة مستقلة)
-    fun uploadAndSend(bytes: ByteArray, fileName: String, mimeType: String, fileType: String) {
+    var pendingCaption by remember { mutableStateOf("") }
+    var captionUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var captionText by remember { mutableStateOf("") }
+    fun sendNow(bytes: ByteArray, fileNameIn: String, mimeType: String, fileType: String) {
+        val once = (chatTools.viewOnceNext || EditOnce.on) && fileType == "image"
+        val fileName = if (once) "once_$fileNameIn" else fileNameIn
+        if (once) { chatTools.viewOnceNext = false }
+        EditOnce.on = false
         uploadingCount++
         coroutineScope.launch {
             try {
-                val url = chatViewModel.uploadFile(bytes, fileName, mimeType)
-                chatViewModel.sendMessage(
-                    context = context,
-                    senderId = myUid,
-                    receiverId = otherUser.uid,
-                    text = "",
-                    fileUrl = url,
-                    fileName = fileName,
-                    fileType = fileType
+                chatViewModel.queueAttachment(
+                    context, "private", "", myUid, otherUser.uid, "",
+                    bytes, fileName, mimeType, fileType
                 )
+                if (pendingCaption.isNotBlank() && (fileType == "image" || fileType == "video")) {
+                    val cap = pendingCaption
+                    pendingCaption = ""
+                    chatViewModel.sendMessage(context = context, senderId = myUid, receiverId = otherUser.uid, text = cap)
+                }
             } catch (e: Exception) {
-                uploadError = e.message ?: "فشل رفع الملف"
+                uploadError = friendlyError(e, "فشل تجهيز الملف")
             } finally {
                 uploadingCount--
             }
         }
     }
+    // الصور والفيديوهات بتعدي على شاشة التعديل الأول (قص/رسم/كتابة/قص مدة)، والباقي بيتبعت على طول
+    val editQueue = remember { mutableStateListOf<PendingEdit>() }
+    fun uploadAndSend(bytes: ByteArray, fileName: String, mimeType: String, fileType: String) {
+        if ((fileType == "image" && !mimeType.endsWith("gif")) || fileType == "video") {
+            editQueue.add(PendingEdit(bytes, fileName, mimeType, fileType))
+        } else sendNow(bytes, fileName, mimeType, fileType)
+    }
+
+
 
     // بيقرأ يوري واحد ويبعته كمرفق (بيتستخدم مع كل ملف في حالة الاختيار المتعدد)
     suspend fun readAndUploadDocument(uri: Uri) {
@@ -184,13 +250,56 @@ fun ChatScreen(
     }
 
     // لواتشر اختيار صور أو فيديوهات من المعرض (بيدعم اختيار أكتر من ملف مرة واحدة)
+    // فيديو نوت: تسجيل فيديو قصير (لحد 60 ثانية) بالكاميرا وبعدين بيتبعت زي أي فيديو
+    val vnFile = remember { File(context.cacheDir, "videonote.mp4") }
+    val vnLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == android.app.Activity.RESULT_OK && vnFile.exists() && vnFile.length() > 0) {
+            coroutineScope.launch {
+                val b = withContext(Dispatchers.IO) { vnFile.readBytes().also { vnFile.delete() } }
+                uploadAndSend(b, "video.mp4", "video/mp4", "video")
+            }
+        }
+    }
+    fun startVideoNote() {
+        vnFile.delete()
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".fileprovider", vnFile)
+        val i = android.content.Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE)
+            .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
+            .putExtra(android.provider.MediaStore.EXTRA_DURATION_LIMIT, 60)
+            .addFlags(android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION or android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try { vnLauncher.launch(i) } catch (e: Exception) { uploadError = "تعذر فتح الكاميرا" }
+    }
+    val vnPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) startVideoNote() }
+
     val pickMediaLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris: List<Uri> ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        coroutineScope.launch {
-            uris.forEach { uri -> readAndUploadMedia(uri) }
-        }
+        captionText = ""
+        captionUris = uris
+    }
+    if (captionUris.isNotEmpty()) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { captionUris = emptyList() },
+            title = { Text("تعليق على الصورة (اختياري)") },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = captionText, onValueChange = { captionText = it },
+                    placeholder = { Text("اكتب تعليق...") }
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    val list = captionUris
+                    pendingCaption = captionText.trim()
+                    captionUris = emptyList()
+                    coroutineScope.launch { list.forEach { uri -> readAndUploadMedia(uri) } }
+                }) { Text("إرسال") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { captionUris = emptyList() }) { Text("إلغاء") }
+            }
+        )
     }
 
     // لواتشر اختيار ملصق (صورة PNG)
@@ -228,6 +337,8 @@ fun ChatScreen(
                 setAudioSource(MediaRecorder.AudioSource.MIC)
                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                 setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                setAudioEncodingBitRate(48000)
+                setAudioSamplingRate(44100)
                 setOutputFile(file.absolutePath)
                 prepare()
                 start()
@@ -292,11 +403,10 @@ fun ChatScreen(
         }
     }
 
-    LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
-    }
+    com.creatix.chatapp.ui.AutoScrollToBottom(listState, messages.size)
 
     Scaffold(
+        containerColor = com.creatix.chatapp.ui.theme.chatWallpaperColor(MaterialTheme.colorScheme.background),
         topBar = {
             Box(
                 modifier = Modifier
@@ -364,6 +474,26 @@ fun ChatScreen(
                             }
                         }
                     },
+                    actions = {
+                        ChatSearchAction(chatTools)
+                        ChatMenuAction(
+                            onExport = { shownMessages.filter { !it.deleted }.joinToString("\n") { exportLine(it.timestamp, if (it.senderId == myUid) "أنا" else otherUser.displayName, it.text, it.fileName) } },
+                            onClear = { shownMessages.forEach { chatTools.hideForMe(it.id) } },
+                            media = shownMessages.filter { !it.deleted }.map { MediaEntry(it.fileType, it.fileUrl, it.fileName, it.text) }
+                        )
+                        ScheduleMessageAction { t, d -> com.creatix.chatapp.services.ScheduledSendWorker.schedule(context, myUid, otherUser.uid, t, d) }
+                        DisappearAction(chatTools)
+                        IconButton(onClick = {
+                            startCall(context, otherUser, video = false)
+                        }) {
+                            Icon(Icons.Default.Call, contentDescription = "مكالمة صوتية", tint = Color.White)
+                        }
+                        IconButton(onClick = {
+                            startCall(context, otherUser, video = true)
+                        }) {
+                            Icon(Icons.Default.Videocam, contentDescription = "مكالمة فيديو", tint = Color.White)
+                        }
+                    },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             Text("‹", color = Color.White, style = MaterialTheme.typography.headlineSmall)
@@ -373,7 +503,7 @@ fun ChatScreen(
             }
         },
         bottomBar = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth().imePadding().navigationBarsPadding()) {
                 val currentEdit = editingMessage
                 if (currentEdit != null) {
                     Row(
@@ -436,7 +566,7 @@ fun ChatScreen(
                             )
                             Text(
                                 text = currentReply.text.ifBlank {
-                                    if (currentReply.fileType == "image") "صورة" else if (currentReply.fileType.isNotBlank()) currentReply.fileName else ""
+                                    if (currentReply.fileType == "image") "صورة" else if (currentReply.fileType == "sticker") "ملصق" else if (currentReply.fileType.isNotBlank()) currentReply.fileName else ""
                                 },
                                 fontSize = 12.sp,
                                 maxLines = 1,
@@ -473,6 +603,9 @@ fun ChatScreen(
                         .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    IconButton(onClick = { showStickerTray = true }) {
+                        Icon(Icons.Default.EmojiEmotions, contentDescription = "ملصقات")
+                    }
                     IconButton(onClick = { showAttachmentMenu = true }) {
                         Icon(Icons.Default.AttachFile, contentDescription = "إرفاق")
                     }
@@ -490,10 +623,12 @@ fun ChatScreen(
                             Text("بيسجّل صوت...", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
+                        Column(modifier = Modifier.weight(1f)) {
+                        if (composerFocused) com.creatix.chatapp.ui.FormatToolbar(tfv) { tfv = it; text = it.text }
                         OutlinedTextField(
-                            value = text,
-                            onValueChange = { text = it },
-                            modifier = Modifier.weight(1f),
+                            value = tfv,
+                            onValueChange = { tfv = it; text = it.text },
+                            modifier = Modifier.fillMaxWidth().onFocusChanged { composerFocused = it.isFocused },
                             placeholder = { Text("اكتب رسالة...") },
                             shape = RoundedCornerShape(24.dp),
                             maxLines = 4,
@@ -504,6 +639,7 @@ fun ChatScreen(
                                 focusedBorderColor = Color.Transparent
                             )
                         )
+                        }
                     }
                     Spacer(Modifier.width(8.dp))
                     val canSend = text.isNotBlank()
@@ -540,6 +676,8 @@ fun ChatScreen(
                                         setAudioSource(MediaRecorder.AudioSource.MIC)
                                         setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                                         setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                                        setAudioEncodingBitRate(48000)
+                                        setAudioSamplingRate(44100)
                                         setOutputFile(file.absolutePath)
                                         prepare()
                                         start()
@@ -606,18 +744,20 @@ fun ChatScreen(
             }
         }
     ) { padding ->
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        LiveLocationBanner(otherUser.uid, otherUser.displayName, Modifier.align(Alignment.TopCenter).zIndex(2f))
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
-                .padding(padding)
                 .padding(horizontal = 10.dp),
-            contentPadding = PaddingValues(vertical = 10.dp),
+            contentPadding = PaddingValues(top = (chatTools.topInset + 10).dp, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            itemsIndexed(messages, key = { _, message -> message.id.ifBlank { message.timestamp.toString() } }) { _, message ->
-                var shown by remember(message.id) { mutableStateOf(false) }
+            itemsIndexed(shownMessages, key = { index, message -> message.id.ifBlank { "t${message.timestamp}_$index" } }) { _, message ->
+                // الأنيميشن للرسايل الجديدة بس. الرسايل القديمة بتظهر فورًا عشان السكرول يفضل سريع.
+                var shown by remember(message.id) { mutableStateOf(message.timestamp < openedAt) }
                 LaunchedEffect(message.id) { shown = true }
                 AnimatedVisibility(
                     visible = shown,
@@ -629,7 +769,7 @@ fun ChatScreen(
                         myUid = myUid,
                         onReply = { replyingTo = it; editingMessage = null },
                         onReplyPreviewClick = { replyToId ->
-                            val replyIndex = messages.indexOfFirst { it.id == replyToId }
+                            val replyIndex = shownMessages.indexOfFirst { it.id == replyToId }
                             if (replyIndex >= 0) {
                                 coroutineScope.launch { listState.animateScrollToItem(replyIndex) }
                             }
@@ -643,7 +783,7 @@ fun ChatScreen(
                         },
                         onDelete = { deleteTarget = message },
                         onReact = { emoji ->
-                            chatViewModel.toggleReaction(chatId, message, myUid, emoji)
+                            chatViewModel.toggleReaction(chatId, message, myUid, emoji, context)
                             chatViewModel.recordEmojiUsage(myUid, emoji)
                         },
                         onOpenImage = { url -> viewingImageUrl = url },
@@ -654,8 +794,60 @@ fun ChatScreen(
                 }
             }
         }
+        ChatToolsBar(chatTools, Modifier.align(Alignment.TopCenter))
+        com.creatix.chatapp.ui.ScrollToBottomButton(listState, Modifier.align(Alignment.BottomEnd))
+        }
     }
 
+    MediaEditHost(editQueue, allowOnce = true) { b, n, m, ty -> sendNow(b, n, m, ty) }
+
+    if (showStickerTray) {
+        StickerTray(
+            stickers = stickers,
+            onPick = { st ->
+                showStickerTray = false
+                coroutineScope.launch {
+                    try {
+                        if (st.url.isBlank() && st.localPath.isNotBlank()) {
+                            val sb = withContext(Dispatchers.IO) { java.io.File(st.localPath).readBytes() }
+                            chatViewModel.queueAttachment(
+                                context, "private", "", myUid, otherUser.uid, "", sb,
+                                if (st.isVideo) "sticker.mp4" else "sticker.png",
+                                if (st.isVideo) "video/mp4" else "image/png", "sticker"
+                            )
+                            return@launch
+                        }
+                        val url = StickerStore.ensureUrl(context, st) { b, n, m -> chatViewModel.uploadFile(context, b, n, m) }
+                    chatViewModel.sendMessage(
+                        context = context,
+                        senderId = myUid,
+                        receiverId = otherUser.uid,
+                        text = "",
+                        fileUrl = url,
+                        fileName = if (st.isVideo) "sticker.mp4" else "sticker.png",
+                        fileType = "sticker"
+                    )
+                    } catch (e: Throwable) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        uploadError = friendlyError(e, "فشل إرسال الملصق")
+                    }
+                }
+            },
+            onNew = { showStickerTray = false; showStickerMaker = true },
+            onDelete = { st -> StickerStore.remove(context, st.id); stickers = StickerStore.load(context) },
+            onClose = { showStickerTray = false }
+        )
+    }
+    if (showStickerMaker) {
+        StickerMakerScreen(
+            onClose = { showStickerMaker = false },
+            onSaved = {
+                stickers = StickerStore.load(context)
+                showStickerMaker = false
+                showStickerTray = true
+            }
+        )
+    }
     val currentViewingImage = viewingImageUrl
     if (currentViewingImage != null) {
         ImageViewerDialog(url = currentViewingImage, onDismiss = { viewingImageUrl = null })
@@ -734,6 +926,8 @@ fun ChatScreen(
                                 setAudioSource(MediaRecorder.AudioSource.MIC)
                                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                                 setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                                setAudioEncodingBitRate(48000)
+                                setAudioSamplingRate(44100)
                                 setOutputFile(file.absolutePath)
                                 prepare()
                                 start()
@@ -752,6 +946,12 @@ fun ChatScreen(
                             contactPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
                         }
                     }
+                    AttachmentType.VIDEO_NOTE -> {
+                        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) startVideoNote()
+                        else vnPermLauncher.launch(android.Manifest.permission.CAMERA)
+                    }
+                    AttachmentType.LIVE_LOCATION -> startLive()
+                    AttachmentType.LOCATION -> shareLocation()
                     AttachmentType.POLL -> showPollDialog = true
                     AttachmentType.EVENT -> showEventDialog = true
                     AttachmentType.STICKER -> pickStickerLauncher.launch("image/png")
@@ -956,6 +1156,10 @@ private fun MessageBubble(
     onOpenDocument: (String, String) -> Unit = { _, _ -> },
     quickEmojis: List<String> = QUICK_REACTION_EMOJIS
 ) {
+    val chatTools = ActiveChatTools.tools
+    val menuCtxForOnce = androidx.compose.ui.platform.LocalContext.current
+    val isSelected = chatTools != null && message.id in chatTools.selected
+    val isStarredMsg = chatTools != null && chatTools.isStarred(message.id)
     var menuExpanded by remember(message.id) { mutableStateOf(false) }
     var showFullEmojiPicker by remember(message.id) { mutableStateOf(false) }
 
@@ -966,15 +1170,17 @@ private fun MessageBubble(
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent),
         horizontalAlignment = if (isMine) Alignment.End else Alignment.Start
     ) {
+        if (isStarredMsg) Text("⭐", fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
         Box(
             modifier = Modifier
-                .shadow(if (isMine) 3.dp else 1.dp, bubbleShape, clip = false)
+                .shadow(if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else if (isMine) 3.dp else 1.dp, bubbleShape, clip = false)
                 .clip(bubbleShape)
                 .background(
-                    if (isMine) ChatAppSentBubbleGradient
+                    if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) androidx.compose.ui.graphics.SolidColor(Color.Transparent)
+                    else if (isMine) ChatAppSentBubbleGradient
                     else Brush.linearGradient(
                         listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
                     )
@@ -982,15 +1188,25 @@ private fun MessageBubble(
                 .combinedClickable(
                     enabled = !message.deleted,
                     onClick = {
+                        if (chatTools?.selectionOn == true) { chatTools.toggleSelect(message.id); return@combinedClickable }
                         when (message.fileType) {
-                            "image", "sticker" -> if (message.fileUrl.isNotBlank()) onOpenImage(message.fileUrl)
+                            "image", "sticker" -> if (message.fileUrl.isNotBlank()) {
+                                if (message.fileType == "image" && message.fileName.startsWith("once_")) {
+                                    if (!isMine && ("once|" + message.id) !in MessageLocalStore.hidden) {
+                                        MessageLocalStore.hide(menuCtxForOnce, listOf("once|" + message.id))
+                                        onOpenImage(message.fileUrl)
+                                    }
+                                } else
+                                if (message.fileType == "sticker") Unit
+                                else onOpenImage(message.fileUrl)
+                            }
                             "video" -> if (message.fileUrl.isNotBlank()) onOpenVideo(message.fileUrl)
                             "document" -> if (message.fileUrl.isNotBlank()) onOpenDocument(message.fileUrl, message.fileName)
                         }
                     },
                     onLongClick = { if (!message.deleted) menuExpanded = true }
                 )
-                .padding(horizontal = 14.dp, vertical = 9.dp)
+                .padding(horizontal = if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else 14.dp, vertical = if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else 9.dp)
                 .widthIn(max = 260.dp)
         ) {
             MessageActionsMenu(
@@ -1003,8 +1219,13 @@ private fun MessageBubble(
                 onEdit = onEdit,
                 onDelete = onDelete,
                 onReact = onReact,
+                onAddSticker = if (message.fileType == "sticker" && message.fileUrl.isNotBlank()) addStickerAction(androidx.compose.ui.platform.LocalContext.current, message.fileUrl, message.fileName) else null,
                 onMoreReactions = { showFullEmojiPicker = true },
-                quickEmojis = quickEmojis
+                quickEmojis = quickEmojis,
+                translateText = message.text,
+                messageId = message.id,
+                senderId = message.senderId,
+                infoText = messageInfoText(message.timestamp, message.edited, message.seen, isMine, message.reactions.size, ActiveChatTools.tools?.otherNoReceipts == true)
             )
             if (showFullEmojiPicker) {
                 FullEmojiPickerDialog(
@@ -1050,7 +1271,7 @@ private fun MessageBubble(
                             color = if (isMine) Color.White else MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = message.replyToText,
+                            text = replyPreviewText(message.replyToText),
                             fontSize = 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -1060,17 +1281,34 @@ private fun MessageBubble(
                     Spacer(Modifier.height(4.dp))
                 }
                 if (message.fileUrl.isNotBlank()) {
-                    when (message.fileType) {
+                    val onceImg = message.fileType == "image" && message.fileName.startsWith("once_")
+                    if (onceImg) {
+                        val openedKey = "once|" + message.id
+                        val opened = openedKey in MessageLocalStore.hidden
+                        Text(
+                            text = if (isMine) "📷 صورة مرة واحدة (اتبعتت)"
+                                else if (opened) "📷 اتفتحت (مرة واحدة)" else "📷 صورة مرة واحدة، اضغط للفتح",
+                            color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface
+                        )
+                    } else when (message.fileType) {
                         "image", "sticker" -> {
-                            AsyncImage(
-                                model = message.fileUrl,
-                                contentDescription = message.fileName,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .widthIn(max = 220.dp)
-                                    .heightIn(max = 220.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                            )
+                            val isSticker = message.fileType == "sticker"
+                            if (isSticker && isVideoSticker(message.fileUrl, message.fileName)) {
+                                LoopingVideoSticker(
+                                    message.fileUrl,
+                                    Modifier.size(150.dp).clip(RoundedCornerShape(12.dp))
+                                )
+                            } else {
+                                AsyncImage(
+                                    model = message.fileUrl,
+                                    contentDescription = message.fileName,
+                                    contentScale = if (isSticker) ContentScale.Fit else ContentScale.Crop,
+                                    modifier = Modifier
+                                        .widthIn(max = if (isSticker) 150.dp else 220.dp)
+                                        .heightIn(max = if (isSticker) 150.dp else 220.dp)
+                                        .clip(RoundedCornerShape(if (isSticker) 12.dp else 10.dp))
+                                )
+                            }
                             if (message.fileType == "image") Spacer(Modifier.height(4.dp))
                         }
                         "video" -> {
@@ -1120,11 +1358,12 @@ private fun MessageBubble(
                 }
                 if (message.text.isNotBlank()) {
                     Text(
-                        text = message.text,
+                        text = com.creatix.chatapp.ui.formatChat(message.text),
                         color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
+                if (message.text.isNotBlank()) LinkPreviewCard(message.text, isMine)
                 if (message.edited) {
                     Text(
                         text = "(معدلة)",
@@ -1135,9 +1374,9 @@ private fun MessageBubble(
                 }
                 if (isMine) {
                     Text(
-                        text = if (message.seen) "✓✓ تمت القراءة" else "✓ اتبعتت",
+                        text = if (message.pending) "🕓 مستني النت" else if (message.seen && ActiveChatTools.tools?.otherNoReceipts != true) "✓✓ تمت القراءة" else "✓ اتبعتت",
                         fontSize = 10.sp,
-                        color = if (message.seen) com.creatix.chatapp.ui.theme.SeenBlue else Color.White.copy(alpha = 0.75f),
+                        color = if (message.seen && ActiveChatTools.tools?.otherNoReceipts != true) com.creatix.chatapp.ui.theme.SeenBlue else if (message.fileType == "sticker") MaterialTheme.colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.75f),
                         modifier = Modifier.align(Alignment.End)
                     )
                 }
@@ -1155,3 +1394,27 @@ private fun MessageBubble(
         }
     }
 }
+
+
+/** بيبدأ مكالمة صوت أو فيديو مع الشخص اللي في الشات */
+private fun startCall(context: android.content.Context, otherUser: ChatUser, video: Boolean) {
+    if (otherUser.uid.isBlank()) return
+    if (otherUser.fcmToken.isBlank()) {
+        Toast.makeText(context, "الطرف التاني مش متاح للمكالمات دلوقتي", Toast.LENGTH_SHORT).show()
+        return
+    }
+    context.startActivity(
+        CallActivity.outgoingIntent(
+            context = context,
+            peerUid = otherUser.uid,
+            peerName = otherUser.displayName.ifBlank { otherUser.email },
+            peerToken = otherUser.fcmToken,
+            video = video
+        )
+    )
+}
+
+/** ملصق صوتي = فيديو قصير مرفوع كملصق (بنعرفها من امتداد الملف). */
+internal fun isVideoSticker(url: String, fileName: String): Boolean =
+    url.contains(".mp4", true) || url.contains(".webm", true) ||
+        fileName.contains(".mp4", true) || fileName.contains(".webm", true)

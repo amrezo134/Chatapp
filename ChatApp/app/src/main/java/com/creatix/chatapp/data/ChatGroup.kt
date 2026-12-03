@@ -9,7 +9,17 @@ data class ChatGroup(
     val photoUrl: String = "",
     val bio: String = "",
     val lastMessage: String = "",
-    val lastTimestamp: Long = 0L
+    val lastTimestamp: Long = 0L,
+    /** رسايل مثبتة (لحد 3): id, text, by */
+    val pins: List<Map<String, String>> = emptyList(),
+    val disappearMs: Long = 0L,
+    val disappearSince: Long = 0L,
+    val tags: Map<String, String> = emptyMap(),
+    val onlyAdminsSend: Boolean = false,
+    val inviteCode: String = "",
+    val joinApproval: Boolean = true,
+    /** اسم المجتمع اللي الجروب تابع له (فاضي = مفيش) */
+    val community: String = ""
 ) {
     /** صاحب الجروب هو مشرف دايمًا حتى لو مش موجود صراحة في adminIds */
     fun isAdmin(uid: String): Boolean = uid.isNotBlank() && (uid == ownerId || adminIds.contains(uid))

@@ -1,0 +1,457 @@
+package com.creatix.chatapp.call
+
+import android.content.Context
+import android.util.Log
+import android.view.SurfaceView
+import com.creatix.chatapp.config.AppConfig
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import io.agora.rtc2.ChannelMediaOptions
+import io.agora.rtc2.Constants
+import io.agora.rtc2.IRtcEngineEventHandler
+import io.agora.rtc2.RtcEngine
+import io.agora.rtc2.RtcEngineConfig
+import io.agora.rtc2.video.VideoCanvas
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * محرك المكالمات (صوت وفيديو) على Agora.
+ *
+ * الفكرة:
+ * - التوكن بيجي من الـ Worker (مفتاح Agora السري مش موجود في التطبيق خالص).
+ * - مفيش أي سيرفر إشارات: الرن والرفض والإنهاء كلهم رسايل FCM بين الجهازين،
+ *   ونفس اسم القناة عند الطرفين بيتحسب من الـ uid بتاعهم في الـ Worker.
+ * - المكالمة 1:1 بس في النسخة دي.
+ */
+object CallManager {
+
+    private const val TAG = "CallManager"
+    private const val RING_TIMEOUT_MS = 45_000L
+
+    enum class Phase { IDLE, RINGING, CONNECTING, CONNECTED, ENDED }
+
+    data class CallState(
+        val phase: Phase = Phase.IDLE,
+        val channel: String = "",
+        val peerUid: String = "",
+        val peerName: String = "",
+        val video: Boolean = false,
+        val incoming: Boolean = false,
+        val muted: Boolean = false,
+        val speaker: Boolean = true,
+        val cameraOn: Boolean = true,
+        val remoteVideoOn: Boolean = false,
+        val message: String = "",
+        val startedAt: Long = 0L
+    )
+
+    private val _state = MutableStateFlow(CallState())
+    val state: StateFlow<CallState> = _state
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private var engine: RtcEngine? = null
+    private var appContext: Context? = null
+    private var localView: SurfaceView? = null
+    private var remoteView: SurfaceView? = null
+    private var remoteUid = 0
+    private var ringTimeout: Job? = null
+    private var declinedByMe = false
+
+    private val handler = object : IRtcEngineEventHandler() {
+        override fun onJoinChannelSuccess(channel: String?, uid: Int, elapsed: Int) {
+            Log.d(TAG, "joined $channel as $uid")
+        }
+
+        override fun onUserJoined(uid: Int, elapsed: Int) {
+            remoteUid = uid
+            ringTimeout?.cancel()
+            _state.update {
+                it.copy(phase = Phase.CONNECTED, startedAt = System.currentTimeMillis())
+            }
+            bindRemoteVideo()
+        }
+
+        override fun onUserOffline(uid: Int, reason: Int) {
+            if (uid != remoteUid) return
+            _state.update { it.copy(message = "الطرف التاني قفل المكالمة") }
+            endInternal(sendPush = false)
+        }
+
+        override fun onError(err: Int) {
+            Log.e(TAG, "agora error $err")
+            _state.update { it.copy(message = "حصل خطأ في المكالمة ($err)") }
+            endInternal(sendPush = false)
+        }
+    }
+
+    // ---------------- بدء مكالمة ----------------
+
+    /** المتصل: يطلب توكن من الـ Worker، يدخل القناة، ويبعت رنة للطرف التاني */
+    fun startOutgoing(
+        context: Context,
+        peerUid: String,
+        peerName: String,
+        peerToken: String,
+        video: Boolean
+    ) {
+        if (_state.value.phase != Phase.IDLE && _state.value.phase != Phase.ENDED) return
+        appContext = context.applicationContext
+        _state.value = CallState(
+            phase = Phase.RINGING,
+            peerUid = peerUid,
+            peerName = peerName,
+            video = video,
+            incoming = false,
+            speaker = video
+        )
+
+        scope.launch {
+            try {
+                val creds = fetchToken(context, peerUid)
+                joinChannel(context, creds, video)
+                // الرنة بعد ما ندخل القناة، عشان لو الطرف التاني رد بسرعة نلاقيه
+                CallPush.send(
+                    context, peerToken, mapOf(
+                        "type" to CallPush.TYPE_CALL,
+                        "channel" to creds.channel,
+                        "from" to myUid(),
+                        "fromName" to myName(),
+                        "video" to if (video) "1" else "0"
+                    )
+                )
+                startRingTimeout()
+            } catch (e: Exception) {
+                Log.e(TAG, "startOutgoing failed: ${e.message}")
+                _state.update { it.copy(message = friendlyError(e), phase = Phase.ENDED) }
+                endInternal(sendPush = false)
+            }
+        }
+    }
+
+    /** المستقبل: بيتنادى من رسالة FCM قبل ما شاشة المكالمة تفتح */
+    fun prepareIncoming(
+        context: Context,
+        channel: String,
+        fromUid: String,
+        fromName: String,
+        video: Boolean
+    ) {
+        appContext = context.applicationContext
+        _state.value = CallState(
+            phase = Phase.RINGING,
+            channel = channel,
+            peerUid = fromUid,
+            peerName = fromName,
+            video = video,
+            incoming = true,
+            speaker = video
+        )
+        startRingTimeout()
+    }
+
+    /** المستقبل وافق: توكن + دخول القناة */
+    fun accept(context: Context) {
+        val st = _state.value
+        if (!st.incoming || st.channel.isBlank()) return
+        _state.update { it.copy(phase = Phase.CONNECTING) }
+        scope.launch {
+            try {
+                val creds = fetchToken(context, st.peerUid, st.channel)
+                joinChannel(context, creds, st.video)
+            } catch (e: Exception) {
+                Log.e(TAG, "accept failed: ${e.message}")
+                _state.update { it.copy(message = friendlyError(e), phase = Phase.ENDED) }
+                endInternal(sendPush = false)
+            }
+        }
+    }
+
+    /** المستقبل رفض */
+    fun decline(context: Context) {
+        declinedByMe = true
+        val st = _state.value
+        scope.launch {
+            sendToPeer(context, st.peerUid, mapOf("type" to CallPush.TYPE_DECLINE, "channel" to st.channel))
+        }
+        endInternal(sendPush = false)
+    }
+
+    /** أي طرف بيقفل المكالمة */
+    fun hangup(context: Context) {
+        val st = _state.value
+        if (st.peerUid.isNotBlank()) {
+            scope.launch {
+                sendToPeer(
+                    context, st.peerUid,
+                    mapOf("type" to CallPush.TYPE_END, "channel" to st.channel)
+                )
+            }
+        }
+        endInternal(sendPush = false)
+    }
+
+    /** الطرف التاني مشغول في مكالمة: بلّغ المتصل إنه يوقف */
+    fun sendBusy(context: Context, peerUid: String, channel: String) {
+        scope.launch {
+            sendToPeer(context, peerUid, mapOf("type" to CallPush.TYPE_DECLINE, "channel" to channel))
+        }
+    }
+
+    /** رسالة FCM جاية من الطرف التاني */
+    fun onPeerEvent(context: Context, type: String, channel: String) {
+        val st = _state.value
+        if (st.phase == Phase.IDLE || st.phase == Phase.ENDED) return
+        if (channel.isNotBlank() && st.channel.isNotBlank() && channel != st.channel) return
+        when (type) {
+            CallPush.TYPE_DECLINE -> {
+                _state.update { it.copy(message = "الطرف التاني رفض المكالمة") }
+                endInternal(sendPush = false)
+            }
+            CallPush.TYPE_END, CallPush.TYPE_CANCEL -> {
+                _state.update { it.copy(message = "المكالمة انتهت") }
+                endInternal(sendPush = false)
+            }
+        }
+    }
+
+    // ---------------- تحكم في المكالمة ----------------
+
+    fun toggleMute() {
+        val e = engine ?: return
+        val muted = !_state.value.muted
+        e.muteLocalAudioStream(muted)
+        _state.update { it.copy(muted = muted) }
+    }
+
+    fun toggleSpeaker() {
+        val e = engine ?: return
+        val speaker = !_state.value.speaker
+        e.setEnableSpeakerphone(speaker)
+        _state.update { it.copy(speaker = speaker) }
+    }
+
+    fun toggleCamera() {
+        val e = engine ?: return
+        val on = !_state.value.cameraOn
+        e.muteLocalVideoStream(!on)
+        _state.update { it.copy(cameraOn = on) }
+    }
+
+    fun switchCamera() {
+        engine?.switchCamera()
+    }
+
+    fun attachLocalView(view: SurfaceView) {
+        localView = view
+        val e = engine ?: return
+        e.setupLocalVideo(VideoCanvas(view, Constants.RENDER_MODE_HIDDEN, 0))
+        if (!_state.value.video) e.enableLocalVideo(false)
+    }
+
+    fun attachRemoteView(view: SurfaceView) {
+        remoteView = view
+        bindRemoteVideo()
+    }
+
+    fun detachViews() {
+        localView = null
+        remoteView = null
+    }
+
+    // ---------------- داخلي ----------------
+
+    private fun bindRemoteVideo() {
+        val e = engine ?: return
+        val view = remoteView ?: return
+        if (remoteUid == 0) return
+        e.setupRemoteVideo(VideoCanvas(view, Constants.RENDER_MODE_HIDDEN, remoteUid))
+        _state.update { it.copy(remoteVideoOn = true) }
+    }
+
+    private fun joinChannel(context: Context, creds: CallCredentials, video: Boolean) {
+        val e = ensureEngine(context, creds.appId)
+        _state.update { it.copy(channel = creds.channel) }
+        if (video) {
+            e.enableVideo()
+            e.startPreview()
+            localView?.let { e.setupLocalVideo(VideoCanvas(it, Constants.RENDER_MODE_HIDDEN, 0)) }
+        } else {
+            e.disableVideo()
+        }
+        e.setEnableSpeakerphone(video)
+        val options = ChannelMediaOptions().apply {
+            channelProfile = Constants.CHANNEL_PROFILE_COMMUNICATION
+            clientRoleType = Constants.CLIENT_ROLE_BROADCASTER
+            publishMicrophoneTrack = true
+            publishCameraTrack = video
+            autoSubscribeAudio = true
+            autoSubscribeVideo = video
+        }
+        e.joinChannel(creds.token, creds.channel, creds.uid, options)
+    }
+
+    private fun ensureEngine(context: Context, appId: String): RtcEngine {
+        engine?.let { return it }
+        val config = RtcEngineConfig().apply {
+            mContext = context.applicationContext
+            mAppId = appId
+            mEventHandler = handler
+        }
+        val e = RtcEngine.create(config)
+        e.setChannelProfile(Constants.CHANNEL_PROFILE_COMMUNICATION)
+        e.setClientRole(Constants.CLIENT_ROLE_BROADCASTER)
+        e.enableAudio()
+        engine = e
+        return e
+    }
+
+    private fun startRingTimeout() {
+        ringTimeout?.cancel()
+        ringTimeout = scope.launch {
+            delay(RING_TIMEOUT_MS)
+            if (_state.value.phase != Phase.CONNECTED) {
+                val st = _state.value
+                if (st.incoming) {
+                    // المستقبل مردش
+                    endInternal(sendPush = false)
+                } else {
+                    sendToPeer(appContext ?: return@launch, st.peerUid, mapOf("type" to CallPush.TYPE_CANCEL, "channel" to st.channel))
+                    _state.update { it.copy(message = "مفيش رد") }
+                    endInternal(sendPush = false)
+                }
+            }
+        }
+    }
+
+    private fun endInternal(sendPush: Boolean) {
+        ringTimeout?.cancel()
+        ringTimeout = null
+        try {
+            engine?.let {
+                it.stopPreview()
+                it.leaveChannel()
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "leave failed: ${e.message}")
+        }
+        remoteUid = 0
+        val before = _state.value
+        val hadCall = before.phase != Phase.IDLE
+        if (before.phase == Phase.RINGING || before.phase == Phase.CONNECTING || before.phase == Phase.CONNECTED) {
+            try {
+                val connected = before.phase == Phase.CONNECTED
+                val now = System.currentTimeMillis()
+                val dur = if (connected && before.startedAt > 0) (now - before.startedAt) / 1000 else 0L
+                val outcome = when {
+                    connected -> "done"
+                    before.incoming && declinedByMe -> "declined"
+                    before.incoming -> "missed"
+                    else -> "unanswered"
+                }
+                appContext?.let { CallLog.add(it, CallLog.Entry(before.peerName, before.video, before.incoming, outcome, now, dur)) }
+            } catch (e: Exception) { Log.e(TAG, "call log failed: ${e.message}") }
+        }
+        declinedByMe = false
+        _state.update {
+            it.copy(
+                phase = if (hadCall) Phase.ENDED else Phase.IDLE,
+                remoteVideoOn = false,
+                startedAt = 0L
+            )
+        }
+        appContext?.let { CallService.stop(it) }
+    }
+
+    /** بعد ما الشاشة تتقفل، بنرجّع الحالة لـ IDLE عشان مكالمة جديدة تبدأ */
+    fun reset() {
+        if (_state.value.phase == Phase.ENDED) _state.value = CallState()
+        detachViews()
+    }
+
+    private suspend fun sendToPeer(context: Context, peerUid: String, data: Map<String, String>) {
+        try {
+            val token = FirebaseFirestore.getInstance().collection("users").document(peerUid)
+                .get().await().getString("fcmToken").orEmpty()
+            if (token.isNotBlank()) CallPush.send(context, token, data)
+        } catch (e: Exception) {
+            Log.e(TAG, "sendToPeer failed: ${e.message}")
+        }
+    }
+
+    private fun myUid(): String = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+
+    private suspend fun myName(): String {
+        val uid = myUid()
+        if (uid.isBlank()) return ""
+        return try {
+            FirebaseFirestore.getInstance().collection("users").document(uid).get().await()
+                .getString("displayName").orEmpty()
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    private fun friendlyError(e: Exception): String = when {
+        e.message?.contains("401") == true -> "مش قادر أتحقق من حسابك، جرّب تقفل التطبيق وتفتحه"
+        e.message?.contains("500") == true -> "المكالمات لسه مش متظبطة على السيرفر"
+        else -> "مش قادر أبدأ المكالمة، اتأكد من النت"
+    }
+
+    private data class CallCredentials(
+        val appId: String,
+        val channel: String,
+        val uid: Int,
+        val token: String
+    )
+
+    /** توكن المكالمة من الـ Worker (Bearer = توكن الدخول بتاع Firebase) */
+    private suspend fun fetchToken(
+        context: Context,
+        peerUid: String,
+        channel: String = ""
+    ): CallCredentials = withContext(Dispatchers.IO) {
+        val user = FirebaseAuth.getInstance().currentUser
+            ?: throw IllegalStateException("مش مسجل دخول")
+        val idToken = user.getIdToken(false).await().token
+            ?: throw IllegalStateException("توكن الدخول مش متاح")
+
+        val conn = (URL("${AppConfig.WORKER_BASE_URL}/call/token").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            connectTimeout = 15_000
+            readTimeout = 15_000
+            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            setRequestProperty("Authorization", "Bearer $idToken")
+        }
+        val body = JSONObject().put("to", peerUid).toString()
+        conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        val code = conn.responseCode
+        val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
+            ?.bufferedReader()?.use { it.readText() }.orEmpty()
+        conn.disconnect()
+        if (code !in 200..299) throw IllegalStateException("token HTTP $code")
+
+        val j = JSONObject(text)
+        val serverChannel = j.optString("channel")
+        CallCredentials(
+            appId = j.getString("appId"),
+            channel = if (channel.isNotBlank()) channel else serverChannel,
+            uid = j.getInt("uid"),
+            token = j.getString("token")
+        )
+    }
+}

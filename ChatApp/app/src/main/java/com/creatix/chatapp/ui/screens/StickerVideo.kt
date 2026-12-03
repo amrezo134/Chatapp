@@ -22,7 +22,7 @@ import androidx.media3.ui.PlayerView
 fun LoopingVideoSticker(url: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val player = remember(url) {
-        ExoPlayer.Builder(context).build().apply {
+        ExoPlayer.Builder(context).setMediaSourceFactory(com.creatix.chatapp.util.AuthToken.mediaSourceFactory(context)).build().apply {
             setMediaItem(MediaItem.fromUri(Uri.parse(url)))
             repeatMode = Player.REPEAT_MODE_ONE
             volume = 1f

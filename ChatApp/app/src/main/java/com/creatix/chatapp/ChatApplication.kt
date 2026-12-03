@@ -12,6 +12,7 @@ class ChatApplication : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         com.creatix.chatapp.util.E2ee.appContext = applicationContext
+        try { com.creatix.chatapp.util.AuthToken.init() } catch (_: Exception) { }
     }
 
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
@@ -22,11 +23,8 @@ class ChatApplication : Application(), ImageLoaderFactory {
         .okHttpClient {
             okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
                 val req = chain.request()
-                if (req.url.host.endsWith("workers.dev") && req.url.encodedPath.startsWith("/file/")) {
-                    val tok = try {
-                        val u = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
-                        if (u != null) com.google.android.gms.tasks.Tasks.await(u.getIdToken(false), 10, java.util.concurrent.TimeUnit.SECONDS).token else null
-                    } catch (e: Exception) { null }
+                if (com.creatix.chatapp.util.AuthToken.isWorkerFile(req.url.host, req.url.encodedPath)) {
+                    val tok = com.creatix.chatapp.util.AuthToken.current()
                     if (tok != null) return@addInterceptor chain.proceed(req.newBuilder().header("Authorization", "Bearer $tok").build())
                 }
                 chain.proceed(req)

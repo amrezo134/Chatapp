@@ -102,7 +102,7 @@ object E2eeMedia {
                 val tag = "e" + taggedUrl.substringAfter("#e")
                 val key = keyFor(c, tag, gid) ?: return
                 val raw = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    http.newCall(Request.Builder().url(base).build()).execute().use { r ->
+                    http.newCall(Request.Builder().url(base).apply { AuthToken.headersFor(base).forEach { (k, v) -> header(k, v) } }.build()).execute().use { r ->
                         if (!r.isSuccessful) null else r.body?.bytes()
                     }
                 } ?: return

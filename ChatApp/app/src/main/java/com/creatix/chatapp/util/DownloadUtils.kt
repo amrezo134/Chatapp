@@ -62,6 +62,7 @@ fun downloadFileToDevice(context: Context, url: String, fileName: String) {
             .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, safeName)
             .setAllowedOverMetered(true)
             .setAllowedOverRoaming(true)
+        com.creatix.chatapp.util.AuthToken.headersFor(url).forEach { (k, v) -> request.addRequestHeader(k, v) }
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         manager.enqueue(request)
         Toast.makeText(context, "جاري تحميل \"$safeName\" إلى مجلد التنزيلات", Toast.LENGTH_SHORT).show()

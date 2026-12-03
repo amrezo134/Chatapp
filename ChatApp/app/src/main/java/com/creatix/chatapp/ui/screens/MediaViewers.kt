@@ -108,7 +108,7 @@ fun VideoPlayerDialog(url: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val download = rememberFileDownloader()
     val exoPlayer = remember {
-        ExoPlayer.Builder(context).build().apply {
+        ExoPlayer.Builder(context).setMediaSourceFactory(com.creatix.chatapp.util.AuthToken.mediaSourceFactory(context)).build().apply {
             setMediaItem(MediaItem.fromUri(Uri.parse(url)))
             prepare()
             playWhenReady = true
@@ -255,7 +255,7 @@ fun AudioPlayerBubble(url: String, isMine: Boolean, fileName: String = "") {
                 val mp = mediaPlayer
                 if (mp == null) {
                     val newMp = MediaPlayer().apply {
-                        setDataSource(context, Uri.parse(url))
+                        setDataSource(context, Uri.parse(url), com.creatix.chatapp.util.AuthToken.headersFor(url))
                         setOnPreparedListener {
                             isPrepared = true
                             duration = it.duration

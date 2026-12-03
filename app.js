@@ -266,9 +266,10 @@ function renderConvs() {
     const el = document.createElement("div");
     el.className = "friend" + (current && current.type === c.type && current.id === c.id ? " active" : "");
     el.innerHTML =
-      `<div class="avatar">${c.photo ? `<img src="${esc(c.photo)}" alt="">` : esc(c.name.replace(/^\S+\s/, "").charAt(0) || "?")}</div>` +
+      `<div class="avatar">${c.photo ? `<img data-src="${esc(c.photo)}" alt="">` : esc(c.name.replace(/^\S+\s/, "").charAt(0) || "?")}</div>` +
       `<div style="flex:1"><div class="name">${esc(c.name)}</div><div class="muted small">${c.online ? "🟢 متصل" : ""}</div></div>` +
       (unread[c.type + ":" + c.id] ? `<span class="badge">${unread[c.type + ":" + c.id]}</span>` : "");
+    const av = el.querySelector("img[data-src]"); if (av) lazySrc(av, av.dataset.src);
     el.onclick = () => openChat(c);
     list.appendChild(el);
   }
@@ -678,7 +679,7 @@ async function loadProfile() {
   $("meName").value = myDoc.displayName || ""; $("meBio").value = myDoc.bio || "";
   $("meInfo").textContent = (me.email || "") + (myDoc.username ? "  ·  @" + myDoc.username : "");
   const av = $("meAvatar"); av.innerHTML = "";
-  if (myDoc.photoUrl) { const i = document.createElement("img"); i.src = myDoc.photoUrl; av.appendChild(i); } else av.textContent = (myDoc.displayName || "?").charAt(0);
+  if (myDoc.photoUrl) { const i = document.createElement("img"); lazySrc(i, myDoc.photoUrl); av.appendChild(i); } else av.textContent = (myDoc.displayName || "?").charAt(0);
 }
 $("meSave").onclick = async () => {
   const name = $("meName").value.trim(); if (!name) { toast("اكتب اسم"); return; }

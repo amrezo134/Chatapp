@@ -239,6 +239,49 @@ async function cleanupExpiredMedia(env) {
   console.log("media cleanup deleted", deleted);
 }
 
+
+// مسح الرسايل الخاصة اللي عدّى عليها ٣٠ يوم ولسه متسلّمتش (الحقل expireAt) من Firestore.
+// بيشتغل كل ٦ ساعات بس عشان يفضل جوه الحصة المجانية.
+async function cleanupExpiredMessages(env) {
+  if (new Date().getUTCHours() % 6 !== 0) return { skipped: true };
+  if (!env.STATS_SA_JSON) throw new Error("service account secret not set");
+  const rawSa = env.STATS_SA_JSON.trim();
+  const sa = JSON.parse(rawSa.startsWith("{") ? rawSa : new TextDecoder().decode(Uint8Array.from(atob(rawSa), (c) => c.charCodeAt(0))));
+  const token = await googleAccessToken(sa, "https://www.googleapis.com/auth/datastore");
+  const root = `projects/${sa.project_id}/databases/(default)/documents`;
+  const base = `https://firestore.googleapis.com/v1/${root}`;
+  const headers = { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" };
+  const nowIso = new Date().toISOString();
+  let page = "", chats = 0, deleted = 0;
+  for (let p = 0; p < 10; p++) {
+    const r = await fetch(`${base}/chats?pageSize=200&mask.fieldPaths=participants${page ? "&pageToken=" + encodeURIComponent(page) : ""}`, { headers });
+    if (!r.ok) throw new Error(`list chats HTTP ${r.status}`);
+    const j = await r.json();
+    for (const d of j.documents || []) {
+      chats++;
+      const q = await fetch(`${base}/chats/${d.name.split("/").pop()}:runQuery`, {
+        method: "POST", headers,
+        body: JSON.stringify({ structuredQuery: {
+          from: [{ collectionId: "messages" }],
+          where: { fieldFilter: { field: { fieldPath: "expireAt" }, op: "LESS_THAN", value: { timestampValue: nowIso } } },
+          limit: 100,
+        } }),
+      });
+      if (!q.ok) throw new Error(`query HTTP ${q.status}`);
+      const names = (await q.json()).filter((x) => x.document).map((x) => x.document.name);
+      if (names.length) {
+        const w = await fetch(`${base}:batchWrite`, { method: "POST", headers, body: JSON.stringify({ writes: names.map((n) => ({ delete: n })) }) });
+        if (!w.ok) throw new Error(`delete HTTP ${w.status}: ${(await w.text()).slice(0, 150)}`);
+        deleted += names.length;
+      }
+    }
+    page = j.nextPageToken || "";
+    if (!page) break;
+  }
+  console.log("expired messages cleanup", JSON.stringify({ chats, deleted }));
+  return { chats, deleted };
+}
+
 // إرسال Push عن طريق الـ Worker: مفتاح FCM بقى هنا كسر في Cloudflare، مش جوه التطبيق.
 let fcmCache = { at: 0, token: "", pid: "" };
 async function handlePush(request, env, cors) {
@@ -280,6 +323,7 @@ export default {
   // كل نص ساعة (Cron Trigger مجاني) بنحدّث عدد الأعضاء
   async scheduled(event, env, ctx) {
     ctx.waitUntil(refreshMemberCount(env).catch((e) => console.log("stats error", String(e))));
+    ctx.waitUntil(cleanupExpiredMessages(env).catch((e) => console.log("msg cleanup error", String(e))));
     ctx.waitUntil(cleanupExpiredMedia(env).catch((e) => console.log("cleanup error", String(e))));
   },
 

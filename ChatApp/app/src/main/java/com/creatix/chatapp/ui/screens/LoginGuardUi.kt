@@ -19,7 +19,7 @@ fun LoginGuardCard() {
         Column(Modifier.padding(16.dp)) {
             Text("🛡️ التحقق بخطوتين (كود الدخول)", fontWeight = FontWeight.SemiBold)
             Text(
-                "الحماية شغالة إجباري لكل الحسابات ومش ممكن تتقفل: أي دخول من جهاز جديد بيطلب كود من ٦ أرقام بيوصل لتطبيق Creatix Mail (لازم يكون متثبت ومسجل بنفس الحساب ومعمول له رمز PIN).",
+                "الحماية شغالة إجباري لكل الحسابات ومش ممكن تتقفل: أي دخول من جهاز جديد بيطلب كود من ٦ أرقام بيوصل لتطبيق Creatix Mail (لازم يكون متثبت ومسجل بنفس الحساب ومعمول له 12 كلمة استرجاع).",
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -52,7 +52,7 @@ fun LoginCodeGate(onOk: () -> Unit, onSignedOut: (() -> Unit)? = null) {
             val why = LoginGuard.reasonForCode(ctx, uid)
             if (why == null) { onOk(); return@LaunchedEffect }
             reason = why
-            // الحسابات الجديدة بتتعمل من Creatix Mail، بس لازم يكون معمول رمز PIN هناك عشان الكود يوصل مشفر ومتأمن
+            // الحسابات الجديدة بتتعمل من Creatix Mail، بس لازم يكون الحساب مفعّل هناك بـ 12 كلمة استرجاع عشان الكود يوصل مشفر ومتأمن
             if (!LoginGuard.hasMailPin(uid)) {
                 needsMailPin = true
                 ask = true
@@ -73,7 +73,7 @@ fun LoginCodeGate(onOk: () -> Unit, onSignedOut: (() -> Unit)? = null) {
             title = { Text("مطلوب إعداد Creatix Mail") },
             text = {
                 Text(
-                    "حماية حسابك إجبارية. افتح تطبيق Creatix Mail (أو نزّله من نفس مكان Chatapp)، سجل دخول بنفس الإيميل والباسورد، واعمل رمز PIN. بعدها ارجع هنا واضغط \"تم\". محادثاتك وبياناتك في مكانها وتقدر ترجع في أي وقت.",
+                    "حماية حسابك إجبارية. افتح تطبيق Creatix Mail (أو نزّله من نفس مكان Chatapp)، سجل دخول بنفس الإيميل والباسورد، واعمل 12 كلمة الاسترجاع (أو وافق على الجهاز من جهاز قديم). بعدها ارجع هنا واضغط \"تم\". محادثاتك وبياناتك في مكانها وتقدر ترجع في أي وقت.",
                     style = MaterialTheme.typography.bodySmall
                 )
             },
@@ -97,7 +97,7 @@ fun LoginCodeGate(onOk: () -> Unit, onSignedOut: (() -> Unit)? = null) {
                         "تفعيل الحساب" -> "لازم نتأكد من حسابك. "
                         "تفعيل حماية الدخول" -> "الحماية بخطوتين إجبارية لكل الحسابات. "
                         else -> "الجهاز ده جديد على حسابك. "
-                    } + "بعتنا كود من ٦ أرقام لتطبيق Creatix Mail: افتحه، اكتب رمز الـ PIN، وهتلاقي الكود في الوارد (صالح ١٠ دقايق).",
+                    } + "بعتنا كود من ٦ أرقام لتطبيق Creatix Mail: افتحه (أول مرة وافق على الجهاز من جهازك القديم أو اكتب كلمات الاسترجاع)، وهتلاقي الكود في الوارد (صالح ١٠ دقايق).",
                     style = MaterialTheme.typography.bodySmall
                 )
                 OutlinedTextField(

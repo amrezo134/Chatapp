@@ -1,6 +1,5 @@
 package com.creatix.chatapp.ui.screens
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -13,41 +12,33 @@ import com.creatix.chatapp.util.LoginGuard
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
 
-/** بطاقة "حماية الدخول بكود" في الملف الشخصي */
+/** بطاقة "حماية الدخول بكود" في الملف الشخصي: الحماية إجبارية لكل الحسابات، مفيش مفتاح تشغيل/إيقاف. */
 @Composable
 fun LoginGuardCard() {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val scope = rememberCoroutineScope()
-    val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
-    var on by remember { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(uid) { on = try { LoginGuard.isEnabled(uid) } catch (_: Exception) { null } }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text("🛡️ التحقق بخطوتين (كود الدخول)", fontWeight = FontWeight.SemiBold)
             Text(
-                "لو شغلتها، أي دخول من جهاز جديد هيطلب كود من ٦ أرقام بيوصل لتطبيق Creatix Mail (لازم يكون متثبت ومسجل بنفس الحساب). الجهاز ده هيتحسب موثوق.",
+                "الحماية شغالة إجباري لكل الحسابات ومش ممكن تتقفل: أي دخول من جهاز جديد بيطلب كود من ٦ أرقام بيوصل لتطبيق Creatix Mail (لازم يكون متثبت ومسجل بنفس الحساب ومعمول له رمز PIN).",
                 style = MaterialTheme.typography.bodySmall
             )
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("تشغيل الحماية", modifier = Modifier.weight(1f))
-                Switch(checked = on == true, enabled = on != null, onCheckedChange = { v ->
-                    scope.launch {
-                        try { LoginGuard.setEnabled(ctx, uid, v); on = v }
-                        catch (e: Exception) { Toast.makeText(ctx, "فشل: ${e.message}", Toast.LENGTH_LONG).show() }
-                    }
-                })
-            }
         }
     }
 }
 
-/** بعد الباسورد: لو الحساب محمي والجهاز جديد بنطلب الكود. [onOk] بيتنادى لما الدخول يكتمل. */
+/**
+ * بوابة الكود: بتتعرض بعد الباسورد وكمان عند فتح التطبيق لأي حساب لسه ما فعّلش الحماية.
+ * الحماية إجبارية: محدش يقدر يستخدم التطبيق قبل ما يعدي بكود مرة واحدة على الأقل على كل جهاز.
+ * لو الحساب لسه معملش رمز PIN في Creatix Mail، البوابة بتوجهه يعمله الأول (من غيرها مفيش مكان آمن يستلم فيه الكود).
+ * [onOk] بيتنادى لما مفيش حاجة مطلوبة أو بعد كود صح. [onSignedOut] بيتنادى لو اليوزر اختار تسجيل الخروج من البوابة.
+ */
 @Composable
-fun LoginCodeGate(onOk: () -> Unit) {
+fun LoginCodeGate(onOk: () -> Unit, onSignedOut: (() -> Unit)? = null) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val uid = FirebaseAuth.getInstance().currentUser?.uid
     var ask by remember { mutableStateOf(false) }
+    var needsMailPin by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(true) }
@@ -56,26 +47,59 @@ fun LoginCodeGate(onOk: () -> Unit) {
 
     LaunchedEffect(attempt) {
         if (uid == null) { onOk(); return@LaunchedEffect }
-        busy = true; error = null
+        busy = true; error = null; needsMailPin = false
         try {
             val why = LoginGuard.reasonForCode(ctx, uid)
-            if (why != null) {
-                reason = why
+            if (why == null) { onOk(); return@LaunchedEffect }
+            reason = why
+            // الحسابات الجديدة بتتعمل من Creatix Mail، بس لازم يكون معمول رمز PIN هناك عشان الكود يوصل مشفر ومتأمن
+            if (!LoginGuard.hasMailPin(uid)) {
+                needsMailPin = true
+                ask = true
+            } else {
                 LoginGuard.issue(uid, why)
                 ask = true
-            } else onOk()
+            }
         } catch (e: Exception) {
             ask = true
             error = "معرفتش أتحقق من الحماية: ${e.message ?: "جرب تاني"}"
         } finally { busy = false }
     }
     if (!ask) return
+
+    if (needsMailPin) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("مطلوب إعداد Creatix Mail") },
+            text = {
+                Text(
+                    "حماية حسابك إجبارية. افتح تطبيق Creatix Mail (أو نزّله من نفس مكان Chatapp)، سجل دخول بنفس الإيميل والباسورد، واعمل رمز PIN. بعدها ارجع هنا واضغط \"تم\". محادثاتك وبياناتك في مكانها وتقدر ترجع في أي وقت.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = { ask = false; attempt++ }) { Text("تم، تحقق") }
+            },
+            dismissButton = {
+                TextButton(onClick = { FirebaseAuth.getInstance().signOut(); ask = false; onSignedOut?.invoke() }) { Text("تسجيل خروج") }
+            }
+        )
+        return
+    }
+
     AlertDialog(
         onDismissRequest = { },
         title = { Text("اكتب الكود") },
         text = {
             Column {
-                Text((if (reason == "تفعيل الحساب") "لازم نتأكد من الإيميل. " else "") + "بعتنا كود من ٦ أرقام لتطبيق Creatix Mail. افتحه وسجل بنفس الحساب وانسخ الكود (صالح ١٠ دقايق).", style = MaterialTheme.typography.bodySmall)
+                Text(
+                    when (reason) {
+                        "تفعيل الحساب" -> "لازم نتأكد من حسابك. "
+                        "تفعيل حماية الدخول" -> "الحماية بخطوتين إجبارية لكل الحسابات. "
+                        else -> "الجهاز ده جديد على حسابك. "
+                    } + "بعتنا كود من ٦ أرقام لتطبيق Creatix Mail: افتحه، اكتب رمز الـ PIN، وهتلاقي الكود في الوارد (صالح ١٠ دقايق).",
+                    style = MaterialTheme.typography.bodySmall
+                )
                 OutlinedTextField(
                     value = input, onValueChange = { input = it.filter(Char::isDigit).take(6) },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -88,11 +112,19 @@ fun LoginCodeGate(onOk: () -> Unit) {
         confirmButton = {
             TextButton(enabled = !busy && input.length == 6 && uid != null, onClick = {
                 val r = LoginGuard.check(ctx, uid!!, input)
-                if (r == null) { ask = false; scope.launch { LoginGuard.finishVerify(uid); onOk() } } else error = r
+                if (r == null) {
+                    ask = false
+                    scope.launch {
+                        // نجاح الكود = الحماية اتفعلت رسمي والجهاز ده بقى موثوق
+                        try { LoginGuard.setEnabled(ctx, uid, true) } catch (_: Exception) { }
+                        try { LoginGuard.finishVerify(uid) } catch (_: Exception) { }
+                        onOk()
+                    }
+                } else error = r
             }) { Text("تأكيد") }
         },
         dismissButton = {
-            TextButton(onClick = { FirebaseAuth.getInstance().signOut(); ask = false; input = ""; error = null }) { Text("إلغاء") }
+            TextButton(onClick = { FirebaseAuth.getInstance().signOut(); ask = false; input = ""; error = null; onSignedOut?.invoke() }) { Text("إلغاء") }
         }
     )
 }

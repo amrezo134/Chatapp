@@ -28,6 +28,10 @@ object LoginGuard {
 
     suspend fun isEnabled(uid: String): Boolean = userDoc(uid).getBoolean("codeLogin") == true
 
+    /** هل الحساب عامل رمز PIN في تطبيق Creatix Mail (المفتاح العام متسجل)؟ */
+    suspend fun hasMailPin(uid: String): Boolean =
+        !userDoc(uid).getString("mailPub").isNullOrBlank()
+
     /** حساب جديد لسه ما اتفعّلش بكود (لازم يتفعّل قبل أي استخدام). */
     suspend fun markPending(uid: String) {
         FirebaseFirestore.getInstance().collection("users").document(uid).set(mapOf("pendingVerify" to true), SetOptions.merge()).await()
@@ -41,7 +45,9 @@ object LoginGuard {
     suspend fun reasonForCode(c: Context, uid: String): String? {
         val d = userDoc(uid)
         if (d.getBoolean("pendingVerify") == true) return "تفعيل الحساب"
-        if (d.getBoolean("codeLogin") == true && !isTrusted(c, uid)) return "دخول من جهاز جديد"
+        // الحماية بخطوتين إجبارية: أي حساب لسه ما فعّلهاش لازم يعدي بكود مرة واحدة
+        if (d.getBoolean("codeLogin") != true) return "تفعيل حماية الدخول"
+        if (!isTrusted(c, uid)) return "دخول من جهاز جديد"
         return null
     }
 

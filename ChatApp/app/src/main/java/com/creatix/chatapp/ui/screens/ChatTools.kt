@@ -338,3 +338,16 @@ fun ScheduleMessageAction(onSchedule: (text: String, delayMs: Long) -> Unit) {
         )
     }
 }
+
+
+/** نص مختصر للرد على رسالة: الملصق بيتكتب "ملصق" مش اسم الملف. */
+fun replyPreviewText(t: String): String =
+    if (t.startsWith("sticker") && t.contains('.')) "ملصق" else t
+
+
+/** "إضافة للمفضلة" لملصق وصلك: بيتحفظ في ملصقاتك على التليفون. */
+fun addStickerAction(ctx: android.content.Context, url: String, name: String): () -> Unit = {
+    com.creatix.chatapp.data.StickerStore.add(ctx, com.creatix.chatapp.data.Sticker(
+        id = "rx_" + Math.abs(url.hashCode()), url = url, isVideo = isVideoSticker(url, name), hasSound = false))
+    android.widget.Toast.makeText(ctx, "اتضاف لمفضلتك", android.widget.Toast.LENGTH_SHORT).show()
+}

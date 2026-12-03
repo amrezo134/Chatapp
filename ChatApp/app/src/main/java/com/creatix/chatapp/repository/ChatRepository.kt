@@ -531,6 +531,7 @@ class ChatRepository {
                 it.text.ifBlank {
                     when {
                         it.fileType == "image" -> "صورة"
+                        it.fileType == "sticker" -> "ملصق"
                         it.fileType.isNotBlank() -> it.fileName
                         else -> ""
                     }

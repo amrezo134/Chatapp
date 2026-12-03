@@ -566,7 +566,7 @@ fun ChatScreen(
                             )
                             Text(
                                 text = currentReply.text.ifBlank {
-                                    if (currentReply.fileType == "image") "صورة" else if (currentReply.fileType.isNotBlank()) currentReply.fileName else ""
+                                    if (currentReply.fileType == "image") "صورة" else if (currentReply.fileType == "sticker") "ملصق" else if (currentReply.fileType.isNotBlank()) currentReply.fileName else ""
                                 },
                                 fontSize = 12.sp,
                                 maxLines = 1,
@@ -1176,10 +1176,11 @@ private fun MessageBubble(
         if (isStarredMsg) Text("⭐", fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
         Box(
             modifier = Modifier
-                .shadow(if (isMine) 3.dp else 1.dp, bubbleShape, clip = false)
+                .shadow(if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else if (isMine) 3.dp else 1.dp, bubbleShape, clip = false)
                 .clip(bubbleShape)
                 .background(
-                    if (isMine) ChatAppSentBubbleGradient
+                    if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) androidx.compose.ui.graphics.SolidColor(Color.Transparent)
+                    else if (isMine) ChatAppSentBubbleGradient
                     else Brush.linearGradient(
                         listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
                     )
@@ -1196,7 +1197,7 @@ private fun MessageBubble(
                                         onOpenImage(message.fileUrl)
                                     }
                                 } else
-                                if (message.fileType == "sticker" && isVideoSticker(message.fileUrl, message.fileName)) onOpenVideo(message.fileUrl)
+                                if (message.fileType == "sticker") Unit
                                 else onOpenImage(message.fileUrl)
                             }
                             "video" -> if (message.fileUrl.isNotBlank()) onOpenVideo(message.fileUrl)
@@ -1205,7 +1206,7 @@ private fun MessageBubble(
                     },
                     onLongClick = { if (!message.deleted) menuExpanded = true }
                 )
-                .padding(horizontal = 14.dp, vertical = 9.dp)
+                .padding(horizontal = if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else 14.dp, vertical = if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else 9.dp)
                 .widthIn(max = 260.dp)
         ) {
             MessageActionsMenu(
@@ -1218,6 +1219,7 @@ private fun MessageBubble(
                 onEdit = onEdit,
                 onDelete = onDelete,
                 onReact = onReact,
+                onAddSticker = if (message.fileType == "sticker" && message.fileUrl.isNotBlank()) addStickerAction(androidx.compose.ui.platform.LocalContext.current, message.fileUrl, message.fileName) else null,
                 onMoreReactions = { showFullEmojiPicker = true },
                 quickEmojis = quickEmojis,
                 translateText = message.text,
@@ -1269,7 +1271,7 @@ private fun MessageBubble(
                             color = if (isMine) Color.White else MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = message.replyToText,
+                            text = replyPreviewText(message.replyToText),
                             fontSize = 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -1374,7 +1376,7 @@ private fun MessageBubble(
                     Text(
                         text = if (message.pending) "🕓 مستني النت" else if (message.seen && ActiveChatTools.tools?.otherNoReceipts != true) "✓✓ تمت القراءة" else "✓ اتبعتت",
                         fontSize = 10.sp,
-                        color = if (message.seen && ActiveChatTools.tools?.otherNoReceipts != true) com.creatix.chatapp.ui.theme.SeenBlue else Color.White.copy(alpha = 0.75f),
+                        color = if (message.seen && ActiveChatTools.tools?.otherNoReceipts != true) com.creatix.chatapp.ui.theme.SeenBlue else if (message.fileType == "sticker") MaterialTheme.colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.75f),
                         modifier = Modifier.align(Alignment.End)
                     )
                 }

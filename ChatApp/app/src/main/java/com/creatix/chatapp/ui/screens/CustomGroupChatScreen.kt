@@ -831,10 +831,11 @@ private fun CustomGroupMessageBubble(
         if (isStarredMsg) Text("⭐", fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
         Box(
             modifier = Modifier
-                .shadow(if (isMine) 3.dp else 1.dp, bubbleShape, clip = false)
+                .shadow(if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else if (isMine) 3.dp else 1.dp, bubbleShape, clip = false)
                 .clip(bubbleShape)
                 .background(
-                    if (isMine) ChatAppSentBubbleGradient
+                    if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) androidx.compose.ui.graphics.SolidColor(Color.Transparent)
+                    else if (isMine) ChatAppSentBubbleGradient
                     else Brush.linearGradient(
                         listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
                     )
@@ -845,7 +846,7 @@ private fun CustomGroupMessageBubble(
                         if (chatTools?.selectionOn == true) { chatTools.toggleSelect(message.id); return@combinedClickable }
                         when (message.fileType) {
                             "image", "sticker" -> if (message.fileUrl.isNotBlank()) {
-                                if (message.fileType == "sticker" && isVideoSticker(message.fileUrl, message.fileName)) onOpenVideo(message.fileUrl)
+                                if (message.fileType == "sticker") Unit
                                 else onOpenImage(message.fileUrl)
                             }
                             "video" -> if (message.fileUrl.isNotBlank()) onOpenVideo(message.fileUrl)
@@ -854,7 +855,7 @@ private fun CustomGroupMessageBubble(
                     },
                     onLongClick = { if (!message.deleted) menuExpanded = true }
                 )
-                .padding(horizontal = 14.dp, vertical = 9.dp)
+                .padding(horizontal = if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else 14.dp, vertical = if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else 9.dp)
                 .widthIn(max = 260.dp)
         ) {
             MessageActionsMenu(
@@ -867,6 +868,7 @@ private fun CustomGroupMessageBubble(
                 onEdit = onEdit,
                 onDelete = onDelete,
                 onReact = onReact,
+                onAddSticker = if (message.fileType == "sticker" && message.fileUrl.isNotBlank()) addStickerAction(androidx.compose.ui.platform.LocalContext.current, message.fileUrl, message.fileName) else null,
                 onMoreReactions = { showFullEmojiPicker = true },
                 quickEmojis = quickEmojis,
                 translateText = message.text,

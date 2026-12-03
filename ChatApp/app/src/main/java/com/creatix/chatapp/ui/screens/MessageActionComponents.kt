@@ -61,7 +61,8 @@ fun MessageActionsMenu(
     senderId: String? = null,
     infoText: String? = null,
     pinText: String? = null,
-    translateText: String? = null
+    translateText: String? = null,
+    onAddSticker: (() -> Unit)? = null
 ) {
     var translating by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var translation by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
@@ -86,6 +87,7 @@ fun MessageActionsMenu(
     val menuCtx = androidx.compose.ui.platform.LocalContext.current
     val tools = ActiveChatTools.tools
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        if (onAddSticker != null) DropdownMenuItem(text = { Text("إضافة للمفضلة") }, onClick = { onDismiss(); onAddSticker() })
         if (onReact != null) {
             Row(
                 modifier = Modifier

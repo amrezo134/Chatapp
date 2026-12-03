@@ -186,8 +186,8 @@ let me = null, myName = "", unsubscribeChat = null, current = null, allConvs = [
 // فالنسخة هنا هي اللي بتخلّي الشات ظاهر. بتتمسح لما تعمل خروج.
 const idbP = new Promise((res) => {
   try {
-    const r = indexedDB.open("chatapp-web", 1);
-    r.onupgradeneeded = () => { const st = r.result.createObjectStore("msgs", { keyPath: "k" }); st.createIndex("conv", "conv"); };
+    const r = indexedDB.open("chatapp-web", 2);
+    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains("msgs")) { const st = r.result.createObjectStore("msgs", { keyPath: "k" }); st.createIndex("conv", "conv"); } if (!r.result.objectStoreNames.contains("kv")) r.result.createObjectStore("kv", { keyPath: "k" }); };
     r.onsuccess = () => res(r.result);
     r.onerror = () => res(null);
   } catch (e) { res(null); }
@@ -207,8 +207,9 @@ async function cacheGet(conv) {
 }
 async function cacheClear() {
   const d = await idbP; if (!d) return;
-  const tx = d.transaction("msgs", "readwrite"); tx.objectStore("msgs").clear();
+  const tx = d.transaction(["msgs", "kv"], "readwrite"); tx.objectStore("msgs").clear(); tx.objectStore("kv").clear();
   await new Promise((r) => { tx.oncomplete = r; tx.onerror = r; });
+  e2e = null; aesCache.clear(); gkeys.clear(); gLatest.clear(); mediaCache.clear();
 }
 
 function toast(msg) {
@@ -252,6 +253,7 @@ async function loadConversations() {
   } catch (e) { toast(friendlyError(e)); }
   allConvs = convs;
   renderConvs();
+  watchUnread();
 }
 
 function renderConvs() {
@@ -264,7 +266,8 @@ function renderConvs() {
     el.className = "friend" + (current && current.type === c.type && current.id === c.id ? " active" : "");
     el.innerHTML =
       `<div class="avatar">${c.photo ? `<img src="${esc(c.photo)}" alt="">` : esc(c.name.replace(/^\S+\s/, "").charAt(0) || "?")}</div>` +
-      `<div><div class="name">${esc(c.name)}</div><div class="muted small">${c.online ? "🟢 متصل" : ""}</div></div>`;
+      `<div style="flex:1"><div class="name">${esc(c.name)}</div><div class="muted small">${c.online ? "🟢 متصل" : ""}</div></div>` +
+      (unread[c.type + ":" + c.id] ? `<span class="badge">${unread[c.type + ":" + c.id]}</span>` : "");
     el.onclick = () => openChat(c);
     list.appendChild(el);
   }
@@ -272,10 +275,10 @@ function renderConvs() {
 }
 $("searchInput").addEventListener("input", renderConvs);
 
-const isEncrypted = (m) => (m.text || "").startsWith("enc1:") || (m.text || "").startsWith("encg1:") || m.fileName === "enc.bin";
+const isEncrypted = (m) => !m._dec && !m._blob && ((m.text || "").startsWith("enc1:") || (m.text || "").startsWith("encg") || m.fileName === "enc.bin" || /#e1\||#eg\d/.test(m.fileUrl || ""));
 function mediaNode(m) {
   const url = m.fileUrl;
-  if (!url || !/^https:\/\//.test(url)) return null;
+  if (!url || !/^(https:|blob:)/.test(url)) return null;
   if (m.fileType === "sticker") {
     if (/\.mp4(\?|$)|video/i.test(url + (m.fileName || ""))) { const v = document.createElement("video"); v.src = url; v.loop = true; v.muted = true; v.autoplay = true; v.playsInline = true; v.className = "sticker"; return v; }
     const i = document.createElement("img"); i.src = url; i.className = "sticker"; i.alt = "ملصق"; return i;
@@ -300,14 +303,41 @@ function renderMessage(m) {
     div.appendChild(r);
   }
   if (m.fileUrl && m.fileName === "enc.bin" || isEncrypted(m) && !m.fileUrl) {
-    const t = document.createElement("div"); t.className = "locked"; t.textContent = "🔒 رسالة مشفرة، تتقرا من الموبايل بس"; div.appendChild(t);
+    const t = document.createElement("div"); t.className = "locked"; t.textContent = m._pending ? "🔒 بيتفك التشفير..." : e2e ? "🔒 رسالة مشفرة بمفتاح تاني، مش قادر أفكها" : "🔒 رسالة مشفرة، افتح التشفير من 👥 > التشفير"; div.appendChild(t);
   } else {
     const node = m.fileUrl ? mediaNode(m) : null;
     if (node) div.appendChild(node);
     if (m.text) { const t = document.createElement("div"); t.textContent = m.text; div.appendChild(t); }
-    if (m.pollQuestion) { const t = document.createElement("div"); t.textContent = "📊 استطلاع: " + m.pollQuestion + " (صوّت من الموبايل)"; div.appendChild(t); }
-    if (m.contactName) { const t = document.createElement("div"); t.textContent = "👤 " + m.contactName + (m.contactPhone ? " - " + m.contactPhone : ""); div.appendChild(t); }
-    if (m.eventTitle) { const t = document.createElement("div"); t.textContent = "📅 " + m.eventTitle; div.appendChild(t); }
+    if (m.pollQuestion) {
+      const card = document.createElement("div"); card.className = "card";
+      const q = document.createElement("b"); q.textContent = "📊 " + m.pollQuestion; card.appendChild(q);
+      const votes = m.pollVotes || {}; const total = Object.keys(votes).length;
+      (m.pollOptions || []).forEach((o, i) => {
+        const n = Object.values(votes).filter((v) => v === i).length;
+        const row = document.createElement("div"); row.className = "pollopt";
+        const bar = document.createElement("div"); bar.className = "pollbar"; bar.style.width = (total ? Math.round(n * 100 / total) : 0) + "%";
+        const lab = document.createElement("span"); lab.textContent = o + (total ? "  (" + n + ")" : "");
+        row.append(bar, lab); card.appendChild(row);
+      });
+      const note = document.createElement("div"); note.className = "muted small"; note.textContent = "التصويت مش متاح لسه (مش موجود في الموبايل كمان)"; card.appendChild(note);
+      div.appendChild(card);
+    }
+    if (m.contactName) {
+      const card = document.createElement("div"); card.className = "card";
+      const n = document.createElement("b"); n.textContent = "👤 " + m.contactName; card.appendChild(n);
+      if (m.contactPhone) {
+        const a = document.createElement("a"); a.textContent = m.contactPhone; a.href = "tel:" + String(m.contactPhone).replace(/[^0-9+]/g, ""); a.style.display = "block"; card.appendChild(a);
+        const cp = document.createElement("button"); cp.className = "link"; cp.textContent = "نسخ الرقم";
+        cp.onclick = (e) => { e.stopPropagation(); navigator.clipboard && navigator.clipboard.writeText(m.contactPhone).then(() => toast("اتنسخ")); }; card.appendChild(cp);
+      }
+      div.appendChild(card);
+    }
+    if (m.eventTitle) {
+      const card = document.createElement("div"); card.className = "card";
+      const n = document.createElement("b"); n.textContent = "📅 " + m.eventTitle; card.appendChild(n);
+      if (m.eventTimestamp) { const d = document.createElement("div"); d.className = "muted small"; d.textContent = new Date(m.eventTimestamp).toLocaleString("ar-EG", { dateStyle: "full", timeStyle: "short" }); card.appendChild(d); }
+      div.appendChild(card);
+    }
   }
   const meta = document.createElement("span"); meta.className = "time";
   const t = new Date(m.timestamp || Date.now());
@@ -339,7 +369,11 @@ async function react(m, emoji) {
 async function editMessage(m) {
   const nt = prompt("عدّل الرسالة", m.text);
   if (nt === null || !nt.trim() || nt === m.text) return;
-  try { await updateDoc(msgRef(m), { text: nt.trim(), edited: true }); } catch (e) { toast(friendlyError(e)); }
+  try {
+    let txt = nt.trim();
+    if (m._dec) { const ctx = await encCtx(current); if (!ctx) { toast("مش قادر أشفّر التعديل"); return; } txt = await ctx.encText(txt); }
+    await updateDoc(msgRef(m), { text: txt, edited: true });
+  } catch (e) { toast(friendlyError(e)); }
 }
 async function deleteMessage(m) {
   if (!confirm("تمسح الرسالة عند الطرفين؟")) return;
@@ -356,6 +390,8 @@ $("replyCancel").onclick = () => { replyTo = null; $("replyBar").classList.add("
 async function paint(conv) {
   const cached = await cacheGet(convKey(conv));
   cached.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+  for (let i = 0; i < cached.length; i++) cached[i] = await decryptMsg(cached[i], conv);
+  if (current !== conv) return;
   lastRender = cached;
   const box = $("messages");
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
@@ -380,6 +416,7 @@ function openChat(conv) {
     const msgs = []; snap.forEach((d) => msgs.push({ id: d.id, ...d.data() }));
     await cachePut(key, msgs);
     if (current !== conv) return;
+    markRead(conv, snap);
     if (!first && document.hidden && "Notification" in window && Notification.permission === "granted") {
       snap.docChanges().forEach((c) => { if (c.type === "added" && c.doc.data().senderId !== me.uid) new Notification(conv.name, { body: "رسالة جديدة" }); });
     }
@@ -408,7 +445,12 @@ function baseMessage(extra) {
 
 async function sendMessage(extra, preview) {
   if (!current) return;
+  const ctx = extra.fileType === "sticker" ? null : await encCtx(current);
   const { ref, msg } = baseMessage(extra);
+  if (ctx) {
+    if (msg.text && !msg.fileUrl && !msg.pollQuestion && !msg.contactName && !msg.eventTitle) { msg.text = await ctx.encText(msg.text); preview = "🔒 رسالة مشفرة"; }
+    if (msg.replyToText) msg.replyToText = "🔒";
+  }
   const parentRef = doc(db, ...convPath(current).slice(0, 2));
   if (current.type === "private") {
     await setDoc(parentRef, { participants: [me.uid, current.id], lastMessage: preview, lastTimestamp: msg.timestamp }, { merge: true });
@@ -438,13 +480,17 @@ $("fileInput").onchange = async () => {
   $("attachBtn").disabled = true; toast("بيترفع...");
   try {
     const token = await auth.currentUser.getIdToken();
+    const ctx = await encCtx(current);
+    const body = ctx ? await ctx.encBytes(new Uint8Array(await f.arrayBuffer())) : f;
+    if (ctx && body.length > 20 * 1024 * 1024) throw new Error("حجم الملف أكبر من 20 ميجا");
     const r = await fetch(WORKER + "/upload", {
       method: "POST",
-      headers: { "Authorization": "Bearer " + token, "X-File-Name": f.name, "X-File-Type": f.type || "application/octet-stream", "X-Expire": "1" },
-      body: f
+      headers: { "Authorization": "Bearer " + token, "X-File-Name": ctx ? "enc.bin" : f.name, "X-File-Type": ctx ? "application/octet-stream" : (f.type || "application/octet-stream"), "X-Expire": "1" },
+      body
     });
     if (!r.ok) throw new Error(r.status === 413 ? "حجم الملف أكبر من 20 ميجا" : "فشل الرفع");
-    const { url } = await r.json();
+    const { url: rawUrl } = await r.json();
+    const url = ctx ? rawUrl + ctx.tag : rawUrl;
     await sendMessage({ fileUrl: url, fileName: f.name, fileType: type }, { image: "صورة", video: "فيديو", audio: "مقطع صوتي", document: "مستند" }[type]);
     toast("اتبعت");
   } catch (e) { toast(friendlyError(e)); }
@@ -551,7 +597,7 @@ async function loadStatuses() {
     const t = document.createElement("div"); t.innerHTML = "<b></b> <span class='muted small'></span>";
     t.querySelector("b").textContent = x.who; t.querySelector("span").textContent = new Date(x.at).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
     body.appendChild(t);
-    if (x.text) { const p = document.createElement("div"); p.textContent = x.text; body.appendChild(p); }
+    if (x.text) { const p = document.createElement("div"); p.textContent = x.text; if (!x.imageUrl && typeof x.bg === "number") { p.style.cssText = "background:#" + ((x.bg & 0xFFFFFF) >>> 0).toString(16).padStart(6, "0") + ";color:#fff;padding:12px;border-radius:10px;margin-top:4px"; } body.appendChild(p); }
     if (x.imageUrl && /^https:\/\//.test(x.imageUrl)) { const i = document.createElement("img"); i.src = x.imageUrl; i.className = "media"; i.style.maxWidth = "100%"; body.appendChild(i); }
     row.appendChild(body);
     if (x.uid === me.uid) {
@@ -565,7 +611,7 @@ async function loadStatuses() {
 $("statusPost").onclick = async () => {
   const text = $("statusText").value.trim(); if (!text) return;
   try {
-    await addDoc(collection(db, "users", me.uid, "statuses"), { name: myName, text, imageUrl: "", bg: "#1e88e5", at: Date.now() });
+    await addDoc(collection(db, "users", me.uid, "statuses"), { name: myName, text, imageUrl: "", bg: Number($("statusBg").value), at: Date.now() });
     $("statusText").value = ""; loadStatuses();
   } catch (e) { toast(friendlyError(e)); }
 };
@@ -632,3 +678,282 @@ const _openChat = openChat;
 openChat = function (c) { _openChat(c); updateHeaderButtons(); };
 const _enterApp = enterApp;
 enterApp = async function () { await _enterApp(); watchRequests(); };
+
+
+// ================= التشفير (E2EE) على الويب: نفس صيغة الموبايل =================
+// المفتاح الخاص عمره ما بيتخزن على السيرفر غير في "النسخة الاحتياطية" المقفولة بكلمة سر النسخة (من الموبايل).
+let e2e = null; // { priv: CryptoKey, pub: base64 }
+const aesCache = new Map(), gkeys = new Map(), gLatest = new Map(), mediaCache = new Map();
+const b64d = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const b64e = (u) => { let s = ""; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
+const EC = { name: "ECDH", namedCurve: "P-256" };
+
+async function kvPut(k, v) {
+  const d = await idbP; if (!d) return;
+  try { const tx = d.transaction("kv", "readwrite"); tx.objectStore("kv").put({ k, ...v }); await new Promise((r) => { tx.oncomplete = r; tx.onerror = r; }); } catch (e) { /* بيفضل في الذاكرة بس */ }
+}
+async function kvGet(k) {
+  const d = await idbP; if (!d) return null;
+  return new Promise((res) => { try { const q = d.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); } catch (e) { res(null); } });
+}
+async function loadE2e() {
+  try { const r = await kvGet("e2e:" + me.uid); if (r && r.priv && r.pub) e2e = { priv: r.priv, pub: r.pub }; } catch (e) { /* مفيش */ }
+}
+async function aesFor(otherPub) {
+  if (aesCache.has(otherPub)) return aesCache.get(otherPub);
+  const pk = await crypto.subtle.importKey("spki", b64d(otherPub), EC, false, []);
+  const bits = await crypto.subtle.deriveBits({ name: "ECDH", public: pk }, e2e.priv, 256);
+  const h = await crypto.subtle.digest("SHA-256", bits);
+  const k = await crypto.subtle.importKey("raw", h, "AES-GCM", false, ["encrypt", "decrypt"]);
+  aesCache.set(otherPub, k); return k;
+}
+async function gcmEnc(key, bytes) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, bytes));
+  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return out;
+}
+async function gcmDec(key, raw) { return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, key, raw.slice(12))); }
+
+async function unlockE2e(password) {
+  const d = await getDoc(doc(db, "users", me.uid, "keys", "backup"));
+  if (!d.exists()) return "مفيش نسخة احتياطية للمفتاح. اعملها من الموبايل الأول (الإعدادات > التشفير > نسخة احتياطية)";
+  const x = d.data(); const enc = new TextEncoder();
+  try {
+    const base = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]);
+    const k = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64d(x.salt), iterations: 120000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    const privB64 = new TextDecoder().decode(await gcmDecRaw(k, b64d(x.iv), b64d(x.ct)));
+    const priv = await crypto.subtle.importKey("pkcs8", b64d(privB64), EC, false, ["deriveBits"]);
+    e2e = { priv, pub: x.pub }; aesCache.clear(); gkeys.clear(); gLatest.clear(); mediaCache.clear();
+    await kvPut("e2e:" + me.uid, { priv, pub: x.pub });
+    return null;
+  } catch (e) { return "كلمة سر النسخة الاحتياطية غلط"; }
+}
+async function gcmDecRaw(key, iv, ct) { return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct)); }
+
+async function fetchGroupKeys(gid) {
+  if (!e2e) return;
+  try {
+    const snap = await getDocs(query(collection(db, "custom_groups", gid, "keys"), where("uid", "==", me.uid)));
+    for (const d of snap.docs) {
+      const v = d.data().v, w = d.data().wrapped; if (!v || !w || gkeys.has(gid + ":" + v)) continue;
+      try {
+        const i = w.indexOf(":");
+        const raw = await gcmDec(await aesFor(w.slice(0, i)), b64d(w.slice(i + 1)));
+        gkeys.set(gid + ":" + v, await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]));
+        gLatest.set(gid, Math.max(v, gLatest.get(gid) || 0));
+      } catch (e) { /* مفتاح مش بتاعي */ }
+    }
+  } catch (e) { /* مفيش صلاحية */ }
+}
+const peerPubCache = new Map();
+async function peerPub(uid) {
+  if (peerPubCache.has(uid)) return peerPubCache.get(uid);
+  try { const d = await getDoc(doc(db, "users", uid, "keys", "pub")); const p = d.exists() ? d.data().pub || null : null; if (p) peerPubCache.set(uid, p); return p; } catch (e) { return null; }
+}
+
+// سياق التشفير للمحادثة الحالية، أو null لو مش هيتشفّر (بيتبعت عادي زي الموبايل)
+async function encCtx(conv) {
+  if (!e2e || !conv) return null;
+  try {
+    if (conv.type === "private") {
+      const other = await peerPub(conv.id); if (!other) return null;
+      const key = await aesFor(other);
+      return {
+        tag: "#e1|" + e2e.pub + "|" + other,
+        encText: async (t) => "enc1:" + e2e.pub + ":" + other + ":" + b64e(await gcmEnc(key, new TextEncoder().encode(t))),
+        encBytes: (u) => gcmEnc(key, u)
+      };
+    }
+    if (conv.type === "custom") {
+      await fetchGroupKeys(conv.id);
+      const v = gLatest.get(conv.id); const key = v && gkeys.get(conv.id + ":" + v); if (!key) return null;
+      return {
+        tag: "#eg" + v,
+        encText: async (t) => "encg" + v + ":" + b64e(await gcmEnc(key, new TextEncoder().encode(t))),
+        encBytes: (u) => gcmEnc(key, u)
+      };
+    }
+  } catch (e) { /* بلاش تشفير بدل ما يبوظ الإرسال */ }
+  return null;
+}
+
+const MIME = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime", m4a: "audio/mp4", mp3: "audio/mpeg", ogg: "audio/ogg", wav: "audio/wav", pdf: "application/pdf" };
+async function mediaKey(tag, conv) {
+  if (tag.startsWith("e1|")) { const p = tag.slice(3).split("|"); const other = p[0] === e2e.pub ? p[1] : p[1] === e2e.pub ? p[0] : null; return other ? aesFor(other) : null; }
+  if (tag.startsWith("eg")) { await fetchGroupKeys(conv.id); return gkeys.get(conv.id + ":" + parseInt(tag.slice(2), 10)) || null; }
+  return null;
+}
+async function decryptMsg(m, conv) {
+  const out = { ...m }; const t = m.text || "";
+  if (!e2e) return out;
+  try {
+    if (conv.type === "private" && t.startsWith("enc1:")) {
+      const p = t.slice(5).split(":");
+      if (p.length === 3) {
+        const other = p[0] === e2e.pub ? p[1] : p[1] === e2e.pub ? p[0] : null;
+        if (other) { out.text = new TextDecoder().decode(await gcmDec(await aesFor(other), b64d(p[2]))); out._dec = true; }
+      }
+    } else if (conv.type === "custom" && t.startsWith("encg")) {
+      const i = t.indexOf(":"); const v = parseInt(t.slice(4, i), 10);
+      if (!gkeys.has(conv.id + ":" + v)) await fetchGroupKeys(conv.id);
+      const k = gkeys.get(conv.id + ":" + v);
+      if (k) { out.text = new TextDecoder().decode(await gcmDec(k, b64d(t.slice(i + 1)))); out._dec = true; }
+    }
+  } catch (e) { /* بيفضل مقفول */ }
+  const url = m.fileUrl || "";
+  const at = url.indexOf("#e");
+  if (at > 0 && /#e1\||#eg\d/.test(url)) {
+    const have = mediaCache.get(url);
+    if (typeof have === "string" && have) { out.fileUrl = have; out._blob = true; }
+    else if (have === undefined) {
+      mediaCache.set(url, null); out._pending = true;
+      (async () => {
+        try {
+          const key = await mediaKey(url.slice(at + 1), conv); if (!key) { mediaCache.set(url, ""); return; }
+          const r = await fetch(url.slice(0, at)); if (!r.ok) { mediaCache.set(url, ""); return; }
+          const plain = await gcmDec(key, new Uint8Array(await r.arrayBuffer()));
+          const ext = (m.fileName || "").split(".").pop().toLowerCase();
+          const mime = MIME[ext] || { image: "image/jpeg", video: "video/mp4", audio: "audio/mp4" }[m.fileType] || "application/octet-stream";
+          mediaCache.set(url, URL.createObjectURL(new Blob([plain], { type: mime })));
+        } catch (e) { mediaCache.set(url, ""); }
+        if (current === conv) paint(conv);
+      })();
+    } else if (have === null) out._pending = true;
+  }
+  return out;
+}
+
+// ---- تبويب التشفير + شارة القفل ----
+async function refreshEncBadge() {
+  if (!current) return;
+  const conv = current; const ctx = await encCtx(conv);
+  if (current === conv) $("chatHeader").textContent = conv.name + (ctx ? " 🔒" : "");
+}
+function renderEncTab() {
+  const box = $("tab-enc"); if (!box) return;
+  box.innerHTML = "";
+  const st = document.createElement("p"); st.textContent = e2e ? "🔒 التشفير مفتوح على المتصفح ده" : "التشفير مقفول على المتصفح ده"; box.appendChild(st);
+  const info = document.createElement("p"); info.className = "muted small";
+  info.textContent = "المفتاح السري بتاع التشفير موجود على موبايلك بس، وإيميل التحقق مش بيدّيه للويب. عشان الويب يفتح الشات المشفر، حط كلمة سر النسخة الاحتياطية للمفتاح (اللي عملتها من الموبايل: الإعدادات > التشفير > نسخة احتياطية). المفتاح بيتخزن على المتصفح ده بس وبيتمسح لما تعمل خروج.";
+  box.appendChild(info);
+  if (!e2e) {
+    const inp = document.createElement("input"); inp.type = "password"; inp.placeholder = "كلمة سر النسخة الاحتياطية"; inp.autocomplete = "off";
+    const b = document.createElement("button"); b.className = "primary"; b.textContent = "افتح التشفير";
+    const err = document.createElement("div"); err.className = "error";
+    b.onclick = async () => {
+      b.disabled = true; err.textContent = "";
+      const e = await unlockE2e(inp.value); b.disabled = false;
+      if (e) { err.textContent = e; return; }
+      inp.value = ""; toast("اتفتح التشفير"); renderEncTab(); if (current) { paint(current); refreshEncBadge(); }
+    };
+    box.append(inp, b, err);
+  } else {
+    const b = document.createElement("button"); b.className = "link"; b.textContent = "اقفل التشفير على المتصفح ده";
+    b.onclick = async () => {
+      e2e = null; aesCache.clear(); gkeys.clear(); gLatest.clear(); mediaCache.clear();
+      const d = await idbP; if (d) { const tx = d.transaction("kv", "readwrite"); tx.objectStore("kv").delete("e2e:" + me.uid); }
+      renderEncTab(); if (current) { paint(current); refreshEncBadge(); }
+    };
+    box.appendChild(b);
+    const n = document.createElement("p"); n.className = "muted small"; n.textContent = "الرسايل النصية والمرفقات في الشات الخاص والجروبات اللي ليها مفتاح بتتشفر وبتتفك هنا. لو الطرف التاني مفعّلش التشفير أو الجروب ملوش مفتاح، الرسالة بتتبعت عادي (زي الموبايل) والقفل 🔒 جنب الاسم بيبان بس لما الشات مشفر.";
+    box.appendChild(n);
+  }
+}
+{
+  const _showTab = showTab;
+  showTab = function (t) { _showTab(t); if (t === "enc") renderEncTab(); };
+  const _oc2 = openChat;
+  openChat = function (c) { _oc2(c); refreshEncBadge(); };
+  const _ea = enterApp;
+  enterApp = async function () { me = auth.currentUser; await loadE2e(); await _ea(); };
+}
+
+// ================= علامات "غير مقروء" =================
+const unread = {}; let unreadUnsubs = [];
+const lrKey = (c) => "lr_" + me.uid + "_" + c.type + ":" + c.id;
+function updateTitle() { const n = Object.values(unread).reduce((a, b) => a + b, 0); document.title = (n ? "(" + n + ") " : "") + "Chatapp"; }
+function watchUnread() {
+  unreadUnsubs.forEach((u) => u()); unreadUnsubs = [];
+  for (const c of allConvs) {
+    const k = c.type + ":" + c.id;
+    const upd = (n) => { if (current && current.type === c.type && current.id === c.id) n = 0; if ((unread[k] || 0) !== n) { unread[k] = n; renderConvs(); updateTitle(); } };
+    try {
+      if (c.type === "private") {
+        const q = query(collection(db, ...convPath(c)), where("receiverId", "==", me.uid), where("seen", "==", false));
+        unreadUnsubs.push(onSnapshot(q, (s) => upd(s.docs.filter((d) => !d.data().deleted).length), () => {}));
+      } else {
+        if (!localStorage.getItem(lrKey(c))) localStorage.setItem(lrKey(c), String(Date.now()));
+        const q = query(collection(db, ...convPath(c)), orderBy("timestamp", "asc"), limitToLast(30));
+        unreadUnsubs.push(onSnapshot(q, (s) => {
+          const last = Number(localStorage.getItem(lrKey(c)) || 0);
+          upd(s.docs.filter((d) => { const x = d.data(); return x.senderId !== me.uid && !x.deleted && (x.timestamp || 0) > last; }).length);
+        }, () => {}));
+      }
+    } catch (e) { /* مفيش */ }
+  }
+}
+function markRead(conv, snap) {
+  const k = conv.type + ":" + conv.id;
+  if (document.hidden) return;
+  if (conv.type === "private") {
+    snap.docs.forEach((d) => { const x = d.data(); if (x.receiverId === me.uid && !x.seen) updateDoc(d.ref, { seen: true }).catch(() => {}); });
+  } else localStorage.setItem(lrKey(conv), String(Date.now()));
+  if (unread[k]) { unread[k] = 0; renderConvs(); updateTitle(); }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && current) { if (current.type !== "private") localStorage.setItem(lrKey(current), String(Date.now())); } });
+
+// ================= استطلاع / جهة اتصال / مناسبة =================
+function dialog(title, fields, onOk) {
+  const ov = document.createElement("div"); ov.id = "dlg";
+  const card = document.createElement("div"); card.className = "panel-card";
+  const h = document.createElement("div"); h.className = "panel-head"; h.innerHTML = "<b></b>"; h.firstChild.textContent = title; card.appendChild(h);
+  const els = fields.map((f) => { const i = document.createElement("input"); i.placeholder = f.ph; if (f.type) i.type = f.type; if (f.max) i.maxLength = f.max; i.style.cssText = "width:100%;box-sizing:border-box;margin:4px 0"; card.appendChild(i); return i; });
+  const row = document.createElement("div"); row.className = "row"; row.style.cssText = "display:flex;gap:6px;margin-top:8px";
+  const ok = document.createElement("button"); ok.className = "primary"; ok.textContent = "ابعت";
+  const no = document.createElement("button"); no.className = "link"; no.textContent = "إلغاء";
+  no.onclick = () => ov.remove();
+  ok.onclick = async () => { ok.disabled = true; try { const done = await onOk(els.map((e) => e.value.trim())); if (done !== false) ov.remove(); } catch (e) { toast(friendlyError(e)); } ok.disabled = false; };
+  row.append(ok, no); card.appendChild(row); ov.appendChild(card);
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:50;display:flex;align-items:center;justify-content:center";
+  document.body.appendChild(ov); els[0].focus();
+}
+$("plusBtn").onclick = () => {
+  if (!current) return;
+  document.querySelectorAll(".actions").forEach((a) => a.remove());
+  const menu = $("plusMenu"); menu.classList.toggle("hidden");
+};
+document.addEventListener("click", (e) => { if (!e.target.closest("#plusBtn,#plusMenu")) $("plusMenu").classList.add("hidden"); });
+document.querySelectorAll("#plusMenu button").forEach((b) => { b.onclick = () => { $("plusMenu").classList.add("hidden"); newItem(b.dataset.kind); }; });
+function newItem(kind) {
+  if (!current) return;
+  if (kind === "poll") dialog("استطلاع رأي", [{ ph: "السؤال", max: 120 }, { ph: "اختيار ١", max: 60 }, { ph: "اختيار ٢", max: 60 }, { ph: "اختيار ٣ (اختياري)", max: 60 }, { ph: "اختيار ٤ (اختياري)", max: 60 }], async (v) => {
+    const opts = v.slice(1).filter(Boolean);
+    if (!v[0] || opts.length < 2) { toast("اكتب السؤال واختيارين على الأقل"); return false; }
+    await sendMessage({ pollQuestion: v[0], pollOptions: opts, fileType: "poll" }, "استطلاع رأي: " + v[0]);
+  });
+  if (kind === "contact") dialog("جهة اتصال", [{ ph: "الاسم", max: 60 }, { ph: "الرقم", type: "tel", max: 25 }], async (v) => {
+    if (!v[0] || !v[1]) { toast("اكتب الاسم والرقم"); return false; }
+    await sendMessage({ contactName: v[0], contactPhone: v[1], fileType: "contact" }, "جهة اتصال: " + v[0]);
+  });
+  if (kind === "event") dialog("مناسبة", [{ ph: "اسم المناسبة", max: 80 }, { ph: "الموعد", type: "datetime-local" }], async (v) => {
+    const ts = v[1] ? new Date(v[1]).getTime() : 0;
+    if (!v[0] || !ts) { toast("اكتب الاسم واختار الموعد"); return false; }
+    await sendMessage({ eventTitle: v[0], eventTimestamp: ts, fileType: "event" }, "مناسبة: " + v[0]);
+  });
+}
+
+// ================= حالات بصورة =================
+$("statusImgBtn").onclick = () => $("statusImg").click();
+$("statusImg").onchange = async () => {
+  const f = $("statusImg").files[0]; $("statusImg").value = ""; if (!f) return;
+  if (!f.type.startsWith("image/") || f.size > 10 * 1024 * 1024) { toast("اختار صورة أقل من 10 ميجا"); return; }
+  toast("بيترفع...");
+  try {
+    const token = await auth.currentUser.getIdToken();
+    const r = await fetch(WORKER + "/upload", { method: "POST", headers: { "Authorization": "Bearer " + token, "X-File-Name": f.name, "X-File-Type": f.type }, body: f });
+    if (!r.ok) throw new Error("upload");
+    const { url } = await r.json();
+    await addDoc(collection(db, "users", me.uid, "statuses"), { name: myName, text: $("statusText").value.trim(), imageUrl: url, bg: 0xFF333333, at: Date.now() });
+    $("statusText").value = ""; toast("اتنشرت"); loadStatuses();
+  } catch (e) { toast(friendlyError(e)); }
+};

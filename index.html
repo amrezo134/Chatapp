@@ -62,6 +62,7 @@
         <div id="replyBar" class="hidden"><span id="replyText"></span><button id="replyCancel" class="link">✕</button></div>
         <footer>
           <button id="attachBtn" class="link" title="إرفاق ملف">📎</button>
+          <span class="plus"><button id="plusBtn" class="link" title="استطلاع / جهة اتصال / مناسبة">➕</button><div id="plusMenu" class="hidden"><button data-kind="poll">📊 استطلاع</button><button data-kind="contact">👤 جهة اتصال</button><button data-kind="event">📅 مناسبة</button></div></span>
           <input id="fileInput" type="file" class="hidden">
           <input id="msgInput" type="text" placeholder="اكتب رسالة...">
           <button id="sendBtn" class="primary">إرسال</button>
@@ -79,6 +80,7 @@
         <button class="tab" data-tab="add">إضافة صديق</button>
         <button class="tab" data-tab="status">الحالات</button>
         <button class="tab" data-tab="me">بروفايلي</button>
+        <button class="tab" data-tab="enc">🔒 التشفير</button>
       </div>
       <div id="tab-reqs" class="tabbody"></div>
       <div id="tab-add" class="tabbody hidden">
@@ -88,8 +90,10 @@
       </div>
       <div id="tab-status" class="tabbody hidden">
         <div class="row"><input id="statusText" maxlength="200" placeholder="اكتب حالة (بتفضل ٢٤ ساعة)"><button id="statusPost" class="primary">انشر</button></div>
+        <div class="row"><select id="statusBg"><option value="4280165242">أخضر</option><option value="4282235898">أزرق</option><option value="4293150797">أحمر</option><option value="4286146303">بنفسجي</option><option value="4294942554">برتقالي</option><option value="4281545523">رمادي</option></select><button id="statusImgBtn" class="link">📷 حالة بصورة</button><input id="statusImg" type="file" accept="image/*" class="hidden"></div>
         <div id="statusList"></div>
       </div>
+      <div id="tab-enc" class="tabbody hidden"></div>
       <div id="tab-me" class="tabbody hidden">
         <div id="meAvatar" class="avatar big"></div>
         <button id="mePhotoBtn" class="link">غيّر الصورة</button>

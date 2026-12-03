@@ -6,7 +6,7 @@ service cloud.firestore {
     match /mail/{userId}/inbox/{mailId} {
       allow read, delete: if request.auth != null && request.auth.uid == userId;
       allow create: if request.auth != null && request.auth.uid == userId &&
-        request.resource.data.keys().hasOnly(['code', 'purpose', 'from', 'at', 'used']);
+        request.resource.data.keys().hasOnly(['code', 'ct', 'purpose', 'from', 'at', 'used']);
     }
 
     // ---------------- دوال مساعدة ----------------

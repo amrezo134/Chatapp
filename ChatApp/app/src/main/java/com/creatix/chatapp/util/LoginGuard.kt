@@ -54,13 +54,33 @@ object LoginGuard {
         setTrusted(c, uid, on)
     }
 
-    /** بيعمل كود جديد ويكتبه في صندوق Creatix Mail بتاع الحساب. */
+    /** بيعمل كود جديد ويكتبه في صندوق Creatix Mail بتاع الحساب (مشفر بمفتاح الميل لو الحساب عامل PIN للميل). */
     suspend fun issue(uid: String, purpose: String = "دخول من جهاز جديد") {
         val n = SecureRandom().nextInt(1_000_000)
         code = "%06d".format(n); expires = System.currentTimeMillis() + TTL_MS; tries = 0
-        FirebaseFirestore.getInstance().collection("mail").document(uid).collection("inbox")
-            .add(mapOf("code" to code, "purpose" to purpose, "from" to "Chatapp", "at" to System.currentTimeMillis(), "used" to false))
-            .await()
+        val fields = mutableMapOf<String, Any>("purpose" to purpose, "from" to "Chatapp", "at" to System.currentTimeMillis(), "used" to false)
+        val col = FirebaseFirestore.getInstance().collection("mail").document(uid).collection("inbox")
+        val pub = try { userDoc(uid).getString("mailPub") } catch (_: Exception) { null }
+        if (!pub.isNullOrBlank()) {
+            try {
+                fields["ct"] = encryptForMailbox(pub, code)
+                col.add(fields).await()
+                return
+            } catch (_: Exception) {
+                // القواعد لسه ما اتنشرتش أو التشفير فشل: نكتب عادي عشان محدش يتقفل بره
+            }
+        }
+        fields["code"] = code
+        col.add(fields).await()
+    }
+
+    /** تشفير الكود بالمفتاح العام للميل (RSA-OAEP): تطبيق Creatix Mail بس هو اللي يفكها بالـ PIN. */
+    private fun encryptForMailbox(pubB64: String, plain: String): String {
+        val spec = java.security.spec.X509EncodedKeySpec(android.util.Base64.decode(pubB64, android.util.Base64.NO_WRAP))
+        val pub = java.security.KeyFactory.getInstance("RSA").generatePublic(spec)
+        val cipher = javax.crypto.Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding")
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, pub)
+        return android.util.Base64.encodeToString(cipher.doFinal(plain.toByteArray(Charsets.UTF_8)), android.util.Base64.NO_WRAP)
     }
 
     /** null = صح، غير كده رسالة الخطأ. */

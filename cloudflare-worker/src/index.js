@@ -415,6 +415,7 @@ export default {
         customMetadata: (() => {
           const m = { up: u.uid };
           if (fileName.startsWith("once_")) m.exp = String(Date.now() + 24 * 3600 * 1000);
+          else if (fileName.startsWith("sync_")) m.exp = String(Date.now() + 3600 * 1000);
           else if (expire) m.exp = String(Date.now() + 30 * 86400000);
           return m;
         })(),
@@ -658,20 +659,26 @@ export default {
       // صور "مرة واحدة" لازم تسجيل دخول دايمًا. باقي الملفات: لو الطلب جاي بتوكن بنتحقق منه،
       // ولو REQUIRE_FILE_AUTH=1 بقى إجباري لكل الملفات (بنشغّله بعد ما التطبيقات القديمة تتحدّث).
       const isOnce = /_once_[^\/]*$/.test(key);
+      const isSync = /_sync_[^\/]*$/.test(key);
       let viewer = null;
-      if (isOnce || env.REQUIRE_FILE_AUTH === "1" || request.headers.get("Authorization")) {
+      if (isOnce || isSync || env.REQUIRE_FILE_AUTH === "1" || request.headers.get("Authorization")) {
         const u = await requireUser(request, env, cors);
         if (u.res) return u.res;
         viewer = u.uid;
       }
       const object = await env.MEDIA_BUCKET.get(key);
       if (!object) return new Response("Not found", { status: 404, headers: cors });
+      if (isSync) {
+        // نسخة تاريخ الويب: صاحبها بس يقراها، وبتتمسح أول ما تتقرا
+        if ((object.customMetadata || {}).up !== viewer) return new Response("Not found", { status: 404, headers: cors });
+        ctx.waitUntil(env.MEDIA_BUCKET.delete(key));
+      }
       if (isOnce && (object.customMetadata || {}).up !== viewer) ctx.waitUntil(env.MEDIA_BUCKET.delete(key));
 
       const headers = new Headers(cors);
       object.writeHttpMetadata(headers);
       headers.set("etag", object.httpEtag);
-      headers.set("Cache-Control", isOnce ? "no-store" : viewer ? "private, max-age=3600" : "public, max-age=31536000");
+      headers.set("Cache-Control", (isOnce || isSync) ? "no-store" : viewer ? "private, max-age=3600" : "public, max-age=31536000");
       // أمان: أي ملف مش صورة/فيديو/صوت/PDF يتحمّل تحميل بس (مايتفتحش كصفحة على دومين الـ Worker)
       headers.set("X-Content-Type-Options", "nosniff");
       headers.set("Content-Security-Policy", "sandbox; default-src 'none'");

@@ -215,6 +215,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
                     // فحص التحديث أول ما التطبيق يفتح (من GitHub Releases عن طريق الـ Worker)
                     UpdatePrompt()
+                    com.creatix.chatapp.sync.WebSyncPrompt()
 
                     AppNavigation(
                         authViewModel = authViewModel,

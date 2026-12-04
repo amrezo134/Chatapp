@@ -941,6 +941,58 @@ function renderEncTab() {
     const n = document.createElement("p"); n.className = "muted small"; n.textContent = "الرسايل النصية والمرفقات في الشات الخاص والجروبات اللي ليها مفتاح بتتشفر وبتتفك هنا. لو الطرف التاني مفعّلش التشفير أو الجروب ملوش مفتاح، الرسالة بتتبعت عادي (زي الموبايل) والقفل 🔒 جنب الاسم بيبان بس لما الشات مشفر.";
     box.appendChild(n);
   }
+  renderHistorySync(box);
+}
+async function checkCodeOf(pubB64) {
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", b64d(pubB64)));
+  return String((((h[0] & 0x7f) * 16777216) + (h[1] << 16) + (h[2] << 8) + h[3]) % 10000).padStart(4, "0");
+}
+function renderHistorySync(box) {
+  const hr = document.createElement("hr"); hr.style.cssText = "border:0;border-top:1px solid var(--border);margin:14px 0"; box.appendChild(hr);
+  const t = document.createElement("b"); t.textContent = "📥 سحب تاريخ المحادثات من الموبايل"; box.appendChild(t);
+  const p = document.createElement("p"); p.className = "muted small";
+  p.textContent = "الرسايل اللي وصلتلك قبل ما تفتح الويب بتتمسح من السيرفر بعد ما الموبايل يستلمها، فالويب مبيشوفهاش. هنا الموبايل بيبعتلك نسخة مشفرة منها بعد ما توافق على الموبايل، والنسخة بتتمسح من السيرفر أول ما الويب ياخدها. محتاج Chatapp 2.65 أو أحدث.";
+  box.appendChild(p);
+  const b = document.createElement("button"); b.className = "primary"; b.textContent = "ابدأ السحب";
+  const msg = document.createElement("div"); msg.className = "muted small";
+  b.onclick = async () => {
+    b.disabled = true; msg.textContent = "";
+    try {
+      const kp = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+      const pub = bufToB64(await crypto.subtle.exportKey("spki", kp.publicKey));
+      const id = Array.from(crypto.getRandomValues(new Uint8Array(8))).map((x) => x.toString(16).padStart(2, "0")).join("");
+      await updateDoc(doc(db, "users", me.uid), { webSyncRes: deleteField(), webSyncReq: { id, pub, at: Date.now() } });
+      msg.textContent = "افتح Chatapp على الموبايل ووافق. رقم التأكيد: " + await checkCodeOf(pub);
+      const until = Date.now() + 10 * 60 * 1000;
+      while (Date.now() < until) {
+        await new Promise((r) => setTimeout(r, 3000));
+        const d = (await getDoc(doc(db, "users", me.uid))).data() || {};
+        const r = d.webSyncRes; if (!r || r.id !== id) continue;
+        msg.textContent = "بننزّل التاريخ...";
+        const token = await auth.currentUser.getIdToken();
+        const resp = await fetch(WORKER + "/file/" + r.key, { headers: { "Authorization": "Bearer " + token } });
+        if (!resp.ok) throw new Error("file");
+        const raw = new Uint8Array(await resp.arrayBuffer());
+        const phonePub = await crypto.subtle.importKey("spki", b64ToBuf(r.pub), { name: "ECDH", namedCurve: "P-256" }, false, []);
+        const bits = await crypto.subtle.deriveBits({ name: "ECDH", public: phonePub }, kp.privateKey, 256);
+        const aes = await crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", bits), "AES-GCM", false, ["decrypt"]);
+        const gz = await gcmDec(aes, raw);
+        const text = await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+        const arr = JSON.parse(text); const byConv = {};
+        for (const m of arr) {
+          const other = m.chat.split("_").find((x) => x !== me.uid); if (!other) continue;
+          const k = me.uid + ":private:" + other; (byConv[k] = byConv[k] || []).push({ ...m, chat: undefined });
+        }
+        for (const k of Object.keys(byConv)) await cachePut(k, byConv[k]);
+        await updateDoc(doc(db, "users", me.uid), { webSyncRes: deleteField() }).catch(() => {});
+        msg.textContent = "تم: " + arr.length + " رسالة اتحفظت على المتصفح ده.";
+        if (current) paint(current); b.disabled = false; return;
+      }
+      msg.textContent = "الوقت خلص من غير موافقة. جرب تاني."; await updateDoc(doc(db, "users", me.uid), { webSyncReq: deleteField() }).catch(() => {});
+    } catch (e) { msg.textContent = friendlyError(e); }
+    b.disabled = false;
+  };
+  box.append(b, msg);
 }
 {
   const _showTab = showTab;
@@ -958,7 +1010,7 @@ function updateTitle() { const n = Object.values(unread).reduce((a, b) => a + b,
 let hbTimer = null;
 function startHeartbeat() {
   if (hbTimer) clearInterval(hbTimer);
-  const beat = () => { if (me && !document.hidden) setDoc(doc(db, "users", me.uid), { webSyncUntil: Date.now() + 4 * 60 * 1000 }, { merge: true }).catch(() => {}); };
+  const beat = () => { if (me) setDoc(doc(db, "users", me.uid), { webSyncUntil: Date.now() + 8 * 60 * 1000 }, { merge: true }).catch(() => {}); };
   beat(); hbTimer = setInterval(beat, 60 * 1000);
   document.addEventListener("visibilitychange", beat);
   window.addEventListener("pagehide", () => { if (me) setDoc(doc(db, "users", me.uid), { webSyncUntil: 0 }, { merge: true }).catch(() => {}); });

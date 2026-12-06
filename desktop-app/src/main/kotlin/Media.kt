@@ -23,8 +23,8 @@ object Media {
         .joinToString("") { "%02x".format(it) }.take(40)
 
     private fun fetch(url: String): ByteArray {
-        val headers = if (isWorker(url)) mapOf("Authorization" to "Bearer " + Auth.token()) else emptyMap()
-        val (code, body) = Http.bytes("GET", url, null, headers)
+        val headers = try { if (isWorker(url)) mapOf("Authorization" to "Bearer " + Auth.token()) else emptyMap() } catch (e: Exception) { throw MediaError("مفيش اتصال بالإنترنت، حاول تاني") }
+        val (code, body) = try { Http.bytes("GET", url, null, headers) } catch (e: Exception) { throw MediaError("مفيش اتصال بالإنترنت، حاول تاني") }
         if (code == 404) throw MediaError("الملف مش موجود (ممكن يكون اتمسح)")
         if (code == 401 || code == 403) throw MediaError("مش مسموح بفتح الملف ده")
         if (code !in 200..299) throw MediaError("مش قدرنا ننزّل الملف")

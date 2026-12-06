@@ -460,7 +460,7 @@ fun rememberImage(m: Msg): Pair<ImageBitmap?, String> {
         try {
             val bytes = io { Media.plainBytes(m) }
             bmp = org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap()
-        } catch (e: Exception) { err = e.message ?: "الصورة مش متاحة" }
+        } catch (e: Exception) { err = if (e is MediaError) (e.message ?: "الصورة مش متاحة") else "الصورة مش متاحة" }
     }
     return bmp to err
 }
@@ -482,7 +482,7 @@ fun MediaButton(m: Msg, label: String, onError: (String) -> Unit) {
                     val dest = chooseSave(Media.neutralName(m, mime))
                     if (dest != null) io { dest.writeBytes(bytes) }
                 }
-            } catch (e: Exception) { onError(e.message ?: "مش قدرنا نفتح الملف") }
+            } catch (e: Exception) { onError(if (e is MediaError) (e.message ?: friendlyError(e)) else friendlyError(e)) }
             busy = false
         }
     }) { Text(if (busy) "..." else label, fontSize = 13.sp) }
@@ -508,7 +508,7 @@ fun ImageViewer(m: Msg, onClose: () -> Unit, onError: (String) -> Unit) {
                         val mime = Media.mimeOf(bytes, m.fileType)
                         val dest = chooseSave(Media.neutralName(m, mime))
                         if (dest != null) io { dest.writeBytes(bytes) }
-                    } catch (e: Exception) { onError(e.message ?: "مش قدرنا نحفظ الصورة") }
+                    } catch (e: Exception) { onError(if (e is MediaError) (e.message ?: friendlyError(e)) else friendlyError(e)) }
                 }
             }) { Text("حفظ") }
         },
@@ -609,7 +609,7 @@ fun ProfileDialog(me: String, profile: Map<String, Any?>?, onClose: () -> Unit, 
                                 val url = io { Social.uploadPhoto(bytes, mime) }
                                 io { Social.savePhoto(me, url) }
                                 onInfo("اتغيرت صورتك"); onReload()
-                            } catch (e: Exception) { onError(e.message ?: friendlyError(e)) }
+                            } catch (e: Exception) { onError(if (e is MediaError) (e.message ?: friendlyError(e)) else friendlyError(e)) }
                             busy = false
                         }
                     }) { Text("تغيير الصورة") }

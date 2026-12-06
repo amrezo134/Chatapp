@@ -151,6 +151,8 @@ fun MainScreen(onLogout: () -> Unit, onShow: () -> Unit = {}, onExit: () -> Unit
     var msgs by remember { mutableStateOf<List<Msg>>(emptyList()) }
     var search by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
+    var pollErr by remember { mutableStateOf("") }
+    var info by remember { mutableStateOf("") }
     var encOn by remember { mutableStateOf(E2ee.enabled()) }
     var showEnc by remember { mutableStateOf(false) }
     var showProfile by remember { mutableStateOf(false) }
@@ -196,8 +198,8 @@ fun MainScreen(onLogout: () -> Unit, onShow: () -> Unit = {}, onExit: () -> Unit
                     if (full) Repo.recent(c, me, 40) else Repo.messagesSince(c, me, msgs.lastOrNull()?.timestamp ?: 0L)
                 }
                 if (fresh.isNotEmpty()) msgs = io { Repo.mergeAndSave(c, me, fresh) }
-                status = ""
-            } catch (e: Exception) { status = friendlyError(e) }
+                pollErr = ""
+            } catch (e: Exception) { pollErr = friendlyError(e) }
             i++
             delay(3000)
         }
@@ -314,17 +316,21 @@ fun MainScreen(onLogout: () -> Unit, onShow: () -> Unit = {}, onExit: () -> Unit
                 } else {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(c.name + (if (c.type == "private" && encOn) " 🔒" else ""), fontSize = 18.sp, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { showProfile = true }) { Text("حسابي", fontSize = 13.sp) }
+                        if (c.type == "private" && encOn) Text("مشفّر", fontSize = 11.sp, color = Color.Gray)
                     }
                     HorizontalDivider()
                     val listState = rememberLazyListState()
-                    LaunchedEffect(msgs.size, c.key) { if (msgs.isNotEmpty()) listState.scrollToItem(msgs.lastIndex) }
+                    LaunchedEffect(c.key) { if (msgs.isNotEmpty()) listState.scrollToItem(msgs.lastIndex) }
+                    LaunchedEffect(msgs.size) {
+                        if (msgs.isEmpty()) return@LaunchedEffect
+                        val shown = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                        if (shown >= msgs.lastIndex - 2) listState.scrollToItem(msgs.lastIndex)
+                    }
                     LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), state = listState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(msgs, key = { it.id }) { m ->
                             Bubble(m, m.senderId == me, c.type != "private", onView = { viewer = it }, onError = { status = it })
                         }
                     }
-                    if (status.isNotEmpty()) Text(status, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 12.dp))
                     Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(input, { input = it }, placeholder = { Text("اكتب رسالة...") }, modifier = Modifier.weight(1f).onPreviewKeyEvent {
                             if (it.key == Key.Enter && it.type == KeyEventType.KeyDown && !it.isShiftPressed) { send(); true } else false
@@ -335,6 +341,14 @@ fun MainScreen(onLogout: () -> Unit, onShow: () -> Unit = {}, onExit: () -> Unit
                 }
             }
         }
+        val shown = status.ifEmpty { pollErr }.ifEmpty { info }
+        if (shown.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(shown, Modifier.weight(1f), fontSize = 12.sp,
+                    color = if (status.isNotEmpty() || pollErr.isNotEmpty()) MaterialTheme.colorScheme.error else Color.Gray)
+                MiniBtn("✕") { status = ""; info = ""; pollErr = "" }
+            }
+        }
     }
 
     if (showEnc) EncDialog(me, encOn, onClose = { showEnc = false }, onChanged = { encOn = E2ee.enabled() })
@@ -342,13 +356,13 @@ fun MainScreen(onLogout: () -> Unit, onShow: () -> Unit = {}, onExit: () -> Unit
         me = me, profile = profile, onClose = { showProfile = false },
         onReload = { profileTick++ },
         onLogout = { showProfile = false; onLogout() },
-        onStatus = { status = it }
+        onInfo = { info = it }, onError = { status = it }
     )
     if (showReqs) RequestsDialog(
         reqs = reqs, onClose = { showReqs = false }, onAddFriend = { showReqs = false; showAdd = true },
         onAccept = { r ->
             scope.launch {
-                try { io { Social.accept(me, r) }; reqs = io { Social.incoming(me) }; loadConvs(); status = "بقيتوا أصحاب" }
+                try { io { Social.accept(me, r) }; reqs = io { Social.incoming(me) }; loadConvs(); info = "بقيتوا أصحاب" }
                 catch (e: Exception) { status = friendlyError(e) }
             }
         },
@@ -362,7 +376,7 @@ fun MainScreen(onLogout: () -> Unit, onShow: () -> Unit = {}, onExit: () -> Unit
     if (showAdd) AddFriendDialog(
         me = me, myName = myName, myUsername = profile?.get("username") as? String ?: "",
         myPhoto = profile?.get("photoUrl") as? String ?: "",
-        onClose = { showAdd = false }, onDone = { msg -> status = msg; loadConvs() }
+        onClose = { showAdd = false }, onDone = { msg -> info = msg; loadConvs() }
     )
     viewer?.let { v -> ImageViewer(v, onClose = { viewer = null }, onError = { status = it }) }
 }
@@ -536,7 +550,7 @@ fun EncDialog(uid: String, on: Boolean, onClose: () -> Unit, onChanged: () -> Un
 }
 
 @Composable
-fun ProfileDialog(me: String, profile: Map<String, Any?>?, onClose: () -> Unit, onReload: () -> Unit, onLogout: () -> Unit, onStatus: (String) -> Unit) {
+fun ProfileDialog(me: String, profile: Map<String, Any?>?, onClose: () -> Unit, onReload: () -> Unit, onLogout: () -> Unit, onInfo: (String) -> Unit, onError: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val name = (profile?.get("displayName") as? String).takeUnless { it.isNullOrBlank() } ?: (profile?.get("username") as? String) ?: "مستخدم"
     val username = profile?.get("username") as? String ?: ""
@@ -580,8 +594,8 @@ fun ProfileDialog(me: String, profile: Map<String, Any?>?, onClose: () -> Unit, 
                     Button(enabled = !busy, onClick = {
                         busy = true
                         scope.launch {
-                            try { io { Social.saveBio(me, bio.trim()) }; onStatus("اتحفظ البايو"); onReload() }
-                            catch (e: Exception) { onStatus(friendlyError(e)) }
+                            try { io { Social.saveBio(me, bio.trim()) }; onInfo("اتحفظ البايو"); onReload() }
+                            catch (e: Exception) { onError(friendlyError(e)) }
                             busy = false
                         }
                     }) { Text("حفظ البايو") }
@@ -594,8 +608,8 @@ fun ProfileDialog(me: String, profile: Map<String, Any?>?, onClose: () -> Unit, 
                                 val mime = Media.mimeOf(bytes, "image")
                                 val url = io { Social.uploadPhoto(bytes, mime) }
                                 io { Social.savePhoto(me, url) }
-                                onStatus("اتغيرت صورتك"); onReload()
-                            } catch (e: Exception) { onStatus(e.message ?: friendlyError(e)) }
+                                onInfo("اتغيرت صورتك"); onReload()
+                            } catch (e: Exception) { onError(e.message ?: friendlyError(e)) }
                             busy = false
                         }
                     }) { Text("تغيير الصورة") }
@@ -623,7 +637,7 @@ fun ProfileDialog(me: String, profile: Map<String, Any?>?, onClose: () -> Unit, 
                     scope.launch {
                         val err = io { Social.claimUsername(me, value, name, photo) }
                         busy = false
-                        if (err != null) onStatus(err) else { onStatus("اتعمل اليوزرنيم @" + value); showName = false; onReload() }
+                        if (err != null) onError(err) else { onInfo("اتعمل اليوزرنيم @" + value); showName = false; onReload() }
                     }
                 }) { Text("حجز") }
             },

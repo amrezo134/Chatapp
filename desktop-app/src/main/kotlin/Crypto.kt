@@ -23,7 +23,8 @@ object Store {
     fun load(name: String): Properties = Properties().also { p -> val f = propsFile(name); if (f.exists()) f.inputStream().use { p.load(it) } }
     fun save(name: String, p: Properties) { propsFile(name).outputStream().use { p.store(it, null) } }
     fun cacheFile(key: String) = File(File(dir, "cache").also { it.mkdirs() }, key.replace(Regex("[^A-Za-z0-9_.-]"), "_") + ".json")
-    fun wipeCache() { File(dir, "cache").deleteRecursively() }
+    /** بيمسح الكاش والوسائط المفكوكة (الوسائط متخزنة مفكوكة، فلازم تتمسح مع الخروج) */
+    fun wipeCache() { File(dir, "cache").deleteRecursively(); File(dir, "media").deleteRecursively() }
 }
 
 /** نفس صيغة تشفير الموبايل (enc1) بالظبط: ECDH P-256 + AES-256-GCM، والنسخة الاحتياطية PBKDF2 */
@@ -75,6 +76,15 @@ object E2ee {
             val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, aesKey(other), GCMParameterSpec(128, raw.copyOfRange(0, 12))) }
             String(c.doFinal(raw.copyOfRange(12, raw.size)), Charsets.UTF_8)
         } catch (e: Exception) { null }
+    }
+
+    /** مفتاح فك تشفير مرفق في شات خاص: العلامة بتبقى e1|مفتاحي|مفتاحه. null لو التشفير مقفول أو مش بتاعي */
+    fun mediaKey(tag: String): ByteArray? {
+        if (!enabled() || !tag.startsWith("e1|")) return null
+        val parts = tag.removePrefix("e1|").split("|")
+        if (parts.size != 2) return null
+        val other = if (parts[0] == pub) parts[1] else if (parts[1] == pub) parts[0] else return null
+        return try { aesKey(other).encoded } catch (e: Exception) { null }
     }
 
     /** بيفتح التشفير بكلمة سر النسخة الاحتياطية (اللي اتعملت من الموبايل). بيرجّع null لو نجح أو رسالة خطأ */

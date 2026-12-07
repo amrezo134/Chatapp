@@ -104,6 +104,30 @@ object Repo {
 
     fun cached(c: Conv, me: String) = Cache.load(me + "_" + c.key)
 
+    /** آخر الرسايل بعد وقت معيّن: تحديث رخيص بدل ما ننزّل الشات كله كل ٣ ثواني */
+    fun messagesSince(c: Conv, me: String, since: Long): List<Msg> {
+        val q = JSONObject().put("from", JSONArray().put(JSONObject().put("collectionId", "messages")))
+            .put("where", Fs.fieldOp("timestamp", "GREATER_THAN", since))
+            .put("orderBy", JSONArray().put(JSONObject().put("field", JSONObject().put("fieldPath", "timestamp")).put("direction", "ASCENDING")))
+            .put("limit", 200)
+        return Fs.query(convPath(c, me).substringBeforeLast('/'), q).map { msgFrom(it) }
+    }
+
+    /** آخر رسايل الشات (للتحديث الكامل اللي بيمسك التعديل والحذف) */
+    fun recent(c: Conv, me: String, limit: Int): List<Msg> =
+        Fs.lastMessages(convPath(c, me), limit).map { msgFrom(it) }
+
+    fun saveMessages(c: Conv, me: String, list: List<Msg>) {
+        if (list.isNotEmpty()) Cache.save(me + "_" + c.key, Cache.merge(cached(c, me), list))
+    }
+
+    /** أحدث رسالة في شات خاص (عشان نعرف مين بعتها قبل ما نعمل إشعار) */
+    fun lastOf(chatId: String): Msg? = try {
+        Fs.lastMessages("chats/$chatId/messages", 1).firstOrNull()?.let { msgFrom(it) }
+    } catch (e: Exception) { null }
+
+    fun friendIds(me: String): List<String> = Fs.list("users/$me/friends").map { it["id"] as String }
+
     /** بيبعت نص. بيتشفر لو التشفير مفتوح والطرف التاني عنده مفتاح (شات خاص). بيرجّع true لو اتشفر */
     fun sendText(c: Conv, me: String, myName: String, text: String): Boolean {
         val now = System.currentTimeMillis()
@@ -129,6 +153,27 @@ object Repo {
         return encrypted
     }
 
+    /** النص بس (الوسائط بتتعرض لوحدها في الواجهة) */
+    fun displayText(m: Msg): String {
+        if (m.deleted) return "🚫 تم حذف الرسالة"
+        val parts = ArrayList<String>()
+        if (m.pollQuestion.isNotEmpty()) parts.add("📊 " + m.pollQuestion)
+        if (m.contactName.isNotEmpty()) parts.add("👤 " + m.contactName)
+        if (m.eventTitle.isNotEmpty()) parts.add("📅 " + m.eventTitle)
+        val t = m.text
+        if (t.startsWith(E2ee.PREFIX)) parts.add(E2ee.decrypt(t) ?: (if (E2ee.enabled()) "🔒 رسالة مشفرة بمفتاح تاني" else "🔒 رسالة مشفرة (افتح التشفير من الزرار فوق)"))
+        else if (t.startsWith("encg")) parts.add("🔒 رسالة مشفرة جروب (مش مدعومة هنا لسه)")
+        else if (t.isNotEmpty()) parts.add(t)
+        return parts.joinToString("\n")
+    }
+
+    /** بيدمج الجديد في الكاش ويرجّع القايمة كلها */
+    fun mergeAndSave(c: Conv, me: String, fresh: List<Msg>): List<Msg> {
+        val all = Cache.merge(Cache.load(me + "_" + c.key), fresh)
+        if (fresh.isNotEmpty()) Cache.save(me + "_" + c.key, all)
+        return all
+    }
+
     /** نص للعرض: بيفك التشفير لو ينفع */
     fun display(m: Msg): String {
         if (m.deleted) return "🚫 تم حذف الرسالة"
@@ -149,8 +194,153 @@ object Repo {
     }
 }
 
+/** طلب صداقة جاي ليا */
+data class FriendReq(
+    val id: String, val from: String, val fromName: String, val fromUsername: String,
+    val fromPhoto: String, val at: Long
+)
+
+/** آخر نشاط في محادثة (من مستند الشات أو الجروب) */
+data class Activity(val key: String, val name: String, val chatId: String, val preview: String, val ts: Long, val group: Boolean)
+
+/** اليوزرنيم وطلبات الصداقة والبروفايل (نفس مسارات الموبايل بالظبط) */
+object Social {
+    val USERNAME_REGEX = Regex("^[a-z0-9_.]{3,20}$")
+
+    fun incoming(me: String): List<FriendReq> {
+        val where = JSONObject().put("compositeFilter", JSONObject().put("op", "AND").put("filters", JSONArray()
+            .put(Fs.fieldEq("to", me)).put(Fs.fieldEq("status", "pending"))))
+        val q = JSONObject().put("from", JSONArray().put(JSONObject().put("collectionId", "requests")))
+            .put("where", where).put("limit", 50)
+        return Fs.query("", q).map { m ->
+            FriendReq(
+                m["id"] as String, m["from"] as? String ?: "", m["fromName"] as? String ?: "",
+                m["fromUsername"] as? String ?: "", m["fromPhoto"] as? String ?: "", m["createdAt"] as? Long ?: 0L
+            )
+        }.sortedByDescending { it.at }
+    }
+
+    /** قبول: تحديث الطلب + صداقة عند الطرفين في عملية واحدة (زي الموبايل) */
+    fun accept(me: String, r: FriendReq) {
+        val now = System.currentTimeMillis()
+        Fs.batch(listOf(
+            Fs.updateWrite("requests/${r.id}", mapOf("status" to "accepted")),
+            Fs.setWrite("users/$me/friends/${r.from}", mapOf("since" to now)),
+            Fs.setWrite("users/${r.from}/friends/$me", mapOf("since" to now))
+        ))
+    }
+
+    fun decline(r: FriendReq) {
+        Fs.updateWrite("requests/${r.id}", mapOf("status" to "declined", "declinedAt" to System.currentTimeMillis()))
+    }
+
+    fun lookup(raw: String): Map<String, Any?>? {
+        val n = raw.trim().removePrefix("@").lowercase()
+        if (!USERNAME_REGEX.matches(n)) return null
+        return Fs.get("usernames/$n")
+    }
+
+    /** بيبعت طلب صداقة. بيرجّع null لو نجح أو رسالة للمستخدم */
+    fun sendRequest(me: String, myName: String, myUsername: String, myPhoto: String, toUid: String): String? {
+        if (toUid == me) return "ده حسابك أنت"
+        val id = "${me}_$toUid"
+        val old = try { Fs.get("requests/$id") } catch (e: ApiError) { if (e.code == 403 || e.code == 404) null else throw e }
+        when (old?.get("status") as? String) {
+            "pending" -> return "الطلب اتبعت قبل كده وفي انتظار الرد"
+            "accepted" -> return "انتوا أصحاب بالفعل"
+            "declined" -> {
+                val days = (System.currentTimeMillis() - ((old["declinedAt"] as? Long) ?: 0L)) / 86_400_000L
+                if (days < 7) return "الطلب اترفض قريب، جرب تاني بعد ${7 - days} يوم"
+            }
+        }
+        return try {
+            Fs.batch(listOf(Fs.createWrite("requests/$id", mapOf(
+                "from" to me, "to" to toUid, "status" to "pending", "fromName" to myName,
+                "fromUsername" to myUsername, "fromPhoto" to myPhoto, "createdAt" to System.currentTimeMillis()
+            ))))
+            null
+        } catch (e: ApiError) {
+            if (e.code == 403) "مش قدرنا نبعت الطلب (يمكن هو حاظرك، أو الطلب موجود قبل كده)" else friendlyError(e)
+        }
+    }
+
+    /** حجز يوزرنيم دايم (زي الموبايل بالظبط) */
+    fun claimUsername(me: String, raw: String, displayName: String, photoUrl: String): String? {
+        val name = raw.trim().removePrefix("@").lowercase()
+        if (!USERNAME_REGEX.matches(name)) return "اليوزرنيم 3 لـ 20 حرف: حروف إنجليزي صغيرة وأرقام و _ و . بس"
+        return try {
+            if (Fs.get("usernames/$name") != null) return "اليوزرنيم ده مأخوذ، جرب غيره"
+            Fs.batch(listOf(
+                Fs.createWrite("usernames/$name", mapOf("uid" to me, "displayName" to displayName, "photoUrl" to photoUrl)),
+                Fs.updateWrite("users/$me", mapOf("username" to name))
+            ))
+            null
+        } catch (e: Exception) { "ما قدرناش نحجز اليوزرنيم (ممكن يكون اتاخد دلوقتي). جرب تاني" }
+    }
+
+    /** رفع صورة البروفايل على نفس سيرفر المرفقات وترجّع رابطها */
+    fun uploadPhoto(bytes: ByteArray, mime: String): String {
+        if (bytes.size > 20 * 1024 * 1024) throw MediaError("حجم الصورة أكبر من 20 ميجا")
+        val headers = mapOf(
+            "Authorization" to "Bearer " + Auth.token(),
+            "X-File-Name" to ("avatar." + Media.extFor(mime)),
+            "X-File-Type" to mime,
+            "Content-Type" to mime
+        )
+        val (code, body) = Http.bytes("POST", "https://chatapp-upload-api.amrezo134.workers.dev/upload", bytes, headers)
+        if (code !in 200..299) throw MediaError(if (code == 413) "حجم الصورة أكبر من 20 ميجا" else "مش قدرنا نرفع الصورة")
+        return JSONObject(String(body, Charsets.UTF_8)).optString("url")
+    }
+
+    fun saveBio(me: String, bio: String) { Fs.updateWrite("users/$me", mapOf("bio" to bio)).let { Fs.batch(listOf(it)) } }
+    fun savePhoto(me: String, url: String) { Fs.batch(listOf(Fs.updateWrite("users/$me", mapOf("photoUrl" to url)))) }
+    fun profile(uid: String): Map<String, Any?> = Fs.get("users/$uid") ?: emptyMap()
+
+    /**
+     * آخر نشاط لكل محادثة: بنقرا مستند الشات لكل صاحب (قراية واحدة لكل واحد) بدل استعلام محتاج فهرس،
+     * والجروب العام والجروبات المخصصة من مستنداتها.
+     */
+    fun activity(me: String, friends: List<String>): List<Activity> {
+        val out = ArrayList<Activity>()
+        try {
+            val g = Fs.get("groups/$GLOBAL_ID")
+            if (g != null) out.add(Activity("global:$GLOBAL_ID", "🌍 الجروب العام", "groups/$GLOBAL_ID", g["lastMessage"] as? String ?: "", g["lastTimestamp"] as? Long ?: 0L, true))
+        } catch (e: Exception) { /* مش مانع */ }
+        try {
+            val q = JSONObject().put("from", JSONArray().put(JSONObject().put("collectionId", "custom_groups")))
+                .put("where", Fs.fieldContains("memberIds", me))
+            Fs.query("", q).forEach { g ->
+                val id = g["id"] as String
+                out.add(Activity("custom:$id", "👥 " + ((g["name"] as? String).takeUnless { it.isNullOrBlank() } ?: "جروب"), "custom_groups/$id", g["lastMessage"] as? String ?: "", g["lastTimestamp"] as? Long ?: 0L, true))
+            }
+        } catch (e: Exception) { /* مش مانع */ }
+        for (f in friends) {
+            try {
+                val chatId = chatIdFor(me, f)
+                val d = Fs.get("chats/$chatId") ?: continue
+                out.add(Activity("private:$f", "", "chats/$chatId", d["lastMessage"] as? String ?: "", d["lastTimestamp"] as? Long ?: 0L, false))
+            } catch (e: Exception) { /* شات لسه مفتوحش */ }
+        }
+        return out
+    }
+}
+
+/** إعدادات محلية للكمبيوتر: الإشعارات وآخر مرة اتقرأ فيها كل شات */
+object Prefs {
+    private const val F = "desktop.properties"
+    private var cached: java.util.Properties? = null
+    private fun props(): java.util.Properties = cached ?: Store.load(F).also { cached = it }
+    private fun save() { Store.save(F, props()) }
+    fun notif(): Boolean = props().getProperty("notif", "1") == "1"
+    fun setNotif(on: Boolean) { props().setProperty("notif", if (on) "1" else "0"); save() }
+    fun getLong(k: String): Long = props().getProperty(k, "0")?.toLongOrNull() ?: 0L
+    fun setLong(k: String, v: Long) { props().setProperty(k, v.toString()); save() }
+    fun getStr(k: String): String = props().getProperty(k, "") ?: ""
+    fun setStr(k: String, v: String) { props().setProperty(k, v); save() }
+}
+
 object Updater {
-    const val VERSION = "1.0.1"
+    const val VERSION = "1.1.0"
     /** بيرجّع (رقم النسخة، رابط التنزيل) لو فيه نسخة أحدث */
     fun check(): Pair<String, String>? = try {
         val (c, b) = Http.call("GET", "https://api.github.com/repos/amrezo134/Chatapp/releases?per_page=30", null, mapOf("Accept" to "application/vnd.github+json"))

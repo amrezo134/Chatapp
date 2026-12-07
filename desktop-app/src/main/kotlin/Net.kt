@@ -168,7 +168,8 @@ object Fs {
         return out
     }
 
-    fun fieldEq(field: String, value: Any?) = JSONObject().put("fieldFilter", JSONObject().put("field", JSONObject().put("fieldPath", field)).put("op", "EQUAL").put("value", enc(value)))
+    fun fieldEq(field: String, value: Any?) = fieldOp(field, "EQUAL", value)
+    fun fieldOp(field: String, op: String, value: Any?) = JSONObject().put("fieldFilter", JSONObject().put("field", JSONObject().put("fieldPath", field)).put("op", op).put("value", enc(value)))
     fun fieldContains(field: String, value: Any?) = JSONObject().put("fieldFilter", JSONObject().put("field", JSONObject().put("fieldPath", field)).put("op", "ARRAY_CONTAINS").put("value", enc(value)))
 
     fun lastMessages(collectionPath: String, limit: Int): List<Map<String, Any?>> {
@@ -202,6 +203,21 @@ object Fs {
         val w = JSONObject().put("update", JSONObject().put("name", "$DB/$collectionPath/$id").put("fields", fields(data))).put("currentDocument", JSONObject().put("exists", false))
         commit(JSONArray().put(w))
     }
+
+    /** كتابة بتستبدل المستند كله (بتعمله لو مش موجود) */
+    fun setWrite(path: String, data: Map<String, Any?>) =
+        JSONObject().put("update", JSONObject().put("name", "$DB/$path").put("fields", fields(data)))
+
+    /** كتابة بتعدّل حقول بس */
+    fun updateWrite(path: String, data: Map<String, Any?>) =
+        setWrite(path, data).put("updateMask", JSONObject().put("fieldPaths", JSONArray(data.keys.toList())))
+
+    /** كتابة إنشاء بس (بترفض لو المستند موجود) */
+    fun createWrite(path: String, data: Map<String, Any?>) =
+        setWrite(path, data).put("currentDocument", JSONObject().put("exists", false))
+
+    /** أكتر من كتابة في عملية واحدة (كلها تنجح أو كلها تترفض) */
+    fun batch(writes: List<JSONObject>) { commit(JSONArray(writes)) }
 
     private fun commit(writes: JSONArray) {
         val (c, b) = Http.call("POST", "$ROOT:commit", JSONObject().put("writes", writes).toString(), hdr(), google = true)

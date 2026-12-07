@@ -17,7 +17,19 @@ fun main() = application {
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             MaterialTheme(colorScheme = darkColorScheme()) {
-                Surface(Modifier.fillMaxSize()) { App() }
+                Surface(Modifier.fillMaxSize()) {
+                    App(
+                        onShow = {
+                            try {
+                                window.isVisible = true
+                                window.state = java.awt.Frame.NORMAL
+                                window.toFront()
+                                window.requestFocus()
+                            } catch (e: Exception) { /* مش مانع */ }
+                        },
+                        onExit = ::exitApplication
+                    )
+                }
             }
         }
     }

@@ -739,6 +739,9 @@ class ChatRepository {
     /** رسايل أكدنا استلامها في الجلسة دي، عشان منكررش كتابة الإقرار مع كل لقطة */
     private val deliveredAckedIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
+    /** رسايل اتمسح نسخة السيرفر بتاعتها في الجلسة دي (عشان ما نكررش المسح مع كل تحديث) */
+    private val prunedIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     /**
      * هل اليوزر مفعّل الباك اب؟ (users/{uid}.backupEnabled — افتراضيًا لأ)
      * عند أي خطأ في القراءة بنرجع false — أمان: طالما مش متأكدين إن الباك اب شغال، منمسحش من السيرفر.
@@ -767,33 +770,60 @@ class ChatRepository {
      * لو الإقرار أو المسح فشل، الرسالة بتفضل على السيرفر وبنحاول تاني مع اللقطة الجاية
      * (أو بعد إعادة تشغيل التطبيق) — أمان أولًا: مسح غلط = فقدان رسالة للأبد.
      */
+    /**
+     * إقرار الاستلام ومسح نسخة السيرفر (DELETE_AFTER_DELIVERY).
+     *
+     * الأجهزة المربوطة (الويب) بتسجّل في users/{uid}.webDevices.<id>.chats.<chatId> آخر وقت وصلها في كل شات.
+     * الرسالة بتفضل على السيرفر لحد ما كل الأجهزة المربوطة توصلها، وبعدها بتتمسح على طول.
+     * ولو مفيش أجهزة مربوطة، بتتمسح زي الأول بعد ما الموبايل يستلمها.
+     * أقصى مدة للاحتفاظ هي نفس قاعدة التطبيق: 30 يوم (expireAt) والـ Worker بيمسح بعدها.
+     */
     private suspend fun ackAndPruneDelivered(chatId: String, myUid: String, entities: List<MessageEntity>) {
         if (!AppConfig.DELETE_AFTER_DELIVERY) return
-        val incoming = entities.filter {
-            it.receiverId == myUid && !it.deleted && it.id !in deliveredAckedIds
-        }
+        val incoming = entities.filter { it.receiverId == myUid && !it.deleted }
         if (incoming.isEmpty()) return
 
-        // لو نسخة الويب مفتوحة (بتبعت نبضة users/{uid}.webSyncUntil) منمسحش الرسالة، الويب هو اللي بيمسحها بعد ما يحفظها عنده
-        val webOpen = try {
-            (db.collection("users").document(myUid).get().await().getLong("webSyncUntil") ?: 0L) > System.currentTimeMillis()
-        } catch (e: Exception) { false }
+        // مقدرناش نقرا الأجهزة؟ منمسحش حاجة (أأمن من إني أمسح رسالة الويب لسه محتاجها)
+        val devices = try { webDeviceAcks(myUid) } catch (e: Exception) { return }
 
         for (entity in incoming) {
+            val ts = entity.sortTimestampMillis()
+            val everyDeviceHasIt = devices.isEmpty() || devices.values.all { (it[chatId] ?: 0L) >= ts }
+            if (!everyDeviceHasIt || entity.id in prunedIds) continue
             try {
                 val ref = db.collection("chats").document(chatId)
                     .collection("messages").document(entity.id)
                 // 1) إقرار الاستلام — بيحصل هنا بس، يعني بعد ما الكتابة في Room نجحت
-                ref.update("deliveredTo", com.google.firebase.firestore.FieldValue.arrayUnion(myUid)).await()
-                if (webOpen) continue
-                deliveredAckedIds.add(entity.id)
-
+                if (entity.id !in deliveredAckedIds) {
+                    ref.update("deliveredTo", com.google.firebase.firestore.FieldValue.arrayUnion(myUid)).await()
+                    deliveredAckedIds.add(entity.id)
+                }
                 // 2) مسح نسخة السيرفر — النسخة المحلية عند الطرفين هي الباقية (والباك اب لو مفعّل)
                 ref.delete().await()
+                prunedIds.add(entity.id)
             } catch (e: Exception) {
                 e.printStackTrace()
             }
         }
+    }
+
+    /** الأجهزة المربوطة بالويب: deviceId -> (chatId -> آخر وقت وصل ليه الجهاز في الشات ده) */
+    private suspend fun webDeviceAcks(myUid: String): Map<String, Map<String, Long>> {
+        val doc = db.collection("users").document(myUid).get().await()
+        val raw = doc.get("webDevices") as? Map<*, *> ?: return emptyMap()
+        val out = LinkedHashMap<String, Map<String, Long>>()
+        for ((key, value) in raw) {
+            val id = key as? String ?: continue
+            val dev = value as? Map<*, *> ?: continue
+            val chats = LinkedHashMap<String, Long>()
+            (dev["chats"] as? Map<*, *>)?.forEach { (ck, cv) ->
+                val chatKey = ck as? String
+                val ts = (cv as? Number)?.toLong()
+                if (chatKey != null && ts != null) chats[chatKey] = ts
+            }
+            out[id] = chats
+        }
+        return out
     }
     // ---------------------------------------------------------------
     // ميزة "بيكتب دلوقتي..." للجروب العام (ممكن أكتر من شخص يكتبوا مع بعض)

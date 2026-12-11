@@ -13,6 +13,9 @@ bucket_name = "chatapp-media"
 # معرّف مشروع Firebase (مش سر) — بيتأكد منه الـ Worker في توكن الدخول
 FIREBASE_PROJECT_ID = "chatapp-dc50b"
 AGORA_APP_ID = "bcb596a776aa4806b861be52bab5416d"
+# كل طلبات الملفات بقت محتاجة توكن دخول (من 2.62 التطبيق بيبعته مع كل ملف، والويب والديسكتوب كمان).
+# أتظبطت يوم ١١ ديسمبر بعد ما صاحب التطبيق أكد إن مفيش حد على نسخة قديمة.
+REQUIRE_FILE_AUTH = "1"
 
 [triggers]
 crons = ["0 * * * *"]

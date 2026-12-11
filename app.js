@@ -226,6 +226,37 @@ const convPath = (c) =>
   : ["custom_groups", c.id, "messages"];
 const convKey = (c) => me.uid + ":" + c.type + ":" + c.id;
 
+// ---- الجهاز المربوط: زي واتساب ويب، الويب بيتسجل كجهاز على الحساب ----
+// السجل في users/{uid}.webDevices.<deviceId> = { at, ua, chats: { <chatId>: آخر وقت وصل } }
+// والتليفون بيمسح نسخة السيرفر بس لما كل جهاز مربوط يوصل للرسالة (وإلا بتفضل لحد 30 يوم).
+function deviceId() {
+  let d = localStorage.getItem("capp_dev");
+  if (!d) {
+    d = Array.from(crypto.getRandomValues(new Uint8Array(8))).map((x) => x.toString(16).padStart(2, "0")).join("");
+    localStorage.setItem("capp_dev", d);
+  }
+  return d;
+}
+const ackCache = {};
+async function registerDevice() {
+  if (!me || localStorage.getItem("capp_unlinked") === "1") return;
+  try {
+    await setDoc(doc(db, "users", me.uid), {
+      webDevices: { [deviceId()]: { at: Date.now(), ua: (navigator.userAgent || "").slice(0, 80) } },
+    }, { merge: true });
+  } catch (e) { /* مش مانع */ }
+}
+async function ackDevice(chatId, ts) {
+  if (!me || !chatId || !ts || localStorage.getItem("capp_unlinked") === "1") return;
+  if ((ackCache[chatId] || 0) >= ts) return;
+  ackCache[chatId] = ts;
+  try {
+    await setDoc(doc(db, "users", me.uid), {
+      webDevices: { [deviceId()]: { chats: { [chatId]: ts }, at: Date.now() } },
+    }, { merge: true });
+  } catch (e) { /* مش مانع */ }
+}
+
 async function enterApp() {
   me = auth.currentUser;
   show("app");
@@ -498,6 +529,8 @@ function openChat(conv) {
   unsubscribeChat = onSnapshot(q, async (snap) => {
     const msgs = []; snap.forEach((d) => msgs.push({ id: d.id, ...d.data() }));
     await cachePut(key, msgs);
+    // بلّغ الموبايل إن الجهاز ده وصل لكل الرسايل دي، عشان يقدر يمسح نسخة السيرفر
+    if (conv.type === "private") await ackDevice(chatIdFor(me.uid, conv.id), msgs.reduce((a, m) => Math.max(a, m.timestamp || 0), 0));
     if (current !== conv) return;
     markRead(conv, snap);
     if (!first && document.hidden && "Notification" in window && Notification.permission === "granted") {
@@ -942,6 +975,56 @@ function renderEncTab() {
     box.appendChild(n);
   }
   renderHistorySync(box);
+  renderDevices(box);
+}
+
+/** 💻 المتصفحات المربوطة على الحساب + إزالة الربط */
+async function renderDevices(box) {
+  const hr = document.createElement("hr"); hr.style.cssText = "border:0;border-top:1px solid var(--border);margin:14px 0"; box.appendChild(hr);
+  const t = document.createElement("b"); t.textContent = "💻 المتصفحات المربوطة"; box.appendChild(t);
+  const p = document.createElement("p"); p.className = "muted small";
+  p.textContent = "كل متصفح مربوط بياخد رسايلك ويأكد استلامه، وبعدها نسخة السيرفر بتتمسح. لو شلت الربط المتصفح ده مش هيوصله جديد (وبيتوقف عن تأكيد الاستلام فورًا).";
+  box.appendChild(p);
+  const list = document.createElement("div"); box.appendChild(list);
+  const unlinked = localStorage.getItem("capp_unlinked") === "1";
+  if (unlinked) {
+    const n = document.createElement("p"); n.className = "muted small";
+    n.textContent = "المتصفح ده مش مربوط دلوقتي.";
+    const rb = document.createElement("button"); rb.className = "primary"; rb.textContent = "ربط المتصفح ده من جديد";
+    rb.onclick = async () => { localStorage.removeItem("capp_unlinked"); await registerDevice(); renderEncTab(); };
+    list.append(n, rb);
+  }
+  const render = (devs) => {
+    const wrap = document.createElement("div");
+    const ids = Object.keys(devs || {});
+    if (!ids.length) {
+      const e = document.createElement("p"); e.className = "muted small"; e.textContent = "مفيش متصفحات مربوطة"; wrap.appendChild(e);
+    }
+    for (const id of ids) {
+      const d = devs[id] || {};
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;align-items:center;gap:8px;padding:4px 0";
+      const label = document.createElement("span"); label.className = "muted small"; label.style.flex = "1";
+      const when = d.at ? new Date(d.at).toLocaleString("ar-EG") : "";
+      label.textContent = (id === deviceId() ? "ده المتصفح اللي انت عليه" : "متصفح") + (when ? " · " + when : "") + " · " + id.slice(0, 6);
+      const b = document.createElement("button"); b.className = "link"; b.textContent = "إزالة";
+      b.onclick = async () => {
+        if (!confirm("تشيل ربط المتصفح ده؟")) return;
+        b.disabled = true;
+        try {
+          await updateDoc(doc(db, "users", me.uid), { ["webDevices." + id]: deleteField() });
+          if (id === deviceId()) localStorage.setItem("capp_unlinked", "1");
+          renderEncTab();
+        } catch (e) { b.disabled = false; }
+      };
+      row.append(label, b); wrap.appendChild(row);
+    }
+    return wrap;
+  };
+  try {
+    const d = (await getDoc(doc(db, "users", me.uid))).data() || {};
+    list.appendChild(render(d.webDevices));
+  } catch (e) { list.appendChild(render({})); }
 }
 async function checkCodeOf(pubB64) {
   const h = new Uint8Array(await crypto.subtle.digest("SHA-256", b64d(pubB64)));
@@ -951,24 +1034,32 @@ function renderHistorySync(box) {
   const hr = document.createElement("hr"); hr.style.cssText = "border:0;border-top:1px solid var(--border);margin:14px 0"; box.appendChild(hr);
   const t = document.createElement("b"); t.textContent = "📥 سحب تاريخ المحادثات من الموبايل"; box.appendChild(t);
   const p = document.createElement("p"); p.className = "muted small";
-  p.textContent = "الرسايل اللي وصلتلك قبل ما تفتح الويب بتتمسح من السيرفر بعد ما الموبايل يستلمها، فالويب مبيشوفهاش. هنا الموبايل بيبعتلك نسخة مشفرة منها بعد ما توافق على الموبايل، والنسخة بتتمسح من السيرفر أول ما الويب ياخدها. محتاج Chatapp 2.65 أو أحدث.";
+  p.textContent = "المتصفح ده بقى جهاز مربوط على حسابك: الرسايل بتفضل على السيرفر لحد ما كل الأجهزة المربوطة تستلمها (وإلا بتتمسح بعد 30 يوم)، فأول ما تفتح بتلاقي المحادثات لوحدها. النسخة الأولى من التاريخ بتتبعت من الموبايل تلقائي أول مرة تربط، والنسخة المشفرة بتتمسح من السيرفر أول ما الويب ياخدها. محتاج Chatapp 2.65 أو أحدث.";
   box.appendChild(p);
   const b = document.createElement("button"); b.className = "primary"; b.textContent = "ابدأ السحب";
   const msg = document.createElement("div"); msg.className = "muted small";
   b.onclick = async () => {
-    b.disabled = true; msg.textContent = "";
+    b.disabled = true;
+    await doHistorySync((t) => { msg.textContent = t; });
+    b.disabled = false;
+  };
+  box.append(b, msg);
+}
+/** سحب التاريخ المشفّر من الموبايل (بيشتغل من الزرار، وأول ما الويب يتربط وجهازه فاضي) */
+async function doHistorySync(setMsg) {
+    setMsg("");
     try {
       const kp = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
       const pub = bufToB64(await crypto.subtle.exportKey("spki", kp.publicKey));
       const id = Array.from(crypto.getRandomValues(new Uint8Array(8))).map((x) => x.toString(16).padStart(2, "0")).join("");
       await updateDoc(doc(db, "users", me.uid), { webSyncRes: deleteField(), webSyncReq: { id, pub, at: Date.now() } });
-      msg.textContent = "افتح Chatapp على الموبايل ووافق. رقم التأكيد: " + await checkCodeOf(pub);
+      setMsg("افتح Chatapp على الموبايل ووافق. رقم التأكيد: " + await checkCodeOf(pub));
       const until = Date.now() + 10 * 60 * 1000;
       while (Date.now() < until) {
         await new Promise((r) => setTimeout(r, 3000));
         const d = (await getDoc(doc(db, "users", me.uid))).data() || {};
         const r = d.webSyncRes; if (!r || r.id !== id) continue;
-        msg.textContent = "بننزّل التاريخ...";
+        setMsg("بننزّل التاريخ...");
         const token = await auth.currentUser.getIdToken();
         const resp = await fetch(WORKER + "/file/" + r.key, { headers: { "Authorization": "Bearer " + token } });
         if (!resp.ok) throw new Error("file");
@@ -985,14 +1076,11 @@ function renderHistorySync(box) {
         }
         for (const k of Object.keys(byConv)) await cachePut(k, byConv[k]);
         await updateDoc(doc(db, "users", me.uid), { webSyncRes: deleteField() }).catch(() => {});
-        msg.textContent = "تم: " + arr.length + " رسالة اتحفظت على المتصفح ده.";
-        if (current) paint(current); b.disabled = false; return;
+        setMsg("تم: " + arr.length + " رسالة اتحفظت على المتصفح ده.");
+        if (current) paint(current); return;
       }
-      msg.textContent = "الوقت خلص من غير موافقة. جرب تاني."; await updateDoc(doc(db, "users", me.uid), { webSyncReq: deleteField() }).catch(() => {});
-    } catch (e) { msg.textContent = friendlyError(e); }
-    b.disabled = false;
-  };
-  box.append(b, msg);
+      setMsg("الوقت خلص من غير موافقة. جرب تاني."); await updateDoc(doc(db, "users", me.uid), { webSyncReq: deleteField() }).catch(() => {});
+    } catch (e) { setMsg(friendlyError(e)); }
 }
 {
   const _showTab = showTab;
@@ -1000,7 +1088,20 @@ function renderHistorySync(box) {
   const _oc2 = openChat;
   openChat = function (c) { _oc2(c); refreshEncBadge(); };
   const _ea = enterApp;
-  enterApp = async function () { me = auth.currentUser; await loadE2e(); await _ea(); startHeartbeat(); };
+  enterApp = async function () {
+    me = auth.currentUser; await loadE2e(); await _ea(); startHeartbeat();
+    await registerDevice();
+    // أول مرة الويب يتربط: التاريخ ييجي لوحده من الموبايل (زي واتساب ويب)، من غير زرار
+    try {
+      if (!localStorage.getItem("capp_hist_done")) {
+        let any = false;
+        for (const c of allConvs.filter((x) => x.type === "private")) {
+          if ((await cacheGet(convKey(c))).length) { any = true; break; }
+        }
+        if (!any) { localStorage.setItem("capp_hist_done", "1"); doHistorySync(() => {}).catch(() => {}); }
+      }
+    } catch (e) { /* مش مانع */ }
+  };
 }
 
 // ================= علامات "غير مقروء" =================

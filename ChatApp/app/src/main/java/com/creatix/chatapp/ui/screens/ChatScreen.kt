@@ -110,7 +110,10 @@ fun ChatScreen(
     val chatTools = rememberChatTools("chat:$chatId")
     DisposableEffect(chatTools) { ActiveChatTools.tools = chatTools; onDispose { if (ActiveChatTools.tools === chatTools) ActiveChatTools.tools = null } }
     chatTools.otherNoReceipts = otherUser.noReadReceipts
-    val shownMessages = chatTools.apply(messages, { it.id }, { it.text }, { it.timestamp })
+    // الحساب ده كان بيتعمل مع كل إعادة رسم (وكل حرف بيتكتب في الشات)، فبقى محفوظ ومربوط بالحاجات اللي بتغيّره فعلاً
+    val shownMessages = remember(messages, chatTools.query, chatTools.starredOnly, chatTools.disappearMs, chatTools.disappearSince) {
+        chatTools.apply(messages, { it.id }, { it.text }, { it.timestamp })
+    }
     val pinScope = rememberCoroutineScope()
     DisposableEffect(chatId) {
         val ref = com.google.firebase.firestore.FirebaseFirestore.getInstance().collection("chats").document(chatId)
@@ -756,13 +759,8 @@ fun ChatScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             itemsIndexed(shownMessages, key = { index, message -> message.id.ifBlank { "t${message.timestamp}_$index" } }) { _, message ->
-                // الأنيميشن للرسايل الجديدة بس. الرسايل القديمة بتظهر فورًا عشان السكرول يفضل سريع.
-                var shown by remember(message.id) { mutableStateOf(message.timestamp < openedAt) }
-                LaunchedEffect(message.id) { shown = true }
-                AnimatedVisibility(
-                    visible = shown,
-                    enter = fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 5 }
-                ) {
+                // الرسايل القديمة بتترسم على طول من غير حاوية أنيميشن ولا LaunchedEffect لكل رسالة (ده كان بيبطّأ السكرول)
+                val row: @Composable () -> Unit = {
                     SwipeToReplyBubble(
                         message = message,
                         isMine = message.senderId == myUid,
@@ -792,6 +790,14 @@ fun ChatScreen(
                         quickEmojis = quickEmojis
                     )
                 }
+                if (message.timestamp >= openedAt) {
+                    var shown by remember(message.id) { mutableStateOf(false) }
+                    LaunchedEffect(message.id) { shown = true }
+                    AnimatedVisibility(
+                        visible = shown,
+                        enter = fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 5 }
+                    ) { row() }
+                } else row()
             }
         }
         ChatToolsBar(chatTools, Modifier.align(Alignment.TopCenter))
@@ -1141,6 +1147,10 @@ private fun SwipeToReplyBubble(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
+/** وقت الرسالة زي واتساب: الساعة والدقيقة بس (فورماتير واحد متخزن بدل واحد لكل رسالة) */
+private val clockFmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+private fun clockText(ts: Long): String = if (ts <= 0L) "" else clockFmt.format(java.util.Date(ts))
+
 private fun MessageBubble(
     message: Message,
     isMine: Boolean,
@@ -1163,6 +1173,8 @@ private fun MessageBubble(
     var menuExpanded by remember(message.id) { mutableStateOf(false) }
     var showFullEmojiPicker by remember(message.id) { mutableStateOf(false) }
 
+    // لون فقاعة الطرف التاني زي واتساب: أبيض في الوضع الفاتح وأسود مزرق في الغامق
+    val incomingBubble = if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF202C33) else Color(0xFFFFFFFF)
     val bubbleShape = if (isMine) {
         RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp)
     } else {
@@ -1181,9 +1193,7 @@ private fun MessageBubble(
                 .background(
                     if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) androidx.compose.ui.graphics.SolidColor(Color.Transparent)
                     else if (isMine) ChatAppSentBubbleGradient
-                    else Brush.linearGradient(
-                        listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
-                    )
+                    else androidx.compose.ui.graphics.SolidColor(incomingBubble)
                 )
                 .combinedClickable(
                     enabled = !message.deleted,
@@ -1252,31 +1262,33 @@ private fun MessageBubble(
                     )
                 }
                 if (message.replyToText.isNotBlank() || message.replyToId.isNotBlank()) {
-                    Column(
+                    val quoteColor = if (isMine) Color.White else MaterialTheme.colorScheme.primary
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .height(androidx.compose.ui.unit.IntrinsicSize.Min)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                (if (isMine) Color.White else MaterialTheme.colorScheme.primary)
-                                    .copy(alpha = 0.15f)
-                            )
+                            .background(quoteColor.copy(alpha = 0.12f))
                             .clickable(enabled = message.replyToId.isNotBlank()) {
                                 onReplyPreviewClick(message.replyToId)
                             }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
-                        Text(
-                            text = message.replyToSenderName.ifBlank { "رسالة" },
-                            fontSize = 11.sp,
-                            color = if (isMine) Color.White else MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = replyPreviewText(message.replyToText),
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = if (isMine) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Box(Modifier.width(3.dp).fillMaxHeight().background(quoteColor))
+                        Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                            Text(
+                                text = message.replyToSenderName.ifBlank { "رسالة" },
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = quoteColor
+                            )
+                            Text(
+                                text = replyPreviewText(message.replyToText),
+                                fontSize = 11.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                color = if (isMine) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                     Spacer(Modifier.height(4.dp))
                 }
@@ -1364,21 +1376,25 @@ private fun MessageBubble(
                     )
                 }
                 if (message.text.isNotBlank()) LinkPreviewCard(message.text, isMine)
-                if (message.edited) {
-                    Text(
-                        text = "(معدلة)",
-                        fontSize = 10.sp,
-                        fontStyle = FontStyle.Italic,
-                        color = if (isMine) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (isMine) {
-                    Text(
-                        text = if (message.pending) "🕓 مستني النت" else if (message.seen && ActiveChatTools.tools?.otherNoReceipts != true) "✓✓ تمت القراءة" else "✓ اتبعتت",
-                        fontSize = 10.sp,
-                        color = if (message.seen && ActiveChatTools.tools?.otherNoReceipts != true) com.creatix.chatapp.ui.theme.SeenBlue else if (message.fileType == "sticker") MaterialTheme.colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.75f),
-                        modifier = Modifier.align(Alignment.End)
-                    )
+                // سطر المعلومات زي واتساب: الوقت تحت في آخر الفقاعة، وعلامة الإرسال للمرسَل بس
+                val infoColor = if (isMine) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
+                Row(
+                    modifier = Modifier.align(Alignment.End).padding(top = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (message.edited) {
+                        Text("معدّلة", fontSize = 10.sp, fontStyle = FontStyle.Italic, color = infoColor)
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    Text(clockText(message.timestamp), fontSize = 10.sp, color = infoColor)
+                    if (isMine) {
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            text = if (message.pending) "🕓" else if (message.seen && ActiveChatTools.tools?.otherNoReceipts != true) "✓✓" else "✓",
+                            fontSize = 10.sp,
+                            color = if (message.seen && ActiveChatTools.tools?.otherNoReceipts != true) com.creatix.chatapp.ui.theme.SeenBlue else infoColor
+                        )
+                    }
                 }
             }
         }

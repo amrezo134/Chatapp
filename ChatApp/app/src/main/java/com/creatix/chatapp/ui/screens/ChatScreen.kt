@@ -1152,8 +1152,8 @@ private fun SwipeToReplyBubble(
 }
 
 /** وقت الرسالة زي واتساب: الساعة والدقيقة بس (فورماتير واحد متخزن بدل واحد لكل رسالة) */
-private val clockFmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-private fun clockText(ts: Long): String = if (ts <= 0L) "" else clockFmt.format(java.util.Date(ts))
+internal val clockFmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+internal fun clockText(ts: Long): String = if (ts <= 0L) "" else clockFmt.format(java.util.Date(ts))
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

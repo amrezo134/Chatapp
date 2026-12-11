@@ -818,6 +818,8 @@ private fun CustomGroupMessageBubble(
     var menuExpanded by remember(message.id) { mutableStateOf(false) }
     var showFullEmojiPicker by remember(message.id) { mutableStateOf(false) }
 
+    // لون فقاعة الطرف التاني زي واتساب: أبيض في الوضع الفاتح وأسود مزرق في الغامق
+    val incomingBubble = if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF202C33) else Color(0xFFFFFFFF)
     val bubbleShape = if (isMine) {
         RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp)
     } else {
@@ -836,9 +838,7 @@ private fun CustomGroupMessageBubble(
                 .background(
                     if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) androidx.compose.ui.graphics.SolidColor(Color.Transparent)
                     else if (isMine) ChatAppSentBubbleGradient
-                    else Brush.linearGradient(
-                        listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
-                    )
+                    else androidx.compose.ui.graphics.SolidColor(incomingBubble)
                 )
                 .combinedClickable(
                     enabled = !message.deleted,
@@ -955,13 +955,17 @@ private fun CustomGroupMessageBubble(
                     )
                 }
                 if (message.text.isNotBlank()) LinkPreviewCard(message.text, isMine)
-                if (message.edited) {
-                    Text(
-                        text = "(معدلة)",
-                        fontSize = 10.sp,
-                        fontStyle = FontStyle.Italic,
-                        color = if (isMine) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                // سطر المعلومات زي واتساب: الوقت تحت في آخر الفقاعة
+                val infoColor = if (isMine) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
+                Row(
+                    modifier = Modifier.align(Alignment.End).padding(top = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (message.edited) {
+                        Text("معدّلة", fontSize = 10.sp, fontStyle = FontStyle.Italic, color = infoColor)
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    Text(clockText(message.timestamp), fontSize = 10.sp, color = infoColor)
                 }
             }
         }

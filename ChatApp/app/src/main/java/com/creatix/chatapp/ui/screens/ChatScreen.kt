@@ -144,7 +144,13 @@ fun ChatScreen(
     LaunchedEffect(text) { if (tfv.text != text) tfv = androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(text.length)) }
     var replyingTo by remember { mutableStateOf<Message?>(null) }
     var editingMessage by remember { mutableStateOf<Message?>(null) }
-    LaunchedEffect(text) { if (editingMessage == null) com.creatix.chatapp.util.ChatFlags.setDraft(context, "chat:$chatId", text) }
+    // حفظ المسودة بعد ما يوقف عن الكتابة (قبل كده كان بيكتب على القرص مع كل حرف)
+    LaunchedEffect(text) {
+        if (editingMessage == null) {
+            kotlinx.coroutines.delay(400)
+            com.creatix.chatapp.util.ChatFlags.setDraft(context, "chat:$chatId", text)
+        }
+    }
     var forwardTarget by remember { mutableStateOf<Message?>(null) }
     var deleteTarget by remember { mutableStateOf<Message?>(null) }
     var viewingImageUrl by remember { mutableStateOf<String?>(null) }

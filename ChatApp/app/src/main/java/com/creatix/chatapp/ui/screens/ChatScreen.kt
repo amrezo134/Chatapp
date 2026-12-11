@@ -1151,12 +1151,12 @@ private fun SwipeToReplyBubble(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
 /** وقت الرسالة زي واتساب: الساعة والدقيقة بس (فورماتير واحد متخزن بدل واحد لكل رسالة) */
 private val clockFmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
 private fun clockText(ts: Long): String = if (ts <= 0L) "" else clockFmt.format(java.util.Date(ts))
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
 private fun MessageBubble(
     message: Message,
     isMine: Boolean,
@@ -1272,7 +1272,7 @@ private fun MessageBubble(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(androidx.compose.ui.unit.IntrinsicSize.Min)
+                            .height(androidx.compose.foundation.layout.IntrinsicSize.Min)
                             .clip(RoundedCornerShape(8.dp))
                             .background(quoteColor.copy(alpha = 0.12f))
                             .clickable(enabled = message.replyToId.isNotBlank()) {

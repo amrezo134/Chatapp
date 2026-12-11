@@ -45,6 +45,7 @@ fun E2eeCard() {
             }
             TextButton(onClick = { pw = ""; dialog = "backup" }, enabled = on) { Text("نسخة احتياطية للمفتاح (بكلمة سر)") }
             TextButton(onClick = { pw = ""; dialog = "restore" }) { Text("استرجاع المفتاح من النسخة الاحتياطية") }
+            LinkedBrowsers(uid)
         }
     }
     dialog?.let { mode ->
@@ -71,5 +72,52 @@ fun E2eeCard() {
             },
             dismissButton = { TextButton(onClick = { dialog = null }) { Text("إلغاء") } }
         )
+    }
+}
+
+/**
+ * المتصفحات المربوطة (زي واتساب ويب): كل متصفح بياخد الرسايل وبيأكد استلامه،
+ * والنسخة بتتمسح من السيرفر لما كل الأجهزة تستلمها (أو بعد 30 يوم كحد أقصى).
+ * شيل الربط من هنا = المتصفح ده مش هيوصله جديد.
+ */
+@Composable
+private fun LinkedBrowsers(uid: String) {
+    val db = com.google.firebase.firestore.FirebaseFirestore.getInstance()
+    var devices by remember { mutableStateOf<Map<String, Map<String, Any?>>>(emptyMap()) }
+    DisposableEffect(uid) {
+        val reg = db.collection("users").document(uid).addSnapshotListener { snap, _ ->
+            @Suppress("UNCHECKED_CAST")
+            val raw = snap?.get("webDevices") as? Map<String, Any?> ?: emptyMap()
+            devices = raw.mapNotNull { (k, v) ->
+                @Suppress("UNCHECKED_CAST")
+                val m = v as? Map<String, Any?> ?: return@mapNotNull null
+                k to m
+            }.toMap()
+        }
+        onDispose { reg.remove() }
+    }
+    Spacer(Modifier.height(6.dp))
+    Text("💻 المتصفحات المربوطة", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+    Text(
+        "أي متصفح مربوط بياخد رسايلك الخاصة ويأكد استلامه، وبعدها نسخة السيرفر بتتمسح. لو شلت الربط مش هيوصله جديد.",
+        style = MaterialTheme.typography.bodySmall
+    )
+    if (devices.isEmpty()) {
+        Text("مفيش متصفحات مربوطة", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    devices.forEach { (id, d) ->
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            val at = (d["at"] as? Number)?.toLong() ?: 0L
+            val whenText = if (at > 0L) android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", at).toString() else ""
+            Text(
+                (if (whenText.isNotEmpty()) "متصفح اتضاف $whenText" else "متصفح مربوط") + " · " + id.take(6),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall
+            )
+            TextButton(onClick = {
+                db.collection("users").document(uid)
+                    .update("webDevices.$id", com.google.firebase.firestore.FieldValue.delete())
+            }) { Text("إزالة", style = MaterialTheme.typography.bodySmall) }
+        }
     }
 }

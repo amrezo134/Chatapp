@@ -462,9 +462,9 @@ fun ChatListScreen(
                     item {
                         SectionLabel("الجروبات بتاعتي")
                     }
-                    items(groupsShown, key = { "group_${it.id}" }) { group ->
+                    // itemsIndexed بدل indexOf جوه كل عنصر: كان بيدوّر على العنصر في القايمة كلها لكل صف في كل رسم
+                    itemsIndexed(groupsShown, key = { _, g -> "group_${g.id}" }) { gi, group ->
                         Column {
-                        val gi = groupsShown.indexOf(group)
                         if (group.community.isNotBlank() && (gi == 0 || groupsShown[gi - 1].community != group.community)) {
                             SectionLabel("🏘 ${group.community}")
                         }

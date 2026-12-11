@@ -64,9 +64,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
             if (task.isSuccessful) {
                 val token = task.result
+                // مش بنكتب على السيرفر لو نفس التوكن اللي اتكتب قبل كده (كان بيكتب مع كل فتحة للتطبيق)
+                val prefs = getSharedPreferences("fcm_prefs", MODE_PRIVATE)
+                if (prefs.getString("sent_$userId", null) == token) return@addOnCompleteListener
                 FirebaseFirestore.getInstance().collection("users")
                     .document(userId)
                     .update("fcmToken", token)
+                    .addOnSuccessListener { prefs.edit().putString("sent_$userId", token).apply() }
                     .addOnFailureListener { e ->
                         Log.w("MainActivity", "Failed to save FCM token", e)
                     }

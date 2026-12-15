@@ -52,6 +52,15 @@ class ChatRepository {
     // الكاش المحلي (Room / SQLite): الـ UI بيقرا منه، وFirestore بيحدّثه
     // ---------------------------------------------------------------
 
+    /** دفعة مزامنة: اللقطة كاملة (للإقرار) + اللي اتغير فعلاً (لكتابة Room) */
+    private class SyncBatch(
+        val all: List<MessageEntity>,
+        val added: List<MessageEntity>,
+        val modified: List<MessageEntity>,
+        val removedIds: List<String>,
+        val first: Boolean
+    )
+
     private fun privateKey(chatId: String) = "chat:$chatId"
     private fun customGroupKey(groupId: String) = "group:$groupId"
     private val globalKey = "global"
@@ -78,6 +87,9 @@ class ChatRepository {
     ): Flow<List<T>> = channelFlow {
         val dao = ChatDatabase.dao()
         val updates = Channel<List<MessageEntity>>(Channel.UNLIMITED)
+        // اللقطة الأولى بتحط الشات كله، وبعد كده بنكتب بس اللي اتغير (رسالة جديدة أو معدّلة أو متمسوحة)
+        // بدل ما نعيد كتابة الشات كله في Room مع كل رسالة.
+        var firstSnapshot = true
         val listener: ListenerRegistration = query.addSnapshotListener { snapshot, error ->
             if (error != null) {
                 // مع الكاش المحلي مش بنقفل الـ Flow لو النت قطع؛ بنكمل نعرض اللي متخزن
@@ -85,15 +97,39 @@ class ChatRepository {
                 return@addSnapshotListener
             }
             val entities = snapshot?.documents?.mapNotNull(fromDoc) ?: emptyList()
-            if (dao == null) trySend(entities.sortedWith(chronological).map(toModel)) else updates.trySend(entities)
+            if (dao == null) {
+                trySend(entities.sortedWith(chronological).map(toModel))
+                return@addSnapshotListener
+            }
+            val added = ArrayList<MessageEntity>()
+            val modified = ArrayList<MessageEntity>()
+            val removed = ArrayList<String>()
+            snapshot?.documentChanges?.forEach { change ->
+                when (change.type) {
+                    com.google.firebase.firestore.DocumentChange.Type.ADDED -> fromDoc(change.document)?.let { added.add(it) }
+                    com.google.firebase.firestore.DocumentChange.Type.MODIFIED -> fromDoc(change.document)?.let { modified.add(it) }
+                    com.google.firebase.firestore.DocumentChange.Type.REMOVED -> removed.add(change.document.id)
+                    else -> {}
+                }
+            }
+            updates.trySend(SyncBatch(entities, added, modified, removed, firstSnapshot))
+            firstSnapshot = false
         }
         if (dao != null) {
             launch(Dispatchers.IO) {
-                for (entities in updates) {
+                for (batch in updates) {
                     try {
-                        dao.replaceSynced(chatKey, entities, keepMissingOnPrune)
+                        if (batch.first) {
+                            dao.replaceSynced(chatKey, batch.all, keepMissingOnPrune)
+                        } else {
+                            val rows = batch.added + batch.modified
+                            if (rows.isNotEmpty()) dao.upsertAll(rows)
+                            for (id in batch.removedIds) {
+                                if (keepMissingOnPrune) dao.markPruned(chatKey, id) else dao.deleteById(chatKey, id)
+                            }
+                        }
                         // الكتابة في Room نجحت — ساعتها بس نقدر نأكد الاستلام للسيرفر (لوضع الحذف بعد الاستلام)
-                        try { onSynced(entities) } catch (e: Exception) { e.printStackTrace() }
+                        try { onSynced(batch.all) } catch (e: Exception) { e.printStackTrace() }
                     } catch (e: Exception) { e.printStackTrace() }
                 }
             }

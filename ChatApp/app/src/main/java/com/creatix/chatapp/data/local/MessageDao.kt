@@ -52,6 +52,14 @@ abstract class MessageDao {
     @Query("UPDATE cached_messages SET serverPruned = 1 WHERE chatKey = :chatKey AND pending = 0")
     abstract suspend fun markAllSyncedPruned(chatKey: String)
 
+    /** رسالة واحدة اتمسحت من السيرفر (بعد الاستلام) — بنعلّمها محلية بس بدل ما نمسحها من الكاش */
+    @Query("UPDATE cached_messages SET serverPruned = 1 WHERE chatKey = :chatKey AND id = :id AND pending = 0")
+    abstract suspend fun markPruned(chatKey: String, id: String)
+
+    /** حذف رسالة واحدة من الكاش (لما وضع الحذف بعد الاستلام مش مفعّل) */
+    @Query("DELETE FROM cached_messages WHERE chatKey = :chatKey AND id = :id")
+    abstract suspend fun deleteById(chatKey: String, id: String)
+
     /**
      * بيستبدل النسخة المتزامنة من الشات بلقطة Firestore، من غير ما يمسح الرسايل اللي لسه pending.
      * keepMissing = true (وضع "الحذف بعد الاستلام"): الرسايل اللي مش في اللقطة مش بتتمسح من الكاش،

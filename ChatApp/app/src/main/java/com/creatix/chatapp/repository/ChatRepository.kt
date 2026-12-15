@@ -86,7 +86,7 @@ class ChatRepository {
         toModel: (MessageEntity) -> T
     ): Flow<List<T>> = channelFlow {
         val dao = ChatDatabase.dao()
-        val updates = Channel<List<MessageEntity>>(Channel.UNLIMITED)
+        val updates = Channel<SyncBatch>(Channel.UNLIMITED)
         // اللقطة الأولى بتحط الشات كله، وبعد كده بنكتب بس اللي اتغير (رسالة جديدة أو معدّلة أو متمسوحة)
         // بدل ما نعيد كتابة الشات كله في Room مع كل رسالة.
         var firstSnapshot = true

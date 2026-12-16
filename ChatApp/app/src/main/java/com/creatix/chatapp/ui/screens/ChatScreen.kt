@@ -1213,8 +1213,14 @@ private fun MessageBubble(
     var menuExpanded by remember(message.id) { mutableStateOf(false) }
     var showFullEmojiPicker by remember(message.id) { mutableStateOf(false) }
 
-    // لون فقاعة الطرف التاني زي واتساب: أبيض في الوضع الفاتح وأسود مزرق في الغامق
-    val incomingBubble = if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF202C33) else Color(0xFFFFFFFF)
+    // لون فقاعة الطرف التاني: أبيض في الفاتح، وأسود بنص أبيض في الغامق (زي ما اتطلب)
+    val darkTheme = androidx.compose.foundation.isSystemInDarkTheme()
+    val incomingBubble = if (darkTheme) Color.Black else Color(0xFFFFFFFF)
+    val incomingText = if (darkTheme) Color.White else Color(0xFF111111)
+    val incomingSub = if (darkTheme) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
+    // أقصى عرض للفقاعة نسبة من عرض الشاشة، مش رقم ثابت، عشان ماتخرجش بره الشاشة على أي موبايل
+    val maxBubbleWidth = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.80f)
+        .coerceIn(180f, 320f).dp
     val bubbleShape = if (isMine) {
         RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp)
     } else {
@@ -1257,7 +1263,7 @@ private fun MessageBubble(
                     onLongClick = { if (!message.deleted) menuExpanded = true }
                 )
                 .padding(horizontal = if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else 14.dp, vertical = if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else 9.dp)
-                .widthIn(max = 260.dp)
+                .widthIn(max = maxBubbleWidth)
         ) {
             MessageActionsMenu(
                 expanded = menuExpanded,
@@ -1288,7 +1294,7 @@ private fun MessageBubble(
                     text = "🚫 تم حذف هذه الرسالة",
                     fontStyle = FontStyle.Italic,
                     fontSize = 13.sp,
-                    color = if (isMine) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (isMine) Color.White.copy(alpha = 0.8f) else incomingSub
                 )
                 return@Box
             }
@@ -1298,14 +1304,13 @@ private fun MessageBubble(
                         text = "↪ تم التوجيه",
                         fontSize = 11.sp,
                         fontStyle = FontStyle.Italic,
-                        color = if (isMine) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (isMine) Color.White.copy(alpha = 0.8f) else incomingSub
                     )
                 }
                 if (message.replyToText.isNotBlank() || message.replyToId.isNotBlank()) {
                     val quoteColor = if (isMine) Color.White else MaterialTheme.colorScheme.primary
                     Row(
                         modifier = Modifier
-                            .fillMaxWidth()
                             .height(androidx.compose.foundation.layout.IntrinsicSize.Min)
                             .clip(RoundedCornerShape(8.dp))
                             .background(quoteColor.copy(alpha = 0.12f))
@@ -1326,7 +1331,7 @@ private fun MessageBubble(
                                 fontSize = 11.sp,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
-                                color = if (isMine) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (isMine) Color.White.copy(alpha = 0.85f) else incomingSub
                             )
                         }
                     }
@@ -1340,7 +1345,7 @@ private fun MessageBubble(
                         Text(
                             text = if (isMine) "📷 صورة مرة واحدة (اتبعتت)"
                                 else if (opened) "📷 اتفتحت (مرة واحدة)" else "📷 صورة مرة واحدة، اضغط للفتح",
-                            color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface
+                            color = if (isMine) Color.White else incomingText
                         )
                     } else when (message.fileType) {
                         "image", "sticker" -> {
@@ -1366,7 +1371,7 @@ private fun MessageBubble(
                         "video" -> {
                             Text(
                                 text = "🎬 ${message.fileName.ifBlank { "فيديو" }} (اضغط للتشغيل)",
-                                color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface
+                                color = if (isMine) Color.White else incomingText
                             )
                         }
                         "audio" -> {
@@ -1375,7 +1380,7 @@ private fun MessageBubble(
                         "document" -> {
                             Text(
                                 text = "📄 ${message.fileName.ifBlank { "مستند" }} (اضغط للفتح)",
-                                color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface
+                                color = if (isMine) Color.White else incomingText
                             )
                         }
                     }
@@ -1383,7 +1388,7 @@ private fun MessageBubble(
                 if (message.contactName.isNotBlank()) {
                     Text(
                         text = "👤 ${message.contactName}${if (message.contactPhone.isNotBlank()) " - ${message.contactPhone}" else ""}",
-                        color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface
+                        color = if (isMine) Color.White else incomingText
                     )
                 }
                 if (message.pollQuestion.isNotBlank()) {
@@ -1391,13 +1396,13 @@ private fun MessageBubble(
                         Text(
                             text = "📊 ${message.pollQuestion}",
                             fontWeight = FontWeight.SemiBold,
-                            color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface
+                            color = if (isMine) Color.White else incomingText
                         )
                         message.pollOptions.forEach { opt ->
                             Text(
                                 text = "• $opt",
                                 fontSize = 13.sp,
-                                color = if (isMine) Color.White.copy(alpha = 0.9f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (isMine) Color.White.copy(alpha = 0.9f) else incomingSub
                             )
                         }
                     }
@@ -1405,19 +1410,19 @@ private fun MessageBubble(
                 if (message.eventTitle.isNotBlank()) {
                     Text(
                         text = "📅 ${message.eventTitle}",
-                        color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface
+                        color = if (isMine) Color.White else incomingText
                     )
                 }
                 if (message.text.isNotBlank()) {
                     Text(
                         text = com.creatix.chatapp.ui.formatChat(message.text),
-                        color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface,
+                        color = if (isMine) Color.White else incomingText,
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
                 if (message.text.isNotBlank()) LinkPreviewCard(message.text, isMine)
                 // سطر المعلومات زي واتساب: الوقت تحت في آخر الفقاعة، وعلامة الإرسال للمرسَل بس
-                val infoColor = if (isMine) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
+                val infoColor = if (isMine) Color.White.copy(alpha = 0.75f) else incomingSub
                 Row(
                     modifier = Modifier.align(Alignment.End).padding(top = 2.dp),
                     verticalAlignment = Alignment.CenterVertically

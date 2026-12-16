@@ -398,6 +398,33 @@ fun ChatScreen(
         MyFirebaseMessagingService.clearConversation(context, otherUser.uid)
     }
 
+    // مستمعات الشات بتتقفل لما نسيبه أو التطبيق يروح للخلفية، وبترجع لما نرجع (كانت بتفضل شغالة على الفاضي)
+    var listenersStopped by remember(chatId) { mutableStateOf(false) }
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, chatId) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> {
+                    chatViewModel.stopMessages(); chatViewModel.stopTyping(); listenersStopped = true
+                }
+                androidx.lifecycle.Lifecycle.Event.ON_START -> {
+                    if (listenersStopped) {
+                        listenersStopped = false
+                        chatViewModel.loadMessages(chatId, myUid, otherUser.uid)
+                        chatViewModel.observeTyping(chatId, otherUser.uid)
+                    }
+                }
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            chatViewModel.stopMessages()
+            chatViewModel.stopTyping()
+        }
+    }
+
     LaunchedEffect(myUid) { chatViewModel.loadMyDisplayName(myUid) }
 
     DisposableEffect(chatId) {

@@ -91,7 +91,9 @@ fun AddFriendDialog(vm: SocialViewModel, onDismiss: () -> Unit) {
                             Text(r.displayName, fontWeight = FontWeight.Bold)
                             Text("@${r.username}", style = MaterialTheme.typography.bodySmall)
                         }
-                        Button(onClick = { vm.sendRequest(context, r.uid) }) { Text("إضافة") }
+                        val self = r.uid == com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+                        if (self) Text("ده حسابك أنت", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        Button(enabled = !self, onClick = { vm.sendRequest(context, r.uid) }) { Text("إضافة") }
                     }
                 }
             }

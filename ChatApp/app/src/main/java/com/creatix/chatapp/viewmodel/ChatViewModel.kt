@@ -24,6 +24,11 @@ class ChatViewModel(
     private val presenceRepository: PresenceRepository = PresenceRepository()
 ) : ViewModel() {
 
+    /** مستمع رسايل الشات المفتوح — بيتقفل لما نسيب الشات أو التطبيق يروح ورا */
+    private var messagesJob: kotlinx.coroutines.Job? = null
+    /** مستمع "بيكتب دلوقتي" — نفس الفكرة */
+    private var typingJob: kotlinx.coroutines.Job? = null
+
     /** أي فشل في الإرسال (نت، صلاحيات..) يتسجل بدل ما يقفل التطبيق */
     private val sendErrorHandler = kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
         android.util.Log.e("ChatViewModel", "send failed", e)
@@ -216,17 +221,27 @@ class ChatViewModel(
     }
 
     fun loadMessages(chatId: String, myUid: String, otherUid: String) {
-        viewModelScope.launch {
+        // من غير ما نقفل المستمع القديم كان كل فتحة شات بتسيب مستمع شغال وراها
+        messagesJob?.cancel()
+        messagesJob = viewModelScope.launch {
             repository.ensureChatDocument(myUid, otherUid)
             try {
                 repository.observeMessages(chatId, myUid).collect { list ->
                     _messages.value = list
                     repository.markMessagesAsSeen(chatId, myUid, list)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 e.printStackTrace()
             }
         }
+    }
+
+    /** بيقفل مستمع الرسايل (لما نسيب الشات أو التطبيق يروح للخلفية) */
+    fun stopMessages() {
+        messagesJob?.cancel()
+        messagesJob = null
     }
 
     fun sendMessage(
@@ -342,13 +357,22 @@ class ChatViewModel(
     }
 
     fun observeTyping(chatId: String, otherUid: String) {
-        viewModelScope.launch {
+        typingJob?.cancel()
+        typingJob = viewModelScope.launch {
             try {
                 repository.observeTyping(chatId, otherUid).collect { _otherUserTyping.value = it }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 e.printStackTrace()
             }
         }
+    }
+
+    fun stopTyping() {
+        typingJob?.cancel()
+        typingJob = null
+        _otherUserTyping.value = false
     }
 
     fun setTyping(chatId: String, myUid: String, isTyping: Boolean) {

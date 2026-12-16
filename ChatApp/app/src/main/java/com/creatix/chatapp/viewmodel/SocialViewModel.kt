@@ -69,7 +69,8 @@ class SocialViewModel : ViewModel() {
     suspend fun refreshMe(myUid: String) {
         try {
             val u = db.collection("users").document(myUid).get().await().toObject(ChatUser::class.java)
-            _me.value = u
+            // مستند users مش بيخزّن uid، فلازم نحطه من الجلسة وإلا أي مقارنة بـ me.uid تفشل
+            _me.value = u?.copy(uid = myUid)
             _hasUsername.value = !u?.username.isNullOrBlank()
         } catch (e: Exception) { /* بنسيب الحالة زي ما هي */ }
     }

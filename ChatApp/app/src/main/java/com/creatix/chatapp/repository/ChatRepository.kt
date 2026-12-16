@@ -391,6 +391,22 @@ class ChatRepository {
         db.collection("users").document(uid).update("bio", bio).await()
     }
 
+    /** بيحدّث اسم المستخدم المعروض (ومعاه الاسم في مستند اليوزرنيم لو عنده يوزرنيم) */
+    suspend fun updateUserName(uid: String, name: String) {
+        val clean = name.trim().take(40)
+        if (clean.isBlank()) return
+        db.collection("users").document(uid).update("displayName", clean).await()
+        try {
+            val doc = db.collection("users").document(uid).get().await()
+            val username = doc.getString("username").orEmpty()
+            val photo = doc.getString("photoUrl").orEmpty()
+            if (username.isNotBlank()) {
+                db.collection("usernames").document(username)
+                    .update(mapOf("displayName" to clean, "photoUrl" to photo)).await()
+            }
+        } catch (e: Exception) { /* الاسم في مستند اليوزرنيم مش حرج */ }
+    }
+
     /** بتزوّد عدّاد استخدام إيموجي معيّن للمستخدم بواحد، وبتتخزن على السيرفر
      * (جوه مستند users/{uid} في حقل emojiUsage) عشان تتزامن بين كل أجهزة المستخدم.
      */

@@ -36,6 +36,7 @@ import com.creatix.chatapp.viewmodel.ChatViewModel
 private object Routes {
     const val LOGIN = "login"
     const val REGISTER = "register"
+    const val FIRST_RUN = "first_run"
     const val CHAT_LIST = "chat_list"
     const val CHAT = "chat/{uid}"
     const val GROUP_CHAT = "group_chat"
@@ -127,11 +128,25 @@ fun AppNavigation(
                     viewModel = authViewModel,
                     chatViewModel = chatViewModel,
                     onRegisterSuccess = {
-                        navController.navigate(Routes.CHAT_LIST) {
+                        // أول مرة بعد إنشاء الحساب: شاشة البروفايل (فيها "بعدين" اللي مش بتمنع أي حاجة)
+                        navController.navigate(Routes.FIRST_RUN) {
                             popUpTo(Routes.LOGIN) { inclusive = true }
                         }
                     },
                     onGoToLogin = { navController.popBackStack() }
+                )
+            }
+
+            composable(Routes.FIRST_RUN) {
+                val uid = authViewModel.currentUid.orEmpty()
+                FirstRunProfileScreen(
+                    uid = uid,
+                    chatViewModel = chatViewModel,
+                    onDone = {
+                        navController.navigate(Routes.CHAT_LIST) {
+                            popUpTo(Routes.FIRST_RUN) { inclusive = true }
+                        }
+                    }
                 )
             }
 

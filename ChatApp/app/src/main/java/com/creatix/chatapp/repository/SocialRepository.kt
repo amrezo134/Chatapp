@@ -1,7 +1,11 @@
 package com.creatix.chatapp.repository
 
 import com.creatix.chatapp.data.ChatUser
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.channels.awaitClose
@@ -66,32 +70,62 @@ class SocialRepository {
         )
     }
 
-    /** يبعت طلب صداقة. بيرجع null لو نجح أو رسالة خطأ */
+    /** قراءة مستند من غير ما نفشل لو القواعد رفضت (المستند مش موجود = null) */
+    private suspend fun docOrNull(ref: DocumentReference): DocumentSnapshot? = try {
+        ref.get().await()
+    } catch (e: FirebaseFirestoreException) {
+        if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) null else throw e
+    }
+
+    /**
+     * يبعت طلب صداقة. بيرجّع null لو نجح، أو رسالة عربية للحالة الحقيقية.
+     *
+     * ملاحظة مهمة: مستند users مش بيخزّن حقل uid، فـ me.uid اللي جاي من toObject() بيكون فاضي،
+     * وده اللي كان بيخلي إضافة نفسك تعدّي من غير الفحص وتوصل لقواعد Firestore وترجع permission denied
+     * والرسالة القديمة كانت بتقول "ممكن حظرك" من غير ما تعرف السبب. دلوقتي بناخد الـ uid من الجلسة.
+     */
     suspend fun sendRequest(me: ChatUser, toUid: String): String? {
-        if (toUid == me.uid) return "ده حسابك أنت"
+        val myUid = FirebaseAuth.getInstance().currentUser?.uid?.takeIf { it.isNotBlank() } ?: me.uid
+        if (myUid.isBlank()) return "لازم تسجل دخول تاني"
+        if (toUid.isBlank()) return "مفيش حد باليوزرنيم ده"
+        if (toUid == myUid) return "مش ينفع تضيف نفسك كصاحب"
+        val myUsername = me.username.ifBlank {
+            try { db.collection("users").document(myUid).get().await().getString("username").orEmpty() } catch (e: Exception) { "" }
+        }
+        if (myUsername.isBlank()) return "اعمل يوزرنيم الأول"
         return try {
-            val id = "${me.uid}_$toUid"
-            val ref = db.collection("requests").document(id)
-            val old = ref.get().await()
-            val data = mapOf(
-                "from" to me.uid, "to" to toUid, "status" to "pending",
-                "fromName" to me.displayName, "fromUsername" to me.username, "fromPhoto" to me.photoUrl,
-                "createdAt" to System.currentTimeMillis()
-            )
-            if (old.exists()) {
-                when (old.getString("status")) {
-                    "pending" -> return "الطلب اتبعت قبل كده وفي انتظار الرد"
-                    "accepted" -> return "انتوا أصحاب بالفعل"
-                    "declined" -> {
-                        val days = (System.currentTimeMillis() - (old.getLong("declinedAt") ?: 0L)) / 86_400_000L
-                        if (days < 7) return "الطلب اترفض قريب، تقدر تبعت تاني بعد ${7 - days} يوم"
-                    }
+            if (db.collection("users").document(myUid).collection("friends").document(toUid).get().await().exists())
+                return "انتوا أصحاب بالفعل"
+            if (db.collection("users").document(myUid).collection("blocked").document(toUid).get().await().exists())
+                return "أنت حاظر الشخص ده، شيل الحظر الأول من الإعدادات"
+            val mine = docOrNull(db.collection("requests").document("${myUid}_$toUid"))
+            if (mine != null && mine.exists()) when (mine.getString("status")) {
+                "pending" -> return "الطلب اتبعت قبل كده وفي انتظار الرد"
+                "accepted" -> return "انتوا أصحاب بالفعل"
+                "declined" -> {
+                    val days = (System.currentTimeMillis() - (mine.getLong("declinedAt") ?: 0L)) / 86_400_000L
+                    if (days < 7) return "الطلب اترفض قريب، تقدر تبعت تاني بعد ${7 - days} يوم"
                 }
             }
-            ref.set(data).await()
+            val theirs = docOrNull(db.collection("requests").document("${toUid}_$myUid"))
+            if (theirs != null && theirs.exists() && theirs.getString("status") == "pending")
+                return "عندك طلب صداقة منه مستني موافقتك، افتح طلبات الصداقة واقبله"
+            db.collection("requests").document("${myUid}_$toUid").set(mapOf(
+                "from" to myUid, "to" to toUid, "status" to "pending",
+                "fromName" to me.displayName, "fromUsername" to myUsername, "fromPhoto" to me.photoUrl,
+                "createdAt" to System.currentTimeMillis()
+            )).await()
             null
+        } catch (e: FirebaseFirestoreException) {
+            android.util.Log.w("SocialRepository", "sendRequest failed: ${e.code} ${e.message}")
+            when (e.code) {
+                FirebaseFirestoreException.Code.PERMISSION_DENIED -> "مش مسموح بطلب صداقة للشخص ده"
+                FirebaseFirestoreException.Code.UNAVAILABLE,
+                FirebaseFirestoreException.Code.DEADLINE_EXCEEDED -> "مفيش نت، جرب تاني"
+                else -> "حصلت مشكلة، جرب تاني"
+            }
         } catch (e: Exception) {
-            "ما قدرناش نبعت الطلب (ممكن الشخص ده حاظرك)"
+            "حصلت مشكلة، جرب تاني"
         }
     }
 

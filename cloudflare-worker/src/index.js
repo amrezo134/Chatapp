@@ -319,7 +319,15 @@ async function handlePush(request, env, cors) {
     headers: { "Authorization": `Bearer ${fcmCache.token}`, "Content-Type": "application/json" },
     body: JSON.stringify({ message }),
   });
-  return new Response(JSON.stringify({ ok: r.ok }), { status: r.ok ? 200 : 502, headers: { ...cors, "Content-Type": "application/json" } });
+  // لو FCM قال إن التوكن مش صالح/مش مسجل، بنرجّع 404 عشان التطبيق يقول
+  // "الطرف التاني مش متاح دلوقتي" بدل ما يفتكر إن النت بايظ
+  let detail = "";
+  try { detail = await r.text(); } catch (e) { /* مش مانع */ }
+  const unreachable = /UNREGISTERED|INVALID_ARGUMENT|NOT_FOUND|SENDER_ID_MISMATCH/i.test(detail);
+  return new Response(JSON.stringify({ ok: r.ok, unreachable }), {
+    status: r.ok ? 200 : (unreachable ? 404 : 502),
+    headers: { ...cors, "Content-Type": "application/json" },
+  });
 }
 
 export default {

@@ -15,6 +15,9 @@ import java.net.URL
  * الـ Worker بيتأكد إن اللي بيبعت مسجل دخول فعلًا، وبيحط رقم المرسل بنفسه.
  * خصوصية: نص الرسالة مبيتبعتش في الإشعار أبدًا. الإشعار بيقول "رسالة جديدة" بس.
  */
+/** الـ Worker رفض الإرسال بكود HTTP معيّن (401 توكن، 404 توكن الطرف التاني مش شغال، 429 كتير، 5xx سيرفر) */
+class PushHttpException(val code: Int) : Exception("push $code")
+
 object FcmPushSender {
 
     private const val GENERIC_BODY = "رسالة جديدة"
@@ -33,7 +36,7 @@ object FcmPushSender {
         conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
         val code = conn.responseCode
         conn.disconnect()
-        if (code !in 200..299) throw IllegalStateException("push $code")
+        if (code !in 200..299) throw PushHttpException(code)
     }
 
     /** إشعار لتوكن معين. النص بيتخفي (إلا تنبيهات التفاعل اللي مش فيها نص رسالة). */

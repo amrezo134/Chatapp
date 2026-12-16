@@ -27,6 +27,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -511,6 +513,10 @@ fun ChatScreen(
                         }
                     },
                     actions = {
+                        // أزرار الشات كتير (بحث/قائمة/جدولة/اختفاء/مكالمة/فيديو)، فبنسيبها تتزح بدل ما تتقطع على الشاشات الضيقة
+                        androidx.compose.foundation.layout.Row(
+                            modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState())
+                        ) {
                         ChatSearchAction(chatTools)
                         ChatMenuAction(
                             onExport = { shownMessages.filter { !it.deleted }.joinToString("\n") { exportLine(it.timestamp, if (it.senderId == myUid) "أنا" else otherUser.displayName, it.text, it.fileName) } },
@@ -528,6 +534,7 @@ fun ChatScreen(
                             startCall(context, otherUser, video = true)
                         }) {
                             Icon(Icons.Default.Videocam, contentDescription = "مكالمة فيديو", tint = Color.White)
+                        }
                         }
                     },
                     navigationIcon = {

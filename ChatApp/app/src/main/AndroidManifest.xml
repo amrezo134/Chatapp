@@ -45,6 +45,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.ChatApp">
             <intent-filter>
@@ -73,6 +74,7 @@
         android:name=".call.CallActivity"
         android:exported="false"
         android:launchMode="singleTask"
+        android:screenOrientation="portrait"
         android:excludeFromRecents="true"
         android:showWhenLocked="true"
         android:turnScreenOn="true"

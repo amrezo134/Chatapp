@@ -277,18 +277,19 @@ private fun CallScreen(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .padding(bottom = 48.dp),
-            horizontalArrangement = Arrangement.Center,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (state.incoming && state.phase == CallManager.Phase.RINGING) {
                 CallButton(
+                    modifier = Modifier.weight(1f),
                     icon = Icons.Filled.Call,
                     label = "رد",
                     background = Color(0xFF2E7D32),
                     onClick = onAccept
                 )
-                Spacer(Modifier.width(28.dp))
                 CallButton(
+                    modifier = Modifier.weight(1f),
                     icon = Icons.Filled.CallEnd,
                     label = "رفض",
                     background = Color(0xFFC62828),
@@ -296,36 +297,37 @@ private fun CallScreen(
                 )
             } else {
                 CallButton(
+                    modifier = Modifier.weight(1f),
                     icon = if (state.muted) Icons.Filled.MicOff else Icons.Filled.Mic,
                     label = if (state.muted) "إلغاء الكتم" else "كتم",
                     background = if (state.muted) Color(0xFF455A64) else Color.White.copy(alpha = 0.16f),
                     onClick = { CallManager.toggleMute() }
                 )
-                Spacer(Modifier.width(12.dp))
                 CallButton(
+                    modifier = Modifier.weight(1f),
                     icon = Icons.Filled.VolumeUp,
                     label = "السماعة",
                     background = if (state.speaker) Color(0xFF1565C0) else Color.White.copy(alpha = 0.16f),
                     onClick = { CallManager.toggleSpeaker() }
                 )
                 if (state.video) {
-                    Spacer(Modifier.width(12.dp))
                     CallButton(
+                        modifier = Modifier.weight(1f),
                         icon = if (state.cameraOn) Icons.Filled.Videocam else Icons.Filled.VideocamOff,
                         label = "الكاميرا",
                         background = if (state.cameraOn) Color.White.copy(alpha = 0.16f) else Color(0xFF455A64),
                         onClick = { CallManager.toggleCamera() }
                     )
-                    Spacer(Modifier.width(12.dp))
                     CallButton(
+                        modifier = Modifier.weight(1f),
                         icon = Icons.Filled.Cameraswitch,
                         label = "تبديل",
                         background = Color.White.copy(alpha = 0.16f),
                         onClick = { CallManager.switchCamera() }
                     )
                 }
-                Spacer(Modifier.width(12.dp))
                 CallButton(
+                    modifier = Modifier.weight(1f),
                     icon = Icons.Filled.CallEnd,
                     label = "إنهاء",
                     background = Color(0xFFC62828),
@@ -341,12 +343,13 @@ private fun CallButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     background: Color,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         FilledIconButton(
             onClick = onClick,
-            modifier = Modifier.size(60.dp),
+            modifier = Modifier.size(56.dp),
             colors = IconButtonDefaults.filledIconButtonColors(containerColor = background)
         ) {
             Icon(icon, contentDescription = label, tint = Color.White)

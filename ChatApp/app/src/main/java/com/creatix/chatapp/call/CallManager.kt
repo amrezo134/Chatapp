@@ -123,16 +123,25 @@ object CallManager {
             try {
                 val creds = fetchToken(context, peerUid)
                 joinChannel(context, creds, video)
-                // الرنة بعد ما ندخل القناة، عشان لو الطرف التاني رد بسرعة نلاقيه
-                CallPush.send(
-                    context, peerToken, mapOf(
-                        "type" to CallPush.TYPE_CALL,
-                        "channel" to creds.channel,
-                        "from" to myUid(),
-                        "fromName" to myName(),
-                        "video" to if (video) "1" else "0"
+                // الرنة بعد ما ندخل القناة، عشان لو الطرف التاني رد بسرعة نلاقيه.
+                // لو الرنة نفسها فشلت (توكن إشعارات الطرف التاني مش شغال مثلًا) لازم نقول السبب الحقيقي
+                // بدل ما نقول "اتأكد من النت" — النت سليم، اللي فشل هو الوصول للطرف التاني.
+                try {
+                    CallPush.send(
+                        context, peerToken, mapOf(
+                            "type" to CallPush.TYPE_CALL,
+                            "channel" to creds.channel,
+                            "from" to myUid(),
+                            "fromName" to myName(),
+                            "video" to if (video) "1" else "0"
+                        )
                     )
-                )
+                } catch (e: PushHttpException) {
+                    Log.e(TAG, "ring push failed: ${e.code}")
+                    _state.update { it.copy(message = friendlyError(CallRingError(e.code)), phase = Phase.ENDED) }
+                    endInternal(sendPush = false)
+                    return@launch
+                }
                 startRingTimeout()
             } catch (e: Exception) {
                 Log.e(TAG, "startOutgoing failed: ${e.message}")
@@ -301,7 +310,11 @@ object CallManager {
             autoSubscribeAudio = true
             autoSubscribeVideo = video
         }
-        e.joinChannel(creds.token, creds.channel, creds.uid, options)
+        val joinResult = e.joinChannel(creds.token, creds.channel, creds.uid, options)
+        if (joinResult != 0) {
+            Log.e(TAG, "joinChannel returned $joinResult")
+            throw CallJoinError(joinResult)
+        }
     }
 
     private fun ensureEngine(context: Context, appId: String): RtcEngine {
@@ -405,10 +418,26 @@ object CallManager {
         }
     }
 
-    private fun friendlyError(e: Exception): String = when {
-        e.message?.contains("401") == true -> "مش قادر أتحقق من حسابك، جرّب تقفل التطبيق وتفتحه"
-        e.message?.contains("500") == true -> "المكالمات لسه مش متظبطة على السيرفر"
-        else -> "مش قادر أبدأ المكالمة، اتأكد من النت"
+    /** أخطاء المكالمة بأنواع واضحة، عشان كل سبب يطلع برسالته الحقيقية بدل "اتأكد من النت" */
+    private class CallTokenError(val httpCode: Int) : Exception("token HTTP $httpCode")
+    private class CallRingError(val httpCode: Int) : Exception("ring HTTP $httpCode")
+    private class CallJoinError(val code: Int) : Exception("join code $code")
+
+    private fun friendlyError(e: Exception): String = when (e) {
+        is CallTokenError -> when (e.httpCode) {
+            401, 403 -> "مش قادر أتحقق من حسابك، جرّب تقفل التطبيق وتفتحه"
+            500 -> "المكالمات لسه مش متظبطة على السيرفر"
+            else -> "خدمة المكالمات مش متاحة دلوقتي، جرب تاني"
+        }
+        is CallRingError -> when (e.httpCode) {
+            404, 410 -> "الطرف التاني مش متاح للمكالمات دلوقتي (لازم يفتح التطبيق مرة)"
+            429 -> "بعّتت إشعارات كتير، استنى شوية وجرب تاني"
+            401, 403 -> "مش قادر أتحقق من حسابك، جرّب تقفل التطبيق وتفتحه"
+            else -> "مش عارف أوصل للطرف التاني، جرب تاني"
+        }
+        is CallJoinError -> "مش قدرنا ندخل المكالمة، جرب تاني"
+        is PushHttpException -> "مش عارف أوصل للطرف التاني، جرب تاني"
+        else -> "حصلت مشكلة في المكالمة، جرب تاني"
     }
 
     private data class CallCredentials(
@@ -443,7 +472,7 @@ object CallManager {
         val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
             ?.bufferedReader()?.use { it.readText() }.orEmpty()
         conn.disconnect()
-        if (code !in 200..299) throw IllegalStateException("token HTTP $code")
+        if (code !in 200..299) throw CallTokenError(code)
 
         val j = JSONObject(text)
         val serverChannel = j.optString("channel")

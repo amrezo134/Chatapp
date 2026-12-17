@@ -50,6 +50,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     // الشات اللي لازم نفتحه لو اليوزر جاي من إشعار (state عشان يفضل يحدث الشاشة حتى لو مفيش recreate)
     private val pendingChatUid = mutableStateOf<String?>(null)
+    private val pendingGroupKey = mutableStateOf<String?>(null)
 
     // اليوزر المسجل دخوله حاليًا (بيتحدث من AuthStateListener) — بنستخدمه لمنطق الباك اب
     private val loggedInUid = mutableStateOf<String?>(null)
@@ -87,6 +88,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         MyFirebaseMessagingService.ensureNotificationChannel(applicationContext)
         com.creatix.chatapp.ui.screens.ShareInbox.fromIntent(intent)
         pendingChatUid.value = intent?.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_CHAT_UID) ?: intent?.data?.takeIf { it.scheme == "chatapp" }?.lastPathSegment
+        pendingGroupKey.value = intent?.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_GROUP_KEY)
         AiChatRepository.init(applicationContext)
         ChatDatabase.init(applicationContext)
         try { if (com.creatix.chatapp.repository.ChatRepository().hasOutbox(applicationContext)) com.creatix.chatapp.services.OutboxWorker.enqueue(applicationContext) } catch (_: Exception) { }
@@ -226,7 +228,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     AppNavigation(
                         authViewModel = authViewModel,
                         pendingChatUid = pendingChatUid.value,
-                        onPendingChatUidConsumed = { pendingChatUid.value = null }
+                        onPendingChatUidConsumed = { pendingChatUid.value = null },
+                        pendingGroupKey = pendingGroupKey.value,
+                        onPendingGroupKeyConsumed = { pendingGroupKey.value = null }
                     )
                 }
             }
@@ -240,5 +244,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         setIntent(intent)
         com.creatix.chatapp.ui.screens.ShareInbox.fromIntent(intent)
         pendingChatUid.value = intent.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_CHAT_UID) ?: intent.data?.takeIf { it.scheme == "chatapp" }?.lastPathSegment
+        pendingGroupKey.value = intent.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_GROUP_KEY)
     }
 }

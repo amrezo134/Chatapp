@@ -32,6 +32,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         const val CHANNEL_ID = "chat_messages_channel"
         const val CHANNEL_NAME = "رسائل الشات"
         const val EXTRA_OPEN_CHAT_UID = "openChatWithUid"
+        const val EXTRA_OPEN_GROUP_KEY = "openGroupKey"
         private const val EXTRA_SENDER_KEY = "senderKey"
 
         // بنخزن هنا كل الرسائل اللي لسه معروضة كإشعار لكل شخص،
@@ -161,7 +162,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         }
 
         try {
-            showNotification(title, shownBody, senderUid, notifKind)
+            showNotification(title, shownBody, senderUid, notifKind, groupKey)
         } catch (e: Exception) {
             Log.e("FCM", "showNotification failed: ${e.javaClass.simpleName} - ${friendlyError(e)}", e)
         }
@@ -260,7 +261,13 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         }
     }
 
-    private fun showNotification(title: String, body: String, senderUid: String, kind: String = NotifType.TEXT) {
+    private fun showNotification(
+        title: String,
+        body: String,
+        senderUid: String,
+        kind: String = NotifType.TEXT,
+        groupKey: String? = null
+    ) {
         createChannelIfNeeded()
 
         // مفتاح تجميع الرسائل: بيستخدم الـ senderUid لو موجود، عشان كل محادثة
@@ -274,6 +281,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
             putExtra(EXTRA_OPEN_CHAT_UID, senderUid)
+            putExtra(EXTRA_OPEN_GROUP_KEY, groupKey.orEmpty())
         }
         val contentPendingIntent = PendingIntent.getActivity(
             this, notificationId, openIntent,

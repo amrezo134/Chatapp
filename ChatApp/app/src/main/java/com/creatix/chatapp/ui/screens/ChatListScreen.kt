@@ -1,5 +1,8 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.ui.components.TipIconButton
+import com.creatix.chatapp.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -329,7 +332,7 @@ fun ChatListScreen(
                             .shadow(10.dp, CircleShape)
                             .background(ChatAppBrandGradient, CircleShape)
                     ) {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = "المساعد الذكي", tint = Color.White)
+                        Icon(painterResource(R.drawable.ic_app_sparkle), contentDescription = "المساعد الذكي", tint = Color.White)
                     }
                 }
                 Box {
@@ -341,7 +344,7 @@ fun ChatListScreen(
                             .shadow(10.dp, CircleShape)
                             .background(ChatAppBrandGradient, CircleShape)
                     ) {
-                        Icon(Icons.Default.Groups, contentDescription = "الجروب العام", tint = Color.White)
+                        Icon(painterResource(R.drawable.ic_app_user), contentDescription = "الجروب العام", tint = Color.White)
                     }
                     if (groupUnreadCount > 0) {
                         Badge(
@@ -371,18 +374,10 @@ fun ChatListScreen(
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     actions = {
-                        IconButton(onClick = { showCallsSheet = true }) {
-                            Icon(Icons.Default.Call, contentDescription = "المكالمات", tint = Color.White)
-                        }
-                        IconButton(onClick = { showAddFriend = true }) {
-                            Icon(Icons.Default.PersonAdd, contentDescription = "إضافة صاحب", tint = Color.White)
-                        }
-                        IconButton(onClick = onOpenCreateGroup) {
-                            Icon(Icons.Default.GroupAdd, contentDescription = "إنشاء جروب جديد", tint = Color.White)
-                        }
-                        IconButton(onClick = onOpenProfile) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "المزيد", tint = Color.White)
-                        }
+                        TipIconButton(R.drawable.ic_app_phone, "المكالمات", { showCallsSheet = true }, tint = Color.White)
+                        TipIconButton(R.drawable.ic_app_user, "إضافة صاحب", { showAddFriend = true }, tint = Color.White)
+                        TipIconButton(R.drawable.ic_app_plus, "إنشاء جروب جديد", onOpenCreateGroup, tint = Color.White)
+                        TipIconButton(R.drawable.ic_app_more, "المزيد", onOpenProfile, tint = Color.White)
                     }
                 )
             }
@@ -393,12 +388,10 @@ fun ChatListScreen(
                 value = searchQuery,
                 onValueChange = { chatViewModel.onSearchQueryChange(it) },
                 placeholder = { Text("دور على مستخدم بالاسم...") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_app_search), contentDescription = null) },
                 trailingIcon = {
                     if (searchQuery.isNotBlank()) {
-                        IconButton(onClick = { chatViewModel.onSearchQueryChange("") }) {
-                            Icon(Icons.Default.Close, contentDescription = "مسح البحث")
-                        }
+                        TipIconButton(R.drawable.ic_app_close, "مسح البحث", { chatViewModel.onSearchQueryChange("") }, tint = Color.White)
                     }
                 },
                 singleLine = true,
@@ -700,7 +693,7 @@ private fun CustomGroupRow(group: ChatGroup, unreadCount: Int, onClick: () -> Un
                     .background(MaterialTheme.colorScheme.secondaryContainer),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                Icon(painterResource(R.drawable.ic_app_user), contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
             }
         }
 

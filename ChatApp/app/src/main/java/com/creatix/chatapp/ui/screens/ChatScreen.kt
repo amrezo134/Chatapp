@@ -1,5 +1,8 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.ui.components.TipIconButton
+import com.creatix.chatapp.R
+import androidx.compose.ui.res.painterResource
 import com.creatix.chatapp.util.friendlyError
 
 import androidx.compose.ui.zIndex
@@ -516,16 +519,12 @@ fun ChatScreen(
                             onScheduleClick = { showScheduleDialog = true },
                             onDisappearClick = { showDisappearDialog = true }
                         )
-                        IconButton(onClick = {
+                        TipIconButton(R.drawable.ic_app_phone, "مكالمة صوتية", {
                             startCall(context, otherUser, video = false)
-                        }) {
-                            Icon(Icons.Default.Call, contentDescription = "مكالمة صوتية", tint = Color.White)
-                        }
-                        IconButton(onClick = {
+                        }, tint = Color.White)
+                        TipIconButton(R.drawable.ic_app_video, "مكالمة فيديو", {
                             startCall(context, otherUser, video = true)
-                        }) {
-                            Icon(Icons.Default.Videocam, contentDescription = "مكالمة فيديو", tint = Color.White)
-                        }
+                        }, tint = Color.White)
                         if (showScheduleDialog) {
                             ScheduleMessageDialog(
                                 onSchedule = { t, d -> com.creatix.chatapp.services.ScheduledSendWorker.schedule(context, myUid, otherUser.uid, t, d) },
@@ -576,12 +575,10 @@ fun ChatScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        IconButton(onClick = {
+                        TipIconButton(R.drawable.ic_app_close, "إلغاء التعديل", {
                             editingMessage = null
                             text = ""
-                        }) {
-                            Icon(Icons.Default.Close, contentDescription = "إلغاء التعديل")
-                        }
+                        }, tint = Color.White)
                     }
                 }
                 val currentReply = replyingTo
@@ -616,9 +613,7 @@ fun ChatScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        IconButton(onClick = { replyingTo = null }) {
-                            Icon(Icons.Default.Close, contentDescription = "إلغاء الرد")
-                        }
+                        TipIconButton(R.drawable.ic_app_close, "إلغاء الرد", { replyingTo = null }, tint = Color.White)
                     }
                 }
                 if (uploadingCount > 0) {
@@ -645,12 +640,8 @@ fun ChatScreen(
                         .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = { showStickerTray = true }) {
-                        Icon(Icons.Default.EmojiEmotions, contentDescription = "ملصقات")
-                    }
-                    IconButton(onClick = { showAttachmentMenu = true }) {
-                        Icon(Icons.Default.AttachFile, contentDescription = "إرفاق")
-                    }
+                    TipIconButton(R.drawable.ic_app_emoji, "ملصقات", { showStickerTray = true }, tint = Color.White)
+                    TipIconButton(R.drawable.ic_app_attach, "إرفاق", { showAttachmentMenu = true }, tint = Color.White)
                     if (isRecordingAudio) {
                         Row(
                             modifier = Modifier
@@ -660,7 +651,7 @@ fun ChatScreen(
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.Mic, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                            Icon(painterResource(R.drawable.ic_app_mic), contentDescription = null, tint = MaterialTheme.colorScheme.error)
                             Spacer(Modifier.width(8.dp))
                             Text("بيسجّل صوت...", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -706,7 +697,7 @@ fun ChatScreen(
                                 .clip(CircleShape)
                                 .background(ChatAppSentBubbleGradient)
                         ) {
-                            Icon(Icons.Default.Stop, contentDescription = "إيقاف وإرسال", tint = Color.White)
+                            Icon(painterResource(R.drawable.ic_app_stop), contentDescription = "إيقاف وإرسال", tint = Color.White)
                         }
                     } else if (!canSend) {
                         // زرار الميكروفون لما مفيش نص متكتوب
@@ -738,7 +729,7 @@ fun ChatScreen(
                                     listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
                                 ))
                         ) {
-                            Icon(Icons.Default.Mic, contentDescription = "تسجيل صوت", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(painterResource(R.drawable.ic_app_mic), contentDescription = "تسجيل صوت", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
                     IconButton(
@@ -775,8 +766,7 @@ fun ChatScreen(
                                 )
                             ))
                     ) {
-                        Icon(
-                            Icons.Default.Send,
+                        Icon(painterResource(R.drawable.ic_app_send),
                             contentDescription = "إرسال",
                             tint = if (canSend) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1130,7 +1120,7 @@ private fun SwipeToReplyBubble(
     Box(modifier = Modifier.fillMaxWidth()) {
         // أيقونة الرد اللي بتظهر تدريجيًا وراء الرسالة وإحنا بنسحب
         Icon(
-            imageVector = Icons.Default.Reply,
+            painter = painterResource(R.drawable.ic_app_reply),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier

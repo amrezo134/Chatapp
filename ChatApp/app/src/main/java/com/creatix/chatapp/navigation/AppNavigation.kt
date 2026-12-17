@@ -78,7 +78,9 @@ private fun RetryPane(onRetry: () -> Unit, onBack: () -> Unit) {
 fun AppNavigation(
     authViewModel: AuthViewModel,
     pendingChatUid: String? = null,
-    onPendingChatUidConsumed: () -> Unit = {}
+    onPendingChatUidConsumed: () -> Unit = {},
+    pendingGroupKey: String? = null,
+    onPendingGroupKeyConsumed: () -> Unit = {}
 ) {
     val navController: NavHostController = rememberNavController()
     val chatViewModel = remember { ChatViewModel() }
@@ -116,6 +118,19 @@ fun AppNavigation(
         }
         MyFirebaseMessagingService.clearConversation(context, uid)
         onPendingChatUidConsumed()
+    }
+
+    // إشعار جروب: بيفتح الجروب نفسه (العام أو جروب مخصص) مش التطبيق بس
+    LaunchedEffect(pendingGroupKey) {
+        val key = pendingGroupKey
+        if (key.isNullOrBlank() || !authViewModel.isLoggedIn) return@LaunchedEffect
+        if (key == "global_group") {
+            navController.navigate(Routes.GROUP_CHAT) { popUpTo(Routes.CHAT_LIST) }
+        } else if (key.startsWith("cg_")) {
+            navController.navigate(Routes.customGroup(key.removePrefix("cg_"))) { popUpTo(Routes.CHAT_LIST) }
+        }
+        MyFirebaseMessagingService.clearConversation(context, key)
+        onPendingGroupKeyConsumed()
     }
 
     if (authViewModel.isLoggedIn) authViewModel.currentUid?.let { ShareTargetPicker(chatViewModel, it) }

@@ -27,6 +27,15 @@ class SharedData(val uris: List<Uri>, val text: String)
 object ShareInbox {
     var data by mutableStateOf<SharedData?>(null)
 
+    /**
+     * شغل الإرسال بيعيش على سكوب التطبيق مش على سكوب الشاشة.
+     * قبل كده كان بيشتغل على rememberCoroutineScope، ولما القايمة تتقفل بعد اختيار الشات
+     * السكوب بيتلغي، فالقراءة من الـ URI كانت بتتقفل في النص وكل ملف يفشل.
+     */
+    val scope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate
+    )
+
     @Suppress("DEPRECATION")
     fun fromIntent(intent: Intent?) {
         if (intent == null) return
@@ -64,18 +73,20 @@ private fun displayName(c: Context, uri: Uri, fallback: String): String {
 fun ShareTargetPicker(chatViewModel: ChatViewModel, myUid: String) {
     val d = ShareInbox.data ?: return
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val users by chatViewModel.users.collectAsState()
     val groups by chatViewModel.myCustomGroups.collectAsState()
     val myName by chatViewModel.myDisplayName.collectAsState()
 
     fun send(isGroup: Boolean, id: String) {
-        ShareInbox.data = null
-        scope.launch {
+        val payload = d
+        ShareInbox.scope.launch {
             var failed = 0
-            for (uri in d.uris) {
+            for (uri in payload.uris) {
                 try {
-                    val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.readBytes() }
+                    val bytes = withContext(Dispatchers.IO) {
+                        // من غير إذن قراءة على الـ URI ده مفيش ملف هيتقرا
+                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    }
                     if (bytes == null) { failed++; continue }
                     val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
                     val name = displayName(context, uri, "file")
@@ -87,16 +98,29 @@ fun ShareTargetPicker(chatViewModel: ChatViewModel, myUid: String) {
                     }
                     if (isGroup) chatViewModel.queueAttachment(context, "custom", id, myUid, "", myName, bytes, name, mime, type)
                     else chatViewModel.queueAttachment(context, "private", "", myUid, id, "", bytes, name, mime, type)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     failed++
+                    // بنقول سبب الفشل الحقيقي في اللوج، والمستخدم بيشوف رسالة مفهومة
+                    android.util.Log.e("ShareReceiver", "share send failed: ${e.javaClass.simpleName} - ${e.message}", e)
                     Toast.makeText(context, friendlyError(e, "فشل إرسال ملف"), Toast.LENGTH_LONG).show()
                 }
             }
-            if (d.text.isNotBlank()) {
-                if (isGroup) chatViewModel.sendCustomGroupMessage(context, id, myUid, myName, d.text)
-                else chatViewModel.sendMessage(context = context, senderId = myUid, receiverId = id, text = d.text)
+            if (payload.text.isNotBlank()) {
+                try {
+                    if (isGroup) chatViewModel.sendCustomGroupMessage(context, id, myUid, myName, payload.text)
+                    else chatViewModel.sendMessage(context = context, senderId = myUid, receiverId = id, text = payload.text)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failed++
+                    android.util.Log.e("ShareReceiver", "share text failed: ${e.message}", e)
+                }
             }
             Toast.makeText(context, if (failed == 0) "اتبعت" else "اتبعت ما عدا $failed ملف", Toast.LENGTH_SHORT).show()
+            // نقفل القايمة بعد ما الشغل يخلص، مش قبل ما يبدأ
+            ShareInbox.data = null
         }
     }
 

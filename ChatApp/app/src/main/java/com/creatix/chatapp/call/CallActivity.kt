@@ -38,6 +38,8 @@ import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -99,12 +101,31 @@ class CallActivity : ComponentActivity() {
         setContent {
             ChatAppTheme {
                 val state by CallManager.state.collectAsState()
+                var askVideoConsent by remember { mutableStateOf(false) }
                 // زر "رد" في الإشعار بيفتح الشاشة دي ويرد فورًا
                 val autoAccept = intent.getBooleanExtra(EXTRA_AUTO_ACCEPT, false)
                 LaunchedEffect(Unit) {
                     if (autoAccept && state.phase == CallManager.Phase.RINGING) {
                         requestPermissionsAndAccept(state.video)
                     }
+                }
+                if (askVideoConsent) {
+                    AlertDialog(
+                        onDismissRequest = { askVideoConsent = false },
+                        title = { Text("تشغيل الكاميرا؟") },
+                        text = {
+                            Text("لو وافقت، كل اللي في المكالمة هيشوفوك بالكاميرا. تقدر تقفلها في أي وقت من زرار الكاميرا.")
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                askVideoConsent = false
+                                requestCameraThenEnable()
+                            }) { Text("أيوة، شغّلها") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { askVideoConsent = false }) { Text("لأ") }
+                        }
+                    )
                 }
                 CallScreen(
                     state = state,
@@ -113,6 +134,13 @@ class CallActivity : ComponentActivity() {
                         CallManager.decline(this)
                         CallNotifications.cancel(this)
                         finish()
+                    },
+                    onToggleVideo = {
+                        if (state.group) {
+                            if (state.myVideoOn) CallManager.disableMyVideo() else askVideoConsent = true
+                        } else {
+                            CallManager.toggleCamera()
+                        }
                     },
                     onEnd = {
                         CallManager.hangup(this)
@@ -149,6 +177,17 @@ class CallActivity : ComponentActivity() {
         } else {
             permissionLauncher = { CallManager.accept(this) }
             requestPermissions.launch(missing.toTypedArray())
+        }
+    }
+
+    private fun requestCameraThenEnable() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            CallManager.enableMyVideo()
+        } else {
+            permissionLauncher = { CallManager.enableMyVideo() }
+            requestPermissions.launch(arrayOf(Manifest.permission.CAMERA))
         }
     }
 
@@ -205,6 +244,7 @@ private fun CallScreen(
     state: CallManager.CallState,
     onAccept: () -> Unit,
     onDecline: () -> Unit,
+    onToggleVideo: () -> Unit,
     onEnd: () -> Unit
 ) {
     var elapsed by remember { mutableStateOf(0L) }
@@ -244,7 +284,7 @@ private fun CallScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 val uidInt = p.uid.toIntOrNull()
-                                if (state.video && uidInt != null) {
+                                if (p.videoOn && uidInt != null) {
                                     AndroidView(
                                         factory = { ctx -> SurfaceView(ctx).also { CallManager.attachRemoteView(uidInt, it) } },
                                         modifier = Modifier.fillMaxSize()
@@ -310,7 +350,7 @@ private fun CallScreen(
             }
         }
 
-        if (state.video && state.cameraOn && state.phase != CallManager.Phase.IDLE &&
+        if (state.myVideoOn && state.phase != CallManager.Phase.IDLE &&
             state.phase != CallManager.Phase.ENDED
         ) {
             AndroidView(
@@ -371,21 +411,24 @@ private fun CallScreen(
                     background = if (state.speaker) Color(0xFF1565C0) else Color.White.copy(alpha = 0.16f),
                     onClick = { CallManager.toggleSpeaker() }
                 )
-                if (state.video) {
+                if (state.group || state.video) {
+                    val camOn = if (state.group) state.myVideoOn else state.cameraOn
                     CallButton(
                         modifier = Modifier.weight(1f),
-                        icon = if (state.cameraOn) Icons.Filled.Videocam else Icons.Filled.VideocamOff,
+                        icon = if (camOn) Icons.Filled.Videocam else Icons.Filled.VideocamOff,
                         label = "الكاميرا",
-                        background = if (state.cameraOn) Color.White.copy(alpha = 0.16f) else Color(0xFF455A64),
-                        onClick = { CallManager.toggleCamera() }
+                        background = if (camOn) Color.White.copy(alpha = 0.16f) else Color(0xFF455A64),
+                        onClick = onToggleVideo
                     )
-                    CallButton(
-                        modifier = Modifier.weight(1f),
-                        icon = Icons.Filled.Cameraswitch,
-                        label = "تبديل",
-                        background = Color.White.copy(alpha = 0.16f),
-                        onClick = { CallManager.switchCamera() }
-                    )
+                    if (!state.group) {
+                        CallButton(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Filled.Cameraswitch,
+                            label = "تبديل",
+                            background = Color.White.copy(alpha = 0.16f),
+                            onClick = { CallManager.switchCamera() }
+                        )
+                    }
                 }
                 CallButton(
                     modifier = Modifier.weight(1f),
@@ -422,7 +465,8 @@ private fun CallButton(
 
 private fun statusText(state: CallManager.CallState, elapsed: Long): String = when (state.phase) {
     CallManager.Phase.RINGING ->
-        if (state.incoming) (if (state.video) "مكالمة فيديو واردة" else "مكالمة صوتية واردة") else "بيتصل..."
+        if (state.group) (if (state.incoming) "مكالمة جماعية واردة" else "بترن على الجروب...")
+        else if (state.incoming) (if (state.video) "مكالمة فيديو واردة" else "مكالمة صوتية واردة") else "بيتصل..."
     CallManager.Phase.CONNECTING -> "جاري الاتصال..."
     CallManager.Phase.CONNECTED -> {
         val m = elapsed / 60

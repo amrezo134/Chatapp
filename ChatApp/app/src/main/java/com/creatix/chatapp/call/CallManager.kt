@@ -46,7 +46,7 @@ object CallManager {
     enum class Phase { IDLE, RINGING, CONNECTING, CONNECTED, ENDED }
 
     /** مشارك في مكالمة جماعية */
-    data class Participant(val uid: String, val name: String, val muted: Boolean = false, val videoOn: Boolean = true)
+    data class Participant(val uid: String, val name: String, val muted: Boolean = false, val videoOn: Boolean = false)
 
     data class CallState(
         val phase: Phase = Phase.IDLE,
@@ -58,6 +58,8 @@ object CallManager {
         val muted: Boolean = false,
         val speaker: Boolean = true,
         val cameraOn: Boolean = true,
+        /** كاميرتي أنا شغالة فعلًا (بعد موافقتي) */
+        val myVideoOn: Boolean = false,
         val remoteVideoOn: Boolean = false,
         val message: String = "",
         val startedAt: Long = 0L,
@@ -112,6 +114,20 @@ object CallManager {
             if (uid != remoteUid) return
             _state.update { it.copy(message = "الطرف التاني قفل المكالمة") }
             endInternal(sendPush = false)
+        }
+
+        /** الفيديو بتاع مشارك بدأ أو وقف — ده اللي بيخلي مشهده يظهر في الشبكة */
+        override fun onRemoteVideoStateChanged(uid: Int, state: Int, reason: Int, elapsed: Int) {
+            val on = state == Constants.REMOTE_VIDEO_STATE_STARTING ||
+                state == Constants.REMOTE_VIDEO_STATE_DECODING ||
+                state == Constants.REMOTE_VIDEO_STATE_FROZEN
+            _state.update { st ->
+                val existing = st.participants[uid.toString()] ?: return@update st
+                val p = st.participants.toMutableMap()
+                p[uid.toString()] = existing.copy(videoOn = on)
+                st.copy(participants = p, remoteVideoOn = if (on) true else st.remoteVideoOn)
+            }
+            if (on) remoteViews[uid]?.let { bindRemoteVideoFor(uid, it) }
         }
 
         override fun onError(err: Int) {
@@ -305,7 +321,47 @@ object CallManager {
         localView = view
         val e = engine ?: return
         e.setupLocalVideo(VideoCanvas(view, Constants.RENDER_MODE_HIDDEN, 0))
-        if (!_state.value.video) e.enableLocalVideo(false)
+        if (!_state.value.myVideoOn) e.enableLocalVideo(false)
+    }
+
+    /**
+     * تشغيل الكاميرا بتاعتي أنا — بعد موافقتي بس.
+     * لحد ما أضغط وأوافق، الكاميرا مقفولة ومفيش فيديو بيتنشر من عندي.
+     */
+    fun enableMyVideo() {
+        val e = engine ?: return
+        try {
+            e.enableVideo()
+            e.startPreview()
+            localView?.let { e.setupLocalVideo(VideoCanvas(it, Constants.RENDER_MODE_HIDDEN, 0)) }
+            e.muteLocalVideoStream(false)
+            val options = ChannelMediaOptions().apply {
+                channelProfile = Constants.CHANNEL_PROFILE_COMMUNICATION
+                clientRoleType = Constants.CLIENT_ROLE_BROADCASTER
+                publishMicrophoneTrack = true
+                publishCameraTrack = true
+                autoSubscribeAudio = true
+                autoSubscribeVideo = true
+            }
+            e.updateChannelMediaOptions(options)
+            _state.update { it.copy(myVideoOn = true, cameraOn = true, speaker = true) }
+            e.setEnableSpeakerphone(true)
+        } catch (ex: Exception) {
+            Log.w(TAG, "enableMyVideo failed: ${ex.message}")
+            _state.update { it.copy(message = "مش قادر أشغّل الكاميرا") }
+        }
+    }
+
+    /** قفل الكاميرا بتاعتي: مش هيرجع يبعت فيديو لحد */
+    fun disableMyVideo() {
+        val e = engine ?: return
+        try {
+            e.muteLocalVideoStream(true)
+            e.stopPreview()
+        } catch (ex: Exception) {
+            Log.w(TAG, "disableMyVideo failed: ${ex.message}")
+        }
+        _state.update { it.copy(myVideoOn = false, cameraOn = false) }
     }
 
     fun attachRemoteView(view: SurfaceView) {
@@ -359,7 +415,8 @@ object CallManager {
             channel = channel,
             callId = callId,
             group = true,
-            video = video,
+            // المكالمة الجماعية بتدعم الفيديو دايمًا، بس الكاميرا بتفتح بموافقة كل واحد
+            video = true,
             incoming = false,
             speaker = video,
             participants = names.mapValues { (uid, n) -> Participant(uid = uid, name = n) }
@@ -367,7 +424,8 @@ object CallManager {
         scope.launch {
             try {
                 val creds = fetchToken(context, "", channel, callId)
-                joinChannel(context, creds, video)
+                // بندخل صوت بس، والفيديو بييجي بموافقة صاحبه
+                joinChannel(context, creds, video = false, subscribeVideo = true)
             } catch (e: Exception) {
                 Log.e(TAG, "startGroup failed: ${e.message}")
                 _state.update { it.copy(message = friendlyError(e), phase = Phase.ENDED) }
@@ -393,7 +451,7 @@ object CallManager {
             group = true,
             peerUid = fromUid,
             peerName = fromName,
-            video = video,
+            video = true,
             incoming = true,
             speaker = video,
             participants = mapOf(fromUid to Participant(uid = fromUid, name = fromName))
@@ -416,13 +474,20 @@ object CallManager {
         _state.update { it.copy(remoteVideoOn = true) }
     }
 
-    private fun joinChannel(context: Context, creds: CallCredentials, video: Boolean) {
+    private fun joinChannel(
+        context: Context,
+        creds: CallCredentials,
+        video: Boolean,
+        subscribeVideo: Boolean = video
+    ) {
         val e = ensureEngine(context, creds.appId)
         _state.update { it.copy(channel = creds.channel) }
-        if (video) {
+        if (video || subscribeVideo) {
             e.enableVideo()
-            e.startPreview()
-            localView?.let { e.setupLocalVideo(VideoCanvas(it, Constants.RENDER_MODE_HIDDEN, 0)) }
+            if (video) {
+                e.startPreview()
+                localView?.let { e.setupLocalVideo(VideoCanvas(it, Constants.RENDER_MODE_HIDDEN, 0)) }
+            }
         } else {
             e.disableVideo()
         }
@@ -433,7 +498,7 @@ object CallManager {
             publishMicrophoneTrack = true
             publishCameraTrack = video
             autoSubscribeAudio = true
-            autoSubscribeVideo = video
+            autoSubscribeVideo = subscribeVideo
         }
         val joinResult = e.joinChannel(creds.token, creds.channel, creds.uid, options)
         if (joinResult != 0) {

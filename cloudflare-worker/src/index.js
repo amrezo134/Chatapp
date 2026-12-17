@@ -904,7 +904,8 @@ export default {
           body: JSON.stringify({
             model: "canopylabs/orpheus-arabic-saudi",
             input: (url.searchParams.get("text") || "تجربة صوت").slice(0, 60),
-            voice: "Abdullah",
+            ...(url.searchParams.get("voice") && url.searchParams.get("voice") !== "none"
+              ? { voice: url.searchParams.get("voice") } : {}),
             response_format: "wav",
           }),
         });

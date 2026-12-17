@@ -278,8 +278,8 @@ private fun CallScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxSize()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(Color(0xFF16202A))
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(Color(0xFF1B242E))
                                     .clickable { CallManager.muteParticipant(p.uid, !p.muted) },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -291,17 +291,28 @@ private fun CallScreen(
                                     )
                                 } else {
                                     Text(
-                                        (p.name.firstOrNull() ?: '?').toString(),
+                                        p.name.ifBlank { "?" },
                                         color = Color.White,
-                                        fontSize = 30.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
+                                Icon(
+                                    painter = androidx.compose.ui.res.painterResource(
+                                        if (p.muted) R.drawable.ic_app_mute else R.drawable.ic_app_mic
+                                    ),
+                                    contentDescription = if (p.muted) "مكتوم" else "صوته شغال",
+                                    tint = Color.White.copy(alpha = 0.7f),
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(10.dp)
+                                        .size(16.dp)
+                                )
                                 Text(
-                                    p.name + if (p.muted) " " else "",
-                                    color = Color.White,
-                                    fontSize = 12.sp,
-                                    modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
+                                    p.name,
+                                    color = Color.White.copy(alpha = 0.8f),
+                                    fontSize = 11.sp,
+                                    modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)
                                 )
                             }
                         }
@@ -384,14 +395,14 @@ private fun CallScreen(
             if (state.incoming && state.phase == CallManager.Phase.RINGING) {
                 CallButton(
                     modifier = Modifier.weight(1f),
-                    icon = Icons.Filled.Call,
+                    icon = R.drawable.ic_app_phone,
                     label = "رد",
                     background = Color(0xFF2E7D32),
                     onClick = onAccept
                 )
                 CallButton(
                     modifier = Modifier.weight(1f),
-                    icon = Icons.Filled.CallEnd,
+                    icon = R.drawable.ic_app_phone,
                     label = "رفض",
                     background = Color(0xFFC62828),
                     onClick = onDecline
@@ -399,14 +410,14 @@ private fun CallScreen(
             } else {
                 CallButton(
                     modifier = Modifier.weight(1f),
-                    icon = if (state.muted) Icons.Filled.MicOff else Icons.Filled.Mic,
+                    icon = if (state.muted) R.drawable.ic_app_mute else R.drawable.ic_app_mic,
                     label = if (state.muted) "إلغاء الكتم" else "كتم",
                     background = if (state.muted) Color(0xFF455A64) else Color.White.copy(alpha = 0.16f),
                     onClick = { CallManager.toggleMute() }
                 )
                 CallButton(
                     modifier = Modifier.weight(1f),
-                    icon = Icons.Filled.VolumeUp,
+                    icon = R.drawable.ic_app_volume,
                     label = "السماعة",
                     background = if (state.speaker) Color(0xFF1565C0) else Color.White.copy(alpha = 0.16f),
                     onClick = { CallManager.toggleSpeaker() }
@@ -415,7 +426,7 @@ private fun CallScreen(
                     val camOn = if (state.group) state.myVideoOn else state.cameraOn
                     CallButton(
                         modifier = Modifier.weight(1f),
-                        icon = if (camOn) Icons.Filled.Videocam else Icons.Filled.VideocamOff,
+                        icon = R.drawable.ic_app_video,
                         label = "الكاميرا",
                         background = if (camOn) Color.White.copy(alpha = 0.16f) else Color(0xFF455A64),
                         onClick = onToggleVideo
@@ -423,7 +434,7 @@ private fun CallScreen(
                     if (!state.group) {
                         CallButton(
                             modifier = Modifier.weight(1f),
-                            icon = Icons.Filled.Cameraswitch,
+                            icon = R.drawable.ic_app_switchcam,
                             label = "تبديل",
                             background = Color.White.copy(alpha = 0.16f),
                             onClick = { CallManager.switchCamera() }
@@ -432,9 +443,10 @@ private fun CallScreen(
                 }
                 CallButton(
                     modifier = Modifier.weight(1f),
-                    icon = Icons.Filled.CallEnd,
+                    icon = R.drawable.ic_app_phone,
                     label = "إنهاء",
-                    background = Color(0xFFC62828),
+                    background = Color.White,
+                    tint = Color(0xFF0B0F14),
                     onClick = onEnd
                 )
             }
@@ -444,10 +456,11 @@ private fun CallScreen(
 
 @Composable
 private fun CallButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    @androidx.annotation.DrawableRes icon: Int,
     label: String,
     background: Color,
     modifier: Modifier = Modifier,
+    tint: Color = Color.White,
     onClick: () -> Unit
 ) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -456,7 +469,12 @@ private fun CallButton(
             modifier = Modifier.size(56.dp),
             colors = IconButtonDefaults.filledIconButtonColors(containerColor = background)
         ) {
-            Icon(icon, contentDescription = label, tint = Color.White)
+            Icon(
+                painter = androidx.compose.ui.res.painterResource(icon),
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.size(24.dp)
+            )
         }
         Spacer(Modifier.height(6.dp))
         Text(label, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)

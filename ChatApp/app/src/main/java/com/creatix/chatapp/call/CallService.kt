@@ -44,7 +44,11 @@ class CallService : Service() {
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if (manager.getNotificationChannel(CHANNEL_ID) == null) {
                 manager.createNotificationChannel(
-                    NotificationChannel(CHANNEL_ID, "مكالمة جارية", NotificationManager.IMPORTANCE_LOW)
+                    NotificationChannel(
+                        CHANNEL_ID,
+                        getString(com.creatix.chatapp.R.string.channel_ongoing_call),
+                        NotificationManager.IMPORTANCE_LOW
+                    )
                 )
             }
         }

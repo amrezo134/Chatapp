@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- اسم التطبيق الظاهر للمستخدم. اسم الباكدج في الكود مايتغيّرش -->
+    <string name="app_name" translatable="false">RASL</string>
+    <string name="app_version">RASL version %1$s</string>
+    <string name="invite_friend_text">Try RASL: %1$s</string>
+    <string name="share_contact_text">Message me on RASL (we need to be friends first): %1$s</string>
+
+    <string name="channel_messages">Chat messages</string>
+    <string name="channel_messages_ringtone">Messages (ringtone)</string>
+    <string name="channel_messages_alarm">Messages (alarm)</string>
+    <string name="channel_messages_silent">Messages (silent)</string>
+    <string name="channel_ai_replies">Assistant replies</string>
+    <string name="channel_incoming_calls">Incoming calls</string>
+    <string name="channel_incoming_calls_desc">Ringtone for incoming calls (the ringtone comes from the app itself)</string>
+    <string name="channel_ongoing_call">Ongoing call</string>
+</resources>

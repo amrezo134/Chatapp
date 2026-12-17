@@ -27,7 +27,7 @@
         android:name=".ChatApplication"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
-        android:label="Creatix Chat"
+        android:label="@string/app_name"
         android:theme="@style/Theme.ChatApp"
         android:supportsRtl="true">
 

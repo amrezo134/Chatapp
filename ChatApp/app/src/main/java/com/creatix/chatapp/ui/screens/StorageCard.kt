@@ -51,7 +51,7 @@ fun StorageCard() {
                 if (me != null) {
                     val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                         type = "text/plain"
-                        putExtra(android.content.Intent.EXTRA_TEXT, "كلمني على Chatapp (لازم نكون أصحاب): chatapp://chat/$me")
+                        putExtra(android.content.Intent.EXTRA_TEXT, ctx.getString(com.creatix.chatapp.R.string.share_contact_text, "chatapp://chat/$me"))
                     }
                     ctx.startActivity(android.content.Intent.createChooser(send, "شارك لينك الشات").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                 }

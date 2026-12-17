@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">رَسْل</string>
+    <string name="app_version">رَسْل إصدار %1$s</string>
+    <string name="invite_friend_text">جرّب تطبيق رَسْل: %1$s</string>
+    <string name="share_contact_text">كلمني على رَسْل (لازم نكون أصحاب): %1$s</string>
+
+    <string name="channel_messages">رسائل الشات</string>
+    <string name="channel_messages_ringtone">رسائل (رنين)</string>
+    <string name="channel_messages_alarm">رسائل (منبه)</string>
+    <string name="channel_messages_silent">رسائل (صامت)</string>
+    <string name="channel_ai_replies">ردود المساعد الذكي</string>
+    <string name="channel_incoming_calls">المكالمات الواردة</string>
+    <string name="channel_incoming_calls_desc">رنة المكالمات الجاية (الرنة من التطبيق نفسه)</string>
+    <string name="channel_ongoing_call">مكالمة جارية</string>
+</resources>

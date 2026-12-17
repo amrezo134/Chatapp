@@ -30,7 +30,6 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
 
     companion object {
         const val CHANNEL_ID = "chat_messages_channel"
-        const val CHANNEL_NAME = "رسائل الشات"
         const val EXTRA_OPEN_CHAT_UID = "openChatWithUid"
         const val EXTRA_OPEN_GROUP_KEY = "openGroupKey"
         const val EXTRA_OPEN_AI = "openAiChat"
@@ -57,15 +56,17 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 val channel = NotificationChannel(
-                    CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH
+                    CHANNEL_ID,
+                    context.getString(com.creatix.chatapp.R.string.channel_messages),
+                    NotificationManager.IMPORTANCE_HIGH
                 )
                 manager.createNotificationChannel(channel)
                 val attrs = android.media.AudioAttributes.Builder()
                     .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).build()
                 listOf(
-                    Triple("chat_snd_1", "رسائل (رنين)", android.media.RingtoneManager.TYPE_RINGTONE),
-                    Triple("chat_snd_2", "رسائل (منبه)", android.media.RingtoneManager.TYPE_ALARM),
-                    Triple("chat_snd_3", "رسائل (صامت)", -1)
+                    Triple("chat_snd_1", context.getString(com.creatix.chatapp.R.string.channel_messages_ringtone), android.media.RingtoneManager.TYPE_RINGTONE),
+                    Triple("chat_snd_2", context.getString(com.creatix.chatapp.R.string.channel_messages_alarm), android.media.RingtoneManager.TYPE_ALARM),
+                    Triple("chat_snd_3", context.getString(com.creatix.chatapp.R.string.channel_messages_silent), -1)
                 ).forEach { (id, name, type) ->
                     val ch = NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH)
                     if (type == -1) { ch.setSound(null, null); ch.enableVibration(true) }

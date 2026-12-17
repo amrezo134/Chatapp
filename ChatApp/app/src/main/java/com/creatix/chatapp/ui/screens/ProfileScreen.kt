@@ -617,11 +617,11 @@ private fun LookCard() {
             Spacer(Modifier.height(8.dp))
             Text("عن التطبيق", fontWeight = FontWeight.SemiBold)
             val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }
-            Text("Chatapp إصدار $ver", style = MaterialTheme.typography.bodySmall)
+            Text(ctx.getString(com.creatix.chatapp.R.string.app_version, ver), style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = {
                 val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(android.content.Intent.EXTRA_TEXT, "جرّب تطبيق Chatapp: https://github.com/amrezo134/chatapp-downloads/releases/latest")
+                    putExtra(android.content.Intent.EXTRA_TEXT, ctx.getString(com.creatix.chatapp.R.string.invite_friend_text, "https://github.com/amrezo134/chatapp-downloads/releases/latest"))
                 }
                 ctx.startActivity(android.content.Intent.createChooser(send, "ادعُ صديق").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             }) { Text("ادعُ صديق") }

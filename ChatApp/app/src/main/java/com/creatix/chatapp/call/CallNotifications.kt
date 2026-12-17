@@ -19,7 +19,6 @@ object CallNotifications {
     // قناة جديدة (v2): أندرويد مابيسمحش بتغيير صوت قناة موجودة، فلو استخدمنا القديمة
     // هيفضل يرن مرتين (صوت القناة + رنة التطبيق). القناة دي صامتة والرنة بتاعتنا لوحدها.
     private const val CHANNEL_ID = "incoming_calls_v2"
-    private const val CHANNEL_NAME = "المكالمات الواردة"
     private const val OLD_CHANNEL_ID = "incoming_calls_channel"
     const val NOTIFICATION_ID = 7712
 
@@ -33,8 +32,12 @@ object CallNotifications {
                 // مش مشكلة لو مش موجودة
             }
             if (manager.getNotificationChannel(CHANNEL_ID) == null) {
-                val channel = NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "رنة المكالمات الجاية (الرنة من التطبيق نفسه)"
+                val channel = NotificationChannel(
+                    CHANNEL_ID,
+                    context.getString(com.creatix.chatapp.R.string.channel_incoming_calls),
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = context.getString(com.creatix.chatapp.R.string.channel_incoming_calls_desc)
                     setSound(null, null)
                     enableVibration(false)
                     lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC

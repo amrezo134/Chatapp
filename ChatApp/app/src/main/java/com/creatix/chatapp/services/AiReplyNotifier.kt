@@ -18,7 +18,6 @@ import com.creatix.chatapp.util.friendlyError
  */
 object AiReplyNotifier {
     private const val CHANNEL_ID = "ai_replies_channel"
-    private const val CHANNEL_NAME = "ردود المساعد الذكي"
 
     fun notifyReply(context: Context, text: String) {
         val body = text.trim()
@@ -59,7 +58,11 @@ object AiReplyNotifier {
             val mgr = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if (mgr.getNotificationChannel(CHANNEL_ID) == null) {
                 mgr.createNotificationChannel(
-                    NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH)
+                    NotificationChannel(
+                        CHANNEL_ID,
+                        context.getString(com.creatix.chatapp.R.string.channel_ai_replies),
+                        NotificationManager.IMPORTANCE_HIGH
+                    )
                 )
             }
         }

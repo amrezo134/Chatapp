@@ -40,7 +40,7 @@ fun LoginScreen(
 
     val isLoading = state is AuthState.Loading
 
-    fun fieldColors() = TextFieldDefaults.colors(
+    @Composable fun fieldColors() = TextFieldDefaults.colors(
         focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
         focusedIndicatorColor = Color.Transparent,

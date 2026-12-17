@@ -32,6 +32,7 @@ import com.creatix.chatapp.data.StickerLibrary
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.clickable
 
 /**
  * المكتبة العامة: بحث بكلمة (عربي أو إنجليزي). ضغطة = يتبعت. ضغطة طويلة = إبلاغ (أو حذف لو ملصقك).
@@ -279,7 +280,7 @@ private fun StickerMenuRow(icon: Int, label: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onClick)
+            .clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

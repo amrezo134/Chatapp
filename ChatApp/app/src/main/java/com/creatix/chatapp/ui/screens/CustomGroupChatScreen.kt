@@ -823,7 +823,7 @@ private fun CustomGroupMessageBubble(
     val darkTheme = androidx.compose.foundation.isSystemInDarkTheme()
     val incomingBubble = if (darkTheme) Color.Black else Color(0xFFFFFFFF)
     val incomingText = if (darkTheme) Color.White else Color(0xFF111111)
-    val incomingSub = if (darkTheme) Color.White.copy(alpha = 0.7f) else incomingSub
+    val incomingSub = if (darkTheme) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
     // أقصى عرض نسبة من الشاشة مش رقم ثابت، عشان مفيش فقاعة تخرج بره الشاشة
     val maxBubbleWidth = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.80f)
         .coerceIn(180f, 320f).dp

@@ -128,11 +128,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                         val observer = object : DefaultLifecycleObserver {
                             override fun onStart(owner: LifecycleOwner) {
                                 com.creatix.chatapp.ui.AppLock.onStarted(applicationContext)
+                                com.creatix.chatapp.ui.AppForeground.onStart()
                                 authViewModel.setOnlinePresence(true)
                             }
 
                             override fun onStop(owner: LifecycleOwner) {
                                 com.creatix.chatapp.ui.AppLock.onStopped()
+                                com.creatix.chatapp.ui.AppForeground.onStop()
                                 authViewModel.setOnlinePresence(false)
                             }
                         }

@@ -145,6 +145,9 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             else if (senderUid.isNotBlank()) com.creatix.chatapp.util.MuteStore.userKey(senderUid) else null
         if (muteKey != null && com.creatix.chatapp.util.MuteStore.isMuted(applicationContext, muteKey)) return
 
+        // التطبيق مفتوح في المقدمة: مفيش إشعار خالص، القايمة جوه التطبيق بتتحدث لوحدها
+        if (com.creatix.chatapp.ui.AppForeground.isForeground) return
+
         val isGroupNotif = !groupKey.isNullOrBlank()
         if (isGroupNotif && !com.creatix.chatapp.util.NotifPrefs.groupsOn(applicationContext)) return
         if (!isGroupNotif && !com.creatix.chatapp.util.NotifPrefs.messagesOn(applicationContext)) return

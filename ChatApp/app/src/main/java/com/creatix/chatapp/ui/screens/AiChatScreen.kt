@@ -317,12 +317,20 @@ fun AiChatScreen(
                     )
                     Spacer(Modifier.width(8.dp))
                     val canSend = (inputText.isNotBlank() || pendingImage != null) && !isSending && !recording
+                    // الزرار بيبان "شغال" بلونه لما فيه كلام، وبيرجع رمادي هادي لما الخانة فاضية
                     Box(
                         modifier = Modifier
                             .size(48.dp)
                             .clip(CircleShape)
-                            .background(ChatAppBrandGradient)
-                            .alpha(if (canSend) 1f else 0.5f),
+                            .background(
+                                if (canSend) ChatAppBrandGradient
+                                else androidx.compose.ui.graphics.Brush.linearGradient(
+                                    listOf(
+                                        MaterialTheme.colorScheme.surfaceVariant,
+                                        MaterialTheme.colorScheme.surfaceVariant
+                                    )
+                                )
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         IconButton(
@@ -335,7 +343,11 @@ fun AiChatScreen(
                             },
                             enabled = canSend
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "إرسال", tint = Color.White)
+                            Icon(
+                                Icons.AutoMirrored.Filled.Send,
+                                contentDescription = "إرسال",
+                                tint = if (canSend) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }

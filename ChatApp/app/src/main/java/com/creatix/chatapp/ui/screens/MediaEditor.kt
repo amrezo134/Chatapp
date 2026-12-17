@@ -388,8 +388,8 @@ internal fun ImageEditorDialog(
                     }
                 }
 
-                // شريط الألوان/الحجم يظهر بس وقت القلم أو النص
-                if (mode == EMode.DRAW || mode == EMode.TEXT) {
+                // شريط الألوان/الحجم بتاع القلم بس (زي الموكاب)
+                if (mode == EMode.DRAW) {
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -656,43 +656,76 @@ internal fun ImageEditorDialog(
                 Spacer(Modifier.height(78.dp))
             }
 
-            // الشريط السفلي مثبّت في آخر الشاشة فوق شريط النظام ولوحة المفاتيح
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-                // الشريط السفلي الوحيد: تعليق + إرسال
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .imePadding()
+            ) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedTextField(
-                        value = caption,
-                        onValueChange = { caption = it },
-                        modifier = Modifier.weight(1f),
-                        placeholder = { Text("اكتب تعليق...", color = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.6f)) },
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = com.creatix.chatapp.ui.theme.OnDark,
-                            unfocusedTextColor = com.creatix.chatapp.ui.theme.OnDark,
-                            cursorColor = com.creatix.chatapp.ui.theme.OnDark,
-                            focusedBorderColor = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.5f),
-                            unfocusedBorderColor = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.3f)
+                    IconButton(onClick = { showStickerPicker = true }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_app_plus),
+                            contentDescription = "ملصق",
+                            tint = com.creatix.chatapp.ui.theme.OnDark,
+                            modifier = Modifier.size(22.dp)
                         )
-                    )
-                    TextButton(onClick = onSkip) { Text("بدون تعديل", color = com.creatix.chatapp.ui.theme.OnDark, fontSize = 12.sp) }
+                    }
+                    Spacer(Modifier.width(6.dp))
                     Box(
                         modifier = Modifier
-                            .padding(start = 4.dp)
+                            .weight(1f)
+                            .height(46.dp)
+                            .clip(RoundedCornerShape(23.dp))
+                            .background(com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.08f))
+                            .padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        androidx.compose.foundation.text.BasicTextField(
+                            value = caption,
+                            onValueChange = { caption = it },
+                            singleLine = true,
+                            textStyle = androidx.compose.ui.text.TextStyle(
+                                color = com.creatix.chatapp.ui.theme.OnDark,
+                                fontSize = 14.sp
+                            ),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(com.creatix.chatapp.ui.theme.OnDark),
+                            modifier = Modifier.fillMaxWidth(),
+                            decorationBox = { inner ->
+                                if (caption.isEmpty()) {
+                                    Text(
+                                        "اكتب تعليق على الصورة...",
+                                        color = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.55f),
+                                        fontSize = 14.sp
+                                    )
+                                }
+                                inner()
+                            }
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Box(
+                        modifier = Modifier
                             .size(46.dp)
                             .clip(CircleShape)
                             .background(if (saving) AccentGreenDark else AccentGreen)
                             .clickable(enabled = !saving) { doSend() },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_app_send),
-                            contentDescription = "إرسال",
-                            tint = com.creatix.chatapp.ui.theme.OnAccent,
-                            modifier = Modifier.size(22.dp)
-                        )
+                        if (saving) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = com.creatix.chatapp.ui.theme.OnAccent)
+                        } else {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_app_send),
+                                contentDescription = "إرسال",
+                                tint = com.creatix.chatapp.ui.theme.OnAccent,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
                 }
             }

@@ -3,6 +3,9 @@ name: Deploy mail web app to Cloudflare Pages
 # موقع Creatix Mail على الويب عايش في branch اسمه gh-pages جوه ريبو Creatix-Mail.
 # الـ workflow ده بيتشغّل من ريبو Chatapp لأنه هو اللي فيه مفاتيح Cloudflare.
 on:
+  push:
+    paths:
+      - '.github/workflows/mail-site-deploy.yml'
   workflow_dispatch:
     inputs:
       project:

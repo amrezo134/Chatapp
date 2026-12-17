@@ -66,7 +66,7 @@ fun WhatsNewOverlay(onDismiss: () -> Unit) {
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "نفس التطبيق، بس أبسط وأسهل في الاستخدام.",
+                    "واجهة جديدة، استخدام أسهل",
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -75,12 +75,6 @@ fun WhatsNewOverlay(onDismiss: () -> Unit) {
                 WhatsNewRow(R.drawable.ic_app_grid, "أيقونات مرسومة واضحة بدل الرموز والإيموجي")
                 WhatsNewRow(R.drawable.ic_app_bell, "اضغط مطوّل على أي أيقونة، اسم وظيفتها يظهر تحت منها")
                 WhatsNewRow(R.drawable.ic_app_moon, "وضع فاتح ووضع داكن، وكل واحد مظبوط لوحده")
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    "دوس في أي مكان عشان تقفل",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
     }

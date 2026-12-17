@@ -188,11 +188,11 @@ fun StickerLibraryDialog(
                         )
                     }
                     else -> LazyVerticalGrid(
-                        columns = GridCells.Fixed(4),
+                        columns = GridCells.Fixed(5),
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(bottom = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         items(shown, key = { it.id }) { st ->
                             Box(
@@ -210,7 +210,7 @@ fun StickerLibraryDialog(
                                     model = if (st.thumb.isNotBlank()) st.thumb else st.url,
                                     contentDescription = st.caption,
                                     contentScale = ContentScale.Fit,
-                                    modifier = Modifier.fillMaxSize().padding(5.dp)
+                                    modifier = Modifier.fillMaxSize().padding(3.dp)
                                 )
                             }
                         }

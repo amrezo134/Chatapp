@@ -115,10 +115,10 @@ fun StickerTray(
                     }
                 } else {
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(4),
+                        columns = GridCells.Fixed(5),
                         modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         items(ordered, key = { it.id }) { st ->
                             Box(
@@ -143,7 +143,7 @@ fun StickerTray(
                                         model = if (st.url.isNotBlank()) st.url else java.io.File(st.localPath),
                                         contentDescription = "ملصق",
                                         contentScale = ContentScale.Fit,
-                                        modifier = Modifier.fillMaxSize().padding(4.dp)
+                                        modifier = Modifier.fillMaxSize().padding(3.dp)
                                     )
                                 }
                                 if (st.id in favs) {

@@ -19,13 +19,13 @@ import androidx.media3.ui.PlayerView
  * الضغط عليه (بيتعامل معاه الشات) بيفتح المشغل الكامل بالصوت.
  */
 @Composable
-fun LoopingVideoSticker(url: String, modifier: Modifier = Modifier) {
+fun LoopingVideoSticker(url: String, modifier: Modifier = Modifier, withSound: Boolean = true) {
     val context = LocalContext.current
     val player = remember(url) {
         ExoPlayer.Builder(context).setMediaSourceFactory(com.creatix.chatapp.util.AuthToken.mediaSourceFactory(context)).build().apply {
             setMediaItem(MediaItem.fromUri(Uri.parse(url)))
             repeatMode = Player.REPEAT_MODE_ONE
-            volume = 1f
+            volume = if (withSound) 1f else 0f
             addListener(object : Player.Listener {
                 override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
                     if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) volume = 0f

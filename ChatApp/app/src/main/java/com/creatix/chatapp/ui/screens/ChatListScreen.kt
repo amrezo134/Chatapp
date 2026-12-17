@@ -490,10 +490,21 @@ fun ChatListScreen(
                             modifier = Modifier.fillMaxWidth().padding(32.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                if (searchQuery.isBlank()) "لسه معندكش أصحاب. اضغط على أيقونة الإضافة وابحث بيوزرنيم صاحبك" else "مفيش نتايج بالاسم ده",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_app_user),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier.size(40.dp)
+                                )
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    if (searchQuery.isBlank()) "لسه معندكش أصحاب. اضغط على أيقونة الإضافة وابحث بيوزرنيم صاحبك" else "مفيش نتايج بالاسم ده",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                            }
                         }
                     }
                 }
@@ -524,9 +535,9 @@ fun ChatListScreen(
 private fun SectionLabel(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
     )
 }
 
@@ -563,7 +574,7 @@ private fun UserRow(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box {
@@ -574,7 +585,7 @@ private fun UserRow(
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(52.dp)
+                            .size(46.dp)
                             .clip(CircleShape)
                             .sharedElement(
                                 state = rememberSharedContentState(key = "profile-${user.uid}"),
@@ -585,9 +596,9 @@ private fun UserRow(
                 } else {
                     Box(
                         modifier = Modifier
-                            .size(52.dp)
+                            .size(46.dp)
                             .clip(CircleShape)
-                            .background(ChatAppBrandGradient)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
                             .clickable { onOpenProfilePhoto(user) },
                         contentAlignment = Alignment.Center
                     ) {
@@ -612,16 +623,17 @@ private fun UserRow(
             }
         }
 
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 (if (pinned) " " else "") + (if (com.creatix.chatapp.util.MuteStore.userKey(user.uid) in com.creatix.chatapp.util.ChatFlags.unreadMarks.keys) " " else "") + user.displayName.ifBlank { user.email } + if (muted) " " else "",
                 style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(3.dp))
             if (isTyping) {
                 Text(
                     "بيكتب الآن...",
@@ -650,16 +662,16 @@ private fun UserRow(
             Spacer(Modifier.width(8.dp))
             Box(
                 modifier = Modifier
-                    .defaultMinSize(minWidth = 24.dp)
-                    .height(24.dp)
+                    .defaultMinSize(minWidth = 20.dp)
+                    .height(20.dp)
                     .clip(CircleShape)
-                    .background(ChatAppBrandGradient)
-                    .padding(horizontal = 7.dp),
+                    .background(Color.White)
+                    .padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = if (unread > 99) "99+" else unread.toString(),
-                    color = Color.White,
+                    color = Color.Black,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -675,7 +687,7 @@ private fun CustomGroupRow(group: ChatGroup, unreadCount: Int, onClick: () -> Un
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (group.photoUrl.isNotBlank()) {
@@ -683,26 +695,27 @@ private fun CustomGroupRow(group: ChatGroup, unreadCount: Int, onClick: () -> Un
                 model = group.photoUrl,
                 contentDescription = group.name,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(52.dp).clip(CircleShape)
+                modifier = Modifier.size(46.dp).clip(CircleShape)
             )
         } else {
             Box(
                 modifier = Modifier
-                    .size(52.dp)
+                    .size(46.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(painterResource(R.drawable.ic_app_user), contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                Icon(painterResource(R.drawable.ic_app_user), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 (if (pinned) " " else "") + (if (com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in com.creatix.chatapp.util.ChatFlags.unreadMarks.keys) " " else "") + group.name + if (muted) " " else "",
                 style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

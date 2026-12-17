@@ -117,7 +117,7 @@ fun MessageActionsMenu(
                         modifier = Modifier
                             .size(30.dp)
                             .clip(CircleShape)
-                            .background(Color.Gray.copy(alpha = 0.15f))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
                             .clickable {
                                 onDismiss()
                                 onMoreReactions()

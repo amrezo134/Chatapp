@@ -912,7 +912,7 @@ fun VideoTimeline(
             val dim = com.creatix.chatapp.ui.theme.ScrimBlack.copy(alpha = 0.6f)
             drawRect(dim, Offset(0f, 0f), androidx.compose.ui.geometry.Size(l, size.height))
             drawRect(dim, Offset(r, 0f), androidx.compose.ui.geometry.Size(size.width - r, size.height))
-            drawRect(Color.Yellow, Offset(l, 0f), androidx.compose.ui.geometry.Size(r - l, size.height),
+            drawRect(com.creatix.chatapp.ui.theme.AccentGreen, Offset(l, 0f), androidx.compose.ui.geometry.Size(r - l, size.height),
                 style = androidx.compose.ui.graphics.drawscope.Stroke(5f))
         }
         if (enabled) {
@@ -941,7 +941,7 @@ fun VideoTimeline(
                         }
                     },
                 contentAlignment = Alignment.Center
-            ) { Box(Modifier.fillMaxHeight().width(8.dp).background(Color.Yellow)) }
+            ) { Box(Modifier.fillMaxHeight().width(8.dp).background(com.creatix.chatapp.ui.theme.AccentGreen)) }
             // مقبض النهاية
             Box(
                 Modifier.fillMaxHeight().width(handleDp * 2)
@@ -955,7 +955,7 @@ fun VideoTimeline(
                         }
                     },
                 contentAlignment = Alignment.Center
-            ) { Box(Modifier.fillMaxHeight().width(8.dp).background(Color.Yellow)) }
+            ) { Box(Modifier.fillMaxHeight().width(8.dp).background(com.creatix.chatapp.ui.theme.AccentGreen)) }
         }
     }
 }

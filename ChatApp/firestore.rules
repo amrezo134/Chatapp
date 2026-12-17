@@ -188,6 +188,12 @@ service cloud.firestore {
     }
 
     // ---------------- الجروب العام ----------------
+    // عدّاد أعضاء الجروب العام: مستند منفصل مقروء ومكتوب للأدمن بس.
+    // (عدد الأعضاء مش بيتخزن في مستند الجروب نفسه عشان المستند ده مقروء لأي مستخدم مسجل)
+    match /group_meta/{groupId} {
+      allow read, write: if isAdmin();
+    }
+
     match /groups/{groupId} {
       allow read: if request.auth != null;
       // أي حد يكتب (بيكتب... / آخر رسالة)، بس التثبيت (pinned) للأدمن بس

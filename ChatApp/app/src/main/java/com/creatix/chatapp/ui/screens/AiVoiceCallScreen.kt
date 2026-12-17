@@ -1,5 +1,8 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.ui.components.TipIconButton
+import com.creatix.chatapp.R
+import androidx.compose.ui.res.painterResource
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -139,8 +142,7 @@ fun AiVoiceCallScreen(
                 .background(Color.White.copy(alpha = 0.10f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                Icons.Filled.Mic,
+            Icon(painterResource(R.drawable.ic_app_mic),
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier.size(48.dp)

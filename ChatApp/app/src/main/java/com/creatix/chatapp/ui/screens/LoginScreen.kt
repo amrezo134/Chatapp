@@ -1,5 +1,8 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.ui.components.TipIconButton
+import com.creatix.chatapp.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -126,7 +129,7 @@ fun LoginScreen(
                             value = password,
                             onValueChange = { password = it },
                             label = { Text("الباسورد") },
-                            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_app_lock), contentDescription = null) },
                             singleLine = true,
                             shape = RoundedCornerShape(16.dp),
                             visualTransformation = PasswordVisualTransformation(),

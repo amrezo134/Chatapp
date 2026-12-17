@@ -1,5 +1,6 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.ui.components.TipIconButton
 import androidx.compose.ui.res.painterResource
 import com.creatix.chatapp.R
 import androidx.compose.animation.core.LinearEasing
@@ -178,9 +179,7 @@ fun AiChatScreen(
             ) {
                 TopAppBar(
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع", tint = Color.White)
-                        }
+                        TipIconButton(R.drawable.ic_app_back, "رجوع", onBack)
                     },
                     title = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -191,7 +190,7 @@ fun AiChatScreen(
                                     .background(Color.White.copy(alpha = 0.18f)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color.White)
+                                Icon(painterResource(R.drawable.ic_app_sparkle), contentDescription = null, tint = Color.White)
                             }
                             Spacer(Modifier.width(10.dp))
                             Column {
@@ -213,14 +212,12 @@ fun AiChatScreen(
                     },
                     actions = {
                         IconButton(onClick = { showVoiceCall = true }, enabled = !isSending) {
-                            Icon(Icons.Default.Call, contentDescription = "مكالمة صوت مع المساعد", tint = Color.White)
+                            Icon(painterResource(R.drawable.ic_app_phone), contentDescription = "مكالمة صوت مع المساعد", tint = Color.White)
                         }
                         IconButton(onClick = { viewModel.newConversation() }, enabled = !isSending) {
-                            Icon(Icons.Default.Add, contentDescription = "محادثة جديدة", tint = Color.White)
+                            Icon(painterResource(R.drawable.ic_app_plus), contentDescription = "محادثة جديدة", tint = Color.White)
                         }
-                        IconButton(onClick = { showHistory = true }) {
-                            Icon(Icons.Default.History, contentDescription = "السجل", tint = Color.White)
-                        }
+                        TipIconButton(R.drawable.ic_app_folder, "السجل", { showHistory = true })
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
                 )
@@ -247,8 +244,7 @@ fun AiChatScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.padding(start = 10.dp, end = 2.dp, top = 4.dp, bottom = 4.dp)
                         ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.Reply,
+                            Icon(painterResource(R.drawable.ic_app_reply),
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(16.dp)
@@ -268,8 +264,7 @@ fun AiChatScreen(
                                 )
                             }
                             IconButton(onClick = { replyTo = null }, modifier = Modifier.size(34.dp)) {
-                                Icon(
-                                    Icons.Default.Close,
+                                Icon(painterResource(R.drawable.ic_app_close),
                                     contentDescription = "إلغاء الرد",
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -364,8 +359,7 @@ fun AiChatScreen(
                             },
                             enabled = canSend
                         ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.Send,
+                            Icon(painterResource(R.drawable.ic_app_send),
                                 contentDescription = "إرسال",
                                 tint = if (canSend) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -437,8 +431,7 @@ private fun AiMessageBubble(
 
     Box(modifier = Modifier.fillMaxWidth()) {
         // سهم صغير بيبان في المساحة اللي الرسالة بتسيبها وانت بتسحب
-        Icon(
-            Icons.AutoMirrored.Filled.Reply,
+        Icon(painterResource(R.drawable.ic_app_reply),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier
@@ -507,8 +500,7 @@ private fun AiMessageBubble(
                                         .padding(horizontal = 8.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.Reply,
+                                    Icon(painterResource(R.drawable.ic_app_reply),
                                         contentDescription = null,
                                         tint = tc.copy(alpha = 0.8f),
                                         modifier = Modifier.size(12.dp)
@@ -531,17 +523,17 @@ private fun AiMessageBubble(
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(
                             text = { Text("نسخ") },
-                            leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_app_copy), contentDescription = null) },
                             onClick = { menuOpen = false; onCopy() }
                         )
                         DropdownMenuItem(
                             text = { Text("رد") },
-                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.Reply, contentDescription = null) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_app_reply), contentDescription = null) },
                             onClick = { menuOpen = false; onReply() }
                         )
                         DropdownMenuItem(
                             text = { Text("حذف") },
-                            leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_app_trash), contentDescription = null) },
                             onClick = { menuOpen = false; onDelete() }
                         )
                     }
@@ -558,14 +550,12 @@ private fun AiMessageBubble(
                             when {
                                 speechState.messageId == message.id && speechState.loading ->
                                     CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                                busyHere -> Icon(
-                                    Icons.Default.Stop,
+                                busyHere -> Icon(painterResource(R.drawable.ic_app_stop),
                                     contentDescription = "وقف القراءة",
                                     modifier = Modifier.size(16.dp),
                                     tint = MaterialTheme.colorScheme.primary
                                 )
-                                else -> Icon(
-                                    Icons.Default.VolumeUp,
+                                else -> Icon(painterResource(R.drawable.ic_app_volume),
                                     contentDescription = "اقرأ الرد بصوت",
                                     modifier = Modifier.size(16.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -711,15 +701,11 @@ private fun AiHistoryScreen(
             Box(modifier = Modifier.fillMaxWidth().background(ChatAppBrandGradient)) {
                 TopAppBar(
                     navigationIcon = {
-                        IconButton(onClick = onClose) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع", tint = Color.White)
-                        }
+                        TipIconButton(R.drawable.ic_app_back, "رجوع", onClose)
                     },
                     title = { Text("سجل المحادثات", color = Color.White, fontWeight = FontWeight.Bold) },
                     actions = {
-                        IconButton(onClick = onNew) {
-                            Icon(Icons.Default.Add, contentDescription = "محادثة جديدة", tint = Color.White)
-                        }
+                        TipIconButton(R.drawable.ic_app_plus, "محادثة جديدة", onNew)
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
                 )
@@ -760,9 +746,7 @@ private fun AiHistoryScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            IconButton(onClick = { toDelete = c }) {
-                                Icon(Icons.Default.Delete, contentDescription = "حذف")
-                            }
+                            TipIconButton(R.drawable.ic_app_trash, "حذف", { toDelete = c })
                         }
                     }
                 }

@@ -1,5 +1,8 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.ui.components.TipIconButton
+import com.creatix.chatapp.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -141,7 +144,7 @@ fun CreateGroupScreen(
                 value = searchText,
                 onValueChange = { searchText = it },
                 placeholder = { Text("دور على مستخدم بالاسم...") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_app_search), contentDescription = null) },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
@@ -182,8 +185,7 @@ fun CreateGroupScreen(
                                         .background(ChatAppBrandGradient),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(
-                                        Icons.Default.Check,
+                                    Icon(painterResource(R.drawable.ic_app_check),
                                         contentDescription = "متختار",
                                         tint = Color.White,
                                         modifier = Modifier.size(16.dp)

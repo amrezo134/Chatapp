@@ -1050,6 +1050,31 @@ export default {
       const t = String(url.searchParams.get("t") || "النهاردة الجو حلو والشمس طالعة").slice(0, 190);
       const attempts = [];
       const v = await diacritize(env, t, attempts);
+      // ?audio=1 بيجرب المسار الكامل: تشكيل + تقسيم + تجميع الصوت
+      if (url.searchParams.get("audio") === "1") {
+        const parts = splitForTts(v, 195);
+        const pcms = [];
+        let fmt = null;
+        for (const part of parts) {
+          const r = await fetch("https://api.groq.com/openai/v1/audio/speech", {
+            method: "POST",
+            headers: { "Authorization": `Bearer ${env.GROQ_API_KEY}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ model: "canopylabs/orpheus-arabic-saudi", input: part, voice: "abdullah", response_format: "wav" }),
+          });
+          if (!r.ok) {
+            return new Response(JSON.stringify({ error: "groq " + r.status }), { status: 200, headers: { ...cors, "Content-Type": "application/json" } });
+          }
+          const parsed = parseWav(await r.arrayBuffer());
+          if (parsed.fmt && !fmt) fmt = parsed.fmt;
+          if (parsed.data) pcms.push(parsed.data);
+        }
+        if (!fmt || !pcms.length) {
+          return new Response(JSON.stringify({ error: "no audio" }), { status: 200, headers: { ...cors, "Content-Type": "application/json" } });
+        }
+        return new Response(buildWav(fmt, pcms), {
+          headers: { ...cors, "Content-Type": "audio/wav", "X-Parts": String(parts.length), "Cache-Control": "no-store" },
+        });
+      }
       return new Response(JSON.stringify({ input: t, vocalized: v, ok: v !== t, attempts }), {
         headers: { ...cors, "Content-Type": "application/json" },
       });

@@ -5,6 +5,9 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -82,7 +85,18 @@ private class EStroke(val color: Int, val width: Float) { val pts = mutableState
 private class EText(val text: String, val color: Int) {
     var x by mutableStateOf(0.5f)
     var y by mutableStateOf(0.5f)
+    // حجم النص كنسبة من عرض الصورة، عشان يفضل بنفس الشكل في المعاينة وفي الصورة النهائية
+    var size by mutableStateOf(0.07f)
 }
+
+/** ملصق أو إيموجي محفوظ كصورة جوه الصورة نفسها (بيتحرق عليها وقت الحفظ) */
+private class ESticker(val bmp: Bitmap) {
+    var x by mutableStateOf(0.5f)
+    var y by mutableStateOf(0.5f)
+    var scale by mutableStateOf(0.3f) // نسبة من عرض الصورة
+}
+
+private val EDIT_EMOJIS = listOf("😀","😂","😍","😎","👍","❤️","🔥","🎉","🙏","✨","😢","💔")
 
 private enum class EMode { NONE, CROP, DRAW, TEXT }
 
@@ -91,7 +105,10 @@ private val PALETTE = listOf(
     0xFF43A047.toInt(), 0xFF1E88E5.toInt(), 0xFF8E24AA.toInt()
 )
 
-private fun drawOverlays(c: android.graphics.Canvas, w: Int, h: Int, strokes: List<EStroke>, texts: List<EText>) {
+private fun drawOverlays(
+    c: android.graphics.Canvas, w: Int, h: Int,
+    strokes: List<EStroke>, texts: List<EText>, stickers: List<ESticker> = emptyList()
+) {
     val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     for (s in strokes) {
         if (s.pts.isEmpty()) continue
@@ -113,12 +130,20 @@ private fun drawOverlays(c: android.graphics.Canvas, w: Int, h: Int, strokes: Li
     val tp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     tp.textAlign = android.graphics.Paint.Align.CENTER
     tp.isFakeBoldText = true
-    tp.textSize = w * 0.07f
     for (t in texts) {
+        tp.textSize = w * t.size
         tp.style = android.graphics.Paint.Style.FILL
         tp.color = t.color
         tp.setShadowLayer(w * 0.008f, 0f, 0f, if (t.color == 0xFF000000.toInt()) 0xFFFFFFFF.toInt() else 0xFF000000.toInt())
         c.drawText(t.text, t.x * w, t.y * h, tp)
+    }
+    val sp = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+    for (st in stickers) {
+        val sw = st.scale * w
+        val sh = if (st.bmp.width > 0) sw * st.bmp.height / st.bmp.width else sw
+        val left = st.x * w - sw / 2f
+        val top = st.y * h - sh / 2f
+        c.drawBitmap(st.bmp, null, android.graphics.RectF(left, top, left + sw, top + sh), sp)
     }
 }
 
@@ -147,6 +172,7 @@ private fun decodeForEdit(bytes: ByteArray): Bitmap? {
 @Composable
 internal fun ImageEditorDialog(source: ByteArray, asPng: Boolean = false, allowOnce: Boolean = false, onDone: (ByteArray) -> Unit, onSkip: () -> Unit, onCancel: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
     var bmp by remember { mutableStateOf<Bitmap?>(null) }
     var failed by remember { mutableStateOf(false) }
     LaunchedEffect(source) {
@@ -158,6 +184,18 @@ internal fun ImageEditorDialog(source: ByteArray, asPng: Boolean = false, allowO
     LaunchedEffect(Unit) { EditOnce.on = false }
     val strokes = remember { mutableStateListOf<EStroke>() }
     val texts = remember { mutableStateListOf<EText>() }
+    val stickers = remember { mutableStateListOf<ESticker>() }
+    // ملصق/إيموجي كصورة: بنختار صورة من التليفون وبنحطها فوق الصورة كطبقة تتحرق عليها وقت الحفظ
+    val stickerPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val bytes = withContext(Dispatchers.IO) {
+                try { ctx.contentResolver.openInputStream(uri)?.readBytes() } catch (e: Exception) { null }
+            }
+            val sb = bytes?.let { decodeForEdit(it) }
+            if (sb != null) stickers.add(ESticker(sb))
+        }
+    }
     var mode by remember { mutableStateOf(EMode.NONE) }
     var color by remember { mutableStateOf(PALETTE[2]) }
     var thick by remember { mutableStateOf(0.012f) }
@@ -168,11 +206,11 @@ internal fun ImageEditorDialog(source: ByteArray, asPng: Boolean = false, allowO
 
     fun bake() {
         val b = bmp ?: return
-        if (strokes.isEmpty() && texts.isEmpty()) return
+        if (strokes.isEmpty() && texts.isEmpty() && stickers.isEmpty()) return
         val copy = b.copy(Bitmap.Config.ARGB_8888, true)
-        drawOverlays(android.graphics.Canvas(copy), copy.width, copy.height, strokes, texts)
+        drawOverlays(android.graphics.Canvas(copy), copy.width, copy.height, strokes, texts, stickers)
         bmp = copy
-        strokes.clear(); texts.clear()
+        strokes.clear(); texts.clear(); stickers.clear()
     }
 
     Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -190,10 +228,15 @@ internal fun ImageEditorDialog(source: ByteArray, asPng: Boolean = false, allowO
                 ) {
                     TextButton(onClick = onCancel) { Text("إلغاء", color = Color.White) }
                     TextButton(
-                        enabled = strokes.isNotEmpty() || texts.isNotEmpty(),
+                        enabled = strokes.isNotEmpty() || texts.isNotEmpty() || stickers.isNotEmpty(),
                         onClick = {
-                            if ((mode == EMode.TEXT && texts.isNotEmpty()) || strokes.isEmpty()) texts.removeAt(texts.lastIndex)
-                            else strokes.removeAt(strokes.lastIndex)
+                            when {
+                                mode == EMode.TEXT && stickers.isNotEmpty() -> stickers.removeAt(stickers.lastIndex)
+                                mode == EMode.TEXT && texts.isNotEmpty() -> texts.removeAt(texts.lastIndex)
+                                strokes.isNotEmpty() -> strokes.removeAt(strokes.lastIndex)
+                                texts.isNotEmpty() -> texts.removeAt(texts.lastIndex)
+                                stickers.isNotEmpty() -> stickers.removeAt(stickers.lastIndex)
+                            }
                         }
                     ) { Text("تراجع", color = Color.White) }
                     Spacer(Modifier.weight(1f))
@@ -235,12 +278,34 @@ internal fun ImageEditorDialog(source: ByteArray, asPng: Boolean = false, allowO
                                         onDragStart = { p -> strokes.add(EStroke(color, thick).also { it.pts.add(norm(p)) }) },
                                         onDrag = { change, _ -> change.consume(); strokes.lastOrNull()?.pts?.add(norm(change.position)) }
                                     )
-                                    EMode.TEXT -> detectDragGestures { change, drag ->
-                                        change.consume()
-                                        texts.lastOrNull()?.let { t ->
-                                            t.x = (t.x + drag.x / dw).coerceIn(0f, 1f)
-                                            t.y = (t.y + drag.y / dh).coerceIn(0f, 1f)
-                                        }
+                                    EMode.TEXT -> {
+                                        // بنمسك العنصر اللي إيده عليه (نص أو ملصق)، مش آخر عنصر دايمًا،
+                                        // عشان النص مايتحركش من مكانه لما يكون فيه أكتر من عنصر
+                                        var target: Any? = null
+                                        detectDragGestures(
+                                            onDragStart = { p ->
+                                                val n = norm(p)
+                                                fun d(x: Float, y: Float) = Math.abs(x - n.x) + Math.abs(y - n.y)
+                                                val t = texts.minByOrNull { d(it.x, it.y) }
+                                                val st = stickers.minByOrNull { d(it.x, it.y) }
+                                                val td = t?.let { d(it.x, it.y) } ?: Float.MAX_VALUE
+                                                val sd = st?.let { d(it.x, it.y) } ?: Float.MAX_VALUE
+                                                target = if (sd < td) st else t
+                                            },
+                                            onDrag = { change, drag ->
+                                                change.consume()
+                                                when (val tg = target) {
+                                                    is EText -> {
+                                                        tg.x = (tg.x + drag.x / dw).coerceIn(0f, 1f)
+                                                        tg.y = (tg.y + drag.y / dh).coerceIn(0f, 1f)
+                                                    }
+                                                    is ESticker -> {
+                                                        tg.x = (tg.x + drag.x / dw).coerceIn(0f, 1f)
+                                                        tg.y = (tg.y + drag.y / dh).coerceIn(0f, 1f)
+                                                    }
+                                                }
+                                            }
+                                        )
                                     }
                                     EMode.CROP -> {
                                         var handle = -1 // 0 tl,1 tr,2 bl,3 br,4 move
@@ -289,7 +354,7 @@ internal fun ImageEditorDialog(source: ByteArray, asPng: Boolean = false, allowO
                             nc.translate(ox, oy)
                             nc.scale(scale, scale)
                             nc.drawBitmap(b, 0f, 0f, null)
-                            drawOverlays(nc, b.width, b.height, strokes, texts)
+                            drawOverlays(nc, b.width, b.height, strokes, texts, stickers)
                             nc.restore()
                         }
                         if (mode == EMode.CROP) {
@@ -329,6 +394,32 @@ internal fun ImageEditorDialog(source: ByteArray, asPng: Boolean = false, allowO
                                 }
                             } else {
                                 Button(onClick = { askText = true }) { Text("أضف نص") }
+                                Button(onClick = { stickerPicker.launch("image/*") }) { Text("ملصق") }
+                                // تصغير/تكبير النص: بيأثر على النص اللي بتظبطه دلوقتي (آخر نص)
+                                FilterChip(selected = false, onClick = {
+                                    texts.lastOrNull()?.let { it.size = (it.size - 0.015f).coerceAtLeast(0.03f) }
+                                }, label = { Text("أ-") })
+                                FilterChip(selected = false, onClick = {
+                                    texts.lastOrNull()?.let { it.size = (it.size + 0.015f).coerceAtMost(0.22f) }
+                                }, label = { Text("أ+") })
+                            }
+                        }
+                        if (mode == EMode.TEXT) {
+                            // إيموجي كصورة: بيتضاف كنص كبير وبيتحرق على الصورة
+                            Row(
+                                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                EDIT_EMOJIS.forEach { e ->
+                                    Text(
+                                        e,
+                                        fontSize = 26.sp,
+                                        modifier = Modifier.clickable {
+                                            texts.add(EText(e, color).also { it.size = 0.18f })
+                                        }
+                                    )
+                                }
                             }
                         }
                     }

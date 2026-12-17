@@ -457,7 +457,12 @@ fun ChatScreen(
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        // لازم الاسم يفضل ظاهر: الصورة عرضها ثابت والكلام بياخد الباقي وبيتقطع بنقط،
+                        // بدل ما الشريط يزحم العنوان لصفر عرض ويطلع شريط مقطوع مكان الاسم
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             with(sharedTransitionScope) {
                                 if (otherUser.photoUrl.isNotBlank()) {
                                     AsyncImage(
@@ -491,25 +496,31 @@ fun ChatScreen(
                                 }
                             }
                             Spacer(Modifier.width(10.dp))
-                            Column {
+                            Column(modifier = Modifier.weight(1f, fill = false)) {
                                 Text(
                                     otherUser.displayName.ifBlank { otherUser.email },
                                     color = Color.White,
                                     fontWeight = FontWeight.SemiBold,
-                                    style = MaterialTheme.typography.titleMedium
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 if (otherUserTyping) {
                                     Text(
                                         "بيكتب دلوقتي...",
                                         fontSize = 12.sp,
                                         fontStyle = FontStyle.Italic,
-                                        color = Color.White.copy(alpha = 0.9f)
+                                        color = Color.White.copy(alpha = 0.9f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 } else if (otherUser.bio.isNotBlank()) {
                                     Text(
                                         otherUser.bio,
                                         fontSize = 12.sp,
-                                        color = Color.White.copy(alpha = 0.75f)
+                                        color = Color.White.copy(alpha = 0.75f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }

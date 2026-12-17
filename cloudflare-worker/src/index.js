@@ -883,43 +883,6 @@ export default {
       }
     }
 
-    // فحص صوت مؤقت (بيتشال بعد التشخيص): بيرجع ملف الصوت الخام من Groq زي ما هو
-    if (url.pathname === "/ai/tts/probe") {
-      const ip = request.headers.get("CF-Connecting-IP") || "x";
-      if (tooMany("probe-" + ip, "ttsprobe", 6, 60000)) {
-        return new Response(JSON.stringify({ error: "rate" }), {
-          status: 429, headers: { ...cors, "Content-Type": "application/json" },
-        });
-      }
-      const fmt = (url.searchParams.get("fmt") || "wav").toLowerCase();
-      const r = await fetch("https://api.groq.com/openai/v1/audio/speech", {
-        method: "POST",
-        headers: { "Authorization": `Bearer ${env.GROQ_API_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "canopylabs/orpheus-arabic-saudi",
-          input: "تجربة صوت واحدة",
-          voice: "abdullah",
-          response_format: fmt,
-        }),
-      });
-      if (!r.ok) {
-        let d = "";
-        try { d = (await r.text()).slice(0, 200); } catch (e) { d = ""; }
-        return new Response(JSON.stringify({ ok: false, status: r.status, detail: d }), {
-          status: 200, headers: { ...cors, "Content-Type": "application/json" },
-        });
-      }
-      const buf = fixWavSizes(await r.arrayBuffer());
-      return new Response(buf, {
-        headers: {
-          ...cors,
-          "Content-Type": r.headers.get("content-type") || "application/octet-stream",
-          "X-Probe-Size": String(buf.length),
-          "Cache-Control": "no-store",
-        },
-      });
-    }
-
     // Groq بيرجّع WAV متدفق وفيه حجم 0xFFFFFFFF في هيدر RIFF وفي chunk البيانات،
     // وأندرويد (MediaPlayer) مش بيعرف يشغّل الملف كده ويفضل ساكت من غير أي خطأ.
     // هنا بنكتب الحجم الحقيقي في المكانين.

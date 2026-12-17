@@ -54,12 +54,18 @@ object LookPrefs {
      * فاللي محدّش عنده اختيار الشكل ما يتغيرش عليه حاجة بعد التحديث.
      */
     var splitOrientation by mutableIntStateOf(1); private set
+    /**
+     * عرض آخر ظهور: لما يتقفل، التطبيق مايعرضش آخر ظهور لحد، وصاحبه كمان مايبعتش آخر ظهوره.
+     * الافتراضي مفتوح (زي السلوك القديم).
+     */
+    var showLastSeen by mutableStateOf(true); private set
     private fun p(c: Context) = c.applicationContext.getSharedPreferences("look_prefs", Context.MODE_PRIVATE)
     fun load(c: Context) {
         if (loaded) return
         fontScale = p(c).getFloat("font", 1f); wallpaper = p(c).getInt("wall", 0)
         splitView = p(c).getBoolean("split", true)
         splitOrientation = p(c).getInt("split_orient", 1)
+        showLastSeen = p(c).getBoolean("show_last_seen", true)
         loaded = true
     }
     fun setFont(c: Context, v: Float) { fontScale = v; p(c).edit().putFloat("font", v).apply() }
@@ -67,6 +73,10 @@ object LookPrefs {
     fun setHdPhotos(c: Context, v: Boolean) { p(c).edit().putBoolean("hd", v).apply() }
     fun setWallpaper(c: Context, v: Int) { wallpaper = v; p(c).edit().putInt("wall", v).apply() }
     fun setSplitView(c: Context, v: Boolean) { splitView = v; p(c).edit().putBoolean("split", v).apply() }
+    fun setShowLastSeen(c: Context, v: Boolean) {
+        showLastSeen = v
+        p(c).edit().putBoolean("show_last_seen", v).apply()
+    }
     fun setSplitOrientation(c: Context, v: Int) {
         splitOrientation = v
         p(c).edit().putInt("split_orient", v).apply()

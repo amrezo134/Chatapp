@@ -439,7 +439,9 @@ fun ChatScreen(
 
     // سطر آخر ظهور تحت الاسم: متصل الآن / آخر ظهور ... / فاضي لو الطرف مخبّي حالته
     fun headerLastSeen(u: ChatUser): String = when {
-        u.hideOnline -> ""
+        // المستخدم قافل عرض آخر ظهور: مايشوفش آخر ظهور حد، ومحدش يشوف آخر ظهوره
+        !com.creatix.chatapp.util.LookPrefs.showLastSeen -> ""
+        u.hideLastSeen || u.hideOnline -> ""
         u.online -> "متصل الآن"
         u.lastSeen > 0L -> "آخر ظهور " + chatTimeLabel(u.lastSeen)
         else -> ""
@@ -451,11 +453,7 @@ fun ChatScreen(
     val socialVm = androidx.lifecycle.viewmodel.compose.viewModel<com.creatix.chatapp.viewmodel.SocialViewModel>()
     var showReportReasons by remember { mutableStateOf(false) }
     if (showContactProfile) {
-        val lastSeenText = when {
-            otherUser.online && !otherUser.hideOnline -> "متصل الآن"
-            otherUser.lastSeen > 0L -> "آخر ظهور " + chatTimeLabel(otherUser.lastSeen)
-            else -> ""
-        }
+        val lastSeenText = headerLastSeen(otherUser)
         androidx.compose.ui.window.Dialog(
             onDismissRequest = { showContactProfile = false },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)

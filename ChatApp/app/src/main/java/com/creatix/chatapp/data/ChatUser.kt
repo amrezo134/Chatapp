@@ -14,6 +14,8 @@ data class ChatUser(
     val counted: Boolean = false,
     /** إعدادات الخصوصية (التطبيق عند الطرف التاني بيحترمها) */
     val hideOnline: Boolean = false,
+    /** مخبّي آخر ظهور: التطبيق عند الطرف التاني بيحترمها ومابيعرضش آخر ظهوره */
+    val hideLastSeen: Boolean = false,
     val noReadReceipts: Boolean = false,
     val hidePhoto: Boolean = false,
     val noGroupAdds: Boolean = false

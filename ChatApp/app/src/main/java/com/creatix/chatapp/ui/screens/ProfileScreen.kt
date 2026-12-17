@@ -412,8 +412,10 @@ fun ProfileScreen(
 @Composable
 private fun PrivacyCard(myUid: String) {
     val db = remember { com.google.firebase.firestore.FirebaseFirestore.getInstance() }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val userRef = remember { db.collection("users").document(myUid) }
     var hideOnline by remember { mutableStateOf(false) }
+    var hideLastSeen by remember { mutableStateOf(!com.creatix.chatapp.util.LookPrefs.showLastSeen) }
     var noReceipts by remember { mutableStateOf(false) }
     var hidePhoto by remember { mutableStateOf(false) }
     var noGroupAdds by remember { mutableStateOf(false) }
@@ -423,6 +425,7 @@ private fun PrivacyCard(myUid: String) {
         try {
             val d = userRef.get().await()
             hideOnline = d.getBoolean("hideOnline") == true
+            hideLastSeen = d.getBoolean("hideLastSeen") == true
             noReceipts = d.getBoolean("noReadReceipts") == true
             hidePhoto = d.getBoolean("hidePhoto") == true
             noGroupAdds = d.getBoolean("noGroupAdds") == true
@@ -440,6 +443,12 @@ private fun PrivacyCard(myUid: String) {
         Column(Modifier.padding(16.dp)) {
             Text("الخصوصية", fontWeight = FontWeight.SemiBold)
             row("إخفاء متصل الآن", hideOnline) { hideOnline = it; save("hideOnline", it) }
+            // آخر ظهور: بيخفي اللي هو شايفه من الآخرين، وبيوقف بث آخر ظهوره هو كمان
+            row("إخفاء آخر ظهور", hideLastSeen) {
+                hideLastSeen = it
+                save("hideLastSeen", it)
+                com.creatix.chatapp.util.LookPrefs.setShowLastSeen(ctx, !it)
+            }
             row("إيقاف علامة \"تمت القراءة\" عند اللي بيراسلني", noReceipts) { noReceipts = it; save("noReadReceipts", it) }
             row("إخفاء صورتي عن الأصحاب", hidePhoto) { hidePhoto = it; save("hidePhoto", it) }
             row("محدش يضيفني في جروب", noGroupAdds) { noGroupAdds = it; save("noGroupAdds", it) }

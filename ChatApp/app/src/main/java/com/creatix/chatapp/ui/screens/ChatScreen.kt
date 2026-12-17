@@ -189,8 +189,6 @@ fun ChatScreen(
 
     // بيرفع الملف على Cloudflare وبيبعت الرسالة، وبيظهر رسالة خطأ لو فشل (كل ملف بيتبعت كرسالة مستقلة)
     var pendingCaption by remember { mutableStateOf("") }
-    var captionUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
-    var captionText by remember { mutableStateOf("") }
     fun sendNow(bytes: ByteArray, fileNameIn: String, mimeType: String, fileType: String) {
         val once = (chatTools.viewOnceNext || EditOnce.on) && fileType == "image"
         val fileName = if (once) "once_$fileNameIn" else fileNameIn
@@ -289,31 +287,9 @@ fun ChatScreen(
         contract = ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris: List<Uri> ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        captionText = ""
-        captionUris = uris
-    }
-    if (captionUris.isNotEmpty()) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { captionUris = emptyList() },
-            title = { Text("تعليق على الصورة (اختياري)") },
-            text = {
-                androidx.compose.material3.OutlinedTextField(
-                    value = captionText, onValueChange = { captionText = it },
-                    placeholder = { Text("اكتب تعليق...") }
-                )
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    val list = captionUris
-                    pendingCaption = captionText.trim()
-                    captionUris = emptyList()
-                    coroutineScope.launch { list.forEach { uri -> readAndUploadMedia(uri) } }
-                }) { Text("إرسال") }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { captionUris = emptyList() }) { Text("إلغاء") }
-            }
-        )
+        // مفيش نافذة "تعليق على الصورة" منفصلة: كل صورة بتفتح المحرر، والتعليق بيتكتب
+        // في شريط جوه المحرر نفسه مع زر الإرسال (زي الواتساب) — مسار واحد للإرسال
+        coroutineScope.launch { uris.forEach { uri -> readAndUploadMedia(uri) } }
     }
 
     // لواتشر اختيار ملصق (صورة PNG)

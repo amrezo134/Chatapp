@@ -77,7 +77,8 @@ object Wallpapers {
         version++
     }
 
-    private fun save(c: Context, key: String, uri: Uri): Boolean = try {
+    private fun save(c: Context, key: String, uri: Uri): Boolean {
+        return try {
         val input = c.contentResolver.openInputStream(uri) ?: return false
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         input.use { BitmapFactory.decodeStream(it, null, bounds) }
@@ -100,5 +101,6 @@ object Wallpapers {
         true
     } catch (e: Exception) {
         false
+    }
     }
 }

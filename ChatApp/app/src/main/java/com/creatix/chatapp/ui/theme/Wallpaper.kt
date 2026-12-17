@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.res.painterResource
 import com.creatix.chatapp.R
 import com.creatix.chatapp.util.LookPrefs
 
@@ -90,7 +90,7 @@ fun ChatPatternLayer(modifier: Modifier = Modifier, dark: Boolean = appIsDark())
     val tint = if (dark) Color.White else Color.Black
     val ink = if (dark) 0.055f else 0.040f
     val painters = ArrayList<Painter>(GLYPH_IDS.size)
-    for (id in GLYPH_IDS) painters.add(rememberVectorPainter(id))
+    for (id in GLYPH_IDS) painters.add(painterResource(id))
     Canvas(modifier) {
         val w = size.width
         for (g in PLACEMENTS) {

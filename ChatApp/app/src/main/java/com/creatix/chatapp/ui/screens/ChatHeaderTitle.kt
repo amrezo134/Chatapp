@@ -36,6 +36,7 @@ import com.creatix.chatapp.data.ChatUser
 fun ChatHeaderTitle(
     user: ChatUser,
     typing: Boolean,
+    lastSeenText: String,
     onOpenProfile: () -> Unit,
     onOpenPhoto: () -> Unit,
     modifier: Modifier = Modifier
@@ -78,12 +79,21 @@ fun ChatHeaderTitle(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clickable { onOpenProfile() }
             )
-            if (typing) {
-                Text(
+            // الكتابة أهم من آخر ظهور، ولو مفيش كتابة بنعرض آخر ظهور (أو متصل الآن).
+            // لو الطرف التاني مخبّي حالته بييجي نص فاضي، فالسطر ما بيظهرش خالص.
+            when {
+                typing -> Text(
                     "بيكتب دلوقتي...",
                     fontSize = 12.sp,
                     fontStyle = FontStyle.Italic,
                     color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                lastSeenText.isNotBlank() -> Text(
+                    lastSeenText,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

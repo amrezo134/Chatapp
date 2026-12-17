@@ -73,9 +73,9 @@ class ChatHeaderShotTest {
     @Composable
     private fun HeaderBlock() {
         Column(Modifier.fillMaxWidth().padding(12.dp)) {
-            ChatHeaderTitle(user = user, typing = false, onOpenProfile = {}, onOpenPhoto = {})
+            ChatHeaderTitle(user = user, typing = false, lastSeenText = "متصل الآن", onOpenProfile = {}, onOpenPhoto = {})
             Spacer(Modifier.height(14.dp))
-            ChatHeaderTitle(user = user, typing = true, onOpenProfile = {}, onOpenPhoto = {})
+            ChatHeaderTitle(user = user, typing = true, lastSeenText = "متصل الآن", onOpenProfile = {}, onOpenPhoto = {})
         }
     }
 

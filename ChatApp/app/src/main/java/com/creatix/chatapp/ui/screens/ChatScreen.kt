@@ -437,6 +437,14 @@ fun ChatScreen(
 
     com.creatix.chatapp.ui.AutoScrollToBottom(listState, messages.size)
 
+    // سطر آخر ظهور تحت الاسم: متصل الآن / آخر ظهور ... / فاضي لو الطرف مخبّي حالته
+    fun headerLastSeen(u: ChatUser): String = when {
+        u.hideOnline -> ""
+        u.online -> "متصل الآن"
+        u.lastSeen > 0L -> "آخر ظهور " + chatTimeLabel(u.lastSeen)
+        else -> ""
+    }
+
     // بروفايل جهة الاتصال: بيتفتح من الضغط على الاسم في الهيدر
     var showContactProfile by remember { mutableStateOf(false) }
     if (showContactProfile) {
@@ -476,6 +484,7 @@ fun ChatScreen(
                         ChatHeaderTitle(
                             user = otherUser,
                             typing = otherUserTyping,
+                            lastSeenText = headerLastSeen(otherUser),
                             onOpenProfile = { showContactProfile = true },
                             onOpenPhoto = onOpenProfilePhoto
                         )

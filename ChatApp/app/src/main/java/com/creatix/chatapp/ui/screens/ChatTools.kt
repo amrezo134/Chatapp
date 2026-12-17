@@ -235,23 +235,40 @@ fun ChatMenuAction(
     var confirmClear by remember { mutableStateOf(false) }
     var showMedia by remember { mutableStateOf(false) }
     IconButton(onClick = { open = true }) { Text("⋮", color = Color.White, fontSize = 22.sp) }
-    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-        DropdownMenuItem(text = { Text("تصدير المحادثة") }, onClick = {
-            open = false
-            val txt = onExport()
-            val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, txt)
+    // قائمة كاملة (بوتوم شيت) بأيقونات وأسماء، مش دروب داون صغير
+    if (open) {
+        val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        androidx.compose.material3.ModalBottomSheet(
+            onDismissRequest = { open = false },
+            sheetState = sheetState
+        ) {
+            androidx.compose.foundation.layout.Column(
+                Modifier.fillMaxWidth().padding(bottom = 18.dp)
+            ) {
+                Text(
+                    "خيارات المحادثة",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    modifier = Modifier.padding(start = 20.dp, top = 4.dp, bottom = 8.dp)
+                )
+                SheetMenuItem("⬇", "تصدير المحادثة") {
+                    open = false
+                    val txt = onExport()
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, txt)
+                    }
+                    ctx.startActivity(android.content.Intent.createChooser(send, "تصدير المحادثة").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+                if (onScheduleClick != null) {
+                    SheetMenuItem("⏰", "جدولة رسالة") { open = false; onScheduleClick() }
+                }
+                if (onDisappearClick != null) {
+                    SheetMenuItem("⏳", "رسايل بتختفي") { open = false; onDisappearClick() }
+                }
+                SheetMenuItem("🖼", "الوسائط والملفات والروابط") { open = false; showMedia = true }
+                SheetMenuItem("🗑", "مسح المحادثة (عندي بس)", danger = true) { open = false; confirmClear = true }
             }
-            ctx.startActivity(android.content.Intent.createChooser(send, "تصدير المحادثة").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-        })
-        if (onScheduleClick != null) {
-            DropdownMenuItem(text = { Text("جدولة رسالة") }, onClick = { open = false; onScheduleClick() })
         }
-        if (onDisappearClick != null) {
-            DropdownMenuItem(text = { Text("رسايل بتختفي") }, onClick = { open = false; onDisappearClick() })
-        }
-        DropdownMenuItem(text = { Text("الوسائط والملفات والروابط") }, onClick = { open = false; showMedia = true })
-        DropdownMenuItem(text = { Text("مسح المحادثة (عندي بس)", color = MaterialTheme.colorScheme.error) }, onClick = { open = false; confirmClear = true })
     }
     if (showMedia) MediaListDialog(media) { showMedia = false }
     if (confirmClear) {
@@ -381,4 +398,24 @@ fun addStickerAction(ctx: android.content.Context, url: String, name: String): (
     com.creatix.chatapp.data.StickerStore.add(ctx, com.creatix.chatapp.data.Sticker(
         id = "rx_" + Math.abs(url.hashCode()), url = url, isVideo = isVideoSticker(url, name), hasSound = false))
     android.widget.Toast.makeText(ctx, "اتضاف لمفضلتك", android.widget.Toast.LENGTH_SHORT).show()
+}
+
+/** صف في البوتوم شيت: أيقونة + اسم، بنفس المقاس في كل القوايم */
+@Composable
+fun SheetMenuItem(icon: String, label: String, danger: Boolean = false, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(icon, fontSize = 18.sp)
+        Spacer(Modifier.width(14.dp))
+        Text(
+            label,
+            fontSize = 15.sp,
+            color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+        )
+    }
 }

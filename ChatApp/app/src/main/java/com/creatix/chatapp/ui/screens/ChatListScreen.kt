@@ -66,6 +66,7 @@ fun ChatListScreen(
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var showUsernameDialog by remember { mutableStateOf(false) }
     var showAddFriend by remember { mutableStateOf(false) }
+    var showCallsSheet by remember { mutableStateOf(false) }
     var blockTarget by remember { mutableStateOf<ChatUser?>(null) }
     var groupMuteTarget by remember { mutableStateOf<ChatGroup?>(null) }
     val appCtx = androidx.compose.ui.platform.LocalContext.current
@@ -168,6 +169,9 @@ fun ChatListScreen(
         )
     }
     if (showAddFriend) AddFriendDialog(vm = socialVm, onDismiss = { showAddFriend = false })
+    if (showCallsSheet) {
+        CallsSheet(friends = chatViewModel.users.collectAsState().value, onClose = { showCallsSheet = false })
+    }
     blockTarget?.let { t ->
         val key = com.creatix.chatapp.util.MuteStore.userKey(t.uid)
         val isMuted = key in mutedKeys
@@ -366,6 +370,9 @@ fun ChatListScreen(
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     actions = {
+                        IconButton(onClick = { showCallsSheet = true }) {
+                            Icon(Icons.Default.Call, contentDescription = "المكالمات", tint = Color.White)
+                        }
                         IconButton(onClick = { showAddFriend = true }) {
                             Icon(Icons.Default.PersonAdd, contentDescription = "إضافة صاحب", tint = Color.White)
                         }

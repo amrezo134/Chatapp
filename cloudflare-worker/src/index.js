@@ -147,7 +147,8 @@ async function refreshMemberCount(env) {
 // ---------------- أحدث نسخة من التطبيق (للتحديث من جوه التطبيق من غير Google Play) ----------------
 // بنسأل GitHub عن آخر Release وبنكاش النتيجة ١٠ دقايق، عشان كل فتح تطبيق ميعملش طلب على GitHub
 // (الحد من غير توكن ٦٠ طلب في الساعة).
-const RELEASE_REPO = "amrezo134/Chatapp";
+// المصدر الأول ريبو التحميل العام اللي فيه الأبك بس (مفيش كود)، والتاني احتياطي لو الأول وقع.
+const RELEASE_REPOS = ["amrezo134/chatapp-downloads", "amrezo134/Chatapp"];
 let latestReleaseCache = { at: 0, data: null };
 
 async function fetchLatestRelease(env) {
@@ -155,6 +156,20 @@ async function fetchLatestRelease(env) {
   if (latestReleaseCache.data && now - latestReleaseCache.at < 10 * 60 * 1000) {
     return latestReleaseCache.data;
   }
+  let lastErr = null;
+  for (const repo of RELEASE_REPOS) {
+    try {
+      const data = await fetchReleaseFrom(repo, env, now);
+      latestReleaseCache = { at: now, data };
+      return data;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr || new Error("no release repo");
+}
+
+async function fetchReleaseFrom(RELEASE_REPO, env, now) {
   // الأول latest.json المرفق بالـ Release (فيه رقم النسخة والـ sha من غير ما نكتبهم في الوصف)
   try {
     const f = await fetch(`https://github.com/${RELEASE_REPO}/releases/latest/download/latest.json`, { headers: { "User-Agent": "Chatapp-Worker" }, redirect: "follow" });
@@ -166,7 +181,6 @@ async function fetchLatestRelease(env) {
           size: Number(d.size || 0), sha256: String(d.sha256 || "").toLowerCase(), notes: String(d.notes || "").slice(0, 700),
           publishedAt: String(d.publishedAt || ""),
         };
-        latestReleaseCache = { at: now, data };
         return data;
       }
     }
@@ -197,7 +211,6 @@ async function fetchLatestRelease(env) {
     notes,
     publishedAt: j.published_at || "",
   };
-  latestReleaseCache = { at: now, data };
   return data;
 }
 

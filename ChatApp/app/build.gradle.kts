@@ -30,8 +30,8 @@ android {
         applicationId = "com.creatix.chatapp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 75
-        versionName = "2.74"
+        versionCode = 76
+        versionName = "2.75"
 
         ndk {
             // مكتبة المكالمات بتيجي لكل المعالجات؛ بنسيب ARM بس (تليفونات حقيقية)

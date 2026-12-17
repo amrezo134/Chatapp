@@ -95,6 +95,13 @@ class CallActivity : ComponentActivity() {
         setContent {
             ChatAppTheme {
                 val state by CallManager.state.collectAsState()
+                // زر "رد" في الإشعار بيفتح الشاشة دي ويرد فورًا
+                val autoAccept = intent.getBooleanExtra(EXTRA_AUTO_ACCEPT, false)
+                LaunchedEffect(Unit) {
+                    if (autoAccept && state.phase == CallManager.Phase.RINGING) {
+                        requestPermissionsAndAccept(state.video)
+                    }
+                }
                 CallScreen(
                     state = state,
                     onAccept = { requestPermissionsAndAccept(state.video) },
@@ -162,6 +169,7 @@ class CallActivity : ComponentActivity() {
         private const val EXTRA_PEER_NAME = "peerName"
         private const val EXTRA_PEER_TOKEN = "peerToken"
         private const val EXTRA_VIDEO = "video"
+        private const val EXTRA_AUTO_ACCEPT = "autoAccept"
 
         fun outgoingIntent(
             context: Context,
@@ -178,9 +186,11 @@ class CallActivity : ComponentActivity() {
             putExtra(EXTRA_VIDEO, video)
         }
 
-        fun incomingIntent(context: Context): Intent = Intent(context, CallActivity::class.java).apply {
+        fun incomingIntent(context: Context, autoAccept: Boolean = false): Intent = Intent(context, CallActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(EXTRA_MODE, MODE_INCOMING)
+            // لو جاي من زر "رد" في الإشعار: نرد على طول من غير ما يحتاج يضغط تاني
+            putExtra(EXTRA_AUTO_ACCEPT, autoAccept)
         }
     }
 }

@@ -51,6 +51,11 @@ object CallNotifications {
             context, NOTIFICATION_ID, open,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        // زر "رد": بيفتح شاشة المكالمة وهي بترد على طول
+        val answer = PendingIntent.getActivity(
+            context, NOTIFICATION_ID + 1, CallActivity.incomingIntent(context, autoAccept = true),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val decline = PendingIntent.getBroadcast(
             context, NOTIFICATION_ID,
             Intent(context, DeclineReceiver::class.java).apply {
@@ -74,6 +79,7 @@ object CallNotifications {
             .setAutoCancel(false)
             .setContentIntent(fullScreen)
             .setFullScreenIntent(fullScreen, true)
+            .addAction(0, "رد", answer)
             .addAction(0, "رفض", decline)
             .build()
 

@@ -49,7 +49,7 @@ private fun ViewerTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color.Black.copy(alpha = 0.55f))
+            .background(com.creatix.chatapp.ui.theme.ScrimBlack.copy(alpha = 0.55f))
             .statusBarsPadding()
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -58,7 +58,7 @@ private fun ViewerTopBar(
         Spacer(Modifier.width(12.dp))
         Text(
             text = title,
-            color = Color.White.copy(alpha = 0.85f),
+            color = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.85f),
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -76,14 +76,14 @@ private fun ViewerCircleButton(icon: Int, label: String, onClick: () -> Unit) {
         modifier = Modifier
             .size(44.dp)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.10f)),
+            .background(com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.10f)),
         contentAlignment = Alignment.Center
     ) {
         TipIconButton(
             icon = icon,
             label = label,
             onClick = onClick,
-            tint = Color.White,
+            tint = com.creatix.chatapp.ui.theme.OnDark,
             size = 44.dp,
             iconSize = 22.dp
         )
@@ -105,7 +105,7 @@ fun ImageViewerDialog(url: String, onDismiss: () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black)
+                .background(com.creatix.chatapp.ui.theme.ScrimBlack)
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoom, _ ->
                         scale = (scale * zoom).coerceIn(1f, 5f)
@@ -173,7 +173,7 @@ fun VideoPlayerDialog(url: String, onDismiss: () -> Unit) {
         onDispose { exoPlayer.release() }
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        Box(modifier = Modifier.fillMaxSize().background(com.creatix.chatapp.ui.theme.ScrimBlack)) {
             AndroidView(
                 factory = { ctx ->
                     PlayerView(ctx).apply {
@@ -251,7 +251,7 @@ fun DocumentViewerDialog(url: String, fileName: String, onDismiss: () -> Unit) {
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = com.creatix.chatapp.ui.theme.AccentGreen,
-                        contentColor = Color.Black
+                        contentColor = com.creatix.chatapp.ui.theme.OnAccent
                     )
                 ) {
                     Text("تحميل", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -295,7 +295,7 @@ fun AudioPlayerBubble(url: String, isMine: Boolean, fileName: String = "") {
         return String.format("%d:%02d", m, s)
     }
 
-    val tint = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface
+    val tint = if (isMine) MaterialTheme.colorScheme.onSentBubble else MaterialTheme.colorScheme.onSurface
 
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.widthIn(min = 160.dp)) {
         IconButton(

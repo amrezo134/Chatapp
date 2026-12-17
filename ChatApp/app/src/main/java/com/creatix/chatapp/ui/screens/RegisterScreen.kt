@@ -98,7 +98,7 @@ fun RegisterScreen(
         Button(
             onClick = { openCreatixMail() },
             shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = AccentGreen, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = AccentGreen, contentColor = com.creatix.chatapp.ui.theme.OnAccent),
             modifier = Modifier.fillMaxWidth().height(50.dp)
         ) {
             Text("افتح Creatix Mail", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)

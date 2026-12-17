@@ -370,7 +370,7 @@ fun ChatListScreen(
                             .shadow(10.dp, CircleShape)
                             .background(AccentGreen, CircleShape)
                     ) {
-                        Icon(painterResource(R.drawable.ic_app_sparkle), contentDescription = "المساعد الذكي", tint = Color.White)
+                        Icon(painterResource(R.drawable.ic_app_sparkle), contentDescription = "المساعد الذكي", tint = com.creatix.chatapp.ui.theme.OnAccent)
                     }
                 }
                 Box {
@@ -382,7 +382,7 @@ fun ChatListScreen(
                             .shadow(10.dp, CircleShape)
                             .background(AccentGreen, CircleShape)
                     ) {
-                        Icon(painterResource(R.drawable.ic_app_user), contentDescription = "الجروب العام", tint = Color.White)
+                        Icon(painterResource(R.drawable.ic_app_user), contentDescription = "الجروب العام", tint = com.creatix.chatapp.ui.theme.OnAccent)
                     }
                     if (groupUnreadCount > 0) {
                         Badge(
@@ -645,7 +645,7 @@ private fun UserRow(
                     ) {
                         Text(
                             (user.displayName.firstOrNull() ?: '?').toString(),
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleMedium
                         )
@@ -728,13 +728,13 @@ private fun UserRow(
                         .defaultMinSize(minWidth = 20.dp)
                         .height(20.dp)
                         .clip(CircleShape)
-                        .background(Color.White)
+                        .background(com.creatix.chatapp.ui.theme.AccentGreen)
                         .padding(horizontal = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = if (unread > 99) "99+" else unread.toString(),
-                        color = Color.Black,
+                        color = com.creatix.chatapp.ui.theme.OnAccent,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -817,7 +817,7 @@ private fun CustomGroupRow(group: ChatGroup, last: com.creatix.chatapp.data.loca
             ) {
                 Text(
                     text = if (unreadCount > 99) "99+" else unreadCount.toString(),
-                    color = Color.White,
+                    color = com.creatix.chatapp.ui.theme.OnAccent,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold
                 )

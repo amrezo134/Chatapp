@@ -189,8 +189,8 @@ fun CallPersonRow(
                 )
             }
         }
-        TipIconButton(R.drawable.ic_app_phone, "مكالمة صوتية", onCall, tint = Color.White)
-        TipIconButton(R.drawable.ic_app_video, "مكالمة فيديو", onVideo, tint = Color.White)
+        TipIconButton(R.drawable.ic_app_phone, "مكالمة صوتية", onCall, tint = MaterialTheme.colorScheme.onSurface)
+        TipIconButton(R.drawable.ic_app_video, "مكالمة فيديو", onVideo, tint = MaterialTheme.colorScheme.onSurface)
     }
 }
 

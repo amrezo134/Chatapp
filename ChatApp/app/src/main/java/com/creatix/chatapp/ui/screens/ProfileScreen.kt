@@ -173,9 +173,9 @@ fun ProfileScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         if (isUploadingPhoto) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = com.creatix.chatapp.ui.theme.OnDark)
                         } else {
-                            Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_camera), contentDescription = "غيّر صورة البروفايل", tint = Color.White, modifier = Modifier.size(20.dp))
+                            Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_camera), contentDescription = "غيّر صورة البروفايل", tint = com.creatix.chatapp.ui.theme.OnDark, modifier = Modifier.size(20.dp))
                         }
                     }
                 }

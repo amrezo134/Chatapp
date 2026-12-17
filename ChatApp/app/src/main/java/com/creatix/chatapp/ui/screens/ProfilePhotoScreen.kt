@@ -91,7 +91,7 @@ fun ProfilePhotoScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black)
+                .background(com.creatix.chatapp.ui.theme.ScrimBlack)
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() }
@@ -112,14 +112,14 @@ fun ProfilePhotoScreen(
                 )
                 if (isUploadingPhoto) {
                     Box(modifier = Modifier.fillMaxSize().align(Alignment.Center), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = Color.White)
+                        CircularProgressIndicator(color = com.creatix.chatapp.ui.theme.OnDark)
                     }
                 }
             }
 
             Text(
                 text = displayName,
-                color = Color.White,
+                color = com.creatix.chatapp.ui.theme.OnDark,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()

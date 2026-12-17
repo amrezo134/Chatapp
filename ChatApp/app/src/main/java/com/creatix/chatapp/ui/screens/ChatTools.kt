@@ -225,7 +225,7 @@ fun DisappearDialog(tools: ChatTools, canChange: Boolean = true, onDismiss: () -
 @Composable
 fun ViewOnceAction(tools: ChatTools) {
     IconButton(onClick = { tools.viewOnceNext = !tools.viewOnceNext }) {
-        Text("①", fontSize = 20.sp, color = if (tools.viewOnceNext) Color(0xFFFFD54F) else Color.White)
+        Text("①", fontSize = 20.sp, color = if (tools.viewOnceNext) com.creatix.chatapp.ui.theme.AccentGreen else MaterialTheme.colorScheme.onSurface)
     }
 }
 

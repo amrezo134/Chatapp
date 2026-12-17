@@ -49,8 +49,8 @@ fun TipIconButton(
     modifier: Modifier = Modifier,
     tint: Color = LocalContentColor.current,
     active: Boolean = false,
-    activeBackground: Color = Color.White.copy(alpha = 0.92f),
-    activeTint: Color = Color.Black,
+    activeBackground: Color = com.creatix.chatapp.ui.theme.AccentGreen,
+    activeTint: Color = com.creatix.chatapp.ui.theme.OnAccent,
     size: Dp = 40.dp,
     iconSize: Dp = 22.dp,
     enabled: Boolean = true

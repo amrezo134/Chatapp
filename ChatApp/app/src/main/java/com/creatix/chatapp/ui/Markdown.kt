@@ -261,7 +261,7 @@ fun formatChat(src: String): AnnotatedString = buildAnnotatedString {
         if (!matched && src[i] == '@' && (i == 0 || !src[i - 1].isLetterOrDigit()) && i + 1 < src.length && src[i + 1].isLetterOrDigit()) {
             var e = i + 1
             while (e < src.length && (src[e].isLetterOrDigit() || src[e] == '_' || src[e] == '.')) e++
-            withStyle(androidx.compose.ui.text.SpanStyle(color = androidx.compose.ui.graphics.Color(0xFF64B5F6), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)) { append(src.substring(i, e)) }
+            withStyle(androidx.compose.ui.text.SpanStyle(color = com.creatix.chatapp.ui.theme.AccentGreen, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)) { append(src.substring(i, e)) }
             i = e
             matched = true
         }

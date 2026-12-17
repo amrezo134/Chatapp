@@ -406,7 +406,7 @@ fun CustomGroupChatScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        TipIconButton(R.drawable.ic_app_close, "إلغاء التعديل", { editingMessage = null; text = "" }, tint = Color.White)
+                        TipIconButton(R.drawable.ic_app_close, "إلغاء التعديل", { editingMessage = null; text = "" }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 if (uploadingCount > 0) {
@@ -433,8 +433,8 @@ fun CustomGroupChatScreen(
                         .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TipIconButton(R.drawable.ic_app_emoji, "ملصقات", { showStickerTray = true }, tint = Color.White)
-                    TipIconButton(R.drawable.ic_app_attach, "إرفاق", { showAttachmentMenu = true }, tint = Color.White)
+                    TipIconButton(R.drawable.ic_app_emoji, "ملصقات", { showStickerTray = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TipIconButton(R.drawable.ic_app_attach, "إرفاق", { showAttachmentMenu = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (isRecordingAudio) {
                         Row(
                             modifier = Modifier
@@ -490,7 +490,7 @@ fun CustomGroupChatScreen(
                                 .clip(CircleShape)
                                 .background(ChatAppSentBubbleGradient)
                         ) {
-                            Icon(painterResource(R.drawable.ic_app_stop), contentDescription = "إيقاف وإرسال", tint = Color.White)
+                            Icon(painterResource(R.drawable.ic_app_stop), contentDescription = "إيقاف وإرسال", tint = com.creatix.chatapp.ui.theme.OnAccent)
                         }
                     } else if (!canSend) {
                         // زرار الميكروفون لما مفيش نص متكتوب
@@ -551,7 +551,7 @@ fun CustomGroupChatScreen(
                         ) {
                             Icon(painterResource(R.drawable.ic_app_send),
                                 contentDescription = "إرسال",
-                                tint = if (canSend) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = if (canSend) com.creatix.chatapp.ui.theme.OnAccent else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -794,12 +794,12 @@ private fun GroupAvatarWithInfoBadge(
                 )
             } else {
                 Box(
-                    modifier = modifier.background(Color.White.copy(alpha = 0.25f)).clickable { onOpenInfo() },
+                    modifier = modifier.background(com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.25f)).clickable { onOpenInfo() },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         (group.name.firstOrNull() ?: '#').toString(),
-                        color = Color.White,
+                        color = com.creatix.chatapp.ui.theme.OnDark,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp
                     )
@@ -825,7 +825,7 @@ private fun GroupAvatarWithInfoBadge(
                 .size(16.dp)
                 .align(Alignment.TopEnd)
                 .clip(CircleShape)
-                .background(Color.White)
+                .background(com.creatix.chatapp.ui.theme.OnDark)
                 .clickable { onOpenInfo() },
             contentAlignment = Alignment.Center
         ) {
@@ -869,9 +869,9 @@ private fun CustomGroupMessageBubble(
     // لون فقاعة الطرف التاني زي واتساب: أبيض في الوضع الفاتح وأسود مزرق في الغامق
     // نفس معاملة الشات الفردي: في الوضع الغامق فقاعة الطرف التاني سودا بنص أبيض
     val darkTheme = androidx.compose.foundation.isSystemInDarkTheme()
-    val incomingBubble = if (darkTheme) Color.Black else Color(0xFFFFFFFF)
-    val incomingText = if (darkTheme) Color.White else Color(0xFF111111)
-    val incomingSub = if (darkTheme) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val incomingBubble = MaterialTheme.colorScheme.bubbleReceived
+    val incomingText = MaterialTheme.colorScheme.onSurface
+    val incomingSub = MaterialTheme.colorScheme.onSurfaceVariant
     // أقصى عرض نسبة من الشاشة مش رقم ثابت، عشان مفيش فقاعة تخرج بره الشاشة
     val maxBubbleWidth = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.80f)
         .coerceIn(180f, 320f).dp
@@ -1011,7 +1011,7 @@ private fun CustomGroupMessageBubble(
                 }
                 if (message.text.isNotBlank()) LinkPreviewCard(message.text, isMine)
                 // سطر المعلومات زي واتساب: الوقت تحت في آخر الفقاعة
-                val infoColor = if (isMine) Color.White.copy(alpha = 0.75f) else incomingSub
+                val infoColor = if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.75f) else incomingSub
                 Row(
                     modifier = Modifier.align(Alignment.End).padding(top = 2.dp),
                     verticalAlignment = Alignment.CenterVertically

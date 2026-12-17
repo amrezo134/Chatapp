@@ -366,7 +366,7 @@ fun AiChatScreen(
                         ) {
                             Icon(painterResource(R.drawable.ic_app_send),
                                 contentDescription = "إرسال",
-                                tint = if (canSend) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = if (canSend) com.creatix.chatapp.ui.theme.OnAccent else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -481,8 +481,8 @@ private fun AiMessageBubble(
                             )
                             .then(
                                 if (isFromUser) Modifier.background(
-                                    if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF2A3947)
-                                    else Color(0xFFD7E9DF)
+                                    if (androidx.compose.foundation.isSystemInDarkTheme()) com.creatix.chatapp.ui.theme.bubbleSent
+                                    else com.creatix.chatapp.ui.theme.bubbleSent
                                 )
                                 else Modifier.background(
                                     if (isError) MaterialTheme.colorScheme.errorContainer
@@ -492,7 +492,7 @@ private fun AiMessageBubble(
                             .combinedClickable(onClick = {}, onLongClick = { menuOpen = true })
                             .padding(horizontal = 14.dp, vertical = 10.dp)
                     ) {
-                        val tc = if (isFromUser) Color.White
+                        val tc = if (isFromUser) com.creatix.chatapp.ui.theme.OnAccent
                             else if (isError) MaterialTheme.colorScheme.onErrorContainer
                             else MaterialTheme.colorScheme.onSurface
                         Column {

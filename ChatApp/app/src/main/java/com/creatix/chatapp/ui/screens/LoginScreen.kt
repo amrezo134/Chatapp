@@ -149,16 +149,16 @@ fun LoginScreen(
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = AccentGreen,
-                        contentColor = Color.White,
+                        contentColor = com.creatix.chatapp.ui.theme.OnAccent,
                         disabledContainerColor = AccentGreen.copy(alpha = 0.4f),
-                        disabledContentColor = Color.White.copy(alpha = 0.7f)
+                        disabledContentColor = com.creatix.chatapp.ui.theme.OnAccent.copy(alpha = 0.7f)
                     ),
                     modifier = Modifier.fillMaxWidth().height(50.dp)
                 ) {
                     if (isLoading) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
-                            color = Color.White,
+                            color = com.creatix.chatapp.ui.theme.OnAccent,
                             strokeWidth = 2.dp
                         )
                     } else {

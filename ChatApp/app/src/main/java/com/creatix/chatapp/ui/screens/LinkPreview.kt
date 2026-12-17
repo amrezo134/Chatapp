@@ -74,16 +74,16 @@ fun LinkPreviewCard(text: String, isMine: Boolean) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Column(
         Modifier.padding(top = 4.dp).clip(RoundedCornerShape(10.dp))
-            .background(if (isMine) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant)
+            .background(if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant)
             .clickable { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(i.url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
     ) {
         if (i.image.isNotBlank()) AsyncImage(model = i.image, contentDescription = null, contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxWidth().heightIn(max = 130.dp))
         Column(Modifier.padding(8.dp)) {
             Text(i.title, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface)
+                color = if (isMine) MaterialTheme.colorScheme.onSentBubble else MaterialTheme.colorScheme.onSurface)
             if (i.desc.isNotBlank()) Text(i.desc, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                color = if (isMine) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant)
+                color = if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

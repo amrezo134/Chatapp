@@ -261,7 +261,7 @@ private fun CallScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF0B0F14))) {
+    Box(modifier = Modifier.fillMaxSize().background(com.creatix.chatapp.ui.theme.CallBackground)) {
         val showRemoteVideo = state.video && state.phase == CallManager.Phase.CONNECTED
 
         if (state.group && state.participants.isNotEmpty()) {
@@ -280,7 +280,7 @@ private fun CallScreen(
                                     .weight(1f)
                                     .fillMaxSize()
                                     .clip(RoundedCornerShape(18.dp))
-                                    .background(Color(0xFF1B242E))
+                                    .background(com.creatix.chatapp.ui.theme.CallSurface)
                                     .clickable { CallManager.muteParticipant(p.uid, !p.muted) },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -293,7 +293,7 @@ private fun CallScreen(
                                 } else {
                                     Text(
                                         p.name.ifBlank { "?" },
-                                        color = Color.White,
+                                        color = com.creatix.chatapp.ui.theme.OnDark,
                                         fontSize = 17.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
@@ -303,7 +303,7 @@ private fun CallScreen(
                                         if (p.muted) R.drawable.ic_app_mute else R.drawable.ic_app_mic
                                     ),
                                     contentDescription = if (p.muted) "مكتوم" else "صوته شغال",
-                                    tint = Color.White.copy(alpha = 0.7f),
+                                    tint = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.7f),
                                     modifier = Modifier
                                         .align(Alignment.BottomEnd)
                                         .padding(10.dp)
@@ -311,7 +311,7 @@ private fun CallScreen(
                                 )
                                 Text(
                                     p.name,
-                                    color = Color.White.copy(alpha = 0.8f),
+                                    color = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.8f),
                                     fontSize = 11.sp,
                                     modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)
                                 )
@@ -336,12 +336,12 @@ private fun CallScreen(
                     modifier = Modifier
                         .size(104.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.12f)),
+                        .background(com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         (state.peerName.firstOrNull() ?: '?').toString(),
-                        color = Color.White,
+                        color = com.creatix.chatapp.ui.theme.OnDark,
                         fontSize = 42.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -349,14 +349,14 @@ private fun CallScreen(
                 Spacer(Modifier.height(18.dp))
                 Text(
                     state.peerName.ifBlank { "مكالمة" },
-                    color = Color.White,
+                    color = com.creatix.chatapp.ui.theme.OnDark,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     statusText(state, elapsed),
-                    color = Color.White.copy(alpha = 0.8f),
+                    color = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.8f),
                     fontSize = 15.sp
                 )
             }
@@ -379,7 +379,7 @@ private fun CallScreen(
         if (showRemoteVideo) {
             Text(
                 statusText(state, elapsed),
-                color = Color.White.copy(alpha = 0.9f),
+                color = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.9f),
                 fontSize = 15.sp,
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 56.dp)
             )
@@ -398,14 +398,14 @@ private fun CallScreen(
                     modifier = Modifier.weight(1f),
                     icon = R.drawable.ic_app_phone,
                     label = "رد",
-                    background = Color(0xFF2E7D32),
+                    background = com.creatix.chatapp.ui.theme.AccentGreen,
                     onClick = onAccept
                 )
                 CallButton(
                     modifier = Modifier.weight(1f),
                     icon = R.drawable.ic_app_phone,
                     label = "رفض",
-                    background = Color(0xFFC62828),
+                    background = com.creatix.chatapp.ui.theme.ErrorRed,
                     onClick = onDecline
                 )
             } else {
@@ -413,14 +413,14 @@ private fun CallScreen(
                     modifier = Modifier.weight(1f),
                     icon = if (state.muted) R.drawable.ic_app_mute else R.drawable.ic_app_mic,
                     label = if (state.muted) "إلغاء الكتم" else "كتم",
-                    background = if (state.muted) Color(0xFF455A64) else Color.White.copy(alpha = 0.16f),
+                    background = if (state.muted) com.creatix.chatapp.ui.theme.CallSurface else com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.16f),
                     onClick = { CallManager.toggleMute() }
                 )
                 CallButton(
                     modifier = Modifier.weight(1f),
                     icon = R.drawable.ic_app_volume,
                     label = "السماعة",
-                    background = if (state.speaker) Color(0xFF1565C0) else Color.White.copy(alpha = 0.16f),
+                    background = if (state.speaker) com.creatix.chatapp.ui.theme.AccentGreen else com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.16f),
                     onClick = { CallManager.toggleSpeaker() }
                 )
                 if (state.group || state.video) {
@@ -429,7 +429,7 @@ private fun CallScreen(
                         modifier = Modifier.weight(1f),
                         icon = R.drawable.ic_app_video,
                         label = "الكاميرا",
-                        background = if (camOn) Color.White.copy(alpha = 0.16f) else Color(0xFF455A64),
+                        background = if (camOn) com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.16f) else com.creatix.chatapp.ui.theme.CallSurface,
                         onClick = onToggleVideo
                     )
                     if (!state.group) {
@@ -437,7 +437,7 @@ private fun CallScreen(
                             modifier = Modifier.weight(1f),
                             icon = R.drawable.ic_app_switchcam,
                             label = "تبديل",
-                            background = Color.White.copy(alpha = 0.16f),
+                            background = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.16f),
                             onClick = { CallManager.switchCamera() }
                         )
                     }
@@ -446,8 +446,8 @@ private fun CallScreen(
                     modifier = Modifier.weight(1f),
                     icon = R.drawable.ic_app_phone,
                     label = "إنهاء",
-                    background = Color.White,
-                    tint = Color(0xFF0B0F14),
+                    background = com.creatix.chatapp.ui.theme.OnDark,
+                    tint = com.creatix.chatapp.ui.theme.CallBackground,
                     onClick = onEnd
                 )
             }
@@ -461,7 +461,7 @@ private fun CallButton(
     label: String,
     background: Color,
     modifier: Modifier = Modifier,
-    tint: Color = Color.White,
+    tint: Color = com.creatix.chatapp.ui.theme.OnDark,
     onClick: () -> Unit
 ) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -478,7 +478,7 @@ private fun CallButton(
             )
         }
         Spacer(Modifier.height(6.dp))
-        Text(label, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+        Text(label, color = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.85f), fontSize = 12.sp)
     }
 }
 

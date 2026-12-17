@@ -348,7 +348,7 @@ fun StickerMakerScreen(
                     // معاينة أول لقطة مع مستطيل القص
                     val sf = startFrame
                     Box(
-                        Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black),
+                        Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(10.dp)).background(com.creatix.chatapp.ui.theme.ScrimBlack),
                         contentAlignment = Alignment.Center
                     ) {
                         if (sf != null) {
@@ -359,12 +359,12 @@ fun StickerMakerScreen(
                                 val dw = sf.width * sc; val dh = sf.height * sc
                                 val ox = (size.width - dw) / 2f; val oy = (size.height - dh) / 2f
                                 val l = ox + cr[0] * dw; val t = oy + cr[1] * dh; val r = ox + cr[2] * dw; val b = oy + cr[3] * dh
-                                val dim = Color.Black.copy(alpha = 0.55f)
+                                val dim = com.creatix.chatapp.ui.theme.ScrimBlack.copy(alpha = 0.55f)
                                 drawRect(dim, androidx.compose.ui.geometry.Offset(ox, oy), androidx.compose.ui.geometry.Size(dw, t - oy))
                                 drawRect(dim, androidx.compose.ui.geometry.Offset(ox, b), androidx.compose.ui.geometry.Size(dw, oy + dh - b))
                                 drawRect(dim, androidx.compose.ui.geometry.Offset(ox, t), androidx.compose.ui.geometry.Size(l - ox, b - t))
                                 drawRect(dim, androidx.compose.ui.geometry.Offset(r, t), androidx.compose.ui.geometry.Size(ox + dw - r, b - t))
-                                drawRect(Color.White, androidx.compose.ui.geometry.Offset(l, t), androidx.compose.ui.geometry.Size(r - l, b - t),
+                                drawRect(com.creatix.chatapp.ui.theme.OnDark, androidx.compose.ui.geometry.Offset(l, t), androidx.compose.ui.geometry.Size(r - l, b - t),
                                     style = androidx.compose.ui.graphics.drawscope.Stroke(3f))
                             }
                         }

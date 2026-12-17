@@ -590,7 +590,7 @@ fun ChatScreen(
                         TipIconButton(R.drawable.ic_app_close, "إلغاء التعديل", {
                             editingMessage = null
                             text = ""
-                        }, tint = Color.White)
+                        }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 val currentReply = replyingTo
@@ -625,7 +625,7 @@ fun ChatScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        TipIconButton(R.drawable.ic_app_close, "إلغاء الرد", { replyingTo = null }, tint = Color.White)
+                        TipIconButton(R.drawable.ic_app_close, "إلغاء الرد", { replyingTo = null }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 if (uploadingCount > 0) {
@@ -715,7 +715,7 @@ fun ChatScreen(
                                 .clip(CircleShape)
                                 .background(com.creatix.chatapp.ui.theme.AccentGreen)
                         ) {
-                            Icon(painterResource(R.drawable.ic_app_stop), contentDescription = "إيقاف وإرسال", tint = Color.White)
+                            Icon(painterResource(R.drawable.ic_app_stop), contentDescription = "إيقاف وإرسال", tint = com.creatix.chatapp.ui.theme.OnAccent)
                         }
                     } else if (!canSend) {
                         // زرار الميكروفون لما مفيش نص متكتوب
@@ -786,7 +786,7 @@ fun ChatScreen(
                     ) {
                         Icon(painterResource(R.drawable.ic_app_send),
                             contentDescription = "إرسال",
-                            tint = if (canSend) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = if (canSend) com.creatix.chatapp.ui.theme.OnAccent else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     }
@@ -1456,7 +1456,7 @@ private fun MessageBubble(
                 }
                 if (message.text.isNotBlank()) LinkPreviewCard(message.text, isMine)
                 // سطر المعلومات زي واتساب: الوقت تحت في آخر الفقاعة، وعلامة الإرسال للمرسَل بس
-                val infoColor = if (isMine) Color.White.copy(alpha = 0.75f) else incomingSub
+                val infoColor = if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.75f) else incomingSub
                 Row(
                     modifier = Modifier.align(Alignment.End).padding(top = 2.dp),
                     verticalAlignment = Alignment.CenterVertically

@@ -113,11 +113,11 @@ fun CreateGroupScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         if (createState == CreateGroupState.Loading) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = com.creatix.chatapp.ui.theme.OnAccent)
                         } else {
                             Text(
                                 "إنشاء الجروب (${selectedMemberIds.size})",
-                                color = Color.White,
+                                color = com.creatix.chatapp.ui.theme.OnAccent,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -190,7 +190,7 @@ fun CreateGroupScreen(
                                 ) {
                                     Icon(painterResource(R.drawable.ic_app_check),
                                         contentDescription = "متختار",
-                                        tint = Color.White,
+                                        tint = com.creatix.chatapp.ui.theme.OnAccent,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }

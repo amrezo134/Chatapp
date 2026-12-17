@@ -130,7 +130,7 @@ fun AiVoiceCallScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0B0F14))
+            .background(com.creatix.chatapp.ui.theme.CallBackground)
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -139,24 +139,24 @@ fun AiVoiceCallScreen(
             modifier = Modifier
                 .size(120.dp)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.10f)),
+                .background(com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.10f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(painterResource(R.drawable.ic_app_mic),
                 contentDescription = null,
-                tint = Color.White,
+                tint = com.creatix.chatapp.ui.theme.OnDark,
                 modifier = Modifier.size(48.dp)
             )
         }
         Spacer(Modifier.height(18.dp))
-        Text("المساعد الذكي", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text("المساعد الذكي", color = com.creatix.chatapp.ui.theme.OnDark, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
-        Text(phase, color = Color.White.copy(alpha = 0.8f), fontSize = 15.sp)
+        Text(phase, color = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.8f), fontSize = 15.sp)
         Spacer(Modifier.height(18.dp))
         if (reply.isNotBlank()) {
             Text(
                 reply,
-                color = Color.White.copy(alpha = 0.9f),
+                color = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.9f),
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(max = 320.dp)
@@ -164,20 +164,20 @@ fun AiVoiceCallScreen(
             Spacer(Modifier.height(12.dp))
         }
         if (problem.isNotBlank()) {
-            Text(problem, color = Color(0xFFFFB4AB), fontSize = 13.sp, textAlign = TextAlign.Center)
+            Text(problem, color = com.creatix.chatapp.ui.theme.ErrorRedDark, fontSize = 13.sp, textAlign = TextAlign.Center)
         }
         Spacer(Modifier.height(24.dp))
         FilledIconButton(
             onClick = { endCall() },
             modifier = Modifier.size(64.dp),
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFFC62828))
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = com.creatix.chatapp.ui.theme.ErrorRed)
         ) {
-            Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_phone), contentDescription = "إنهاء المكالمة", tint = Color.White)
+            Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_phone), contentDescription = "إنهاء المكالمة", tint = com.creatix.chatapp.ui.theme.OnDark)
         }
         Spacer(Modifier.height(8.dp))
         Text(
             "إنهاء المكالمة",
-            color = Color.White.copy(alpha = 0.7f),
+            color = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.7f),
             fontSize = 12.sp,
             style = MaterialTheme.typography.labelSmall
         )

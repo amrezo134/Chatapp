@@ -38,6 +38,14 @@ val SentBubbleDark = Color(0xFF1E6B4A)
 val OnSentBubbleDark = Color(0xFFFFFFFF)
 val ReceivedBubbleDark = Color(0xFF242433)
 
+// ===== أسطح بتفضل داكنة في الوضعين =====
+// (شاشة المكالمة، الفيوورز بملء الشاشة، كانفس محرر الصور) — دي مش شاشات تطبيق عادية
+val CallBackground = Color(0xFF0B0F14)
+val CallSurface = Color(0xFF1B242E)
+val OnDark = Color(0xFFFFFFFF)
+val OnDarkMuted = Color(0xB3FFFFFF)
+val ScrimBlack = Color(0xFF000000)
+
 // ===== دلالات =====
 val OnlineGreen = Color(0xFF2ECC71)
 val ErrorRed = Color(0xFFD32F2F)

@@ -181,7 +181,7 @@ fun FirstRunProfileScreen(
                         icon = R.drawable.ic_app_camera,
                         label = "غيّر الصورة",
                         onClick = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                        tint = Color.White,
+                        tint = com.creatix.chatapp.ui.theme.OnAccent,
                         size = 34.dp,
                         iconSize = 17.dp
                     )
@@ -248,11 +248,11 @@ fun FirstRunProfileScreen(
             onClick = { save() },
             enabled = !busy,
             shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = AccentGreen, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = AccentGreen, contentColor = com.creatix.chatapp.ui.theme.OnAccent),
             modifier = Modifier.fillMaxWidth().height(50.dp)
         ) {
             if (busy) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = com.creatix.chatapp.ui.theme.OnAccent, strokeWidth = 2.dp)
             } else {
                 Text("حفظ", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }

@@ -124,7 +124,7 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(Modifier.size(44.dp).clip(CircleShape).background(Color(list.last().bg).copy(alpha = 1f)), contentAlignment = Alignment.Center) {
-                                Text("${list.size}", color = Color.White)
+                                Text("${list.size}", color = com.creatix.chatapp.ui.theme.OnDark)
                             }
                             Spacer(Modifier.width(12.dp))
                             Column {
@@ -165,14 +165,14 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
         val cur = list.getOrNull(idx)
         if (cur == null) { viewing = null } else Dialog(onDismissRequest = { viewing = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Box(
-                Modifier.fillMaxSize().background(if (cur.imageUrl.isBlank()) Color(cur.bg) else Color.Black)
+                Modifier.fillMaxSize().background(if (cur.imageUrl.isBlank()) Color(cur.bg) else com.creatix.chatapp.ui.theme.ScrimBlack)
                     .clickable { if (idx + 1 < list.size) idx++ else viewing = null },
                 contentAlignment = Alignment.Center
             ) {
                 if (cur.imageUrl.isNotBlank()) AsyncImage(model = cur.imageUrl, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                if (cur.text.isNotBlank()) Text(cur.text, color = Color.White, fontSize = 26.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(32.dp))
+                if (cur.text.isNotBlank()) Text(cur.text, color = com.creatix.chatapp.ui.theme.OnDark, fontSize = 26.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(32.dp))
                 Column(Modifier.align(Alignment.TopStart).padding(16.dp)) {
-                    Text("${idx + 1}/${list.size}  ${if (cur.uid == myUid) "حالتي" else cur.name}", color = Color.White)
+                    Text("${idx + 1}/${list.size}  ${if (cur.uid == myUid) "حالتي" else cur.name}", color = com.creatix.chatapp.ui.theme.OnDark)
                 }
                 if (cur.uid == myUid) TextButton(
                     onClick = {
@@ -180,7 +180,7 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
                         viewing = null
                     },
                     modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
-                ) { Text("حذف الحالة", color = Color.White) }
+                ) { Text("حذف الحالة", color = com.creatix.chatapp.ui.theme.OnDark) }
             }
         }
     }

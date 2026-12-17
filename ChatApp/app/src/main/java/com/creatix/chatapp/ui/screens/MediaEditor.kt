@@ -353,7 +353,7 @@ internal fun ImageEditorDialog(
         onDismissRequest = onCancel,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
-        Surface(modifier = Modifier.fillMaxSize(), color = Color.Black) {
+        Surface(modifier = Modifier.fillMaxSize(), color = com.creatix.chatapp.ui.theme.ScrimBlack) {
             val b = bmp
             if (b == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -366,10 +366,10 @@ internal fun ImageEditorDialog(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (on) Color.White.copy(alpha = 0.25f) else Color.Transparent)
+                            .background(if (on) com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.25f) else Color.Transparent)
                             .clickable { act() },
                         contentAlignment = Alignment.Center
-                    ) { Text(label, color = Color.White, fontSize = 18.sp) }
+                    ) { Text(label, color = com.creatix.chatapp.ui.theme.OnDark, fontSize = 18.sp) }
                 }
 
                 // الشريط العلوي: قفل / قص / تدوير / قلم / نص / إيموجي / ملصق / تراجع
@@ -432,7 +432,7 @@ internal fun ImageEditorDialog(
                         Modifier.fillMaxWidth().padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("سُمك القلم", color = Color.White, fontSize = 12.sp)
+                        Text("سُمك القلم", color = com.creatix.chatapp.ui.theme.OnDark, fontSize = 12.sp)
                         Slider(
                             value = thick,
                             onValueChange = { thick = it; EditToolState.thick = it },
@@ -594,7 +594,7 @@ internal fun ImageEditorDialog(
                         if (snapLineY >= 0f) {
                             val yy = oy + snapLineY * dh
                             drawLine(
-                                Color(0xFF00E5FF),
+                                com.creatix.chatapp.ui.theme.AccentGreen,
                                 Offset(0f, yy),
                                 Offset(size.width, yy),
                                 strokeWidth = 1.5f
@@ -603,7 +603,7 @@ internal fun ImageEditorDialog(
                         if (snapLineX >= 0f) {
                             val xx = ox + snapLineX * dw
                             drawLine(
-                                Color(0xFF00E5FF),
+                                com.creatix.chatapp.ui.theme.AccentGreen,
                                 Offset(xx, 0f),
                                 Offset(xx, size.height),
                                 strokeWidth = 1.5f
@@ -613,15 +613,15 @@ internal fun ImageEditorDialog(
                         if (mode == EMode.CROP) {
                             val l = ox + crop[0] * dw; val t = oy + crop[1] * dh
                             val r = ox + crop[2] * dw; val bt = oy + crop[3] * dh
-                            val dim = Color.Black.copy(alpha = 0.55f)
+                            val dim = com.creatix.chatapp.ui.theme.ScrimBlack.copy(alpha = 0.55f)
                             drawRect(dim, Offset(ox, oy), androidx.compose.ui.geometry.Size(dw, t - oy))
                             drawRect(dim, Offset(ox, bt), androidx.compose.ui.geometry.Size(dw, oy + dh - bt))
                             drawRect(dim, Offset(ox, t), androidx.compose.ui.geometry.Size(l - ox, bt - t))
                             drawRect(dim, Offset(r, t), androidx.compose.ui.geometry.Size(ox + dw - r, bt - t))
-                            drawRect(Color.White, Offset(l, t), androidx.compose.ui.geometry.Size(r - l, bt - t),
+                            drawRect(com.creatix.chatapp.ui.theme.OnDark, Offset(l, t), androidx.compose.ui.geometry.Size(r - l, bt - t),
                                 style = androidx.compose.ui.graphics.drawscope.Stroke(3f))
                             for (pt in listOf(Offset(l, t), Offset(r, t), Offset(l, bt), Offset(r, bt)))
-                                drawCircle(Color.White, 14f, pt)
+                                drawCircle(com.creatix.chatapp.ui.theme.OnDark, 14f, pt)
                         }
                     }
                 }
@@ -629,7 +629,7 @@ internal fun ImageEditorDialog(
                 if (mode == EMode.TEXT) {
                     Text(
                         "زاوية: ${lastRot.toInt()}° — اسحب للتحريك، اقرص للتكبير، لف للدوران",
-                        color = Color.White.copy(alpha = 0.75f),
+                        color = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.75f),
                         fontSize = 11.sp,
                         modifier = Modifier.padding(horizontal = 10.dp)
                     )
@@ -638,7 +638,7 @@ internal fun ImageEditorDialog(
                 if (mode == EMode.CROP) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { applyCrop() }) { Text("تطبيق القص") }
-                        TextButton(onClick = { crop = floatArrayOf(0f, 0f, 1f, 1f); mode = EMode.NONE }) { Text("إلغاء", color = Color.White) }
+                        TextButton(onClick = { crop = floatArrayOf(0f, 0f, 1f, 1f); mode = EMode.NONE }) { Text("إلغاء", color = com.creatix.chatapp.ui.theme.OnDark) }
                     }
                 }
 
@@ -678,17 +678,17 @@ internal fun ImageEditorDialog(
                         value = caption,
                         onValueChange = { caption = it },
                         modifier = Modifier.weight(1f),
-                        placeholder = { Text("اكتب تعليق...", color = Color.White.copy(alpha = 0.6f)) },
+                        placeholder = { Text("اكتب تعليق...", color = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.6f)) },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
-                            cursorColor = Color.White,
-                            focusedBorderColor = Color.White.copy(alpha = 0.5f),
-                            unfocusedBorderColor = Color.White.copy(alpha = 0.3f)
+                            focusedTextColor = com.creatix.chatapp.ui.theme.OnDark,
+                            unfocusedTextColor = com.creatix.chatapp.ui.theme.OnDark,
+                            cursorColor = com.creatix.chatapp.ui.theme.OnDark,
+                            focusedBorderColor = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.5f),
+                            unfocusedBorderColor = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.3f)
                         )
                     )
-                    TextButton(onClick = onSkip) { Text("بدون تعديل", color = Color.White, fontSize = 12.sp) }
+                    TextButton(onClick = onSkip) { Text("بدون تعديل", color = com.creatix.chatapp.ui.theme.OnDark, fontSize = 12.sp) }
                     Box(
                         modifier = Modifier
                             .padding(start = 4.dp)
@@ -701,7 +701,7 @@ internal fun ImageEditorDialog(
                         Icon(
                             painter = painterResource(R.drawable.ic_app_send),
                             contentDescription = "إرسال",
-                            tint = Color.White,
+                            tint = com.creatix.chatapp.ui.theme.OnDark,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -791,9 +791,9 @@ private fun VideoTrimDialog(source: ByteArray, onDone: (ByteArray) -> Unit, onSk
     }
 
     Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(modifier = Modifier.fillMaxSize(), color = Color.Black) {
+        Surface(modifier = Modifier.fillMaxSize(), color = com.creatix.chatapp.ui.theme.ScrimBlack) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(16.dp)) {
-                Text("قص الفيديو", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("قص الفيديو", color = com.creatix.chatapp.ui.theme.OnDark, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf(f1, f2).forEach { fr ->
@@ -821,22 +821,22 @@ private fun VideoTrimDialog(source: ByteArray, onDone: (ByteArray) -> Unit, onSk
                     )
                     Text(
                         "من ${editFmt(range.start.toLong())} لـ ${editFmt(range.endInclusive.toLong())} (${editFmt((range.endInclusive - range.start).toLong())} من ${editFmt(durMs)})",
-                        color = Color.White, style = MaterialTheme.typography.bodyMedium
+                        color = com.creatix.chatapp.ui.theme.OnDark, style = MaterialTheme.typography.bodyMedium
                     )
                 }
-                error?.let { Text(it, color = Color(0xFFFF8A80), style = MaterialTheme.typography.bodySmall) }
+                error?.let { Text(it, color = com.creatix.chatapp.ui.theme.ErrorRedDark, style = MaterialTheme.typography.bodySmall) }
                 if (busy) {
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(10.dp))
-                        Text("بجهّز الفيديو...", color = Color.White)
+                        Text("بجهّز الفيديو...", color = com.creatix.chatapp.ui.theme.OnDark)
                     }
                 }
                 Spacer(Modifier.weight(1f))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    TextButton(enabled = !busy, onClick = onCancel) { Text("إلغاء", color = Color.White) }
-                    TextButton(enabled = !busy, onClick = onSkip) { Text("إرسال كله", color = Color.White) }
+                    TextButton(enabled = !busy, onClick = onCancel) { Text("إلغاء", color = com.creatix.chatapp.ui.theme.OnDark) }
+                    TextButton(enabled = !busy, onClick = onSkip) { Text("إرسال كله", color = com.creatix.chatapp.ui.theme.OnDark) }
                     Button(
                         enabled = !busy && tmp != null,
                         modifier = Modifier.weight(1f),
@@ -920,7 +920,7 @@ fun VideoTimeline(
         val eFrac = endMs.toFloat() / durationMs
         Canvas(Modifier.fillMaxSize()) {
             val l = sFrac * size.width; val r = eFrac * size.width
-            val dim = Color.Black.copy(alpha = 0.6f)
+            val dim = com.creatix.chatapp.ui.theme.ScrimBlack.copy(alpha = 0.6f)
             drawRect(dim, Offset(0f, 0f), androidx.compose.ui.geometry.Size(l, size.height))
             drawRect(dim, Offset(r, 0f), androidx.compose.ui.geometry.Size(size.width - r, size.height))
             drawRect(Color.Yellow, Offset(l, 0f), androidx.compose.ui.geometry.Size(r - l, size.height),

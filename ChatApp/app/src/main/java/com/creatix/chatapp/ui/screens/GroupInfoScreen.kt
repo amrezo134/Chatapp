@@ -194,9 +194,9 @@ fun GroupInfoScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (isUploadingPhoto) {
-                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = com.creatix.chatapp.ui.theme.OnDark)
                                     } else {
-                                        Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_camera), contentDescription = "غيّر صورة الجروب", tint = Color.White, modifier = Modifier.size(18.dp))
+                                        Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_camera), contentDescription = "غيّر صورة الجروب", tint = com.creatix.chatapp.ui.theme.OnDark, modifier = Modifier.size(18.dp))
                                     }
                                 }
                             }
@@ -464,7 +464,7 @@ private fun GroupMemberRow(
                 modifier = Modifier.size(44.dp).clip(CircleShape).background(AccentGreen),
                 contentAlignment = Alignment.Center
             ) {
-                Text((member.displayName.firstOrNull() ?: '?').toString(), color = Color.White, fontWeight = FontWeight.Bold)
+                Text((member.displayName.firstOrNull() ?: '?').toString(), color = MaterialTheme.colorScheme.onSecondaryContainer, fontWeight = FontWeight.Bold)
             }
         }
         Spacer(Modifier.width(12.dp))
@@ -488,7 +488,7 @@ private fun GroupMemberRow(
         }
         if (canPromote || canRemove || canDemote || canTag) {
             Box {
-                TipIconButton(R.drawable.ic_app_more, "خيارات", { menuExpanded = true }, tint = Color.White)
+                TipIconButton(R.drawable.ic_app_more, "خيارات", { menuExpanded = true }, tint = MaterialTheme.colorScheme.onSurface)
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     if (canPromote) DropdownMenuItem(
                         text = { Text("خليه مشرف") },

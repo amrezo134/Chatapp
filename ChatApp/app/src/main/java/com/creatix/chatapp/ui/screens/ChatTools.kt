@@ -112,9 +112,12 @@ fun rememberChatTools(chatKey: String): ChatTools {
 
 @Composable
 fun ChatSearchAction(tools: ChatTools) {
-    IconButton(onClick = { tools.searching = !tools.searching; if (!tools.searching) { tools.query = ""; tools.starredOnly = false } }) {
-        Icon(painterResource(R.drawable.ic_app_search), contentDescription = "بحث في المحادثة", tint = Color.White)
-    }
+    TipIconButton(
+        icon = R.drawable.ic_app_search,
+        label = "بحث في المحادثة",
+        onClick = { tools.searching = !tools.searching; if (!tools.searching) { tools.query = ""; tools.starredOnly = false } },
+        active = tools.searching
+    )
 }
 
 /** الشريط اللي بيظهر فوق الرسايل: بحث، أو أدوات التحديد */
@@ -186,9 +189,12 @@ fun ChatToolsBar(tools: ChatTools, modifier: Modifier = Modifier) {
 @Composable
 fun DisappearAction(tools: ChatTools, canChange: Boolean = true) {
     var show by remember { mutableStateOf(false) }
-    IconButton(onClick = { show = true }) {
-        Text(if (tools.disappearMs > 0) "⏳" else "⌛", fontSize = 18.sp)
-    }
+    TipIconButton(
+        icon = com.creatix.chatapp.R.drawable.ic_app_hourglass,
+        label = "رسايل بتختفي",
+        onClick = { show = true },
+        active = tools.disappearMs > 0
+    )
     if (show) DisappearDialog(tools, canChange) { show = false }
 }
 
@@ -254,7 +260,7 @@ fun ChatMenuAction(
                     fontSize = 18.sp,
                     modifier = Modifier.padding(start = 20.dp, top = 4.dp, bottom = 8.dp)
                 )
-                SheetMenuItem("", "تصدير المحادثة") {
+                SheetMenuItem(com.creatix.chatapp.R.drawable.ic_app_download, "تصدير المحادثة") {
                     open = false
                     val txt = onExport()
                     val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
@@ -263,13 +269,13 @@ fun ChatMenuAction(
                     ctx.startActivity(android.content.Intent.createChooser(send, "تصدير المحادثة").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
                 if (onScheduleClick != null) {
-                    SheetMenuItem("⏰", "جدولة رسالة") { open = false; onScheduleClick() }
+                    SheetMenuItem(com.creatix.chatapp.R.drawable.ic_app_clock, "جدولة رسالة") { open = false; onScheduleClick() }
                 }
                 if (onDisappearClick != null) {
-                    SheetMenuItem("⏳", "رسايل بتختفي") { open = false; onDisappearClick() }
+                    SheetMenuItem(com.creatix.chatapp.R.drawable.ic_app_hourglass, "رسايل بتختفي") { open = false; onDisappearClick() }
                 }
-                SheetMenuItem("", "الوسائط والملفات والروابط") { open = false; showMedia = true }
-                SheetMenuItem("", "مسح المحادثة (عندي بس)", danger = true) { open = false; confirmClear = true }
+                SheetMenuItem(com.creatix.chatapp.R.drawable.ic_app_folder, "الوسائط والملفات والروابط") { open = false; showMedia = true }
+                SheetMenuItem(com.creatix.chatapp.R.drawable.ic_app_trash, "مسح المحادثة (عندي بس)", danger = true) { open = false; confirmClear = true }
             }
         }
     }
@@ -405,7 +411,7 @@ fun addStickerAction(ctx: android.content.Context, url: String, name: String): (
 
 /** صف في البوتوم شيت: أيقونة + اسم، بنفس المقاس في كل القوايم */
 @Composable
-fun SheetMenuItem(icon: String, label: String, danger: Boolean = false, onClick: () -> Unit) {
+fun SheetMenuItem(icon: Int, label: String, danger: Boolean = false, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -413,7 +419,12 @@ fun SheetMenuItem(icon: String, label: String, danger: Boolean = false, onClick:
             .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(icon, fontSize = 18.sp)
+        Icon(
+            painter = androidx.compose.ui.res.painterResource(icon),
+            contentDescription = null,
+            tint = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(20.dp)
+        )
         Spacer(Modifier.width(14.dp))
         Text(
             label,

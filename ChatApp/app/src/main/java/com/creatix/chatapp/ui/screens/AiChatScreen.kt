@@ -280,7 +280,7 @@ fun AiChatScreen(
                         Text(
                             when {
                                 recording -> " بسجّل... اضغط على الميكروفون تاني عشان توقف"
-                                isTranscribing -> "⏳ بحوّل الصوت لنص..."
+                                isTranscribing -> "بحوّل الصوت لنص..."
                                 else -> " صورة جاهزة للإرسال"
                             },
                             style = MaterialTheme.typography.labelMedium,

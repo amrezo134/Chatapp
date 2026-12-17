@@ -110,7 +110,7 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
                     Button(onClick = { addText = true }, enabled = !busy) { Text("حالة نص") }
                     Button(onClick = { pickImage.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !busy) { Text("حالة صورة") }
                 }
-                if (busy) Text("⏳ برفع الحالة...", fontSize = 12.sp)
+                if (busy) Text("برفع الحالة...", fontSize = 12.sp)
                 Spacer(Modifier.height(8.dp))
                 Text("الحالة بتختفي بعد 24 ساعة وأصحابك بس بيشوفوها.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))

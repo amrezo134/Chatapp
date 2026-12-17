@@ -1228,7 +1228,7 @@ class ChatRepository {
         val enc = if (com.creatix.chatapp.util.E2ee.enabled(context) && text.isNotBlank() && fileType.isBlank())
             com.creatix.chatapp.util.E2eeGroup.prepareSend(context, groupId) else null
         val previewText = when {
-            text.isNotBlank() -> if (enc != null) "🔒 رسالة مشفرة" else text
+            text.isNotBlank() -> if (enc != null) "رسالة مشفرة" else text
             fileType == "image" -> "صورة"
             fileType == "video" -> "فيديو"
             fileType == "audio" -> "مقطع صوتي"

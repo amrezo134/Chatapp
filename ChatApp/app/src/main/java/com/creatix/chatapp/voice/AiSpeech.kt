@@ -162,7 +162,7 @@ object AiSpeech {
             .build()
         http.newCall(request).execute().use { resp ->
             if (resp.code == 429) {
-                throw LimitError("الحد اليومي للصوت خلص 😅 استنى شوية وجرّب تاني")
+                throw LimitError("الحد اليومي للصوت خلص. استنى شوية وجرّب تاني")
             }
             if (!resp.isSuccessful) {
                 val raw = resp.body?.string().orEmpty()

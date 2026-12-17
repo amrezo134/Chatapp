@@ -138,7 +138,7 @@ fun CreateGroupScreen(
 
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("📢 اعمله قناة")
+                    Text("اعمله قناة")
                     Text("أنت بس اللي بتنشر والباقي بيقروا. بيتعمل كود دعوة تلقائي للمتابعين.", style = MaterialTheme.typography.bodySmall)
                 }
                 Switch(colors = chatSwitchColors(), checked = isChannel, onCheckedChange = { isChannel = it })

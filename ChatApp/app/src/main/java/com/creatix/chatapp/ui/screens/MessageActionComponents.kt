@@ -148,7 +148,7 @@ fun MessageActionsMenu(
         )
         if (!translateText.isNullOrBlank()) {
             DropdownMenuItem(
-                text = { Text(if (translating) "⏳ بترجم..." else "🌐 ترجمة") },
+                text = { Text(if (translating) "بترجم..." else "ترجمة") },
                 onClick = {
                     onDismiss()
                     translating = true
@@ -170,7 +170,7 @@ fun MessageActionsMenu(
         )
         if (onPin != null) {
             DropdownMenuItem(
-                text = { Text("📌 تثبيت") },
+                text = { Text("تثبيت") },
                 onClick = {
                     onDismiss()
                     onPin()
@@ -180,15 +180,15 @@ fun MessageActionsMenu(
         if (tools != null && !messageId.isNullOrBlank()) {
             val starred = tools.isStarred(messageId)
             DropdownMenuItem(
-                text = { Text(if (starred) "⭐ شيل النجمة" else "⭐ نجمة") },
+                text = { Text(if (starred) "شيل النجمة" else "نجمة") },
                 onClick = { onDismiss(); tools.toggleStar(messageId) }
             )
             if (onPin == null && tools.onPinMessage != null) DropdownMenuItem(
-                text = { Text("📌 تثبيت") },
+                text = { Text("تثبيت") },
                 onClick = { onDismiss(); tools.onPinMessage?.invoke(messageId) }
             )
             if (infoText != null) DropdownMenuItem(
-                text = { Text("ℹ️ معلومات") },
+                text = { Text("معلومات") },
                 onClick = { onDismiss(); showInfo = true }
             )
             DropdownMenuItem(

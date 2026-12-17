@@ -169,6 +169,9 @@ fun ChatScreen(
 
     // ---- حالة قائمة الإرفاق والحوارات المرتبطة بيها ----
     var showAttachmentMenu by remember { mutableStateOf(false) }
+    // الجدولة و"رسايل بتختفي" بقوا جوه قايمة ⋮ عشان شريط الأزرار يبقى فاضي للاسم والبحث على الشاشات الضيقة
+    var showScheduleDialog by remember { mutableStateOf(false) }
+    var showDisappearDialog by remember { mutableStateOf(false) }
     val startLive = rememberLiveLocationStarter { t -> chatViewModel.sendMessage(context = context, senderId = myUid, receiverId = otherUser.uid, text = t) }
     val shareLocation = rememberLocationSharer { t -> chatViewModel.sendMessage(context = context, senderId = myUid, receiverId = otherUser.uid, text = t) }
     var showPollDialog by remember { mutableStateOf(false) }
@@ -513,18 +516,16 @@ fun ChatScreen(
                         }
                     },
                     actions = {
-                        // أزرار الشات كتير (بحث/قائمة/جدولة/اختفاء/مكالمة/فيديو)، فبنسيبها تتزح بدل ما تتقطع على الشاشات الضيقة
-                        androidx.compose.foundation.layout.Row(
-                            modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState())
-                        ) {
+                        // 4 أيقونات بس في الشريط (بحث، قايمة، مكالمة، فيديو) — الباقي جوه قايمة ⋮
+                        // عشان الاسم في النص يفضل ظاهر على الشاشات الضيقة ومفيش حاجة تتقطع
                         ChatSearchAction(chatTools)
                         ChatMenuAction(
                             onExport = { shownMessages.filter { !it.deleted }.joinToString("\n") { exportLine(it.timestamp, if (it.senderId == myUid) "أنا" else otherUser.displayName, it.text, it.fileName) } },
                             onClear = { shownMessages.forEach { chatTools.hideForMe(it.id) } },
-                            media = shownMessages.filter { !it.deleted }.map { MediaEntry(it.fileType, it.fileUrl, it.fileName, it.text) }
+                            media = shownMessages.filter { !it.deleted }.map { MediaEntry(it.fileType, it.fileUrl, it.fileName, it.text) },
+                            onScheduleClick = { showScheduleDialog = true },
+                            onDisappearClick = { showDisappearDialog = true }
                         )
-                        ScheduleMessageAction { t, d -> com.creatix.chatapp.services.ScheduledSendWorker.schedule(context, myUid, otherUser.uid, t, d) }
-                        DisappearAction(chatTools)
                         IconButton(onClick = {
                             startCall(context, otherUser, video = false)
                         }) {
@@ -535,6 +536,14 @@ fun ChatScreen(
                         }) {
                             Icon(Icons.Default.Videocam, contentDescription = "مكالمة فيديو", tint = Color.White)
                         }
+                        if (showScheduleDialog) {
+                            ScheduleMessageDialog(
+                                onSchedule = { t, d -> com.creatix.chatapp.services.ScheduledSendWorker.schedule(context, myUid, otherUser.uid, t, d) },
+                                onDismiss = { showScheduleDialog = false }
+                            )
+                        }
+                        if (showDisappearDialog) {
+                            DisappearDialog(chatTools) { showDisappearDialog = false }
                         }
                     },
                     navigationIcon = {
@@ -1460,10 +1469,8 @@ private fun MessageBubble(
 /** بيبدأ مكالمة صوت أو فيديو مع الشخص اللي في الشات */
 private fun startCall(context: android.content.Context, otherUser: ChatUser, video: Boolean) {
     if (otherUser.uid.isBlank()) return
-    if (otherUser.fcmToken.isBlank()) {
-        Toast.makeText(context, "الطرف التاني مش متاح للمكالمات دلوقتي", Toast.LENGTH_SHORT).show()
-        return
-    }
+    // مش بنوقف هنا لو التوكن المحفوظ في الواجهة فاضي: CallManager بيجيب أحدث توكن
+    // من Firestore لحظة الرنة، عشان لو الطرف التاني عمل دخول جديد التوكن القديم ما يوقفناش
     context.startActivity(
         CallActivity.outgoingIntent(
             context = context,

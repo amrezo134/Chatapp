@@ -128,9 +128,22 @@ object CallManager {
                 // الرنة بعد ما ندخل القناة، عشان لو الطرف التاني رد بسرعة نلاقيه.
                 // لو الرنة نفسها فشلت (توكن إشعارات الطرف التاني مش شغال مثلًا) لازم نقول السبب الحقيقي
                 // بدل ما نقول "اتأكد من النت" — النت سليم، اللي فشل هو الوصول للطرف التاني.
+                // بنجيب توكن إشعارات الطرف التاني من Firestore لحظة الرنة، مش من نسخة محفوظة في الواجهة:
+                // لو عمل تسجيل خروج ودخول أو التوكن بتاعه اتغير، القديم بيرجع "غير متاح" وهو موجود.
+                val freshToken = try {
+                    FirebaseFirestore.getInstance().collection("users").document(peerUid)
+                        .get().await().getString("fcmToken").orEmpty()
+                } catch (e: Exception) { "" }
+                val ringToken = freshToken.ifBlank { peerToken }
+                if (ringToken.isBlank()) {
+                    Log.e(TAG, "no fcmToken for peer")
+                    _state.update { it.copy(message = "الطرف التاني مش متاح للمكالمات دلوقتي (لازم يفتح التطبيق مرة)", phase = Phase.ENDED) }
+                    endInternal(sendPush = false)
+                    return@launch
+                }
                 try {
                     CallPush.send(
-                        context, peerToken, mapOf(
+                        context, ringToken, mapOf(
                             "type" to CallPush.TYPE_CALL,
                             "channel" to creds.channel,
                             "from" to myUid(),
@@ -139,8 +152,8 @@ object CallManager {
                         )
                     )
                 } catch (e: PushHttpException) {
-                    Log.e(TAG, "ring push failed: ${e.code}")
-                    _state.update { it.copy(message = friendlyError(CallRingError(e.code)), phase = Phase.ENDED) }
+                    Log.e(TAG, "ring push failed: ${e.code} ${e.detail}")
+                    _state.update { it.copy(message = friendlyError(CallRingError(e.code, e.detail)), phase = Phase.ENDED) }
                     endInternal(sendPush = false)
                     return@launch
                 }
@@ -422,7 +435,7 @@ object CallManager {
 
     /** أخطاء المكالمة بأنواع واضحة، عشان كل سبب يطلع برسالته الحقيقية بدل "اتأكد من النت" */
     private class CallTokenError(val httpCode: Int) : Exception("token HTTP $httpCode")
-    private class CallRingError(val httpCode: Int) : Exception("ring HTTP $httpCode")
+    private class CallRingError(val httpCode: Int, val detail: String = "") : Exception("ring HTTP $httpCode")
     private class CallJoinError(val code: Int) : Exception("join code $code")
 
     private fun friendlyError(e: Exception): String = when (e) {
@@ -432,7 +445,9 @@ object CallManager {
             else -> "خدمة المكالمات مش متاحة دلوقتي، جرب تاني"
         }
         is CallRingError -> when (e.httpCode) {
-            404, 410 -> "الطرف التاني مش متاح للمكالمات دلوقتي (لازم يفتح التطبيق مرة)"
+            // تشخيص مؤقت: بنلزق رد FCM الحقيقي تحت الرسالة عشان نعرف السبب بالظبط
+            404, 410 -> "الطرف التاني مش متاح للمكالمات دلوقتي (لازم يفتح التطبيق مرة)" +
+                if (e.detail.isBlank()) "" else "\nتشخيص: " + e.detail
             429 -> "بعّتت إشعارات كتير، استنى شوية وجرب تاني"
             401, 403 -> "مش قادر أتحقق من حسابك، جرّب تقفل التطبيق وتفتحه"
             else -> "مش عارف أوصل للطرف التاني، جرب تاني"

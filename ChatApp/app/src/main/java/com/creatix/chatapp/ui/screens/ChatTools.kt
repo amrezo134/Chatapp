@@ -187,23 +187,29 @@ fun DisappearAction(tools: ChatTools, canChange: Boolean = true) {
     IconButton(onClick = { show = true }) {
         Text(if (tools.disappearMs > 0) "⏳" else "⌛", fontSize = 18.sp)
     }
-    if (show) {
+    if (show) DisappearDialog(tools, canChange) { show = false }
+}
+
+/** نافذة "رسايل بتختفي" لوحدها، عشان تتفتح من قايمة ⋮ كمان مش من أيقونة في الشريط */
+@Composable
+fun DisappearDialog(tools: ChatTools, canChange: Boolean = true, onDismiss: () -> Unit) {
+    run {
         val opts = listOf(0L to "إيقاف", 86_400_000L to "24 ساعة", 7 * 86_400_000L to "7 أيام", 90 * 86_400_000L to "90 يوم")
         AlertDialog(
-            onDismissRequest = { show = false },
+            onDismissRequest = onDismiss,
             title = { Text("رسايل بتختفي") },
             text = {
                 Column {
                     Text("الرسايل الجديدة بس هتختفي من الشاشة بعد المدة. الرسايل القديمة مش بتتأثر.", style = MaterialTheme.typography.bodySmall)
                     opts.forEach { (ms, label) ->
-                        TextButton(enabled = canChange, onClick = { tools.onSetDisappear?.invoke(ms); show = false }) {
+                        TextButton(enabled = canChange, onClick = { tools.onSetDisappear?.invoke(ms); onDismiss() }) {
                             Text((if (tools.disappearMs == ms) "✔ " else "") + label)
                         }
                     }
                     if (!canChange) Text("المشرفين بس يقدروا يغيروها في الجروب", style = MaterialTheme.typography.bodySmall)
                 }
             },
-            confirmButton = { TextButton(onClick = { show = false }) { Text("إغلاق") } }
+            confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } }
         )
     }
 }
@@ -217,7 +223,13 @@ fun ViewOnceAction(tools: ChatTools) {
 
 /** قايمة ⋮ في الشات: تصدير المحادثة ومسحها (مسح عندي بس) */
 @Composable
-fun ChatMenuAction(onExport: () -> String, onClear: () -> Unit, media: List<MediaEntry> = emptyList()) {
+fun ChatMenuAction(
+    onExport: () -> String,
+    onClear: () -> Unit,
+    media: List<MediaEntry> = emptyList(),
+    onScheduleClick: (() -> Unit)? = null,
+    onDisappearClick: (() -> Unit)? = null
+) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var open by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
@@ -232,6 +244,12 @@ fun ChatMenuAction(onExport: () -> String, onClear: () -> Unit, media: List<Medi
             }
             ctx.startActivity(android.content.Intent.createChooser(send, "تصدير المحادثة").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         })
+        if (onScheduleClick != null) {
+            DropdownMenuItem(text = { Text("جدولة رسالة") }, onClick = { open = false; onScheduleClick() })
+        }
+        if (onDisappearClick != null) {
+            DropdownMenuItem(text = { Text("رسايل بتختفي") }, onClick = { open = false; onDisappearClick() })
+        }
         DropdownMenuItem(text = { Text("الوسائط والملفات والروابط") }, onClick = { open = false; showMedia = true })
         DropdownMenuItem(text = { Text("مسح المحادثة (عندي بس)", color = MaterialTheme.colorScheme.error) }, onClick = { open = false; confirmClear = true })
     }
@@ -312,15 +330,21 @@ fun MediaListDialog(items: List<MediaEntry>, onClose: () -> Unit) {
 @Composable
 fun ScheduleMessageAction(onSchedule: (text: String, delayMs: Long) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    IconButton(onClick = { open = true }) { Text("⏰", fontSize = 18.sp) }
+    if (open) ScheduleMessageDialog(onSchedule) { open = false }
+}
+
+/** نافذة جدولة الرسالة لوحدها، عشان تتفتح من قايمة ⋮ كمان */
+@Composable
+fun ScheduleMessageDialog(onSchedule: (text: String, delayMs: Long) -> Unit, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf("") }
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    IconButton(onClick = { text = ""; open = true }) { Text("⏰", fontSize = 18.sp) }
-    if (open) {
+    run {
         fun pick(ms: Long) {
             if (text.isBlank()) return
             onSchedule(text.trim(), ms)
             android.widget.Toast.makeText(ctx, "الرسالة اتجدولت", android.widget.Toast.LENGTH_SHORT).show()
-            open = false
+            onDismiss()
         }
         fun tomorrow9(): Long {
             val c = java.util.Calendar.getInstance()
@@ -328,7 +352,7 @@ fun ScheduleMessageAction(onSchedule: (text: String, delayMs: Long) -> Unit) {
             return c.timeInMillis - System.currentTimeMillis()
         }
         AlertDialog(
-            onDismissRequest = { open = false },
+            onDismissRequest = onDismiss,
             title = { Text("جدولة رسالة") },
             text = {
                 Column {
@@ -341,7 +365,7 @@ fun ScheduleMessageAction(onSchedule: (text: String, delayMs: Long) -> Unit) {
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { open = false }) { Text("إلغاء") } }
+            dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
         )
     }
 }

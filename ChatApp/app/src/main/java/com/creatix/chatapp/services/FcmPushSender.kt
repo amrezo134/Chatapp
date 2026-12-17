@@ -16,7 +16,7 @@ import java.net.URL
  * خصوصية: نص الرسالة مبيتبعتش في الإشعار أبدًا. الإشعار بيقول "رسالة جديدة" بس.
  */
 /** الـ Worker رفض الإرسال بكود HTTP معيّن (401 توكن، 404 توكن الطرف التاني مش شغال، 429 كتير، 5xx سيرفر) */
-class PushHttpException(val code: Int) : Exception("push $code")
+class PushHttpException(val code: Int, val detail: String = "") : Exception("push $code $detail")
 
 object FcmPushSender {
 
@@ -35,8 +35,13 @@ object FcmPushSender {
         }
         conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
         val code = conn.responseCode
+        // بنقرا جسم الرد كمان، عشان لو الـWorker رجّع سبب FCM الحقيقي يبان في رسالة الخطأ (تشخيص مؤقت)
+        val bodyText = try {
+            (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+        } catch (e: Exception) { "" }
         conn.disconnect()
-        if (code !in 200..299) throw PushHttpException(code)
+        if (code !in 200..299) throw PushHttpException(code, bodyText.take(300))
     }
 
     /** إشعار لتوكن معين. النص بيتخفي (إلا تنبيهات التفاعل اللي مش فيها نص رسالة). */

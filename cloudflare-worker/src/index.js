@@ -324,7 +324,14 @@ async function handlePush(request, env, cors) {
   let detail = "";
   try { detail = await r.text(); } catch (e) { /* مش مانع */ }
   const unreachable = /UNREGISTERED|INVALID_ARGUMENT|NOT_FOUND|SENDER_ID_MISMATCH/i.test(detail);
-  return new Response(JSON.stringify({ ok: r.ok, unreachable }), {
+  // تشخيص: بنسجل سبب FCM الحقيقي وبيرجع للتطبيق كمان، عشان "مش متاح" متبقاش تخمين
+  if (!r.ok) console.log("push failed", JSON.stringify({ fcmStatus: r.status, project: sa.project_id, unreachable, detail: detail.slice(0, 400) }));
+  return new Response(JSON.stringify({
+    ok: r.ok, unreachable,
+    fcmStatus: r.status,
+    project: sa.project_id,
+    detail: r.ok ? "" : detail.slice(0, 300)
+  }), {
     status: r.ok ? 200 : (unreachable ? 404 : 502),
     headers: { ...cors, "Content-Type": "application/json" },
   });

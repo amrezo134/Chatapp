@@ -10,7 +10,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import com.creatix.chatapp.R
 import com.creatix.chatapp.util.LoginGuard
+import com.creatix.chatapp.util.MailApp
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
 
@@ -21,7 +24,7 @@ fun LoginGuardCard() {
         Column(Modifier.padding(16.dp)) {
             Text(" التحقق بخطوتين (كود الدخول)", fontWeight = FontWeight.SemiBold)
             Text(
-                "الحماية شغالة إجباري لكل الحسابات ومش ممكن تتقفل: أي دخول من جهاز جديد بيطلب كود من ٦ أرقام بيوصل لتطبيق Creatix Mail (لازم يكون متثبت ومسجل بنفس الحساب ومعمول له 12 كلمة استرجاع).",
+                "الحماية شغالة إجباري لكل الحسابات ومش ممكن تتقفل: أي دخول من جهاز جديد بيطلب كود من ٦ أرقام بيوصل لتطبيق رَسْل بريد (لازم يكون متثبت ومسجل بنفس الحساب ومعمول له 12 كلمة استرجاع).",
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -31,7 +34,7 @@ fun LoginGuardCard() {
 /**
  * بوابة الكود: بتتعرض بعد الباسورد وكمان عند فتح التطبيق لأي حساب لسه ما فعّلش الحماية.
  * الحماية إجبارية: محدش يقدر يستخدم التطبيق قبل ما يعدي بكود مرة واحدة على الأقل على كل جهاز.
- * لو الحساب لسه معملش رمز PIN في Creatix Mail، البوابة بتوجهه يعمله الأول (من غيرها مفيش مكان آمن يستلم فيه الكود).
+ * لو الحساب لسه معملش رمز PIN في رَسْل بريد، البوابة بتوجهه يعمله الأول (من غيرها مفيش مكان آمن يستلم فيه الكود).
  * [onOk] بيتنادى لما مفيش حاجة مطلوبة أو بعد كود صح. [onSignedOut] بيتنادى لو اليوزر اختار تسجيل الخروج من البوابة.
  */
 @Composable
@@ -46,6 +49,8 @@ fun LoginCodeGate(onOk: () -> Unit, onSignedOut: (() -> Unit)? = null) {
     var busy by remember { mutableStateOf(true) }
     var attempt by remember { mutableStateOf(0) }
     var reason by remember { mutableStateOf("") }
+    // الكود بيوصل جوه تطبيق البريد، فلو مش متسطب بنعرض زرار تنزيل بدل ما نقوله "افتح البريد"
+    val mailInstalled = remember { MailApp.isInstalled(ctx) }
 
     LaunchedEffect(attempt) {
         if (uid == null) { onOk(); return@LaunchedEffect }
@@ -54,7 +59,7 @@ fun LoginCodeGate(onOk: () -> Unit, onSignedOut: (() -> Unit)? = null) {
             val why = LoginGuard.reasonForCode(ctx, uid)
             if (why == null) { onOk(); return@LaunchedEffect }
             reason = why
-            // الحسابات الجديدة بتتعمل من Creatix Mail، بس لازم يكون الحساب مفعّل هناك بـ 12 كلمة استرجاع عشان الكود يوصل مشفر ومتأمن
+            // الحسابات الجديدة بتتعمل من رَسْل بريد، بس لازم يكون الحساب مفعّل هناك بـ 12 كلمة استرجاع عشان الكود يوصل مشفر ومتأمن
             if (!LoginGuard.hasMailPin(uid)) {
                 needsMailPin = true
                 ask = true
@@ -72,12 +77,13 @@ fun LoginCodeGate(onOk: () -> Unit, onSignedOut: (() -> Unit)? = null) {
     if (needsMailPin) {
         AlertDialog(
             onDismissRequest = { },
-            title = { Text("مطلوب إعداد Creatix Mail") },
+            title = { Text("مطلوب إعداد رَسْل بريد") },
             text = {
                 Text(
-                    "حماية حسابك إجبارية. افتح تطبيق Creatix Mail (أو نزّله من نفس مكان Chatapp)، سجل دخول بنفس الإيميل والباسورد، واعمل 12 كلمة الاسترجاع (أو وافق على الجهاز من جهاز قديم). بعدها ارجع هنا واضغط \"تم\". محادثاتك وبياناتك في مكانها وتقدر ترجع في أي وقت.",
+                    "حماية حسابك إجبارية. افتح تطبيق رَسْل بريد، سجل دخول بنفس الإيميل والباسورد، واعمل 12 كلمة الاسترجاع (أو وافق على الجهاز من جهاز قديم). بعدها ارجع هنا واضغط \"تم\". محادثاتك وبياناتك في مكانها وتقدر ترجع في أي وقت.",
                     style = MaterialTheme.typography.bodySmall
                 )
+                MailMissingNotice(mailInstalled)
             },
             confirmButton = {
                 TextButton(enabled = !busy, onClick = { ask = false; attempt++ }) { Text("تم، تحقق") }
@@ -99,9 +105,10 @@ fun LoginCodeGate(onOk: () -> Unit, onSignedOut: (() -> Unit)? = null) {
                         "تفعيل الحساب" -> "لازم نتأكد من حسابك. "
                         "تفعيل حماية الدخول" -> "الحماية بخطوتين إجبارية لكل الحسابات. "
                         else -> "الجهاز ده جديد على حسابك. "
-                    } + "بعتنا كود من ٦ أرقام لتطبيق Creatix Mail: افتحه (أول مرة وافق على الجهاز من جهازك القديم أو اكتب كلمات الاسترجاع)، وهتلاقي الكود في الوارد (صالح ١٠ دقايق).",
+                    } + "بعتنا كود من ٦ أرقام لتطبيق رَسْل بريد: افتحه (أول مرة وافق على الجهاز من جهازك القديم أو اكتب كلمات الاسترجاع)، وهتلاقي الكود في الوارد (صالح ١٠ دقايق).",
                     style = MaterialTheme.typography.bodySmall
                 )
+                MailMissingNotice(mailInstalled)
                 OutlinedTextField(
                     value = input, onValueChange = { input = it.filter(Char::isDigit).take(6) },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),

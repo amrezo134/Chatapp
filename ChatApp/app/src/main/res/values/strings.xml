@@ -14,4 +14,8 @@
     <string name="channel_incoming_calls">Incoming calls</string>
     <string name="channel_incoming_calls_desc">Ringtone for incoming calls (the ringtone comes from the app itself)</string>
     <string name="channel_ongoing_call">Ongoing call</string>
+
+    <!-- تطبيق البريد لازم يكون متسطب عشان الكود يوصل -->
+    <string name="mail_missing_notice">You need the RASL Mail app to receive the code. It is not installed on this phone.</string>
+    <string name="mail_download_button">Download the mail app</string>
 </resources>

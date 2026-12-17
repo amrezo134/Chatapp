@@ -100,7 +100,7 @@ fun AppNavigation(
 
 
     // الحماية بخطوتين إجبارية: أي حساب مسجل لسه ما فعّلهاش (أو داخل من جهاز جديد)
-    // لازم يعدي بكود من Creatix Mail قبل ما يشوف أي شاشة — حتى لو الجلسة لسه شغالة.
+    // لازم يعدي بكود من رَسْل بريد قبل ما يشوف أي شاشة — حتى لو الجلسة لسه شغالة.
     var guardPassed by remember { mutableStateOf(!authViewModel.isLoggedIn) }
     if (!guardPassed) {
         LoadingPane()

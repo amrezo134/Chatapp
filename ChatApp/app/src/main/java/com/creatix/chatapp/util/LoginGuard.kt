@@ -7,7 +7,7 @@ import kotlinx.coroutines.tasks.await
 import java.security.SecureRandom
 
 /**
- * حماية الدخول بكود: لو اتفعّلت، أي دخول من جهاز جديد بيطلب كود من ٦ أرقام بيوصل لتطبيق Creatix Mail.
+ * حماية الدخول بكود: لو اتفعّلت، أي دخول من جهاز جديد بيطلب كود من ٦ أرقام بيوصل لتطبيق رَسْل بريد.
  * العلامة محفوظة في users/{uid}.codeLogin (من غير قواعد جديدة)، والأجهزة الموثوقة محفوظة على الجهاز نفسه.
  * ملاحظة أمان: التحقق بيتم جوه التطبيق (مفيش سيرفر)، فده بيحمي من حد عارف الباسورد بس مش معاه تطبيق الإيميل.
  */
@@ -28,7 +28,7 @@ object LoginGuard {
 
     suspend fun isEnabled(uid: String): Boolean = userDoc(uid).getBoolean("codeLogin") == true
 
-    /** هل الحساب عامل رمز PIN في تطبيق Creatix Mail (المفتاح العام متسجل)؟ */
+    /** هل الحساب عامل رمز PIN في تطبيق رَسْل بريد (المفتاح العام متسجل)؟ */
     suspend fun hasMailPin(uid: String): Boolean =
         !userDoc(uid).getString("mailPub").isNullOrBlank()
 
@@ -60,7 +60,7 @@ object LoginGuard {
         setTrusted(c, uid, on)
     }
 
-    /** بيعمل كود جديد ويكتبه في صندوق Creatix Mail بتاع الحساب (مشفر بمفتاح الميل لو الحساب عامل PIN للميل). */
+    /** بيعمل كود جديد ويكتبه في صندوق رَسْل بريد بتاع الحساب (مشفر بمفتاح الميل لو الحساب عامل PIN للميل). */
     suspend fun issue(uid: String, purpose: String = "دخول من جهاز جديد") {
         val n = SecureRandom().nextInt(1_000_000)
         code = "%06d".format(n); expires = System.currentTimeMillis() + TTL_MS; tries = 0
@@ -80,7 +80,7 @@ object LoginGuard {
         col.add(fields).await()
     }
 
-    /** تشفير الكود بالمفتاح العام للميل (RSA-OAEP): تطبيق Creatix Mail بس هو اللي يفكها بالـ PIN. */
+    /** تشفير الكود بالمفتاح العام للميل (RSA-OAEP): تطبيق رَسْل بريد بس هو اللي يفكها بالـ PIN. */
     private fun encryptForMailbox(pubB64: String, plain: String): String {
         val spec = java.security.spec.X509EncodedKeySpec(android.util.Base64.decode(pubB64, android.util.Base64.NO_WRAP))
         val pub = java.security.KeyFactory.getInstance("RSA").generatePublic(spec)

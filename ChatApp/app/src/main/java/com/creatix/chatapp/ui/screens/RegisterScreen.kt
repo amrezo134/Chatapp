@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,7 +21,7 @@ import com.creatix.chatapp.viewmodel.AuthViewModel
 import com.creatix.chatapp.viewmodel.ChatViewModel
 
 /**
- * الحسابات الجديدة بتتعمل من Creatix Mail بس، فالشاشة دي بتشرح الطريق وتفتح التطبيق.
+ * الحسابات الجديدة بتتعمل من رَسْل بريد بس، فالشاشة دي بتشرح الطريق وتفتح التطبيق.
  */
 @Composable
 fun RegisterScreen(
@@ -29,20 +30,11 @@ fun RegisterScreen(
     onRegisterSuccess: () -> Unit,
     onGoToLogin: () -> Unit
 ) {
-    val ctx = LocalContext.current
+    // هل تطبيق البريد متسطب؟ لو مش موجود الزرار بينزّل آخر نسخة بدل ما يحاول يفتحه
+    val mailInstalled = remember { com.creatix.chatapp.util.MailApp.isInstalled(ctx) }
 
-    fun openCreatixMail() {
-        val pm = ctx.packageManager
-        val launch = pm.getLaunchIntentForPackage("com.creatix.chatmail")
-        try {
-            ctx.startActivity(
-                launch ?: android.content.Intent(
-                    android.content.Intent.ACTION_VIEW,
-                    android.net.Uri.parse("https://github.com/amrezo134/Creatix-Mail/releases/latest")
-                )
-            )
-        } catch (_: Exception) { }
-    }
+    // بيفتح تطبيق البريد لو متسطب، ولو مش موجود بيفتح صفحة آخر نسخة (وفيه زرار تنزيل في الشاشة)
+    fun openCreatixMail() = com.creatix.chatapp.util.MailApp.open(ctx)
 
     Column(
         modifier = Modifier
@@ -80,14 +72,14 @@ fun RegisterScreen(
         }
         Spacer(Modifier.height(16.dp))
         Text(
-            "الحساب بيتعمل من Creatix Mail",
+            "الحساب بيتعمل من رَسْل بريد",
             fontSize = 19.sp,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onBackground
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "افتح Creatix Mail، اعمل إيميل جديد باسمك وتاريخ ميلادك، وبعدين ارجع هنا وادخل بنفس الإيميل والباسورد.",
+            "افتح رَسْل بريد، اعمل إيميل جديد باسمك وتاريخ ميلادك، وبعدين ارجع هنا وادخل بنفس الإيميل والباسورد.",
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             lineHeight = 20.sp
@@ -101,7 +93,11 @@ fun RegisterScreen(
             colors = ButtonDefaults.buttonColors(containerColor = AccentGreen, contentColor = com.creatix.chatapp.ui.theme.OnAccent),
             modifier = Modifier.fillMaxWidth().height(50.dp)
         ) {
-            Text("افتح Creatix Mail", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                if (mailInstalled) "افتح رَسْل بريد" else "نزّل رَسْل بريد",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold
+            )
         }
         Spacer(Modifier.height(10.dp))
         OutlinedButton(

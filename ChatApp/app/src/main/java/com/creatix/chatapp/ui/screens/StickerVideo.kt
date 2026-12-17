@@ -26,9 +26,19 @@ fun LoopingVideoSticker(url: String, modifier: Modifier = Modifier, withSound: B
             setMediaItem(MediaItem.fromUri(Uri.parse(url)))
             repeatMode = Player.REPEAT_MODE_ONE
             volume = if (withSound) 1f else 0f
+            // ٣ لفات بالكتير وبعدها يقف على آخر فريم
+            var loops = 0
             addListener(object : Player.Listener {
                 override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
-                    if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) volume = 0f
+                    if (reason != Player.DISCONTINUITY_REASON_AUTO_TRANSITION) return
+                    loops += 1
+                    volume = 0f
+                    if (loops >= 3) {
+                        val end = duration
+                        if (end > 0) seekTo((end - 40).coerceAtLeast(0))
+                        playWhenReady = false
+                        pause()
+                    }
                 }
             })
             playWhenReady = true

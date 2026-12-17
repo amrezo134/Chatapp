@@ -89,7 +89,7 @@ object CallNotifications {
             .setFullScreenIntent(fullScreen, true)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             // شكل مكالمة حقيقي على أندرويد ١٢+: زرا الرد والرفض جايين من CallStyle نفسه
-            val caller = android.app.Person.Builder()
+            val caller = androidx.core.app.Person.Builder()
                 .setName(title)
                 .setImportant(true)
                 .build()

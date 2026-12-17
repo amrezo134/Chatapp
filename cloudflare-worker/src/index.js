@@ -712,6 +712,45 @@ export default {
         });
       }
 
+      // مكالمة جماعية: بناخد callId، ونتأكد إن اللي بيطلب عضو في المكالمة، وبعدين
+      // بنطلع توكن لنفس قناة المستند. ده بيمنع أي حد ياخد توكن لقناة مش بتاعته.
+      const groupCallId = String((body && body.callId) || "").trim();
+      if (groupCallId) {
+        const rawSa2 = env.FCM_SA_JSON ? env.FCM_SA_JSON.trim() : "";
+        if (!rawSa2) return new Response(JSON.stringify({ error: "push not configured" }), { status: 503, headers: { ...cors, "Content-Type": "application/json" } });
+        let sa2;
+        try {
+          sa2 = JSON.parse(rawSa2.startsWith("{") ? rawSa2 : new TextDecoder().decode(Uint8Array.from(atob(rawSa2), (c) => c.charCodeAt(0))));
+        } catch (e) {
+          return new Response(JSON.stringify({ error: "sa parse" }), { status: 500, headers: { ...cors, "Content-Type": "application/json" } });
+        }
+        let doc = null;
+        try {
+          const dsToken = await googleAccessToken(sa2, "https://www.googleapis.com/auth/datastore");
+          const rr = await fetch(`https://firestore.googleapis.com/v1/projects/${sa2.project_id}/databases/(default)/documents/calls/${encodeURIComponent(groupCallId)}`, {
+            headers: { "Authorization": `Bearer ${dsToken}` },
+          });
+          if (rr.ok) doc = await rr.json();
+        } catch (e) { doc = null; }
+        if (!doc || !doc.fields) {
+          return new Response(JSON.stringify({ error: "call not found" }), { status: 404, headers: { ...cors, "Content-Type": "application/json" } });
+        }
+        const members = ((doc.fields.members && doc.fields.members.arrayValue && doc.fields.members.arrayValue.values) || []).map((v) => v.stringValue);
+        const channelDoc = (doc.fields.channel && doc.fields.channel.stringValue) || "";
+        if (!members.includes(me) || !channelDoc) {
+          return new Response(JSON.stringify({ error: "not a member" }), { status: 403, headers: { ...cors, "Content-Type": "application/json" } });
+        }
+        try {
+          const uidG = await agoraUid(me);
+          const tokenG = await buildRtcToken(env.AGORA_APP_ID, env.AGORA_APP_CERTIFICATE, channelDoc, uidG, 21600);
+          return new Response(JSON.stringify({ appId: env.AGORA_APP_ID, channel: channelDoc, uid: uidG, token: tokenG, expiresIn: 21600 }), {
+            headers: { ...cors, "Content-Type": "application/json" },
+          });
+        } catch (e) {
+          return new Response(JSON.stringify({ error: String(e).slice(0, 150) }), { status: 502, headers: { ...cors, "Content-Type": "application/json" } });
+        }
+      }
+
       const peer = String((body && body.to) || "").trim();
       if (!/^[A-Za-z0-9_-]{6,64}$/.test(peer) || peer === me) {
         return new Response(JSON.stringify({ error: "طرف غير صالح" }), {

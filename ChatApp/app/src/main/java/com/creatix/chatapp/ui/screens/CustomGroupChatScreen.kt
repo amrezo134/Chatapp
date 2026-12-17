@@ -26,6 +26,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.Close
@@ -35,6 +39,7 @@ import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -79,9 +84,41 @@ fun CustomGroupChatScreen(
 ) {
     val myUid = authViewModel.currentUid ?: return
     val context = LocalContext.current
+    // اختيار أعضاء المكالمة الجماعية (قايمة كاملة بصور وأسماء) ثم بدء المكالمة
+    if (showGroupCallPicker) {
+        val memberUsers = chatViewModel.users.collectAsState().value.filter { it.uid in group.memberIds && it.uid != myUid }
+        PeoplePickerSheet(
+            title = "مكالمة جماعية",
+            people = memberUsers,
+            searchable = true,
+            multiSelect = true,
+            confirmLabel = "اتصل",
+            header = "اختار اللي تعايزهم في المكالمة (بحد أقصى ${com.creatix.chatapp.call.GroupCall.MAX_PARTICIPANTS - 1})",
+            onConfirm = { picked ->
+                showGroupCallPicker = false
+                val names = memberUsers.filter { it.uid in picked }.associate {
+                    it.uid to it.displayName.ifBlank { it.username.ifBlank { it.email } }
+                }
+                groupCallScope.launch {
+                    com.creatix.chatapp.call.GroupCall.start(
+                        context = context,
+                        memberUids = picked,
+                        memberNames = names,
+                        video = false,
+                        myName = myName
+                    )
+                    context.startActivity(com.creatix.chatapp.call.CallActivity.incomingIntent(context))
+                }
+            },
+            onClose = { showGroupCallPicker = false }
+        )
+    }
+
     LaunchedEffect(myUid) { chatViewModel.loadQuickReactionEmojis(myUid) }
     val quickEmojis by chatViewModel.quickReactionEmojis.collectAsState()
     val myName by chatViewModel.myDisplayName.collectAsState()
+    var showGroupCallPicker by remember { mutableStateOf(false) }
+    val groupCallScope = rememberCoroutineScope()
     LaunchedEffect(myUid) { chatViewModel.loadMyDisplayName(myUid) }
 
     val messages by chatViewModel.customGroupMessages.collectAsState()
@@ -313,6 +350,9 @@ fun CustomGroupChatScreen(
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     actions = {
+                        IconButton(onClick = { showGroupCallPicker = true }) {
+                            Icon(Icons.Default.Call, contentDescription = "مكالمة جماعية", tint = Color.White)
+                        }
                         ChatSearchAction(chatTools)
                         DisappearAction(chatTools, group.isAdmin(myUid))
                         ChatMenuAction(

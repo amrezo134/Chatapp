@@ -93,6 +93,69 @@ fun MediaEditHost(
 
 // ------------------------------------------------------------------ الصورة
 
+
+/** العنصر المختار (نص أو ملصق) عشان مقبض الدوران يبان عليه */
+private var selectedOverlay: Any? = null
+
+/** هل اللمسة على مقبض الدوران بتاع العنصر المختار؟ */
+private fun nearHandle(item: Any?, p: Offset, aspect: Float): Boolean {
+    val pos = handlePos(item, aspect) ?: return false
+    val dx = p.x - pos.first
+    val dy = (p.y - pos.second) * aspect
+    return Math.hypot(dx.toDouble(), dy.toDouble()) < 0.06
+}
+
+/** مكان المقبض: فوق العنصر، وبيعمل معاه نفس الدوران */
+private fun handlePos(item: Any?, aspect: Float): Pair<Float, Float>? {
+    val cx: Float; val cy: Float; val halfH: Float; val rot: Float
+    when (item) {
+        is EText -> { cx = item.x; cy = item.y; halfH = item.size * 0.9f; rot = item.rot }
+        is ESticker -> { cx = item.x; cy = item.y; halfH = item.scale * 0.6f; rot = item.rot }
+        else -> return null
+    }
+    val a = Math.toRadians(rot.toDouble())
+    val off = halfH + 0.07f
+    return Pair(cx + (Math.sin(a) * off).toFloat(), cy - (Math.cos(a) * off).toFloat())
+}
+
+/** الزاوية بين مركز العنصر واللمسة */
+private fun angleTo(item: Any, p: Offset, aspect: Float): Float {
+    val cx: Float; val cy: Float
+    when (item) {
+        is EText -> { cx = item.x; cy = item.y }
+        is ESticker -> { cx = item.x; cy = item.y }
+        else -> return 0f
+    }
+    return Math.atan2(((p.y - cy) * aspect).toDouble(), (p.x - cx).toDouble()).toFloat()
+}
+
+/** مسافة اللمسة عن النص في إحداثياته بعد فك الدوران (0 = جواه) */
+private fun hitScore(t: EText, nx: Float, ny: Float, aspect: Float): Float {
+    val dx = nx - t.x
+    val dy = (ny - t.y) * aspect
+    val a = Math.toRadians(-t.rot.toDouble())
+    val rx = (dx * Math.cos(a) - dy * Math.sin(a)).toFloat()
+    val ry = (dx * Math.sin(a) + dy * Math.cos(a)).toFloat()
+    val halfW = (t.text.length.coerceAtLeast(1) * t.size * 0.5f).coerceAtLeast(0.04f)
+    val halfH = (t.size * 0.7f).coerceAtLeast(0.03f)
+    val ox = (Math.abs(rx) - halfW).coerceAtLeast(0f)
+    val oy = (Math.abs(ry) - halfH).coerceAtLeast(0f)
+    return ox * ox + oy * oy
+}
+
+private fun hitScoreSticker(st: ESticker, nx: Float, ny: Float, aspect: Float): Float {
+    val dx = nx - st.x
+    val dy = (ny - st.y) * aspect
+    val a = Math.toRadians(-st.rot.toDouble())
+    val rx = (dx * Math.cos(a) - dy * Math.sin(a)).toFloat()
+    val ry = (dx * Math.sin(a) + dy * Math.cos(a)).toFloat()
+    val halfW = (st.scale * 0.5f).coerceAtLeast(0.03f)
+    val halfH = (st.scale * 0.5f * (st.bmp.height.toFloat() / st.bmp.width.coerceAtLeast(1))).coerceAtLeast(0.03f)
+    val ox = (Math.abs(rx) - halfW).coerceAtLeast(0f)
+    val oy = (Math.abs(ry) - halfH).coerceAtLeast(0f)
+    return ox * ox + oy * oy
+}
+
 private class EStroke(val color: Int, val width: Float) { val pts = mutableStateListOf<Offset>() }
 
 private class EText(val text: String, val color: Int) {
@@ -465,66 +528,75 @@ internal fun ImageEditorDialog(
                                         onDrag = { change, _ -> change.consume(); strokes.lastOrNull()?.pts?.add(norm(change.position)) }
                                     )
                                     EMode.TEXT -> {
-                                        // سحب = تحريك، قرصة = تكبير/تصغير، لف = دوران. بنمسك العنصر
-                                        // اللي الإيد عليه (نص أو ملصق) مش آخر عنصر دايمًا.
+                                        // سحب = تحريك، قرصة = تكبير/تصغير، لف = دوران، ومقبض فوق العنصر للدوران.
+                                        // بنختار العنصر مرة واحدة أول اللمسة (بمسافة بتحسب دوران العنصر)، وبيفضل ماسك لآخر اللمسة.
                                         var target: Any? = null
                                         var lastMs = 0L
+                                        var rotating = false
+                                        var lastAngle = 0f
                                         detectTransformGestures { centroid, pan, zoom, rotation ->
                                             val now = System.currentTimeMillis()
-                                            if (target == null || now - lastMs > 400) {
-                                                val n = norm(centroid)
-                                                fun d(x: Float, y: Float) = Math.abs(x - n.x) + Math.abs(y - n.y)
-                                                val t = texts.minByOrNull { d(it.x, it.y) }
-                                                val st = stickers.minByOrNull { d(it.x, it.y) }
-                                                val td = t?.let { d(it.x, it.y) } ?: Float.MAX_VALUE
-                                                val sd = st?.let { d(it.x, it.y) } ?: Float.MAX_VALUE
-                                                target = if (sd < td) st else t
-                                            }
+                                            val n = norm(centroid)
+                                            val newGesture = target == null || now - lastMs > 220
                                             lastMs = now
+                                            if (newGesture) {
+                                                rotating = false
+                                                val sel = selectedOverlay
+                                                if (sel != null && nearHandle(sel, n, aspect = dh / dw)) {
+                                                    rotating = true
+                                                    target = sel
+                                                    lastAngle = angleTo(sel, n, dh / dw)
+                                                } else {
+                                                    val t = texts.minByOrNull { hitScore(it, n.x, n.y, dh / dw) }
+                                                    val st = stickers.minByOrNull { hitScoreSticker(it, n.x, n.y, dh / dw) }
+                                                    val td = t?.let { hitScore(it, n.x, n.y, dh / dw) } ?: Float.MAX_VALUE
+                                                    val sd = st?.let { hitScoreSticker(it, n.x, n.y, dh / dw) } ?: Float.MAX_VALUE
+                                                    target = if (sd < td) st else t
+                                                    selectedOverlay = target
+                                                }
+                                            }
                                             when (val tg = target) {
                                                 is EText -> {
-                                                    tg.x = (tg.x + pan.x / dw).coerceIn(0f, 1f)
-                                                    tg.y = (tg.y + pan.y / dh).coerceIn(0f, 1f)
-                                                    if (zoom != 1f) tg.size = (tg.size * zoom).coerceIn(0.02f, 0.5f)
-                                                    if (rotation != 0f) {
-                                                        val raw = (tg.rot + rotation) % 360f
-                                                        val (snapped, didSnap) = snapAngle(raw)
+                                                    if (rotating) {
+                                                        val a = angleTo(tg, n, dh / dw)
+                                                        var d = a - lastAngle
+                                                        while (d > Math.PI.toFloat()) d -= (2 * Math.PI).toFloat()
+                                                        while (d < -Math.PI.toFloat()) d += (2 * Math.PI).toFloat()
+                                                        lastAngle = a
+                                                        val (snapped, _) = snapAngle(tg.rot + Math.toDegrees(d.toDouble()).toFloat())
                                                         tg.rot = snapped
-                                                        lastRot = tg.rot
-                                                        // خط الإرشاد حسب اتجاه العنصر: أفقي لـ0/180، رأسي لـ90/270
-                                                        val a = ((snapped % 360f) + 360f) % 360f
-                                                        if (didSnap && (a < 5f || Math.abs(a - 180f) < 5f)) snapLineY = tg.y else if (didSnap) snapLineX = tg.x
-                                                        if (didSnap && !snappedNow) {
-                                                            snappedNow = true
-                                                            try { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove) } catch (e: Exception) {}
-                                                        } else if (!didSnap) { snappedNow = false }
+                                                    } else {
+                                                        tg.x = (tg.x + pan.x / dw).coerceIn(0f, 1f)
+                                                        tg.y = (tg.y + pan.y / dh).coerceIn(0f, 1f)
+                                                        if (zoom != 1f) tg.size = (tg.size * zoom).coerceIn(0.02f, 0.5f)
+                                                        if (rotation != 0f) {
+                                                            val (snapped, _) = snapAngle((tg.rot + rotation) % 360f)
+                                                            tg.rot = snapped
+                                                        }
+                                                        if (Math.abs(tg.x - 0.5f) < 0.015f) tg.x = 0.5f
+                                                        if (Math.abs(tg.y - 0.5f) < 0.015f) tg.y = 0.5f
                                                     }
-                                                    // التصاق بالمنتصف أفقيًا/رأسيًا لو قريب
-                                                    if (Math.abs(tg.x - 0.5f) < 0.015f) { tg.x = 0.5f; snapLineX = 0.5f }
-                                                    else if (snapLineX == 0.5f) snapLineX = -1f
-                                                    if (Math.abs(tg.y - 0.5f) < 0.015f) { tg.y = 0.5f; snapLineY = 0.5f }
-                                                    else if (snapLineY == 0.5f) snapLineY = -1f
                                                 }
                                                 is ESticker -> {
-                                                    tg.x = (tg.x + pan.x / dw).coerceIn(0f, 1f)
-                                                    tg.y = (tg.y + pan.y / dh).coerceIn(0f, 1f)
-                                                    if (zoom != 1f) tg.scale = (tg.scale * zoom).coerceIn(0.05f, 1.5f)
-                                                    if (rotation != 0f) {
-                                                        val raw = (tg.rot + rotation) % 360f
-                                                        val (snapped, didSnap) = snapAngle(raw)
+                                                    if (rotating) {
+                                                        val a = angleTo(tg, n, dh / dw)
+                                                        var d = a - lastAngle
+                                                        while (d > Math.PI.toFloat()) d -= (2 * Math.PI).toFloat()
+                                                        while (d < -Math.PI.toFloat()) d += (2 * Math.PI).toFloat()
+                                                        lastAngle = a
+                                                        val (snapped, _) = snapAngle(tg.rot + Math.toDegrees(d.toDouble()).toFloat())
                                                         tg.rot = snapped
-                                                        lastRot = tg.rot
-                                                        val a = ((snapped % 360f) + 360f) % 360f
-                                                        if (didSnap && (a < 5f || Math.abs(a - 180f) < 5f)) snapLineY = tg.y else if (didSnap) snapLineX = tg.x
-                                                        if (didSnap && !snappedNow) {
-                                                            snappedNow = true
-                                                            try { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove) } catch (e: Exception) {}
-                                                        } else if (!didSnap) { snappedNow = false }
+                                                    } else {
+                                                        tg.x = (tg.x + pan.x / dw).coerceIn(0f, 1f)
+                                                        tg.y = (tg.y + pan.y / dh).coerceIn(0f, 1f)
+                                                        if (zoom != 1f) tg.scale = (tg.scale * zoom).coerceIn(0.05f, 1.5f)
+                                                        if (rotation != 0f) {
+                                                            val (snapped, _) = snapAngle((tg.rot + rotation) % 360f)
+                                                            tg.rot = snapped
+                                                        }
+                                                        if (Math.abs(tg.x - 0.5f) < 0.015f) tg.x = 0.5f
+                                                        if (Math.abs(tg.y - 0.5f) < 0.015f) tg.y = 0.5f
                                                     }
-                                                    if (Math.abs(tg.x - 0.5f) < 0.015f) { tg.x = 0.5f; snapLineX = 0.5f }
-                                                    else if (snapLineX == 0.5f) snapLineX = -1f
-                                                    if (Math.abs(tg.y - 0.5f) < 0.015f) { tg.y = 0.5f; snapLineY = 0.5f }
-                                                    else if (snapLineY == 0.5f) snapLineY = -1f
                                                 }
                                             }
                                         }
@@ -579,6 +651,29 @@ internal fun ImageEditorDialog(
                             drawOverlays(nc, b.width, b.height, strokes, texts, stickers)
                             nc.restore()
                         }
+                        // مقبض الدوران فوق العنصر المختار في وضع النص/الملصقات
+                        if (mode == EMode.TEXT) {
+                            val sel = selectedOverlay
+                            if (sel != null) {
+                                val hp = handlePos(sel, dh / dw)
+                                val cx = when (sel) { is EText -> sel.x; is ESticker -> sel.x; else -> 0.5f }
+                                val cy = when (sel) { is EText -> sel.y; is ESticker -> sel.y; else -> 0.5f }
+                                if (hp != null) {
+                                    drawLine(
+                                        com.creatix.chatapp.ui.theme.AccentGreen,
+                                        Offset(ox + cx * dw, oy + cy * dh),
+                                        Offset(ox + hp.first * dw, oy + hp.second * dh),
+                                        strokeWidth = 1.6f
+                                    )
+                                    drawCircle(
+                                        color = com.creatix.chatapp.ui.theme.AccentGreen,
+                                        radius = 9f,
+                                        center = Offset(ox + hp.first * dw, oy + hp.second * dh)
+                                    )
+                                }
+                            }
+                        }
+
                         // خطوط الإرشاد وقت الالتصاق: خط وهمي عبر الشاشة، ومش بيتحفظ في الصورة
                         if (snapLineY >= 0f) {
                             val yy = oy + snapLineY * dh

@@ -158,7 +158,9 @@ private fun hitScoreSticker(st: ESticker, nx: Float, ny: Float, aspect: Float): 
 
 private class EStroke(val color: Int, val width: Float) { val pts = mutableStateListOf<Offset>() }
 
-private class EText(val text: String, val color: Int) {
+private class EText(val text: String, color0: Int) {
+    // لون النص بيتغير من شريط الألوان حتى بعد ما النص يتكتب
+    var color by mutableStateOf(color0)
     var x by mutableStateOf(0.5f)
     var y by mutableStateOf(0.5f)
     // حجم النص كنسبة من عرض الصورة، عشان يفضل بنفس الشكل في المعاينة وفي الصورة النهائية
@@ -489,23 +491,15 @@ internal fun ImageEditorDialog(
             Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             Column(Modifier.fillMaxSize()) {
                 // الشريط العلوي زي الموكاب: إلغاء (يمين) / تراجع / إعادة / حفظ (شمال)
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TipIconButton(R.drawable.ic_app_close, "إلغاء", onCancel)
-                    if (allowOnce) {
-                        FilterChip(
-                            selected = EditOnce.on,
-                            onClick = { EditOnce.on = !EditOnce.on },
-                            label = { Text(if (EditOnce.on) "مرة واحدة" else "عادي", fontSize = 11.sp) }
-                        )
-                    }
-                    Spacer(Modifier.weight(1f))
-                    TipIconButton(R.drawable.ic_app_undo, "تراجع", { undoLast() })
-                    TipIconButton(R.drawable.ic_app_redo, "إعادة", { redoLast() })
-                    TipIconButton(R.drawable.ic_app_check, "حفظ", { doSend() })
-                }
+                com.creatix.chatapp.ui.components.EditorTopBar(
+                    onCancel = onCancel,
+                    onUndo = { undoLast() },
+                    onRedo = { redoLast() },
+                    onSave = { doSend() },
+                    allowOnce = allowOnce,
+                    once = EditOnce.on,
+                    onToggleOnce = { EditOnce.on = !EditOnce.on }
+                )
 
                 // شريط الألوان/الحجم بتاع القلم بس (زي الموكاب)
                 if (mode == EMode.DRAW) {
@@ -548,6 +542,19 @@ internal fun ImageEditorDialog(
                             modifier = Modifier.weight(1f).padding(start = 8.dp)
                         )
                     }
+                }
+
+                // ألوان النص: بتغيّر لون النص الجديد، ولو فيه نص مختار بتغيّر لونه هو
+                if (mode == EMode.TEXT) {
+                    com.creatix.chatapp.ui.components.TextColorRow(
+                        palette = PALETTE,
+                        selected = color,
+                        onPick = { c ->
+                            color = c
+                            EditToolState.color = c
+                            (selectedOverlay as? EText)?.color = c
+                        }
+                    )
                 }
 
                 // الإيموجي كصورة: بيتضاف كنص كبير وبيتحرق على الصورة

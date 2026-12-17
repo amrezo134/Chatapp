@@ -77,7 +77,7 @@ fun LoginScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Chat,
+                            painter = androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_chat),
                             contentDescription = null,
                             tint = Color.White,
                             modifier = Modifier.size(40.dp)
@@ -117,7 +117,7 @@ fun LoginScreen(
                             value = email,
                             onValueChange = { email = it },
                             label = { Text("الإيميل") },
-                            leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
+                            leadingIcon = { Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_user), contentDescription = null) },
                             singleLine = true,
                             shape = RoundedCornerShape(16.dp),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),

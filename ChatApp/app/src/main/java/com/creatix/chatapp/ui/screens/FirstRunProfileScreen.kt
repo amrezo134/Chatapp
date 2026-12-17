@@ -139,7 +139,7 @@ fun FirstRunProfileScreen(
                         .background(MaterialTheme.colorScheme.primary)
                         .clickable { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     contentAlignment = Alignment.Center
-                ) { Icon(Icons.Default.CameraAlt, contentDescription = "غيّر الصورة", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp)) }
+                ) { Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_camera), contentDescription = "غيّر الصورة", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp)) }
             }
             TextButton(onClick = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
                 Text(if (picked == null && photoUrl.isBlank()) "اختار صورة" else "غيّر الصورة")

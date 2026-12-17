@@ -248,7 +248,9 @@ fun AudioPlayerBubble(url: String, isMine: Boolean, fileName: String = "") {
                 .background(tint.copy(alpha = 0.15f))
         ) {
             Icon(
-                if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                painter = androidx.compose.ui.res.painterResource(
+                    if (isPlaying) com.creatix.chatapp.R.drawable.ic_app_stop else com.creatix.chatapp.R.drawable.ic_app_fwd
+                ),
                 contentDescription = if (isPlaying) "إيقاف" else "تشغيل",
                 tint = tint
             )

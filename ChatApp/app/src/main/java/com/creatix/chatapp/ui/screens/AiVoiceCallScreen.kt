@@ -172,7 +172,7 @@ fun AiVoiceCallScreen(
             modifier = Modifier.size(64.dp),
             colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFFC62828))
         ) {
-            Icon(Icons.Filled.CallEnd, contentDescription = "إنهاء المكالمة", tint = Color.White)
+            Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_phone), contentDescription = "إنهاء المكالمة", tint = Color.White)
         }
         Spacer(Modifier.height(8.dp))
         Text(

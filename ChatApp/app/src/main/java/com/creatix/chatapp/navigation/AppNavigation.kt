@@ -66,11 +66,9 @@ private fun LoadingPane() {
 private fun RetryPane(onRetry: () -> Unit, onBack: () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("مش قادر أحمّل المحادثة دلوقتي")
-            Spacer(Modifier.height(10.dp))
-            androidx.compose.material3.Button(onClick = onRetry) { Text("إعادة المحاولة") }
-            Spacer(Modifier.height(6.dp))
-            androidx.compose.material3.TextButton(onClick = onBack) { Text("رجوع") }
+            androidx.compose.material3.Text("مش قادر أحمّل المحادثة دلوقتي")
+            androidx.compose.material3.Button(onClick = onRetry) { androidx.compose.material3.Text("إعادة المحاولة") }
+            androidx.compose.material3.TextButton(onClick = onBack) { androidx.compose.material3.Text("رجوع") }
         }
     }
 }

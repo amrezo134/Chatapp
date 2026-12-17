@@ -47,7 +47,8 @@ object CallRingtoneStore {
     fun available(c: Context): List<Pair<String, Uri>> = try {
         val rm = RingtoneManager(c.applicationContext)
         rm.setType(RingtoneManager.TYPE_RINGTONE)
-        (0 until rm.count).mapNotNull { i ->
+        val total = rm.getCursor()?.use { it.count } ?: 0
+        (0 until total).mapNotNull { i ->
             val u = rm.getRingtoneUri(i) ?: return@mapNotNull null
             val title = try {
                 rm.getRingtone(i)?.getTitle(c.applicationContext)

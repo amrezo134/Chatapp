@@ -32,3 +32,12 @@ GH_TOKEN=... ./scripts/publish-downloads.sh mail-desktop # نسخة ويندوز
 Creatix Mail ليه ريبو تحميل عام منفصل: `amrezo134/creatix-mail-downloads` (نفس الشكل: release اسمه `latest` فيه `CreatixMail.apk` و `latest.json` و `CreatixMail-Desktop-Setup.exe` و `CreatixMail-Desktop-Portable.zip` و `mail-desktop.json`).
 
 لاحظ: التطبيقات بتقرا المانيفست من `releases/download/latest/<manifest>` — مش من `/releases/latest` — عشان لينك الـ tag ثابت ومبيتأثرش بترتيب النشر.
+
+## مواقع الويب
+
+| الموقع | العنوان | بيتنشر إزاي |
+| --- | --- | --- |
+| موقع Chatapp | https://creatix-chat.pages.dev | أي push على branch `gh-pages` في ريبو Chatapp بينشر أوتوماتيك |
+| موقع Creatix Mail | https://creatix-mail.pages.dev | من Actions في ريبو Chatapp: شغّل "Deploy mail web app to Cloudflare Pages" |
+
+موقع Mail مصدره branch `gh-pages` في ريبو Creatix-Mail، بس الـ workflow موجود في ريبو Chatapp لأن هو اللي فيه مفاتيح Cloudflare. بعد أي تعديل في موقع الميل، شغّل الـ workflow ده (Run workflow).

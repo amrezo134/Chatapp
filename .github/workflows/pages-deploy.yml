@@ -8,13 +8,13 @@ on:
       project:
         description: Cloudflare Pages project name
         required: false
-        default: chatapp-eib
+        default: creatix-chat
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     env:
-      PROJECT: ${{ inputs.project || 'chatapp-eib' }}
+      PROJECT: ${{ inputs.project || 'creatix-chat' }}
     steps:
       - name: Checkout site files
         uses: actions/checkout@v4

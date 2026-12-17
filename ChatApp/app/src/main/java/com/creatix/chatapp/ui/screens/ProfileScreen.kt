@@ -600,6 +600,21 @@ private fun LookCard() {
             }
             if (showWallpaperPicker) WallpaperPickerDialog(null) { showWallpaperPicker = false }
             Spacer(Modifier.height(8.dp))
+            Text("الشاشة المقسومة", fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    "القايمة والمحادثة جنب بعض على التابلت والشاشة العريضة",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(
+                    colors = chatSwitchColors(),
+                    checked = com.creatix.chatapp.util.LookPrefs.splitView,
+                    onCheckedChange = { com.creatix.chatapp.util.LookPrefs.setSplitView(ctx, it) }
+                )
+            }
+            Spacer(Modifier.height(8.dp))
             Text("عن التطبيق", fontWeight = FontWeight.SemiBold)
             val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }
             Text("Chatapp إصدار $ver", style = MaterialTheme.typography.bodySmall)

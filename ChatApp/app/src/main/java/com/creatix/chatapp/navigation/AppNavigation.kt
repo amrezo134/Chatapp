@@ -90,6 +90,14 @@ fun AppNavigation(
 
     val startDestination = if (authViewModel.isLoggedIn) Routes.CHAT_LIST else Routes.LOGIN
 
+    // ---- الشاشة المقسومة: على التابلت/الشاشة العريضة بنعرض القايمة والمحادثة جنب بعض ----
+    val screenWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    com.creatix.chatapp.util.LookPrefs.load(context)
+    val splitMode = screenWidthDp >= 600 && com.creatix.chatapp.util.LookPrefs.splitView
+    var splitUser by remember { mutableStateOf<ChatUser?>(null) }
+    var splitGroup by remember { mutableStateOf<ChatGroup?>(null) }
+    var splitGlobalGroup by remember { mutableStateOf(false) }
+
 
     // الحماية بخطوتين إجبارية: أي حساب مسجل لسه ما فعّلهاش (أو داخل من جهاز جديد)
     // لازم يعدي بكود من Creatix Mail قبل ما يشوف أي شاشة — حتى لو الجلسة لسه شغالة.
@@ -191,25 +199,79 @@ fun AppNavigation(
             }
 
             composable(Routes.CHAT_LIST) {
-                ChatListScreen(
-                    authViewModel = authViewModel,
-                    chatViewModel = chatViewModel,
-                    onOpenChat = { user ->
-                        navController.navigate(Routes.chat(user.uid))
-                    },
-                    onOpenGroupChat = { navController.navigate(Routes.GROUP_CHAT) },
-                    onOpenCustomGroup = { group ->
-                        navController.navigate(Routes.customGroup(group.id))
-                    },
-                    onOpenCreateGroup = { navController.navigate(Routes.CREATE_GROUP) },
-                    onOpenProfile = { navController.navigate(Routes.PROFILE) },
-                    onOpenAiChat = { navController.navigate(Routes.AI_CHAT) },
-                    onOpenProfilePhoto = { user ->
-                        navController.navigate(Routes.profilePhoto(user.uid, false))
-                    },
-                    sharedTransitionScope = this@SharedTransitionLayout,
-                    animatedVisibilityScope = this@composable
-                )
+                val listPane: @Composable () -> Unit = {
+                    ChatListScreen(
+                        authViewModel = authViewModel,
+                        chatViewModel = chatViewModel,
+                        onOpenChat = { user ->
+                            if (splitMode) {
+                                splitUser = user; splitGroup = null; splitGlobalGroup = false
+                            } else {
+                                navController.navigate(Routes.chat(user.uid))
+                            }
+                        },
+                        onOpenGroupChat = {
+                            if (splitMode) {
+                                splitGlobalGroup = true; splitUser = null; splitGroup = null
+                            } else {
+                                navController.navigate(Routes.GROUP_CHAT)
+                            }
+                        },
+                        onOpenCustomGroup = { group ->
+                            if (splitMode) {
+                                splitGroup = group; splitUser = null; splitGlobalGroup = false
+                            } else {
+                                navController.navigate(Routes.customGroup(group.id))
+                            }
+                        },
+                        onOpenCreateGroup = { navController.navigate(Routes.CREATE_GROUP) },
+                        onOpenProfile = { navController.navigate(Routes.PROFILE) },
+                        onOpenAiChat = { navController.navigate(Routes.AI_CHAT) },
+                        onOpenProfilePhoto = { user ->
+                            navController.navigate(Routes.profilePhoto(user.uid, false))
+                        },
+                        sharedTransitionScope = this@SharedTransitionLayout,
+                        animatedVisibilityScope = this@composable
+                    )
+                }
+                if (!splitMode) {
+                    listPane()
+                } else {
+                    com.creatix.chatapp.ui.components.SplitChatLayout(
+                        listPane = listPane,
+                        chatPane = {
+                            val su = splitUser
+                            val sg = splitGroup
+                            when {
+                                su != null -> ChatScreen(
+                                    authViewModel = authViewModel,
+                                    chatViewModel = chatViewModel,
+                                    otherUser = su,
+                                    onBack = { splitUser = null },
+                                    onOpenProfilePhoto = {
+                                        navController.navigate(Routes.profilePhoto(su.uid, false))
+                                    },
+                                    sharedTransitionScope = this@SharedTransitionLayout,
+                                    animatedVisibilityScope = this@composable
+                                )
+                                sg != null -> CustomGroupChatScreen(
+                                    authViewModel = authViewModel,
+                                    chatViewModel = chatViewModel,
+                                    group = sg,
+                                    onBack = { splitGroup = null },
+                                    sharedTransitionScope = this@SharedTransitionLayout,
+                                    animatedVisibilityScope = this@composable
+                                )
+                                splitGlobalGroup -> GroupChatScreen(
+                                    authViewModel = authViewModel,
+                                    chatViewModel = chatViewModel,
+                                    onBack = { splitGlobalGroup = false }
+                                )
+                                else -> com.creatix.chatapp.ui.components.SplitChatEmptyPane()
+                            }
+                        }
+                    )
+                }
             }
 
             composable(Routes.PROFILE) {

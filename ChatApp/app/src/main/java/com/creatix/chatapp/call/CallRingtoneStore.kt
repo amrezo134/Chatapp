@@ -15,14 +15,22 @@ object CallRingtoneStore {
 
     private fun p(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun defaultUri(): Uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+    /** الرنة الافتراضية بقت نغمة التطبيق نفسه (مدمجة جوه الـAPK)، ولو مش موجودة نرجع لنغمة النظام */
+    fun defaultUri(c: Context): Uri {
+        val resId = c.resources.getIdentifier("ringtone_chatapp", "raw", c.packageName)
+        return if (resId != 0) {
+            Uri.parse("android.resource://${c.packageName}/$resId")
+        } else {
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+        }
+    }
 
     fun uri(c: Context): Uri {
-        val saved = p(c).getString(KEY, null) ?: return defaultUri()
+        val saved = p(c).getString(KEY, null) ?: return defaultUri(c)
         return try {
             Uri.parse(saved)
         } catch (e: Exception) {
-            defaultUri()
+            defaultUri(c)
         }
     }
 
@@ -37,10 +45,13 @@ object CallRingtoneStore {
     /** اسم النغمة الحالية لعرضه في الإعدادات */
     fun label(c: Context): String = try {
         val u = uri(c)
-        RingtoneManager.getRingtone(c.applicationContext, u)?.getTitle(c.applicationContext)
-            ?: "نغمة النظام"
+        if (u.toString().startsWith("android.resource://")) {
+            "نغمة Chatapp"
+        } else {
+            RingtoneManager.getRingtone(c.applicationContext, u)?.getTitle(c.applicationContext) ?: "نغمة Chatapp"
+        }
     } catch (e: Exception) {
-        "نغمة النظام"
+        "نغمة Chatapp"
     }
 
     /** كل نغمات الرنين الموجودة على التليفون (العنوان + اللينك) */

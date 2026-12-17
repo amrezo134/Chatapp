@@ -428,7 +428,7 @@ private fun PrivacyCard(myUid: String) {
                 TextButton(onClick = { showRingtones = true }) { Text("تغيير") }
             }
             Text(
-                "الرنة بتحترم الوضع الصامت والاهتزاز: لو التليفون صامت مش هترن.",
+                "الافتراضي نغمة Chatapp، وتقدر تغيّرها لأي نغمة على تليفونك. الرنة بتحترم الوضع الصامت والاهتزاز: لو التليفون صامت مش هترن.",
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -457,7 +457,7 @@ private fun PrivacyCard(myUid: String) {
                     com.creatix.chatapp.call.CallRingtoneStore.clear(ringCtx)
                     ringLabel = com.creatix.chatapp.call.CallRingtoneStore.label(ringCtx)
                     showRingtones = false
-                }) { Text("نغمة النظام") }
+                }) { Text("الرنة الافتراضية") }
             },
             dismissButton = { TextButton(onClick = { showRingtones = false }) { Text("إغلاق") } }
         )

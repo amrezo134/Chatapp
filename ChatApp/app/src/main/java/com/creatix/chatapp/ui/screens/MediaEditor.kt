@@ -12,6 +12,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -94,6 +95,7 @@ private class EText(val text: String, val color: Int) {
     var y by mutableStateOf(0.5f)
     // حجم النص كنسبة من عرض الصورة، عشان يفضل بنفس الشكل في المعاينة وفي الصورة النهائية
     var size by mutableStateOf(0.07f)
+    var rot by mutableStateOf(0f)
 }
 
 /** ملصق أو إيموجي محفوظ كصورة جوه الصورة نفسها (بيتحرق عليها وقت الحفظ) */
@@ -101,6 +103,7 @@ private class ESticker(val bmp: Bitmap) {
     var x by mutableStateOf(0.5f)
     var y by mutableStateOf(0.5f)
     var scale by mutableStateOf(0.3f) // نسبة من عرض الصورة
+    var rot by mutableStateOf(0f)
 }
 
 private val EDIT_EMOJIS = listOf("😀","😂","😍","😎","👍","❤️","🔥","🎉","🙏","✨","😢","💔")
@@ -148,7 +151,10 @@ private fun drawOverlays(
         tp.style = android.graphics.Paint.Style.FILL
         tp.color = t.color
         tp.setShadowLayer(w * 0.008f, 0f, 0f, if (t.color == 0xFF000000.toInt()) 0xFFFFFFFF.toInt() else 0xFF000000.toInt())
+        c.save()
+        c.rotate(t.rot, t.x * w, t.y * h)
         c.drawText(t.text, t.x * w, t.y * h, tp)
+        c.restore()
     }
     val sp = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
     for (st in stickers) {
@@ -156,7 +162,10 @@ private fun drawOverlays(
         val sh = if (st.bmp.width > 0) sw * st.bmp.height / st.bmp.width else sw
         val left = st.x * w - sw / 2f
         val top = st.y * h - sh / 2f
+        c.save()
+        c.rotate(st.rot, st.x * w, st.y * h)
         c.drawBitmap(st.bmp, null, android.graphics.RectF(left, top, left + sw, top + sh), sp)
+        c.restore()
     }
 }
 
@@ -255,6 +264,7 @@ internal fun ImageEditorDialog(
     var caption by remember { mutableStateOf("") }
     var showEmoji by remember { mutableStateOf(false) }
     var showStickerPicker by remember { mutableStateOf(false) }
+    var lastRot by remember { mutableStateOf(0f) }
 
     fun undoLast() {
         when {
@@ -389,8 +399,6 @@ internal fun ImageEditorDialog(
                                 FilterChip(selected = thick == w, onClick = { thick = w; EditToolState.thick = w }, label = { Text(label) })
                             }
                         } else {
-                            FilterChip(selected = false, onClick = { texts.lastOrNull()?.let { it.size = (it.size - 0.015f).coerceAtLeast(0.03f) } }, label = { Text("أ-") })
-                            FilterChip(selected = false, onClick = { texts.lastOrNull()?.let { it.size = (it.size + 0.015f).coerceAtMost(0.22f) } }, label = { Text("أ+") })
                             FilterChip(selected = false, onClick = { askText = true }, label = { Text("أضف نص") })
                         }
                     }
@@ -446,33 +454,43 @@ internal fun ImageEditorDialog(
                                         onDrag = { change, _ -> change.consume(); strokes.lastOrNull()?.pts?.add(norm(change.position)) }
                                     )
                                     EMode.TEXT -> {
-                                        // بنمسك العنصر اللي إيده عليه (نص أو ملصق)، مش آخر عنصر دايمًا،
-                                        // عشان النص مايتحركش من مكانه لما يكون فيه أكتر من عنصر
+                                        // سحب = تحريك، قرصة = تكبير/تصغير، لف = دوران. بنمسك العنصر
+                                        // اللي الإيد عليه (نص أو ملصق) مش آخر عنصر دايمًا.
                                         var target: Any? = null
-                                        detectDragGestures(
-                                            onDragStart = { p ->
-                                                val n = norm(p)
+                                        var lastMs = 0L
+                                        detectTransformGestures { centroid, pan, zoom, rotation ->
+                                            val now = System.currentTimeMillis()
+                                            if (target == null || now - lastMs > 400) {
+                                                val n = norm(centroid)
                                                 fun d(x: Float, y: Float) = Math.abs(x - n.x) + Math.abs(y - n.y)
                                                 val t = texts.minByOrNull { d(it.x, it.y) }
                                                 val st = stickers.minByOrNull { d(it.x, it.y) }
                                                 val td = t?.let { d(it.x, it.y) } ?: Float.MAX_VALUE
                                                 val sd = st?.let { d(it.x, it.y) } ?: Float.MAX_VALUE
                                                 target = if (sd < td) st else t
-                                            },
-                                            onDrag = { change, drag ->
-                                                change.consume()
-                                                when (val tg = target) {
-                                                    is EText -> {
-                                                        tg.x = (tg.x + drag.x / dw).coerceIn(0f, 1f)
-                                                        tg.y = (tg.y + drag.y / dh).coerceIn(0f, 1f)
+                                            }
+                                            lastMs = now
+                                            when (val tg = target) {
+                                                is EText -> {
+                                                    tg.x = (tg.x + pan.x / dw).coerceIn(0f, 1f)
+                                                    tg.y = (tg.y + pan.y / dh).coerceIn(0f, 1f)
+                                                    if (zoom != 1f) tg.size = (tg.size * zoom).coerceIn(0.02f, 0.5f)
+                                                    if (rotation != 0f) {
+                                                        tg.rot = (tg.rot + rotation) % 360f
+                                                        lastRot = tg.rot
                                                     }
-                                                    is ESticker -> {
-                                                        tg.x = (tg.x + drag.x / dw).coerceIn(0f, 1f)
-                                                        tg.y = (tg.y + drag.y / dh).coerceIn(0f, 1f)
+                                                }
+                                                is ESticker -> {
+                                                    tg.x = (tg.x + pan.x / dw).coerceIn(0f, 1f)
+                                                    tg.y = (tg.y + pan.y / dh).coerceIn(0f, 1f)
+                                                    if (zoom != 1f) tg.scale = (tg.scale * zoom).coerceIn(0.05f, 1.5f)
+                                                    if (rotation != 0f) {
+                                                        tg.rot = (tg.rot + rotation) % 360f
+                                                        lastRot = tg.rot
                                                     }
                                                 }
                                             }
-                                        )
+                                        }
                                     }
                                     EMode.CROP -> {
                                         var handle = -1 // 0 tl,1 tr,2 bl,3 br,4 move
@@ -538,6 +556,15 @@ internal fun ImageEditorDialog(
                                 drawCircle(Color.White, 14f, pt)
                         }
                     }
+                }
+
+                if (mode == EMode.TEXT) {
+                    Text(
+                        "زاوية: ${lastRot.toInt()}° — اسحب للتحريك، اقرص للتكبير، لف للدوران",
+                        color = Color.White.copy(alpha = 0.75f),
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(horizontal = 10.dp)
+                    )
                 }
 
                 if (mode == EMode.CROP) {

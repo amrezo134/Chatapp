@@ -91,16 +91,16 @@ fun ProfileScreen(
 
     Scaffold(
         topBar = {
-            Box(modifier = Modifier.fillMaxWidth().background(ChatAppBrandGradient)) {
+            Box(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
                 TopAppBar(
-                    title = { Text("الملف الشخصي", color = Color.White, fontWeight = FontWeight.SemiBold) },
+                    title = { Text("الملف الشخصي", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold) },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     navigationIcon = {
                         com.creatix.chatapp.ui.components.TipIconButton(
                             com.creatix.chatapp.R.drawable.ic_app_back,
                             "رجوع",
                             onBack,
-                            tint = Color.White
+                            tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 )
@@ -141,7 +141,7 @@ fun ProfileScreen(
                                 .size(128.dp)
                                 .shadow(8.dp, CircleShape)
                                 .clip(CircleShape)
-                                .background(ChatAppBrandGradient)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
                                 .sharedElement(
                                     state = rememberSharedContentState(key = "profile-$myUid"),
                                     animatedVisibilityScope = animatedVisibilityScope
@@ -154,7 +154,7 @@ fun ProfileScreen(
                             Text(
                                 (displayName.firstOrNull() ?: '?').toString(),
                                 fontSize = 44.sp,
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.Bold
                             )
                         }

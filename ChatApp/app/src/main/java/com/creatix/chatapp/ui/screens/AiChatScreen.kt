@@ -175,7 +175,7 @@ fun AiChatScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(ChatAppBrandGradient)
+                    .background(MaterialTheme.colorScheme.background)
             ) {
                 TopAppBar(
                     navigationIcon = {
@@ -187,10 +187,10 @@ fun AiChatScreen(
                                 modifier = Modifier
                                     .size(34.dp)
                                     .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.18f)),
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(painterResource(R.drawable.ic_app_sparkle), contentDescription = null, tint = Color.White)
+                                Icon(painterResource(R.drawable.ic_app_sparkle), contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
                             }
                             Spacer(Modifier.width(10.dp))
                             Column {
@@ -198,13 +198,13 @@ fun AiChatScreen(
                                     currentTitle ?: "المساعد الذكي",
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    color = Color.White,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 Text(
                                     if (isSending) "بيكتب الآن..." else "متاح دايمًا",
-                                    color = Color.White.copy(alpha = 0.85f),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
@@ -212,10 +212,10 @@ fun AiChatScreen(
                     },
                     actions = {
                         IconButton(onClick = { showVoiceCall = true }, enabled = !isSending) {
-                            Icon(painterResource(R.drawable.ic_app_phone), contentDescription = "مكالمة صوت مع المساعد", tint = Color.White)
+                            Icon(painterResource(R.drawable.ic_app_phone), contentDescription = "مكالمة صوت مع المساعد", tint = MaterialTheme.colorScheme.onSurface)
                         }
                         IconButton(onClick = { viewModel.newConversation() }, enabled = !isSending) {
-                            Icon(painterResource(R.drawable.ic_app_plus), contentDescription = "محادثة جديدة", tint = Color.White)
+                            Icon(painterResource(R.drawable.ic_app_plus), contentDescription = "محادثة جديدة", tint = MaterialTheme.colorScheme.onSurface)
                         }
                         TipIconButton(R.drawable.ic_app_folder, "السجل", { showHistory = true })
                     },
@@ -698,12 +698,12 @@ private fun AiHistoryScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            Box(modifier = Modifier.fillMaxWidth().background(ChatAppBrandGradient)) {
+            Box(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
                 TopAppBar(
                     navigationIcon = {
                         TipIconButton(R.drawable.ic_app_back, "رجوع", onClose)
                     },
-                    title = { Text("سجل المحادثات", color = Color.White, fontWeight = FontWeight.Bold) },
+                    title = { Text("سجل المحادثات", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold) },
                     actions = {
                         TipIconButton(R.drawable.ic_app_plus, "محادثة جديدة", onNew)
                     },

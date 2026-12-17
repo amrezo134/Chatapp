@@ -326,7 +326,7 @@ fun CustomGroupChatScreen(
     Scaffold(
         containerColor = com.creatix.chatapp.ui.theme.chatWallpaperColor(MaterialTheme.colorScheme.background),
         topBar = {
-            Box(modifier = Modifier.fillMaxWidth().background(ChatAppBrandGradient)) {
+            Box(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
                 TopAppBar(
                     title = {
                         Row(
@@ -342,14 +342,14 @@ fun CustomGroupChatScreen(
                             )
                             Spacer(Modifier.width(10.dp))
                             Column {
-                                Text(group.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text(group.name, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                                 // عدد الأعضاء لصاحب الجروب بس
                                 val myUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
                                 if (group.isOwner(myUid)) {
                                     Text(
                                         com.creatix.chatapp.ui.memberCountLabel(group.memberIds.size),
                                         fontSize = 12.sp,
-                                        color = Color.White.copy(alpha = 0.8f)
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
@@ -357,7 +357,7 @@ fun CustomGroupChatScreen(
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     actions = {
-                        TipIconButton(R.drawable.ic_app_phone, "مكالمة جماعية", { showGroupCallPicker = true }, tint = Color.White)
+                        TipIconButton(R.drawable.ic_app_phone, "مكالمة جماعية", { showGroupCallPicker = true }, tint = MaterialTheme.colorScheme.onSurface)
                         ChatSearchAction(chatTools)
                         DisappearAction(chatTools, group.isAdmin(myUid))
                         ChatMenuAction(
@@ -367,9 +367,11 @@ fun CustomGroupChatScreen(
                         )
                     },
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Text("‹", color = Color.White, style = MaterialTheme.typography.headlineSmall)
-                        }
+                        com.creatix.chatapp.ui.components.TipIconButton(
+                            com.creatix.chatapp.R.drawable.ic_app_back,
+                            "رجوع",
+                            onBack
+                        )
                     }
                 )
             }

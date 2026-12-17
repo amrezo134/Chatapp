@@ -434,7 +434,7 @@ fun ChatScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(ChatAppBrandGradient)
+                    .background(MaterialTheme.colorScheme.background)
             ) {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
@@ -465,13 +465,13 @@ fun ChatScreen(
                                         modifier = Modifier
                                             .size(38.dp)
                                             .clip(CircleShape)
-                                            .background(Color.White.copy(alpha = 0.2f))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant)
                                             .clickable { onOpenProfilePhoto() },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             (otherUser.displayName.firstOrNull() ?: '?').toString(),
-                                            color = Color.White,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
@@ -481,7 +481,7 @@ fun ChatScreen(
                             Column(modifier = Modifier.weight(1f, fill = false)) {
                                 Text(
                                     otherUser.displayName.ifBlank { otherUser.email },
-                                    color = Color.White,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     fontWeight = FontWeight.SemiBold,
                                     style = MaterialTheme.typography.titleMedium,
                                     maxLines = 1,
@@ -492,7 +492,7 @@ fun ChatScreen(
                                         "بيكتب دلوقتي...",
                                         fontSize = 12.sp,
                                         fontStyle = FontStyle.Italic,
-                                        color = Color.White.copy(alpha = 0.9f),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -500,7 +500,7 @@ fun ChatScreen(
                                     Text(
                                         otherUser.bio,
                                         fontSize = 12.sp,
-                                        color = Color.White.copy(alpha = 0.75f),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -521,10 +521,10 @@ fun ChatScreen(
                         )
                         TipIconButton(R.drawable.ic_app_phone, "مكالمة صوتية", {
                             startCall(context, otherUser, video = false)
-                        }, tint = Color.White)
+                        }, tint = MaterialTheme.colorScheme.onSurface)
                         TipIconButton(R.drawable.ic_app_video, "مكالمة فيديو", {
                             startCall(context, otherUser, video = true)
-                        }, tint = Color.White)
+                        }, tint = MaterialTheme.colorScheme.onSurface)
                         if (showScheduleDialog) {
                             ScheduleMessageDialog(
                                 onSchedule = { t, d -> com.creatix.chatapp.services.ScheduledSendWorker.schedule(context, myUid, otherUser.uid, t, d) },
@@ -536,9 +536,11 @@ fun ChatScreen(
                         }
                     },
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Text("‹", color = Color.White, style = MaterialTheme.typography.headlineSmall)
-                        }
+                        com.creatix.chatapp.ui.components.TipIconButton(
+                            com.creatix.chatapp.R.drawable.ic_app_back,
+                            "رجوع",
+                            onBack
+                        )
                     }
                 )
             }

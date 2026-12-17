@@ -49,6 +49,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.creatix.chatapp.ui.theme.chatSwitchColors
 import com.creatix.chatapp.ui.theme.chatCheckboxColors
+import com.creatix.chatapp.ui.theme.AccentGreen
 
 /**
  * شاشة معلومات الجروب: صورة الجروب، بايوه، وقائمة الأعضاء.
@@ -115,14 +116,16 @@ fun GroupInfoScreen(
 
     Scaffold(
         topBar = {
-            Box(modifier = Modifier.fillMaxWidth().background(ChatAppBrandGradient)) {
+            Box(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
                 TopAppBar(
-                    title = { Text("معلومات الجروب", color = Color.White, fontWeight = FontWeight.SemiBold) },
+                    title = { Text("معلومات الجروب", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold) },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Text("‹", color = Color.White, style = MaterialTheme.typography.headlineSmall)
-                        }
+                        com.creatix.chatapp.ui.components.TipIconButton(
+                            com.creatix.chatapp.R.drawable.ic_app_back,
+                            "رجوع",
+                            onBack
+                        )
                     }
                 )
             }
@@ -161,7 +164,7 @@ fun GroupInfoScreen(
                                         .size(120.dp)
                                         .shadow(8.dp, CircleShape)
                                         .clip(CircleShape)
-                                        .background(ChatAppBrandGradient)
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
                                         .sharedElement(
                                             state = rememberSharedContentState(key = "group-photo-${group.id}"),
                                             animatedVisibilityScope = animatedVisibilityScope
@@ -172,7 +175,7 @@ fun GroupInfoScreen(
                                     Text(
                                         (group.name.firstOrNull() ?: '#').toString(),
                                         fontSize = 40.sp,
-                                        color = Color.White,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -458,7 +461,7 @@ private fun GroupMemberRow(
             )
         } else {
             Box(
-                modifier = Modifier.size(44.dp).clip(CircleShape).background(ChatAppBrandGradient),
+                modifier = Modifier.size(44.dp).clip(CircleShape).background(AccentGreen),
                 contentAlignment = Alignment.Center
             ) {
                 Text((member.displayName.firstOrNull() ?: '?').toString(), color = Color.White, fontWeight = FontWeight.Bold)

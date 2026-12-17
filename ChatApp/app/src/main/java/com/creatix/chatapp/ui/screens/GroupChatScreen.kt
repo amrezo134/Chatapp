@@ -266,15 +266,15 @@ fun GroupChatScreen(
     Scaffold(
         containerColor = com.creatix.chatapp.ui.theme.chatWallpaperColor(MaterialTheme.colorScheme.background),
         topBar = {
-            Box(modifier = Modifier.fillMaxWidth().background(ChatAppBrandGradient)) {
+            Box(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
                 TopAppBar(
                     title = {
                         Column {
-                            Text("الجروب العام", color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text("الجروب العام", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                             // عدد أعضاء الجروب العام بيظهر لصاحب التطبيق بس
                             // (نفس المصدر الوحيد اللي بيحدد الأدمن: SocialRepository.ADMIN_EMAIL)
                             if (isAdmin) memberCount?.let {
-                                Text(com.creatix.chatapp.ui.memberCountLabel(it), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
+                                Text(com.creatix.chatapp.ui.memberCountLabel(it), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     },
@@ -289,15 +289,22 @@ fun GroupChatScreen(
                         val muteCtx = androidx.compose.ui.platform.LocalContext.current
                         val muteKey = com.creatix.chatapp.util.MuteStore.groupKey("global_group")
                         val isMuted = muteKey in com.creatix.chatapp.util.MuteStore.muted
-                        IconButton(onClick = {
-                            com.creatix.chatapp.util.MuteStore.setMuted(muteCtx, muteKey, !isMuted)
-                            android.widget.Toast.makeText(muteCtx, if (!isMuted) "اتكتم الجروب" else "اتفعلت الإشعارات", android.widget.Toast.LENGTH_SHORT).show()
-                        }) { Text(if (isMuted) "" else "", fontSize = 20.sp) }
+                        com.creatix.chatapp.ui.components.TipIconButton(
+                            if (isMuted) com.creatix.chatapp.R.drawable.ic_app_bell_off else com.creatix.chatapp.R.drawable.ic_app_bell,
+                            if (isMuted) "اتفعلت الإشعارات" else "اكتم الجروب",
+                            {
+                                com.creatix.chatapp.util.MuteStore.setMuted(muteCtx, muteKey, !isMuted)
+                                android.widget.Toast.makeText(muteCtx, if (!isMuted) "اتكتم الجروب" else "اتفعلت الإشعارات", android.widget.Toast.LENGTH_SHORT).show()
+                            },
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
                     },
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Text("‹", color = Color.White, style = MaterialTheme.typography.headlineSmall)
-                        }
+                        com.creatix.chatapp.ui.components.TipIconButton(
+                            com.creatix.chatapp.R.drawable.ic_app_back,
+                            "رجوع",
+                            onBack
+                        )
                     }
                 )
             }

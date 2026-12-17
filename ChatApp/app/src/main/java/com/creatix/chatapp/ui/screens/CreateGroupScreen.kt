@@ -29,6 +29,7 @@ import com.creatix.chatapp.viewmodel.AuthViewModel
 import com.creatix.chatapp.viewmodel.ChatViewModel
 import com.creatix.chatapp.viewmodel.CreateGroupState
 import com.creatix.chatapp.ui.theme.chatSwitchColors
+import com.creatix.chatapp.ui.theme.AccentGreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,14 +75,16 @@ fun CreateGroupScreen(
 
     Scaffold(
         topBar = {
-            Box(modifier = Modifier.fillMaxWidth().background(ChatAppBrandGradient)) {
+            Box(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
                 TopAppBar(
-                    title = { Text("جروب جديد", color = Color.White, fontWeight = FontWeight.SemiBold) },
+                    title = { Text("جروب جديد", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold) },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Text("‹", color = Color.White, style = MaterialTheme.typography.headlineSmall)
-                        }
+                        com.creatix.chatapp.ui.components.TipIconButton(
+                            com.creatix.chatapp.R.drawable.ic_app_back,
+                            "رجوع",
+                            onBack
+                        )
                     }
                 )
             }
@@ -106,7 +109,7 @@ fun CreateGroupScreen(
                     modifier = Modifier.fillMaxWidth().height(52.dp)
                 ) {
                     Box(
-                        modifier = Modifier.fillMaxSize().background(ChatAppBrandGradient, RoundedCornerShape(16.dp)),
+                        modifier = Modifier.fillMaxSize().background(AccentGreen, RoundedCornerShape(16.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         if (createState == CreateGroupState.Loading) {
@@ -182,7 +185,7 @@ fun CreateGroupScreen(
                                     modifier = Modifier
                                         .size(26.dp)
                                         .clip(CircleShape)
-                                        .background(ChatAppBrandGradient),
+                                        .background(AccentGreen),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(painterResource(R.drawable.ic_app_check),
@@ -214,12 +217,12 @@ private fun UserAvatar(user: ChatUser) {
             modifier = Modifier
                 .size(44.dp)
                 .clip(CircleShape)
-                .background(ChatAppBrandGradient),
+                .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 (user.displayName.firstOrNull() ?: '?').toString(),
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.Bold
             )
         }

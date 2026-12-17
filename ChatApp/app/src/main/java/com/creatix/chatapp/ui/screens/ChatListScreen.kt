@@ -47,6 +47,7 @@ import com.creatix.chatapp.ui.theme.ChatAppBrandGradient
 import com.creatix.chatapp.ui.theme.OnlineGreen
 import com.creatix.chatapp.viewmodel.AuthViewModel
 import com.creatix.chatapp.viewmodel.ChatViewModel
+import com.creatix.chatapp.ui.theme.AccentGreen
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -367,7 +368,7 @@ fun ChatListScreen(
                         elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp),
                         modifier = Modifier
                             .shadow(10.dp, CircleShape)
-                            .background(ChatAppBrandGradient, CircleShape)
+                            .background(AccentGreen, CircleShape)
                     ) {
                         Icon(painterResource(R.drawable.ic_app_sparkle), contentDescription = "المساعد الذكي", tint = Color.White)
                     }
@@ -379,7 +380,7 @@ fun ChatListScreen(
                         elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp),
                         modifier = Modifier
                             .shadow(10.dp, CircleShape)
-                            .background(ChatAppBrandGradient, CircleShape)
+                            .background(AccentGreen, CircleShape)
                     ) {
                         Icon(painterResource(R.drawable.ic_app_user), contentDescription = "الجروب العام", tint = Color.White)
                     }
@@ -398,23 +399,23 @@ fun ChatListScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(ChatAppBrandGradient)
+                    .background(MaterialTheme.colorScheme.background)
             ) {
                 TopAppBar(
                     title = {
                         Text(
                             "المحادثات",
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleLarge
                         )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     actions = {
-                        TipIconButton(R.drawable.ic_app_phone, "المكالمات", { showCallsSheet = true }, tint = Color.White)
-                        TipIconButton(R.drawable.ic_app_user, "إضافة صاحب", { showAddFriend = true }, tint = Color.White)
-                        TipIconButton(R.drawable.ic_app_plus, "إنشاء جروب جديد", onOpenCreateGroup, tint = Color.White)
-                        TipIconButton(R.drawable.ic_app_more, "المزيد", onOpenProfile, tint = Color.White)
+                        TipIconButton(R.drawable.ic_app_phone, "المكالمات", { showCallsSheet = true }, tint = MaterialTheme.colorScheme.onSurface)
+                        TipIconButton(R.drawable.ic_app_user, "إضافة صاحب", { showAddFriend = true }, tint = MaterialTheme.colorScheme.onSurface)
+                        TipIconButton(R.drawable.ic_app_plus, "إنشاء جروب جديد", onOpenCreateGroup, tint = MaterialTheme.colorScheme.onSurface)
+                        TipIconButton(R.drawable.ic_app_more, "المزيد", onOpenProfile, tint = MaterialTheme.colorScheme.onSurface)
                     }
                 )
             }
@@ -428,7 +429,7 @@ fun ChatListScreen(
                 leadingIcon = { Icon(painterResource(R.drawable.ic_app_search), contentDescription = null) },
                 trailingIcon = {
                     if (searchQuery.isNotBlank()) {
-                        TipIconButton(R.drawable.ic_app_close, "مسح البحث", { chatViewModel.onSearchQueryChange("") }, tint = Color.White)
+                        TipIconButton(R.drawable.ic_app_close, "مسح البحث", { chatViewModel.onSearchQueryChange("") })
                     }
                 },
                 singleLine = true,
@@ -810,7 +811,7 @@ private fun CustomGroupRow(group: ChatGroup, last: com.creatix.chatapp.data.loca
                     .defaultMinSize(minWidth = 24.dp)
                     .height(24.dp)
                     .clip(CircleShape)
-                    .background(ChatAppBrandGradient)
+                    .background(AccentGreen)
                     .padding(horizontal = 7.dp),
                 contentAlignment = Alignment.Center
             ) {

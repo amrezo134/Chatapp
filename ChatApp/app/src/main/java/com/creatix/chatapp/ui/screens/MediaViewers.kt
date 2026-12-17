@@ -82,22 +82,18 @@ fun ImageViewerDialog(url: String, onDismiss: () -> Unit) {
                     .padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                IconButton(
-                    onClick = { download(url, fileNameFromUrl(url, "image.jpg")) },
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.5f))
-                ) {
-                    Icon(painterResource(R.drawable.ic_app_download), contentDescription = "تحميل", tint = Color.White)
-                }
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.5f))
-                ) {
-                    Icon(painterResource(R.drawable.ic_app_close), contentDescription = "إغلاق", tint = Color.White)
-                }
+                TipIconButton(
+                    R.drawable.ic_app_download,
+                    "تحميل الصورة",
+                    { download(url, fileNameFromUrl(url, "image.jpg")) },
+                    tint = Color.White
+                )
+                TipIconButton(
+                    R.drawable.ic_app_close,
+                    "إغلاق",
+                    onDismiss,
+                    tint = Color.White
+                )
             }
         }
     }

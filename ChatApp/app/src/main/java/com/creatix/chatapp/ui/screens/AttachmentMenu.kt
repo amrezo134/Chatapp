@@ -1,5 +1,6 @@
 package com.creatix.chatapp.ui.screens
 
+import androidx.compose.ui.draw.clip
 import com.creatix.chatapp.ui.components.TipIconButton
 import com.creatix.chatapp.R
 import androidx.compose.ui.res.painterResource

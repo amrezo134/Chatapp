@@ -172,7 +172,7 @@ async function fetchLatestRelease(env) {
 async function fetchReleaseFrom(RELEASE_REPO, env, now) {
   // الأول latest.json المرفق بالـ Release (فيه رقم النسخة والـ sha من غير ما نكتبهم في الوصف)
   try {
-    const f = await fetch(`https://github.com/${RELEASE_REPO}/releases/latest/download/latest.json`, { headers: { "User-Agent": "Chatapp-Worker" }, redirect: "follow" });
+    const f = await fetch(`https://github.com/${RELEASE_REPO}/releases/download/latest/latest.json`, { headers: { "User-Agent": "Chatapp-Worker" }, redirect: "follow" });
     if (f.ok) {
       const d = await f.json();
       if (d.apkUrl && Number(d.versionCode || 0) > 0) {
@@ -214,9 +214,14 @@ async function fetchReleaseFrom(RELEASE_REPO, env, now) {
   return data;
 }
 
-// ---------------- أحدث نسخة من تطبيقات الويندوز (الريبو الخاص) ----------------
-// التوكن (env.GITHUB_TOKEN) بيتحط كـ secret على الـ Worker، وقراءة بس. مبيوصلش لأي تطبيق.
-const DESKTOP_REPO = "amrezo134/Chatapp";
+// ---------------- أحدث نسخة من تطبيقات الويندوز ----------------
+// المصدر الأول: مانيفست صغير في الريبو العام (tag اسمه latest). الاحتياطي: الريبو الخاص
+// بتوكن بيتقرا من سيرفر الـ Worker بس (env.GITHUB_TOKEN)، ومبيوصلش لأي تطبيق.
+const DESKTOP_APPS = {
+  "desktop": { repos: ["amrezo134/chatapp-downloads", "amrezo134/Chatapp"], file: "desktop.json", prefix: "Desktop_v" },
+  "mail-desktop": { repos: ["amrezo134/creatix-mail-downloads", "amrezo134/Chatapp"], file: "mail-desktop.json", prefix: "MailDesktop_v" },
+};
+const PRIVATE_REPO = "amrezo134/Chatapp";
 const desktopCache = new Map();
 
 function cmpVersion(a, b) {
@@ -229,12 +234,35 @@ function cmpVersion(a, b) {
   return 0;
 }
 
-async function fetchDesktopLatest(prefix, env) {
+async function fetchDesktopLatest(kind, env) {
+  const cfg = DESKTOP_APPS[kind];
+  if (!cfg) throw new Error("unknown app");
   const now = Date.now();
-  const hit = desktopCache.get(prefix);
+  const hit = desktopCache.get(kind);
   if (hit && now - hit.at < 10 * 60 * 1000) return hit.data;
-  if (!env.GITHUB_TOKEN) throw new Error("GITHUB_TOKEN secret not set");
-  const r = await fetch(`https://api.github.com/repos/${DESKTOP_REPO}/releases?per_page=100`, {
+
+  // ١) المانيفست العام
+  for (const repo of cfg.repos) {
+    try {
+      const r = await fetch(`https://github.com/${repo}/releases/download/latest/${cfg.file}`, {
+        headers: { "User-Agent": "Chatapp-Worker" }, redirect: "follow",
+      });
+      if (!r.ok) continue;
+      const d = await r.json();
+      if (d && d.version) {
+        const data = {
+          version: String(d.version), tag: String(d.tag || ""), url: String(d.url || ""),
+          notes: String(d.notes || "").slice(0, 700), publishedAt: String(d.publishedAt || ""),
+        };
+        desktopCache.set(kind, { at: now, data });
+        return data;
+      }
+    } catch (e) { /* نكمل */ }
+  }
+
+  // ٢) الاحتياطي: قايمة releases في الريبو الخاص بالتوكن
+  if (!env.GITHUB_TOKEN) throw new Error("no desktop manifest and no GITHUB_TOKEN");
+  const r = await fetch(`https://api.github.com/repos/${PRIVATE_REPO}/releases?per_page=100`, {
     headers: {
       "Accept": "application/vnd.github+json",
       "User-Agent": "Chatapp-Worker",
@@ -246,20 +274,17 @@ async function fetchDesktopLatest(prefix, env) {
   let best = null;
   for (const rel of Array.isArray(list) ? list : []) {
     const tag = String(rel.tag_name || "");
-    if (rel.draft || !tag.startsWith(prefix)) continue;
-    const version = tag.slice(prefix.length);
+    if (rel.draft || !tag.startsWith(cfg.prefix)) continue;
+    const version = tag.slice(cfg.prefix.length);
     if (!best || cmpVersion(version, best.version) > 0) {
       best = {
-        version,
-        tag,
-        url: String(rel.html_url || ""),
-        notes: String(rel.body || "").slice(0, 700),
-        publishedAt: String(rel.published_at || ""),
+        version, tag, url: String(rel.html_url || ""),
+        notes: String(rel.body || "").slice(0, 700), publishedAt: String(rel.published_at || ""),
       };
     }
   }
   if (!best) throw new Error("no release for this app");
-  desktopCache.set(prefix, { at: now, data: best });
+  desktopCache.set(kind, { at: now, data: best });
   return best;
 }
 
@@ -457,8 +482,8 @@ export default {
     // بيقروا الريبو الخاص بتوكن بيتقرا من سيرفر الـ Worker بس (مفيش توكن في تطبيق الويندوز)
     if ((url.pathname === "/desktop/latest" || url.pathname === "/mail-desktop/latest") && request.method === "GET") {
       try {
-        const prefix = url.pathname === "/desktop/latest" ? "Desktop_v" : "MailDesktop_v";
-        const data = await fetchDesktopLatest(prefix, env);
+        const kind = url.pathname === "/desktop/latest" ? "desktop" : "mail-desktop";
+        const data = await fetchDesktopLatest(kind, env);
         return new Response(JSON.stringify(data), {
           headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "public, max-age=600" },
         });

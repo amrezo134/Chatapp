@@ -928,7 +928,7 @@ export default {
       return letters > 0 && marks / letters >= 0.6;
     }
     async function diacritize(env, text, attempts) {
-      const models = ["llama-3.3-70b-versatile", "openai/gpt-oss-20b"];
+      const models = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"];
       for (const model of models) {
         let r;
         try {
@@ -938,7 +938,8 @@ export default {
             body: JSON.stringify({
               model,
               temperature: 0,
-              max_tokens: 600,
+              max_tokens: 2048,
+              reasoning_effort: "low",
               messages: [
                 {
                   role: "system",
@@ -959,7 +960,9 @@ export default {
         }
         let j;
         try { j = await r.json(); } catch (e) { continue; }
-        const out = ((j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "").trim();
+        const raw = ((j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "");
+        // بعض الموديلات بتحط تفكيرها في النص، بنشيله
+        const out = raw.replace(/<think[\s\S]*?<\/think>/g, "").replace(/```[\s\S]*?```/g, "").trim();
         if (fullyVocalized(text, out)) {
           if (attempts) attempts.push({ model, status: 200, ok: true });
           return out;

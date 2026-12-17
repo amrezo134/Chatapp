@@ -61,6 +61,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.creatix.chatapp.ui.theme.onSentBubble
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

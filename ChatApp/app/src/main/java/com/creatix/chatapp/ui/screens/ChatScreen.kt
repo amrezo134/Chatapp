@@ -94,6 +94,8 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Calendar
 import kotlin.math.roundToInt
+import com.creatix.chatapp.ui.theme.onSentBubble
+import com.creatix.chatapp.ui.theme.bubbleReceived
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable

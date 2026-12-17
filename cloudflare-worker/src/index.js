@@ -920,6 +920,25 @@ export default {
         .replace(/[\u064B-\u0652\u0670\u0640]/g, "")
         .replace(/[^\u0621-\u064A]/g, "");
     }
+    // بناخد الحركات من ناتج الموديل للكلمات اللي حروفها زي ما هي بالظبط،
+    // وأي كلمة اتغيّرت بنسيبها زي الأصل (مفيش كلمة بتتبدّل أبدًا).
+    function applyMarks(original, out) {
+      const ow = String(original).split(/\s+/).filter(Boolean);
+      const nw = String(out).split(/\s+/).filter(Boolean);
+      if (!ow.length || ow.length !== nw.length) return null;
+      const res = [];
+      let changed = 0;
+      for (let i = 0; i < ow.length; i++) {
+        if (bareLetters(ow[i]) === bareLetters(nw[i])) res.push(nw[i]);
+        else { res.push(ow[i]); changed++; }
+      }
+      return { text: res.join(" "), changed };
+    }
+    function coverage(t) {
+      const letters = (String(t).match(/[\u0621-\u064A]/g) || []).length;
+      const marks = (String(t).match(HARAKAT) || []).length;
+      return letters ? marks / letters : 0;
+    }
     function fullyVocalized(original, out) {
       if (!out) return false;
       if (bareLetters(original) !== bareLetters(out)) return false;
@@ -963,11 +982,13 @@ export default {
         const raw = ((j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "");
         // بعض الموديلات بتحط تفكيرها في النص، بنشيله
         const out = raw.replace(/<think[\s\S]*?<\/think>/g, "").replace(/```[\s\S]*?```/g, "").trim();
-        if (fullyVocalized(text, out)) {
-          if (attempts) attempts.push({ model, status: 200, ok: true });
-          return out;
+        // بنركّب الحركات على كلمات النص الأصلي نفسها
+        const merged = applyMarks(text, out);
+        if (merged && coverage(merged.text) >= 0.5) {
+          if (attempts) attempts.push({ model, status: 200, ok: true, changed: merged.changed, coverage: Number(coverage(merged.text).toFixed(2)) });
+          return merged.text;
         }
-        if (attempts) attempts.push({ model, status: 200, ok: false, sample: out.slice(0, 80) });
+        if (attempts) attempts.push({ model, status: 200, ok: false, changed: merged ? merged.changed : -1, coverage: Number(coverage(out).toFixed(2)), sample: out.slice(0, 80) });
         console.log("diacritize rejected", JSON.stringify({ model, len: out.length }));
       }
       return text;

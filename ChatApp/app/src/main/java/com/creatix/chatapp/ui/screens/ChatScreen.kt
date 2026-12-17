@@ -791,11 +791,34 @@ fun ChatScreen(
                 .background(MaterialTheme.colorScheme.background)
                 .padding(horizontal = 10.dp),
             contentPadding = PaddingValues(top = (chatTools.topInset + 10).dp, bottom = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            itemsIndexed(shownMessages, key = { index, message -> message.id.ifBlank { "t${message.timestamp}_$index" } }) { _, message ->
-                // الرسايل القديمة بتترسم على طول من غير حاوية أنيميشن ولا LaunchedEffect لكل رسالة (ده كان بيبطّأ السكرول)
+            itemsIndexed(shownMessages, key = { index, message -> message.id.ifBlank { "t${message.timestamp}_$index" } }) { index, message ->
+                // تجميع الرسايل: رسايل نفس الشخص ورا بعض في نفس اليوم بتقرب من بعض،
+                // وأول رسالة في يوم جديد بيطلع فوقها فاصل تاريخ.
+                val prev = shownMessages.getOrNull(index - 1)
+                val newDay = prev == null || !sameChatDay(prev.timestamp, message.timestamp)
+                val sameGroup = prev != null && !newDay &&
+                    prev.senderId == message.senderId &&
+                    message.timestamp - prev.timestamp < 5 * 60_000L
                 val row: @Composable () -> Unit = {
+                  Column(Modifier.padding(top = if (sameGroup) 0.dp else 6.dp)) {
+                    if (newDay) {
+                        Box(
+                            Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                chatDayLabel(message.timestamp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                     SwipeToReplyBubble(
                         message = message,
                         isMine = message.senderId == myUid,
@@ -824,6 +847,7 @@ fun ChatScreen(
                         onOpenDocument = { url, name -> viewingDocument = url to name },
                         quickEmojis = quickEmojis
                     )
+                  }
                 }
                 if (message.timestamp >= openedAt) {
                     var shown by remember(message.id) { mutableStateOf(false) }
@@ -1475,3 +1499,31 @@ private fun startCall(context: android.content.Context, otherUser: ChatUser, vid
 internal fun isVideoSticker(url: String, fileName: String): Boolean =
     url.contains(".mp4", true) || url.contains(".webm", true) ||
         fileName.contains(".mp4", true) || fileName.contains(".webm", true)
+
+
+/** نفس اليوم؟ (لمقارنة وقت الرسايل) */
+private fun sameChatDay(a: Long, b: Long): Boolean {
+    val ca = java.util.Calendar.getInstance().apply { timeInMillis = a }
+    val cb = java.util.Calendar.getInstance().apply { timeInMillis = b }
+    return ca.get(java.util.Calendar.YEAR) == cb.get(java.util.Calendar.YEAR) &&
+        ca.get(java.util.Calendar.DAY_OF_YEAR) == cb.get(java.util.Calendar.DAY_OF_YEAR)
+}
+
+/** فاصل اليوم فوق أول رسالة في يوم جديد */
+private fun chatDayLabel(ts: Long): String {
+    if (ts <= 0L) return ""
+    val now = java.util.Calendar.getInstance()
+    val then = java.util.Calendar.getInstance().apply { timeInMillis = ts }
+    if (now.get(java.util.Calendar.YEAR) == then.get(java.util.Calendar.YEAR) &&
+        now.get(java.util.Calendar.DAY_OF_YEAR) == then.get(java.util.Calendar.DAY_OF_YEAR)
+    ) return "اليوم"
+    val y = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, -1) }
+    if (y.get(java.util.Calendar.YEAR) == then.get(java.util.Calendar.YEAR) &&
+        y.get(java.util.Calendar.DAY_OF_YEAR) == then.get(java.util.Calendar.DAY_OF_YEAR)
+    ) return "أمس"
+    return "%02d/%02d/%d".format(
+        then.get(java.util.Calendar.DAY_OF_MONTH),
+        then.get(java.util.Calendar.MONTH) + 1,
+        then.get(java.util.Calendar.YEAR)
+    )
+}

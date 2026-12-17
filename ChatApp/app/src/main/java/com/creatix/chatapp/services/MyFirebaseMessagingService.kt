@@ -212,7 +212,8 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         val myUid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
         when (type) {
             "call" -> {
-                val fromUid = data["from"].orEmpty()
+                // "callFrom" هو المفتاح الجديد، وبنقبل "from" لو جت من نسخة قديمة
+                val fromUid = data["callFrom"] ?: data["from"].orEmpty()
                 if (fromUid.isBlank() || fromUid == myUid) return
                 val phase = com.creatix.chatapp.call.CallManager.state.value.phase
                 if (phase == com.creatix.chatapp.call.CallManager.Phase.RINGING ||

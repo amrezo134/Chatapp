@@ -41,7 +41,11 @@ object FcmPushSender {
                 ?.bufferedReader()?.use { it.readText() }.orEmpty()
         } catch (e: Exception) { "" }
         conn.disconnect()
-        if (code !in 200..299) throw PushHttpException(code, bodyText.take(300))
+        if (code !in 200..299) {
+            // بناخد سبب قصير بس من رد الـWorker (التفاصيل الكاملة بتفضل في لوج الـWorker)
+            val reason = try { org.json.JSONObject(bodyText).optString("reason").orEmpty() } catch (e: Exception) { "" }
+            throw PushHttpException(code, reason.take(120))
+        }
     }
 
     /** إشعار لتوكن معين. النص بيتخفي (إلا تنبيهات التفاعل اللي مش فيها نص رسالة). */

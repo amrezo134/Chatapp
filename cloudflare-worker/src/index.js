@@ -298,7 +298,14 @@ async function handlePush(request, env, cors) {
   const raw = b.data && typeof b.data === "object" ? b.data : {};
   const keys = Object.keys(raw).slice(0, 20);
   const data = {};
-  for (const k of keys) data[String(k).slice(0, 40)] = String(raw[k]).slice(0, 1000);
+  for (const k of keys) {
+    // FCM بيرفض الرسالة كلها لو فيه مفتاح محجوز: from / message_type / collapse_key / google.* / gcm.*
+    const name = String(k);
+    const safe = /^from$/i.test(name) ? "callFrom"
+      : (/^(message_type|collapse_key)$/i.test(name) || /^(google|gcm)/i.test(name)) ? "k_" + name
+      : name;
+    data[safe.slice(0, 40)] = String(raw[k]).slice(0, 1000);
+  }
   if ("senderId" in data) data.senderId = u.uid;
   if ("fromUid" in data) data.fromUid = u.uid;
   const message = { data, android: { priority: "high" } };
@@ -326,11 +333,16 @@ async function handlePush(request, env, cors) {
   const unreachable = /UNREGISTERED|INVALID_ARGUMENT|NOT_FOUND|SENDER_ID_MISMATCH/i.test(detail);
   // تشخيص: بنسجل سبب FCM الحقيقي وبيرجع للتطبيق كمان، عشان "مش متاح" متبقاش تخمين
   if (!r.ok) console.log("push failed", JSON.stringify({ fcmStatus: r.status, project: sa.project_id, unreachable, detail: detail.slice(0, 400) }));
+  let reason = "";
+  if (!r.ok) {
+    const m = /"message"\s*:\s*"([^"]{1,140})"/.exec(detail);
+    reason = m ? m[1] : ("FCM " + r.status);
+  }
   return new Response(JSON.stringify({
     ok: r.ok, unreachable,
     fcmStatus: r.status,
     project: sa.project_id,
-    detail: r.ok ? "" : detail.slice(0, 300)
+    reason
   }), {
     status: r.ok ? 200 : (unreachable ? 404 : 502),
     headers: { ...cors, "Content-Type": "application/json" },

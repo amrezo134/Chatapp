@@ -146,7 +146,8 @@ object CallManager {
                         context, ringToken, mapOf(
                             "type" to CallPush.TYPE_CALL,
                             "channel" to creds.channel,
-                            "from" to myUid(),
+                            // مفتاح "from" محجوز في FCM وبيرفض الرسالة كلها، فبنستخدم "callFrom"
+                            "callFrom" to myUid(),
                             "fromName" to myName(),
                             "video" to if (video) "1" else "0"
                         )
@@ -445,9 +446,8 @@ object CallManager {
             else -> "خدمة المكالمات مش متاحة دلوقتي، جرب تاني"
         }
         is CallRingError -> when (e.httpCode) {
-            // تشخيص مؤقت: بنلزق رد FCM الحقيقي تحت الرسالة عشان نعرف السبب بالظبط
             404, 410 -> "الطرف التاني مش متاح للمكالمات دلوقتي (لازم يفتح التطبيق مرة)" +
-                if (e.detail.isBlank()) "" else "\nتشخيص: " + e.detail
+                if (e.detail.isBlank()) "" else " (سبب: " + e.detail + ")"
             429 -> "بعّتت إشعارات كتير، استنى شوية وجرب تاني"
             401, 403 -> "مش قادر أتحقق من حسابك، جرّب تقفل التطبيق وتفتحه"
             else -> "مش عارف أوصل للطرف التاني، جرب تاني"

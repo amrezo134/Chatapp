@@ -158,7 +158,8 @@ class CallActivity : ComponentActivity() {
             CallManager.hangup(this)
         }
         CallNotifications.cancel(this)
-        CallManager.reset()
+        // لو الشاشة بتتعاد بسبب دوران الشاشة، المكالمة لازم تفضل شغالة
+        if (isFinishing) CallManager.reset()
     }
 
     companion object {

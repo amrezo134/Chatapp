@@ -338,7 +338,8 @@ internal fun ImageEditorDialog(
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 return@Surface
             }
-            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+            Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+            Column(Modifier.fillMaxSize()) {
                 val tool: @Composable (String, Boolean, () -> Unit) -> Unit = { label, on, act ->
                     Box(
                         modifier = Modifier
@@ -574,6 +575,33 @@ internal fun ImageEditorDialog(
                     }
                 }
 
+            }
+
+            // مكتبة الملصقات بتاعة التطبيق نفسها (ملصقاتك وملصقات المكتبة)، والمختار بيتحرق على الصورة
+            if (showStickerPicker) {
+                StickerTray(
+                    stickers = com.creatix.chatapp.data.StickerStore.load(ctx),
+                    onPick = { st ->
+                        showStickerPicker = false
+                        if (st.isVideo) {
+                            android.widget.Toast.makeText(ctx, "الملصقات المتحركة مش مدعومة في المحرر لسه", android.widget.Toast.LENGTH_SHORT).show()
+                        } else {
+                            scope.launch {
+                                val sb = withContext(Dispatchers.IO) { loadStickerBitmap(st) }
+                                if (sb != null) stickers.add(ESticker(sb))
+                            }
+                        }
+                    },
+                    onNew = { showStickerPicker = false },
+                    onDelete = { st -> com.creatix.chatapp.data.StickerStore.remove(ctx, st.id) },
+                    onClose = { showStickerPicker = false }
+                )
+                // مساحة محجوزة للشريط السفلي المثبّت
+                Spacer(Modifier.height(78.dp))
+            }
+
+            // الشريط السفلي مثبّت في آخر الشاشة فوق شريط النظام ولوحة المفاتيح
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
                 // الشريط السفلي الوحيد: تعليق + إرسال
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
@@ -605,26 +633,6 @@ internal fun ImageEditorDialog(
                     ) { Text("➤", color = Color.White, fontSize = 20.sp) }
                 }
             }
-
-            // مكتبة الملصقات بتاعة التطبيق نفسها (ملصقاتك وملصقات المكتبة)، والمختار بيتحرق على الصورة
-            if (showStickerPicker) {
-                StickerTray(
-                    stickers = com.creatix.chatapp.data.StickerStore.load(ctx),
-                    onPick = { st ->
-                        showStickerPicker = false
-                        if (st.isVideo) {
-                            android.widget.Toast.makeText(ctx, "الملصقات المتحركة مش مدعومة في المحرر لسه", android.widget.Toast.LENGTH_SHORT).show()
-                        } else {
-                            scope.launch {
-                                val sb = withContext(Dispatchers.IO) { loadStickerBitmap(st) }
-                                if (sb != null) stickers.add(ESticker(sb))
-                            }
-                        }
-                    },
-                    onNew = { showStickerPicker = false },
-                    onDelete = { st -> com.creatix.chatapp.data.StickerStore.remove(ctx, st.id) },
-                    onClose = { showStickerPicker = false }
-                )
             }
         }
     }

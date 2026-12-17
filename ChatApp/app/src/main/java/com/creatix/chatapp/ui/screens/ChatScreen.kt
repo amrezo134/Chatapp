@@ -141,7 +141,10 @@ fun ChatScreen(
     val myCustomGroups by chatViewModel.myCustomGroups.collectAsState()
     val myDisplayName by chatViewModel.myDisplayName.collectAsState()
     var text by remember { mutableStateOf(com.creatix.chatapp.util.ChatFlags.draft(context, "chat:$chatId")) }
-    var tfv by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue("")) }
+    // المسودة بتفضل موجودة لو الشاشة اتلفّت أو التطبيق رجع من الخلفية
+    var tfv by androidx.compose.runtime.saveable.rememberSaveable(
+        stateSaver = androidx.compose.ui.text.input.TextFieldValue.Saver
+    ) { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue("")) }
     var composerFocused by remember { mutableStateOf(false) }
     LaunchedEffect(text) { if (tfv.text != text) tfv = androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(text.length)) }
     var replyingTo by remember { mutableStateOf<Message?>(null) }

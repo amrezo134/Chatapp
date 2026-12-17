@@ -96,9 +96,12 @@ fun ProfileScreen(
                     title = { Text("الملف الشخصي", color = Color.White, fontWeight = FontWeight.SemiBold) },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Text("‹", color = Color.White, style = MaterialTheme.typography.headlineSmall)
-                        }
+                        com.creatix.chatapp.ui.components.TipIconButton(
+                            com.creatix.chatapp.R.drawable.ic_app_back,
+                            "رجوع",
+                            onBack,
+                            tint = Color.White
+                        )
                     }
                 )
             }
@@ -172,7 +175,7 @@ fun ProfileScreen(
                         if (isUploadingPhoto) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                         } else {
-                            Icon(Icons.Default.CameraAlt, contentDescription = "غيّر صورة البروفايل", tint = Color.White, modifier = Modifier.size(20.dp))
+                            Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_camera), contentDescription = "غيّر صورة البروفايل", tint = Color.White, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
@@ -362,7 +365,7 @@ fun ProfileScreen(
                 ),
                 modifier = Modifier.fillMaxWidth().height(50.dp)
             ) {
-                Icon(Icons.Default.ExitToApp, contentDescription = null)
+                Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_fwd), contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text("تسجيل الخروج", fontWeight = FontWeight.SemiBold)
             }

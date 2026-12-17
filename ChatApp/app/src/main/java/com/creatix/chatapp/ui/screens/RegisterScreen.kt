@@ -30,6 +30,8 @@ fun RegisterScreen(
     onRegisterSuccess: () -> Unit,
     onGoToLogin: () -> Unit
 ) {
+    val ctx = LocalContext.current
+
     // هل تطبيق البريد متسطب؟ لو مش موجود الزرار بينزّل آخر نسخة بدل ما يحاول يفتحه
     val mailInstalled = remember { com.creatix.chatapp.util.MailApp.isInstalled(ctx) }
 

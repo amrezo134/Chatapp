@@ -895,7 +895,8 @@ export default {
       }
       // حد بسيط لكل مستخدم عشان محدش يستهلك الحد اليومي كله
       if (tooMany(u.uid, "tts", 60, 60000)) {
-        return new Response(JSON.stringify({ error: "limit" }), {
+        // ده حد الدقيقة بتاعنا، مش حد Groq اليومي — التطبيق بيقول للمستخدم ينتظر دقيقة
+        return new Response(JSON.stringify({ error: "rate_minute" }), {
           status: 429, headers: { ...cors, "Content-Type": "application/json" },
         });
       }
@@ -935,7 +936,8 @@ export default {
         let detail = "";
         try { detail = (await gr.text()).slice(0, 300); } catch (e) { detail = ""; }
         const limited = gr.status === 429;
-        return new Response(JSON.stringify({ error: limited ? "limit" : "groq " + gr.status, detail }), {
+        console.log("tts groq failed", JSON.stringify({ status: gr.status, detail: detail.slice(0, 200) }));
+        return new Response(JSON.stringify({ error: limited ? "limit_daily" : "groq " + gr.status, detail }), {
           status: limited ? 429 : 502, headers: { ...cors, "Content-Type": "application/json" },
         });
       }

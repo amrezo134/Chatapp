@@ -99,7 +99,8 @@ object AiSpeech {
     }
 
     private suspend fun speakInternal(context: Context, messageId: String, text: String): String? {
-        val parts = chunks(text)
+        // سقف بسيط: أطول رد بنقراه أول ١٢٠٠ حرف بس، عشان الرد الطويل مياكلش الحد اليومي كله
+        val parts = chunks(text.take(1200))
         if (parts.isEmpty()) return null
         val files = ArrayList<File>()
         for (part in parts) {
@@ -162,10 +163,17 @@ object AiSpeech {
             .build()
         http.newCall(request).execute().use { resp ->
             if (resp.code == 429) {
-                throw LimitError("الحد اليومي للصوت خلص. استنى شوية وجرّب تاني")
+                val raw = resp.body?.string().orEmpty()
+                val why = try { JSONObject(raw).optString("error") } catch (e: Exception) { "" }
+                throw LimitError(
+                    if (why == "rate_minute") "استنى دقيقة وجرّب تاني، الصوت بيتبعت على أجزاء"
+                    else "الحد اليومي للصوت خلص. استنى شوية وجرّب تاني"
+                )
             }
             if (!resp.isSuccessful) {
                 val raw = resp.body?.string().orEmpty()
+                val why = try { JSONObject(raw).optString("error") } catch (e: Exception) { "" }
+                if (why == "tts not configured") throw LimitError("الصوت مش متظبط على السيرفر دلوقتي")
                 throw Exception("TTS HTTP ${resp.code}: ${raw.take(150)}")
             }
             val bytes = resp.body?.bytes() ?: throw Exception("empty body")

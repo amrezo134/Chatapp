@@ -31,11 +31,11 @@ val DarkOutline = Color(0xFF32324A)
 
 // ===== فقاعات الرسايل =====
 // الفاتح: أخضر فاتح هادي ونص غامق. الداكن: أخضر غامق ونص أبيض.
-val SentBubbleLight = Color(0xFFD8F3E1)
-val OnSentBubbleLight = Color(0xFF10251A)
+val SentBubbleLight = Color(0xFFE3EAF0)
+val OnSentBubbleLight = Color(0xFF14181B)
 val ReceivedBubbleLight = Color(0xFFFFFFFF)
-val SentBubbleDark = Color(0xFF1E6B4A)
-val OnSentBubbleDark = Color(0xFFFFFFFF)
+val SentBubbleDark = Color(0xFF2B3B4A)
+val OnSentBubbleDark = Color(0xFFE9EEF2)
 val ReceivedBubbleDark = Color(0xFF242433)
 
 // ===== أسطح بتفضل داكنة في الوضعين =====

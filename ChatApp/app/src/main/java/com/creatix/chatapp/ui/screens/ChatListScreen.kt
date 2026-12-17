@@ -728,13 +728,13 @@ private fun UserRow(
                         .defaultMinSize(minWidth = 20.dp)
                         .height(20.dp)
                         .clip(CircleShape)
-                        .background(com.creatix.chatapp.ui.theme.AccentGreen)
+                        .background(MaterialTheme.colorScheme.onSurface)
                         .padding(horizontal = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = if (unread > 99) "99+" else unread.toString(),
-                        color = com.creatix.chatapp.ui.theme.OnAccent,
+                        color = MaterialTheme.colorScheme.surface,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -811,7 +811,7 @@ private fun CustomGroupRow(group: ChatGroup, last: com.creatix.chatapp.data.loca
                     .defaultMinSize(minWidth = 24.dp)
                     .height(24.dp)
                     .clip(CircleShape)
-                    .background(AccentGreen)
+                    .background(MaterialTheme.colorScheme.onSurface)
                     .padding(horizontal = 7.dp),
                 contentAlignment = Alignment.Center
             ) {

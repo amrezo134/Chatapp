@@ -777,7 +777,7 @@ fun ChatScreen(
                         modifier = Modifier
                             .size(46.dp)
                             .clip(CircleShape)
-                            .background(if (canSend) androidx.compose.ui.graphics.SolidColor(com.creatix.chatapp.ui.theme.AccentGreen) else Brush.linearGradient(
+                            .background(if (canSend) androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.onSurface) else Brush.linearGradient(
                                 listOf(
                                     MaterialTheme.colorScheme.surfaceVariant,
                                     MaterialTheme.colorScheme.surfaceVariant
@@ -786,7 +786,7 @@ fun ChatScreen(
                     ) {
                         Icon(painterResource(R.drawable.ic_app_send),
                             contentDescription = "إرسال",
-                            tint = if (canSend) com.creatix.chatapp.ui.theme.OnAccent else MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = if (canSend) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     }

@@ -79,7 +79,10 @@ fun ShareTargetPicker(chatViewModel: ChatViewModel, myUid: String) {
 
     fun send(isGroup: Boolean, id: String) {
         val payload = d
-        ShareInbox.scope.launch {
+        // الشغل على سكوب التطبيق، والقايمة بتتقفل بعد ما يخلص (ShareSend بيتأكد من الترتيب ده)
+        ShareSend.launch(
+            scope = ShareInbox.scope,
+            work = {
             var failed = 0
             for (uri in payload.uris) {
                 try {
@@ -119,9 +122,9 @@ fun ShareTargetPicker(chatViewModel: ChatViewModel, myUid: String) {
                 }
             }
             Toast.makeText(context, if (failed == 0) "اتبعت" else "اتبعت ما عدا $failed ملف", Toast.LENGTH_SHORT).show()
-            // نقفل القايمة بعد ما الشغل يخلص، مش قبل ما يبدأ
-            ShareInbox.data = null
-        }
+            },
+            clear = { ShareInbox.data = null }
+        )
     }
 
     val summary = (if (d.uris.isNotEmpty()) "${d.uris.size} ملف" else "") +

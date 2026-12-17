@@ -193,7 +193,7 @@ fun GroupInfoScreen(
                                     if (isUploadingPhoto) {
                                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
                                     } else {
-                                        Icon(Icons.Default.CameraAlt, contentDescription = "غيّر صورة الجروب", tint = Color.White, modifier = Modifier.size(18.dp))
+                                        Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_camera), contentDescription = "غيّر صورة الجروب", tint = Color.White, modifier = Modifier.size(18.dp))
                                     }
                                 }
                             }

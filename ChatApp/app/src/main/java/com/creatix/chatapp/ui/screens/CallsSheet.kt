@@ -218,7 +218,9 @@ private fun RecentCallRow(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                if (entry.video) Icons.Default.Videocam else Icons.Default.Call,
+                painter = androidx.compose.ui.res.painterResource(
+                    if (entry.video) com.creatix.chatapp.R.drawable.ic_app_video else com.creatix.chatapp.R.drawable.ic_app_phone
+                ),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp)

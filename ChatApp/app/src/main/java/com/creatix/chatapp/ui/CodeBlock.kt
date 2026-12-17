@@ -102,7 +102,9 @@ fun CodeBlock(code: String, lang: String, modifier: Modifier = Modifier) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy,
+                    painter = androidx.compose.ui.res.painterResource(
+                        if (copied) com.creatix.chatapp.R.drawable.ic_app_check else com.creatix.chatapp.R.drawable.ic_app_copy
+                    ),
                     contentDescription = "نسخ الكود",
                     tint = if (copied) StringColor else MutedColor,
                     modifier = Modifier.size(14.dp)

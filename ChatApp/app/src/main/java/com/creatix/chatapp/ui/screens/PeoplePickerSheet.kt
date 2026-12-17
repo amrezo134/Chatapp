@@ -232,7 +232,7 @@ fun PickerRow(
             Checkbox(checked = selected, onCheckedChange = { onClick() })
         } else {
             Icon(
-                Icons.Default.Check,
+                painter = androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_check),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.0f)
             )

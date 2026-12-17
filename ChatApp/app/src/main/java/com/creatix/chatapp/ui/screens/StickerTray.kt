@@ -1,5 +1,6 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.ui.components.TipIconButton
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -91,9 +92,7 @@ fun StickerTray(
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
                     )
-                    IconButton(onClick = onClose) {
-                        Icon(Icons.Default.Close, contentDescription = "قفل")
-                    }
+                    TipIconButton(com.creatix.chatapp.R.drawable.ic_app_close, "قفل", onClose)
                 }
                 Text(
                     "دوس على ملصق يتبعت · ضغطة طويلة للمفضلة أو المسح · المفضلة ثم الأحدث استخدامًا فوق",
@@ -167,7 +166,7 @@ fun StickerTray(
                 }
                 Spacer(Modifier.height(6.dp))
                 Button(onClick = onNew, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_plus), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("ملصق جديد (صورة أو فيديو قصير)")
                 }

@@ -131,7 +131,7 @@ fun ProfilePhotoScreen(
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                         DropdownMenuItem(
                             text = { Text("غيّر الصورة") },
-                            leadingIcon = { Icon(Icons.Default.CameraAlt, contentDescription = null) },
+                            leadingIcon = { Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_camera), contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
                                 pickPhotoLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))

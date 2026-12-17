@@ -403,6 +403,8 @@ object CallManager {
             )
         }
         appContext?.let { CallService.stop(it) }
+        // ضمان إضافي: أي نهاية مكالمة (رد/رفض/إنهاء/مهلة) بتوقف الرنة
+        CallRinger.stop()
     }
 
     /** بعد ما الشاشة تتقفل، بنرجّع الحالة لـ IDLE عشان مكالمة جديدة تبدأ */

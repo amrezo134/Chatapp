@@ -415,6 +415,53 @@ private fun PrivacyCard(myUid: String) {
             }) { Text("المحظورين") }
         }
     }
+
+    // نغمة رنين المكالمات: افتراضي نغمة النظام، والمستخدم يختار من نغمات التليفون
+    val ringCtx = androidx.compose.ui.platform.LocalContext.current
+    var showRingtones by remember { mutableStateOf(false) }
+    var ringLabel by remember { mutableStateOf(com.creatix.chatapp.call.CallRingtoneStore.label(ringCtx)) }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("المكالمات", fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text("نغمة الرنين: $ringLabel", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = { showRingtones = true }) { Text("تغيير") }
+            }
+            Text(
+                "الرنة بتحترم الوضع الصامت والاهتزاز: لو التليفون صامت مش هترن.",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+    if (showRingtones) {
+        val ringList = remember { com.creatix.chatapp.call.CallRingtoneStore.available(ringCtx) }
+        AlertDialog(
+            onDismissRequest = { showRingtones = false },
+            title = { Text("نغمة رنين المكالمات") },
+            text = {
+                Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+                    ringList.forEach { pair ->
+                        Text(
+                            pair.first,
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                com.creatix.chatapp.call.CallRingtoneStore.set(ringCtx, pair.second)
+                                ringLabel = com.creatix.chatapp.call.CallRingtoneStore.label(ringCtx)
+                                showRingtones = false
+                            }.padding(vertical = 12.dp)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    com.creatix.chatapp.call.CallRingtoneStore.clear(ringCtx)
+                    ringLabel = com.creatix.chatapp.call.CallRingtoneStore.label(ringCtx)
+                    showRingtones = false
+                }) { Text("نغمة النظام") }
+            },
+            dismissButton = { TextButton(onClick = { showRingtones = false }) { Text("إغلاق") } }
+        )
+    }
     if (showBlocked) {
         AlertDialog(
             onDismissRequest = { showBlocked = false },

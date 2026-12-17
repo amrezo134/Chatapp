@@ -61,6 +61,20 @@ private fun LoadingPane() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
 }
 
+/** بدل ما نرجع المستخدم لقائمة الشات لو بيانات الطرف التاني ماوصلتش: نحاول تاني */
+@Composable
+private fun RetryPane(onRetry: () -> Unit, onBack: () -> Unit) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("مش قادر أحمّل المحادثة دلوقتي")
+            Spacer(Modifier.height(10.dp))
+            androidx.compose.material3.Button(onClick = onRetry) { Text("إعادة المحاولة") }
+            Spacer(Modifier.height(6.dp))
+            androidx.compose.material3.TextButton(onClick = onBack) { Text("رجوع") }
+        }
+    }
+}
+
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AppNavigation(
@@ -194,7 +208,9 @@ fun AppNavigation(
                 val uid = entry.arguments?.getString("uid").orEmpty()
                 var user by remember(uid) { mutableStateOf<ChatUser?>(null) }
                 var failed by remember(uid) { mutableStateOf(false) }
-                LaunchedEffect(uid) {
+                var attempt by remember(uid) { mutableStateOf(0) }
+                LaunchedEffect(uid, attempt) {
+                    failed = false
                     user = chatViewModel.users.value.find { it.uid == uid }
                         ?: chatViewModel.fetchUserByUid(uid)
                     if (user == null) failed = true
@@ -212,7 +228,10 @@ fun AppNavigation(
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = this@composable
                     )
-                    failed -> LaunchedEffect(Unit) { navController.popBackStack() }
+                    failed -> RetryPane(
+                        onRetry = { attempt++ },
+                        onBack = { navController.popBackStack() }
+                    )
                     else -> LoadingPane()
                 }
             }

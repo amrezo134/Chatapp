@@ -88,9 +88,13 @@ object CallNotifications {
         } catch (e: SecurityException) {
             // إشعارات مش مسموح بيها
         }
+        // رنة حقيقية على ستريم الرنين (بتحترم الصامت/الاهتزاز)
+        CallRinger.start(context)
     }
 
     fun cancel(context: Context) {
+        // بنوقف الرنة الأول قبل أي حاجة، عشان ما تفضلش شغالة بعد الرد أو الرفض
+        CallRinger.stop()
         try {
             NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
         } catch (e: Exception) {

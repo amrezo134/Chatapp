@@ -2,24 +2,31 @@
 
 قاعدة عمرو (١٧ ديسمبر ٢٠٢٦):
 
-1. كل نسخة جديدة من التطبيق بتتنشر كـ Release على الريبو **الخاص** (`amrezo134/Chatapp`)، فكل الأبكات بتفضل موجودة هناك بالترتيب.
-2. الريبو **العام** (`amrezo134/chatapp-downloads`) فيه أحدث نسخة بس: الأبك و `latest.json`. أول ما تنزل نسخة جديدة، النسخة القديمة بتتشال من الريبو العام.
-3. الريبو العام ممنوع يدخله كود ولا keystore ولا أي سر. الأبك و `latest.json` وبس.
+1. كل نسخة جديدة من التطبيق بتتنشر كـ Release على الريبو **الخاص** (`amrezo134/Chatapp`)، فكل النسخ بتفضل موجودة هناك بالترتيب.
+2. الريبو **العام** (`amrezo134/chatapp-downloads`) فيه release واحد ثابت اسمه `latest`، وجواه آخر نسخة من كل منتج بس:
+   - `Chatapp.apk` + `latest.json` (تطبيق الأندرويد)
+   - `Chatapp-Desktop-Setup.exe` + `Chatapp-Desktop-Portable.zip` + `desktop.json` (تطبيق ويندوز)
+   أول ما تنزل نسخة جديدة، الملف القديم بيتشال وبيتحط الجديد مكانه.
+3. ممنوع يدخل الريبو العام كود ولا keystore ولا أي سر. ملفات التطبيق والمانيفستات وبس.
 
-## بعد كل Release
+## بعد كل نسخة جديدة
 
 ```bash
-GH_TOKEN=... ./scripts/publish-latest-apk.sh Release_v2.77
+GH_TOKEN=... ./scripts/publish-downloads.sh android      # أبك التطبيق + latest.json
+GH_TOKEN=... ./scripts/publish-downloads.sh desktop      # نسخة ويندوز (Setup + Portable)
+GH_TOKEN=... ./scripts/publish-downloads.sh mail-android # أبك Creatix Mail (ريبو creatix-mail-downloads)
+GH_TOKEN=... ./scripts/publish-downloads.sh mail-desktop # نسخة ويندوز لـ Creatix Mail
 ```
 
-السكربت بينزّل الأبك و `latest.json` من الـ Release في الريبو الخاص، بيصحّح `apkUrl` جوه `latest.json` عشان يشاور على الريبو العام، بيمسح النسخ القديمة والـ tags من الريبو العام، وبعدين بينشر النسخة الجديدة. وفي الآخر بيطبع لينك التحميل.
+السكربت بياخد أحدث release مطابق من الريبو الخاص (أو الـ tag اللي بتحدده)، بينزّل ملفاته، بيسمّيها بالاسم الثابت في الريبو العام، بيشيل الملف القديم اللي بنفس الاسم، بيرفع الجديد، وبيحدّث وصف الـ release بالأرقام الحالية.
 
-## ليه ده مهم
+## ليه الشكل ده
 
-تحديث التطبيق من جوه التطبيق بيسأل الـ Cloudflare Worker على `/app/latest`، والـ Worker بيقرأ `latest.json` من الريبو العام (وممكن يرجع للريبو الخاص كاحتياطي). لو النسخة الجديدة متنشرتش على الريبو العام، التطبيق مش هيعرف إن فيه تحديث.
+- لينك واحد ثابت بيتشارك: https://github.com/amrezo134/chatapp-downloads/releases/latest
+- لينك الأبك نفسه ثابت كمان: `https://github.com/amrezo134/chatapp-downloads/releases/download/latest/Chatapp.apk`
+- تحديث التطبيق من جوه التطبيق بيسأل الـ Worker على `/app/latest`، والـ Worker بيقرا `latest.json` من الـ tag `latest` في الريبو العام.
+- تطبيقات ويندوز بتسأل `/desktop/latest` و `/mail-desktop/latest`، والـ Worker بيقرا `desktop.json` و `mail-desktop.json` من الريبو العام. لو المانيفست مش موجود بيرجع للريبو الخاص بتوكن محفوظ في سيرفر الـ Worker بس (`GITHUB_TOKEN`).
 
-## لينك التحميل اللي بيتشارك
+## الريبو العام للتطبيق التاني
 
-https://github.com/amrezo134/chatapp-downloads/releases/latest
-
-الموقع: https://creatix-chat.pages.dev
+Creatix Mail ليه ريبو تحميل عام منفصل: `amrezo134/creatix-mail-downloads` (نفس الشكل: release اسمه `latest`).

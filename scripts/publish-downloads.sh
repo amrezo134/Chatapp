@@ -63,11 +63,24 @@ while IFS=$'\t' read -r name url; do
   pub="$(map_asset "$name")"
   [ -n "$pub" ] || { echo "   سايب: $name"; continue; }
   echo "   $name  ->  $pub"
-  curl -sSL -H "Authorization: token $GH_TOKEN" -o "$work/$pub" "$url"
+  # بننزّل من API الـ asset (مش لينك github.com) عشان يشتغل والريبو خاص
+  curl -sSL -H "Authorization: token $GH_TOKEN" -H "Accept: application/octet-stream" -o "$work/$pub" "$url"
   printf '%s\n' "$pub" >> "$work/pairs"
-done < <(echo "$rel" | jq -r '.assets[] | "\(.name)\t\(.browser_download_url)"')
+done < <(echo "$rel" | jq -r '.assets[] | "\(.name)\t\(.url)"')
 
 [ -s "$work/pairs" ] || { echo "مفيش ملفات مناسبة في الـ release"; exit 1; }
+
+# مانيفست للأندرويد: التطبيق بيقراه عشان يعرف فيه نسخة جديدة
+if [ "$kind" = "mail-android" ]; then
+  apkf="$(ls "$work" | grep -i '\.apk$' | head -1)"
+  ver="${tag#MailRelease_v}"
+  sz="$(stat -c%s "$work/$apkf")"
+  sh="$(sha256sum "$work/$apkf" | cut -d' ' -f1)"
+  nt="$(echo "$rel" | jq -r '.body // ""')"
+  jq -nc --arg v "$ver" --argjson s "$sz" --arg h "$sh" --arg n "$nt" \
+    '{versionName:$v,apkUrl:"",size:$s,sha256:$h,notes:($n|.[0:700])}' > "$work/latest.json"
+  echo "latest.json" >> "$work/pairs"
+fi
 
 # حماية من تنزيل صفحة JSON بدل الملف
 while read -r f; do
@@ -107,7 +120,8 @@ done < "$work/pairs"
 base="https://github.com/$DST/releases/download/latest"
 if [ -f "$work/latest.json" ]; then
   echo "== تصحيح apkUrl"
-  jq --arg u "$base/Chatapp.apk" '.apkUrl = $u' "$work/latest.json" > "$work/latest.tmp"
+  apk_pub="Chatapp.apk"; [ "$kind" = "mail-android" ] && apk_pub="CreatixMail.apk"
+  jq --arg u "$base/$apk_pub" '.apkUrl = $u' "$work/latest.json" > "$work/latest.tmp"
   old="$(curl -sS "${auth[@]}" "$API/repos/$DST/releases/$rid/assets?per_page=100" | jq -r '.[] | select(.name=="latest.json") | .id')"
   [ -n "$old" ] && curl -sS -o /dev/null -X DELETE "${auth[@]}" "$API/repos/$DST/releases/assets/$old"
   curl -sS -X POST "${auth[@]}" -H "Content-Type: application/json" --data-binary "@$work/latest.tmp" \

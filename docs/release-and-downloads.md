@@ -29,4 +29,6 @@ GH_TOKEN=... ./scripts/publish-downloads.sh mail-desktop # نسخة ويندوز
 
 ## الريبو العام للتطبيق التاني
 
-Creatix Mail ليه ريبو تحميل عام منفصل: `amrezo134/creatix-mail-downloads` (نفس الشكل: release اسمه `latest`).
+Creatix Mail ليه ريبو تحميل عام منفصل: `amrezo134/creatix-mail-downloads` (نفس الشكل: release اسمه `latest` فيه `CreatixMail.apk` و `latest.json` و `CreatixMail-Desktop-Setup.exe` و `CreatixMail-Desktop-Portable.zip` و `mail-desktop.json`).
+
+لاحظ: التطبيقات بتقرا المانيفست من `releases/download/latest/<manifest>` — مش من `/releases/latest` — عشان لينك الـ tag ثابت ومبيتأثرش بترتيب النشر.

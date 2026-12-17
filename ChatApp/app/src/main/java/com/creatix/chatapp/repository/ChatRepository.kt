@@ -1315,16 +1315,33 @@ class ChatRepository {
         text: String
     ) {
         try {
-            val groupName = db.collection("custom_groups").document(groupId).get().await().getString("name") ?: "جروب"
-            FcmPushSender.sendToTopic(
-                context = context,
-                projectId = context.getString(R.string.project_id),
-                topic = "cg_$groupId",
-                title = "$groupName - $senderName",
-                body = text,
-                senderId = senderId
-            )
-            logDebug("success", "custom group topic notification sent by $senderId")
+            val groupDoc = db.collection("custom_groups").document(groupId).get().await()
+            val groupName = groupDoc.getString("name") ?: "جروب"
+            val members = (groupDoc.get("memberIds") as? List<*>)?.mapNotNull { it as? String }.orEmpty()
+            // إشعار لكل عضو على حدة (مش topic): العضو الجديد بيوصله إشعار من أول رسالة
+            // حتى لو لسه مفتحش التطبيق مرة عشان يشترك في الـ topic
+            val projectId = context.getString(R.string.project_id)
+            var sent = 0
+            members.filter { it != senderId }.forEach { uid ->
+                try {
+                    val token = db.collection("users").document(uid).get().await().getString("fcmToken")
+                    if (!token.isNullOrBlank()) {
+                        FcmPushSender.sendNotification(
+                            context = context,
+                            projectId = projectId,
+                            targetToken = token,
+                            title = "$groupName - $senderName",
+                            body = text,
+                            senderId = senderId,
+                            groupKey = "cg_$groupId"
+                        )
+                        sent++
+                    }
+                } catch (e: Exception) {
+                    logDebug("error", "group push to $uid failed: ${e.message}")
+                }
+            }
+            logDebug("success", "custom group notification sent to $sent members by $senderId")
         } catch (e: Exception) {
             logDebug("error", e.message ?: e.toString())
         }

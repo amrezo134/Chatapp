@@ -73,6 +73,13 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
                 }
             }
         }
+        /** مفتاح المحادثة اللي بيستخدم في الإشعارات والقفل: "chat:<chatId>" أو "group:<id>" أو "global" */
+        fun keyForChat(me: String, peerUid: String): String =
+            "chat:" + com.creatix.chatapp.data.chatIdFor(peerUid, me)
+
+        fun keyForGroup(groupKey: String): String =
+            if (groupKey == "global_group") "global" else "group:" + groupKey.removePrefix("cg_")
+
         fun channelFor(context: Context, key: String): String {
             val v = com.creatix.chatapp.util.ChatSoundStore.get(context, key)
             return if (v in 1..3) "chat_snd_$v" else CHANNEL_ID
@@ -99,7 +106,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
                 try {
                     com.creatix.chatapp.data.local.ChatDatabase.init(context.applicationContext)
                     com.creatix.chatapp.repository.ChatRepository().sendMessage(context.applicationContext, me, peer, text)
-                    clearConversation(context.applicationContext, peer)
+                    clearConversation(context.applicationContext, keyForChat(me, peer))
                 } catch (e: Exception) {
                     Log.e("FCM", "reply failed: ${friendlyError(e)}")
                 } finally {
@@ -142,12 +149,18 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
 
         // كتم: لو المحادثة (شخص أو جروب) مكتومة على الجهاز ده، ماتعرضش إشعار
         val groupKey = message.data["groupKey"]
+        val meUid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
         val muteKey = if (!groupKey.isNullOrBlank()) com.creatix.chatapp.util.MuteStore.groupKey(groupKey)
             else if (senderUid.isNotBlank()) com.creatix.chatapp.util.MuteStore.userKey(senderUid) else null
         if (muteKey != null && com.creatix.chatapp.util.MuteStore.isMuted(applicationContext, muteKey)) return
 
-        // التطبيق مفتوح في المقدمة: مفيش إشعار خالص، القايمة جوه التطبيق بتتحدث لوحدها
-        if (com.creatix.chatapp.ui.AppForeground.isForeground) return
+        // مفتاح المحادثة: كل رسايل نفس المحادثة بتتجمع في إشعار واحد وبتتقفل مع بعض
+        val convKey = if (!groupKey.isNullOrBlank()) keyForGroup(groupKey) else keyForChat(meUid, senderUid)
+
+        // التطبيق مفتوح في المقدمة: مفيش إشعار بس لو المحادثة نفسها هي اللي مفتوحة قدامه.
+        // لو فاتح محادثة تانية، الإشعار لازم يوصله زي ما التطبيق مقفول.
+        if (com.creatix.chatapp.ui.AppForeground.isForeground &&
+            com.creatix.chatapp.ui.screens.ActiveChatTools.tools?.chatKey == convKey) return
 
         val isGroupNotif = !groupKey.isNullOrBlank()
         if (isGroupNotif && !com.creatix.chatapp.util.NotifPrefs.groupsOn(applicationContext)) return
@@ -162,7 +175,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         }
 
         try {
-            showNotification(title, shownBody, senderUid, notifKind, groupKey)
+            showNotification(title, shownBody, senderUid, notifKind, groupKey, convKey)
         } catch (e: Exception) {
             Log.e("FCM", "showNotification failed: ${e.javaClass.simpleName} - ${friendlyError(e)}", e)
         }
@@ -266,13 +279,13 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         body: String,
         senderUid: String,
         kind: String = NotifType.TEXT,
-        groupKey: String? = null
+        groupKey: String? = null,
+        convKey: String = ""
     ) {
         createChannelIfNeeded()
 
-        // مفتاح تجميع الرسائل: بيستخدم الـ senderUid لو موجود، عشان كل محادثة
-        // ليها إشعار واحد بس بيتحدث لما يجيله رسالة جديدة
-        val senderKey = senderUid.ifBlank { title }
+        // مفتاح التجميع = المحادثة نفسها: كل رسايل الجروب (من أي حد) في إشعار واحد
+        val senderKey = convKey.ifBlank { senderUid.ifBlank { title } }
         val notificationId = senderKey.hashCode()
 
         val messages = pendingMessages.getOrPut(senderKey) { mutableListOf() }
@@ -307,8 +320,9 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             messagingStyle.addMessage(line, System.currentTimeMillis(), sender)
         }
 
-        val replyBuilder = NotificationCompat.Builder(this, channelFor(this, "u:$senderUid"))
-        if (senderUid.isNotBlank()) {
+        val replyBuilder = NotificationCompat.Builder(this, channelFor(this, senderKey))
+        // زرار الرد السريع للشات الفردي بس: الرد على إشعار جروب لازم يروح للجروب مش للشخص اللي كتب
+        if (senderUid.isNotBlank() && convKey.startsWith("chat:")) {
             val replyIntent = Intent(this, ReplyReceiver::class.java).apply {
                 setPackage(packageName)
                 putExtra(EXTRA_SENDER_KEY, senderUid)

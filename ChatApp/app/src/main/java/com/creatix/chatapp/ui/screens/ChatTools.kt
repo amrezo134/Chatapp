@@ -237,13 +237,14 @@ fun ChatMenuAction(
     onClear: () -> Unit,
     media: List<MediaEntry> = emptyList(),
     onScheduleClick: (() -> Unit)? = null,
-    onDisappearClick: (() -> Unit)? = null
+    onDisappearClick: (() -> Unit)? = null,
+    muteKey: String? = null
 ) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var open by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var showMedia by remember { mutableStateOf(false) }
-    IconButton(onClick = { open = true }) { Text("⋮", color = Color.White, fontSize = 22.sp) }
+    TipIconButton(icon = R.drawable.ic_app_more, label = "خيارات المحادثة", onClick = { open = true })
     // قائمة كاملة (بوتوم شيت) بأيقونات وأسماء، مش دروب داون صغير
     if (open) {
         val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -273,6 +274,16 @@ fun ChatMenuAction(
                 }
                 if (onDisappearClick != null) {
                     SheetMenuItem(com.creatix.chatapp.R.drawable.ic_app_hourglass, "رسايل بتختفي") { open = false; onDisappearClick() }
+                }
+                if (muteKey != null) {
+                    val mutedNow = com.creatix.chatapp.util.MuteStore.isMuted(ctx, muteKey)
+                    SheetMenuItem(
+                        if (mutedNow) com.creatix.chatapp.R.drawable.ic_app_bell_off else com.creatix.chatapp.R.drawable.ic_app_bell,
+                        if (mutedNow) "اتفعلت الإشعارات" else "اكتم الإشعارات"
+                    ) {
+                        open = false
+                        com.creatix.chatapp.util.MuteStore.setMuted(ctx, muteKey, !mutedNow)
+                    }
                 }
                 SheetMenuItem(com.creatix.chatapp.R.drawable.ic_app_folder, "الوسائط والملفات والروابط") { open = false; showMedia = true }
                 SheetMenuItem(com.creatix.chatapp.R.drawable.ic_app_trash, "مسح المحادثة (عندي بس)", danger = true) { open = false; confirmClear = true }

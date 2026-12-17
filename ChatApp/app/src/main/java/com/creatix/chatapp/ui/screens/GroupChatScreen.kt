@@ -285,7 +285,8 @@ fun GroupChatScreen(
                             onExport = { shownMessages.filter { !it.deleted }.joinToString("\n") { exportLine(it.timestamp, it.senderName, it.text, it.fileName) } },
                             onClear = { shownMessages.forEach { chatTools.hideForMe(it.id) } },
                             media = shownMessages.filter { !it.deleted }.map { MediaEntry(it.fileType, it.fileUrl, it.fileName, it.text) }
-                        )
+                        ,
+                            muteKey = com.creatix.chatapp.util.MuteStore.groupKey("global_group"))
                         val muteCtx = androidx.compose.ui.platform.LocalContext.current
                         val muteKey = com.creatix.chatapp.util.MuteStore.groupKey("global_group")
                         val isMuted = muteKey in com.creatix.chatapp.util.MuteStore.muted

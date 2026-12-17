@@ -116,7 +116,10 @@ fun AppNavigation(
                 popUpTo(Routes.CHAT_LIST)
             }
         }
-        MyFirebaseMessagingService.clearConversation(context, uid)
+        MyFirebaseMessagingService.clearConversation(
+            context,
+            MyFirebaseMessagingService.keyForChat(authViewModel.currentUid.orEmpty(), uid)
+        )
         onPendingChatUidConsumed()
     }
 
@@ -129,7 +132,7 @@ fun AppNavigation(
         } else if (key.startsWith("cg_")) {
             navController.navigate(Routes.customGroup(key.removePrefix("cg_"))) { popUpTo(Routes.CHAT_LIST) }
         }
-        MyFirebaseMessagingService.clearConversation(context, key)
+        MyFirebaseMessagingService.clearConversation(context, MyFirebaseMessagingService.keyForGroup(key))
         onPendingGroupKeyConsumed()
     }
 

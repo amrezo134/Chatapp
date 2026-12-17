@@ -382,7 +382,7 @@ fun ChatScreen(
     LaunchedEffect(chatId) {
         chatViewModel.loadMessages(chatId, myUid, otherUser.uid)
         chatViewModel.observeTyping(chatId, otherUser.uid)
-        MyFirebaseMessagingService.clearConversation(context, otherUser.uid)
+        MyFirebaseMessagingService.clearConversation(context, "chat:$chatId")
     }
 
     // مستمعات الشات بتتقفل لما نسيبه أو التطبيق يروح للخلفية، وبترجع لما نرجع (كانت بتفضل شغالة على الفاضي)
@@ -518,7 +518,8 @@ fun ChatScreen(
                             media = shownMessages.filter { !it.deleted }.map { MediaEntry(it.fileType, it.fileUrl, it.fileName, it.text) },
                             onScheduleClick = { showScheduleDialog = true },
                             onDisappearClick = { showDisappearDialog = true }
-                        )
+                        ,
+                            muteKey = com.creatix.chatapp.util.MuteStore.userKey(otherUser.uid))
                         TipIconButton(R.drawable.ic_app_phone, "مكالمة صوتية", {
                             startCall(context, otherUser, video = false)
                         }, tint = MaterialTheme.colorScheme.onSurface)

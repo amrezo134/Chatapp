@@ -52,11 +52,14 @@ object FcmPushSender {
     @Suppress("UNUSED_PARAMETER")
     suspend fun sendNotification(
         context: Context, projectId: String, targetToken: String,
-        title: String, body: String, senderId: String
+        title: String, body: String, senderId: String,
+        groupKey: String? = null
     ) {
         if (targetToken.isBlank()) return
         val safeBody = if (body.startsWith("تفاعل")) body else GENERIC_BODY
-        post("token", targetToken, mapOf("title" to title, "body" to safeBody, "senderId" to senderId))
+        val data = mutableMapOf("title" to title, "body" to safeBody, "senderId" to senderId)
+        if (!groupKey.isNullOrBlank()) data["groupKey"] = groupKey
+        post("token", targetToken, data)
     }
 
     /** رسالة data خام لتوكن (المكالمات: رن / رفض / إنهاء). */

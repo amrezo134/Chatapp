@@ -280,6 +280,23 @@ internal fun ImageEditorDialog(
         }
     }
 
+    // بنجبر نافذة المحرر تبقى ملء الشاشة وبخلفية سودا مصمتة، عشان مفيش شاشة تانية (شات أو مكالمة)
+    // تبان من ورا المحرر ولا أدوات تطفو فوق حاجة تانية
+    val editorView = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        try {
+            val window = (editorView.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+            window?.setLayout(
+                android.view.WindowManager.LayoutParams.MATCH_PARENT,
+                android.view.WindowManager.LayoutParams.MATCH_PARENT
+            )
+            window?.setDimAmount(1f)
+            window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK))
+        } catch (e: Exception) {
+            android.util.Log.w("MediaEditor", "fullscreen window failed: ${e.message}")
+        }
+    }
+
     // محرر واحد ملء الشاشة: شريط علوي واحد + شريط سفلي واحد، ومفيش أي حاجة بره سطح المحرر
     Dialog(
         onDismissRequest = onCancel,
@@ -291,7 +308,7 @@ internal fun ImageEditorDialog(
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 return@Surface
             }
-            Column(Modifier.fillMaxSize().systemBarsPadding()) {
+            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
                 val tool: @Composable (String, Boolean, () -> Unit) -> Unit = { label, on, act ->
                     Box(
                         modifier = Modifier

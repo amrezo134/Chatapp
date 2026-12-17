@@ -2,6 +2,7 @@ package com.creatix.chatapp
 
 import com.creatix.chatapp.ui.screens.ShareSend
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob

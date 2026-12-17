@@ -84,6 +84,11 @@ fun CustomGroupChatScreen(
 ) {
     val myUid = authViewModel.currentUid ?: return
     val context = LocalContext.current
+    LaunchedEffect(myUid) { chatViewModel.loadQuickReactionEmojis(myUid) }
+    val quickEmojis by chatViewModel.quickReactionEmojis.collectAsState()
+    val myName by chatViewModel.myDisplayName.collectAsState()
+    var showGroupCallPicker by remember { mutableStateOf(false) }
+    val groupCallScope = rememberCoroutineScope()
     // اختيار أعضاء المكالمة الجماعية (قايمة كاملة بصور وأسماء) ثم بدء المكالمة
     if (showGroupCallPicker) {
         val memberUsers = chatViewModel.users.collectAsState().value.filter { it.uid in group.memberIds && it.uid != myUid }
@@ -114,11 +119,6 @@ fun CustomGroupChatScreen(
         )
     }
 
-    LaunchedEffect(myUid) { chatViewModel.loadQuickReactionEmojis(myUid) }
-    val quickEmojis by chatViewModel.quickReactionEmojis.collectAsState()
-    val myName by chatViewModel.myDisplayName.collectAsState()
-    var showGroupCallPicker by remember { mutableStateOf(false) }
-    val groupCallScope = rememberCoroutineScope()
     LaunchedEffect(myUid) { chatViewModel.loadMyDisplayName(myUid) }
 
     val messages by chatViewModel.customGroupMessages.collectAsState()

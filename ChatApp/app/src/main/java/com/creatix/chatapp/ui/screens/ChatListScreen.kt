@@ -539,12 +539,20 @@ fun ChatListScreen(
                     val cached = lastByChat["cg_${g.id}"]?.timestamp ?: 0L
                     return maxOf(g.lastTimestamp, cached)
                 }
+                // أحدث وقت في كل مجتمع: بيه بنرتب الأقسام نفسها
+                val communityActivity = HashMap<String, Long>()
+                myCustomGroups.forEach { g ->
+                    val ts = groupLastTs(g)
+                    if ((communityActivity[g.community] ?: 0L) < ts) communityActivity[g.community] = ts
+                }
                 val groupsShown = myCustomGroups
                     .filter { passes(com.creatix.chatapp.util.MuteStore.groupKey("cg_${it.id}"), customGroupUnreadCounts[it.id] ?: 0, true) }
                     .filter { (com.creatix.chatapp.util.MuteStore.groupKey("cg_${it.id}") in archivedKeys) == showArchived }
                     .sortedWith(
-                        com.creatix.chatapp.util.ChatListOrder.comparator<ChatGroup>(
+                        com.creatix.chatapp.util.ChatListOrder.sectionedComparator<ChatGroup>(
                             keyOf = { "cg_${it.id}" },
+                            sectionOf = { it.community },
+                            sectionActivity = { communityActivity[it.community] ?: 0L },
                             isPinned = { com.creatix.chatapp.util.MuteStore.groupKey("cg_${it.id}") in pinnedKeys },
                             lastActivity = { groupLastTs(it) }
                         )

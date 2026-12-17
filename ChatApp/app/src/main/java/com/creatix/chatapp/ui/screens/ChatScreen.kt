@@ -865,7 +865,8 @@ fun ChatScreen(
         }
     }
 
-    MediaEditHost(editQueue, allowOnce = true) { b, n, m, ty -> sendNow(b, n, m, ty) }
+    // التعليق اللي بيتكتب جوه المحرر بيتبعت مع الصورة زي أي تعليق عادي
+    MediaEditHost(editQueue, allowOnce = true, onCaption = { pendingCaption = it }) { b, n, m, ty -> sendNow(b, n, m, ty) }
 
     if (showStickerTray) {
         StickerTray(

@@ -56,13 +56,19 @@ class PendingEdit(val bytes: ByteArray, val name: String, val mime: String, val 
 object EditOnce { var on by mutableStateOf(false) }
 
 @Composable
-fun MediaEditHost(queue: SnapshotStateList<PendingEdit>, allowOnce: Boolean = false, onSend: (ByteArray, String, String, String) -> Unit) {
+fun MediaEditHost(
+    queue: SnapshotStateList<PendingEdit>,
+    allowOnce: Boolean = false,
+    onCaption: ((String) -> Unit)? = null,
+    onSend: (ByteArray, String, String, String) -> Unit
+) {
     val cur = queue.firstOrNull() ?: return
     val base = cur.name.substringBeforeLast('.', cur.name)
     key(cur) {
         if (cur.type == "image") {
             ImageEditorDialog(
                 source = cur.bytes, allowOnce = allowOnce,
+                onCaption = { c -> if (c.isNotBlank()) onCaption?.invoke(c) },
                 onDone = { b -> queue.remove(cur); onSend(b, "$base.jpg", "image/jpeg", "image") },
                 onSkip = { queue.remove(cur); onSend(cur.bytes, cur.name, cur.mime, "image") },
                 onCancel = { queue.remove(cur) }
@@ -170,7 +176,15 @@ private fun decodeForEdit(bytes: ByteArray): Bitmap? {
 }
 
 @Composable
-internal fun ImageEditorDialog(source: ByteArray, asPng: Boolean = false, allowOnce: Boolean = false, onDone: (ByteArray) -> Unit, onSkip: () -> Unit, onCancel: () -> Unit) {
+internal fun ImageEditorDialog(
+    source: ByteArray,
+    asPng: Boolean = false,
+    allowOnce: Boolean = false,
+    onCaption: (String) -> Unit = {},
+    onDone: (ByteArray) -> Unit,
+    onSkip: () -> Unit,
+    onCancel: () -> Unit
+) {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     var bmp by remember { mutableStateOf<Bitmap?>(null) }
@@ -213,49 +227,142 @@ internal fun ImageEditorDialog(source: ByteArray, asPng: Boolean = false, allowO
         strokes.clear(); texts.clear(); stickers.clear()
     }
 
-    Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    var caption by remember { mutableStateOf("") }
+    var showEmoji by remember { mutableStateOf(false) }
+
+    fun undoLast() {
+        when {
+            mode == EMode.TEXT && stickers.isNotEmpty() -> stickers.removeAt(stickers.lastIndex)
+            mode == EMode.TEXT && texts.isNotEmpty() -> texts.removeAt(texts.lastIndex)
+            strokes.isNotEmpty() -> strokes.removeAt(strokes.lastIndex)
+            texts.isNotEmpty() -> texts.removeAt(texts.lastIndex)
+            stickers.isNotEmpty() -> stickers.removeAt(stickers.lastIndex)
+        }
+    }
+
+    fun applyCrop() {
+        bake()
+        val cb = bmp ?: return
+        val x = (crop[0] * cb.width).toInt().coerceIn(0, cb.width - 1)
+        val y = (crop[1] * cb.height).toInt().coerceIn(0, cb.height - 1)
+        val w = ((crop[2] - crop[0]) * cb.width).toInt().coerceIn(1, cb.width - x)
+        val h = ((crop[3] - crop[1]) * cb.height).toInt().coerceIn(1, cb.height - y)
+        bmp = Bitmap.createBitmap(cb, x, y, w, h)
+        crop = floatArrayOf(0f, 0f, 1f, 1f)
+        mode = EMode.NONE
+    }
+
+    fun rotate90() {
+        val rb = bmp ?: return
+        bmp = Bitmap.createBitmap(rb, 0, 0, rb.width, rb.height, Matrix().apply { postRotate(90f) }, true)
+        crop = floatArrayOf(0f, 0f, 1f, 1f)
+    }
+
+    fun doSend() {
+        if (saving) return
+        saving = true
+        scope.launch {
+            val out = withContext(Dispatchers.Default) {
+                bake()
+                val os = ByteArrayOutputStream()
+                if (asPng) bmp!!.compress(Bitmap.CompressFormat.PNG, 100, os)
+                else bmp!!.compress(Bitmap.CompressFormat.JPEG, 90, os)
+                os.toByteArray()
+            }
+            onCaption(caption.trim())
+            onDone(out)
+        }
+    }
+
+    // محرر واحد ملء الشاشة: شريط علوي واحد + شريط سفلي واحد، ومفيش أي حاجة بره سطح المحرر
+    Dialog(
+        onDismissRequest = onCancel,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
         Surface(modifier = Modifier.fillMaxSize(), color = Color.Black) {
             val b = bmp
             if (b == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 return@Surface
             }
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Column(Modifier.fillMaxSize().systemBarsPadding()) {
+                val tool: @Composable (String, Boolean, () -> Unit) -> Unit = { label, on, act ->
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (on) Color.White.copy(alpha = 0.25f) else Color.Transparent)
+                            .clickable { act() },
+                        contentAlignment = Alignment.Center
+                    ) { Text(label, color = Color.White, fontSize = 18.sp) }
+                }
+
+                // الشريط العلوي: قفل / قص / تدوير / قلم / نص / إيموجي / ملصق / تراجع
                 Row(
-                    Modifier.fillMaxWidth().padding(8.dp),
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    TextButton(onClick = onCancel) { Text("إلغاء", color = Color.White) }
-                    TextButton(
-                        enabled = strokes.isNotEmpty() || texts.isNotEmpty() || stickers.isNotEmpty(),
-                        onClick = {
-                            when {
-                                mode == EMode.TEXT && stickers.isNotEmpty() -> stickers.removeAt(stickers.lastIndex)
-                                mode == EMode.TEXT && texts.isNotEmpty() -> texts.removeAt(texts.lastIndex)
-                                strokes.isNotEmpty() -> strokes.removeAt(strokes.lastIndex)
-                                texts.isNotEmpty() -> texts.removeAt(texts.lastIndex)
-                                stickers.isNotEmpty() -> stickers.removeAt(stickers.lastIndex)
-                            }
+                    IconButton(onClick = onCancel) { Text("✕", color = Color.White, fontSize = 20.sp) }
+                    tool("✂", mode == EMode.CROP) { mode = if (mode == EMode.CROP) EMode.NONE else EMode.CROP }
+                    IconButton(onClick = { rotate90() }) { Text("⟳", color = Color.White, fontSize = 20.sp) }
+                    tool("✏", mode == EMode.DRAW) { mode = if (mode == EMode.DRAW) EMode.NONE else EMode.DRAW }
+                    tool("Aa", mode == EMode.TEXT) { mode = if (mode == EMode.TEXT) EMode.NONE else EMode.TEXT }
+                    tool("😀", showEmoji) { showEmoji = !showEmoji }
+                    IconButton(onClick = { stickerPicker.launch("image/*") }) { Text("🖼", fontSize = 18.sp) }
+                    IconButton(onClick = { undoLast() }) { Text("↶", color = Color.White, fontSize = 20.sp) }
+                    if (allowOnce) {
+                        FilterChip(
+                            selected = EditOnce.on,
+                            onClick = { EditOnce.on = !EditOnce.on },
+                            label = { Text(if (EditOnce.on) "① مرة واحدة" else "① عادي", fontSize = 11.sp) }
+                        )
+                    }
+                }
+
+                // شريط الألوان/الحجم يظهر بس وقت القلم أو النص
+                if (mode == EMode.DRAW || mode == EMode.TEXT) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        PALETTE.forEach { c ->
+                            Box(
+                                Modifier.size(28.dp).clip(CircleShape).background(Color(c))
+                                    .border(if (c == color) 3.dp else 1.dp, if (c == color) Color.Cyan else Color.Gray, CircleShape)
+                                    .clickable { color = c }
+                            )
                         }
-                    ) { Text("تراجع", color = Color.White) }
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = onSkip) { Text(if (asPng) "رجوع" else "إرسال كما هي", color = Color.White) }
-                    Button(
-                        enabled = !saving,
-                        onClick = {
-                            saving = true
-                            scope.launch {
-                                val out = withContext(Dispatchers.Default) {
-                                    bake()
-                                    val os = ByteArrayOutputStream()
-                                    if (asPng) bmp!!.compress(Bitmap.CompressFormat.PNG, 100, os) else bmp!!.compress(Bitmap.CompressFormat.JPEG, 90, os)
-                                    os.toByteArray()
-                                }
-                                onDone(out)
+                        if (mode == EMode.DRAW) {
+                            listOf(0.006f to "رفيع", 0.012f to "وسط", 0.024f to "سميك").forEach { (w, label) ->
+                                FilterChip(selected = thick == w, onClick = { thick = w }, label = { Text(label) })
                             }
+                        } else {
+                            FilterChip(selected = false, onClick = { texts.lastOrNull()?.let { it.size = (it.size - 0.015f).coerceAtLeast(0.03f) } }, label = { Text("أ-") })
+                            FilterChip(selected = false, onClick = { texts.lastOrNull()?.let { it.size = (it.size + 0.015f).coerceAtMost(0.22f) } }, label = { Text("أ+") })
+                            FilterChip(selected = false, onClick = { askText = true }, label = { Text("أضف نص") })
                         }
-                    ) { Text("تم") }
+                    }
+                }
+
+                // الإيموجي كصورة: بيتضاف كنص كبير وبيتحرق على الصورة
+                if (showEmoji && mode == EMode.TEXT) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        EDIT_EMOJIS.forEach { e ->
+                            Text(e, fontSize = 26.sp, modifier = Modifier.clickable { texts.add(EText(e, color).also { it.size = 0.18f }) })
+                        }
+                    }
                 }
 
                 // منطقة الصورة
@@ -373,98 +480,42 @@ internal fun ImageEditorDialog(source: ByteArray, asPng: Boolean = false, allowO
                     }
                 }
 
-                // الأدوات
-                Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (mode == EMode.DRAW || mode == EMode.TEXT) {
-                        Row(
-                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            PALETTE.forEach { c ->
-                                Box(
-                                    Modifier.size(30.dp).clip(CircleShape).background(Color(c))
-                                        .border(if (c == color) 3.dp else 1.dp, if (c == color) Color.Cyan else Color.Gray, CircleShape)
-                                        .clickable { color = c }
-                                )
-                            }
-                            if (mode == EMode.DRAW) {
-                                listOf(0.006f to "رفيع", 0.012f to "وسط", 0.024f to "سميك").forEach { (w, label) ->
-                                    FilterChip(selected = thick == w, onClick = { thick = w }, label = { Text(label) })
-                                }
-                            } else {
-                                Button(onClick = { askText = true }) { Text("أضف نص") }
-                                Button(onClick = { stickerPicker.launch("image/*") }) { Text("ملصق") }
-                                // تصغير/تكبير النص: بيأثر على النص اللي بتظبطه دلوقتي (آخر نص)
-                                FilterChip(selected = false, onClick = {
-                                    texts.lastOrNull()?.let { it.size = (it.size - 0.015f).coerceAtLeast(0.03f) }
-                                }, label = { Text("أ-") })
-                                FilterChip(selected = false, onClick = {
-                                    texts.lastOrNull()?.let { it.size = (it.size + 0.015f).coerceAtMost(0.22f) }
-                                }, label = { Text("أ+") })
-                            }
-                        }
-                        if (mode == EMode.TEXT) {
-                            // إيموجي كصورة: بيتضاف كنص كبير وبيتحرق على الصورة
-                            Row(
-                                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                EDIT_EMOJIS.forEach { e ->
-                                    Text(
-                                        e,
-                                        fontSize = 26.sp,
-                                        modifier = Modifier.clickable {
-                                            texts.add(EText(e, color).also { it.size = 0.18f })
-                                        }
-                                    )
-                                }
-                            }
-                        }
+                if (mode == EMode.CROP) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { applyCrop() }) { Text("تطبيق القص") }
+                        TextButton(onClick = { crop = floatArrayOf(0f, 0f, 1f, 1f); mode = EMode.NONE }) { Text("إلغاء", color = Color.White) }
                     }
-                    if (mode == EMode.CROP) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = {
-                                bake()
-                                val cb = bmp!!
-                                val x = (crop[0] * cb.width).toInt().coerceIn(0, cb.width - 1)
-                                val y = (crop[1] * cb.height).toInt().coerceIn(0, cb.height - 1)
-                                val w = ((crop[2] - crop[0]) * cb.width).toInt().coerceIn(1, cb.width - x)
-                                val h = ((crop[3] - crop[1]) * cb.height).toInt().coerceIn(1, cb.height - y)
-                                bmp = Bitmap.createBitmap(cb, x, y, w, h)
-                                crop = floatArrayOf(0f, 0f, 1f, 1f)
-                                mode = EMode.NONE
-                            }) { Text("طبّق القص") }
-                            OutlinedButton(onClick = { crop = floatArrayOf(0f, 0f, 1f, 1f); mode = EMode.NONE }) {
-                                Text("إلغاء القص", color = Color.White)
-                            }
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        @Composable
-                        fun tool(label: String, m: EMode) = FilterChip(
-                            selected = mode == m,
-                            onClick = { mode = if (mode == m) EMode.NONE else m; if (m == EMode.TEXT && mode == EMode.TEXT && texts.isEmpty()) askText = true },
-                            label = { Text(label) }
+                }
+
+                // الشريط السفلي الوحيد: تعليق + إرسال
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = caption,
+                        onValueChange = { caption = it },
+                        modifier = Modifier.weight(1f),
+                        placeholder = { Text("اكتب تعليق...", color = Color.White.copy(alpha = 0.6f)) },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            cursorColor = Color.White,
+                            focusedBorderColor = Color.White.copy(alpha = 0.5f),
+                            unfocusedBorderColor = Color.White.copy(alpha = 0.3f)
                         )
-                        tool("قص", EMode.CROP)
-                        tool("رسم", EMode.DRAW)
-                        tool("كتابة", EMode.TEXT)
-                        FilterChip(selected = false, onClick = {
-                            bake()
-                            val rb = bmp!!
-                            bmp = Bitmap.createBitmap(rb, 0, 0, rb.width, rb.height, Matrix().apply { postRotate(90f) }, true)
-                            crop = floatArrayOf(0f, 0f, 1f, 1f)
-                        }, label = { Text("تدوير") })
-                    }
-                    if (allowOnce) {
-                        Spacer(Modifier.height(4.dp))
-                        FilterChip(
-                            selected = EditOnce.on, onClick = { EditOnce.on = !EditOnce.on },
-                            label = { Text(if (EditOnce.on) "① مرة واحدة: شغال" else "① عرض مرة واحدة") }
-                        )
-                    }
+                    )
+                    TextButton(onClick = onSkip) { Text("بدون تعديل", color = Color.White, fontSize = 12.sp) }
+                    Box(
+                        modifier = Modifier
+                            .padding(start = 4.dp)
+                            .size(46.dp)
+                            .clip(CircleShape)
+                            .background(if (saving) Color(0xFF1B5E20) else Color(0xFF25D366))
+                            .clickable(enabled = !saving) { doSend() },
+                        contentAlignment = Alignment.Center
+                    ) { Text("➤", color = Color.White, fontSize = 20.sp) }
                 }
             }
         }

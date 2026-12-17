@@ -925,7 +925,7 @@ private fun chatPreviewText(last: com.creatix.chatapp.data.local.LastMessageRow?
 }
 
 /** وقت آخر رسالة بشكل مختصر: الساعة لو النهاردة، أمس، أو التاريخ */
-private fun chatTimeLabel(ts: Long): String {
+internal fun chatTimeLabel(ts: Long): String {
     if (ts <= 0L) return ""
     val now = java.util.Calendar.getInstance()
     val then = java.util.Calendar.getInstance().apply { timeInMillis = ts }

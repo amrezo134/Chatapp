@@ -437,6 +437,29 @@ fun ChatScreen(
 
     com.creatix.chatapp.ui.AutoScrollToBottom(listState, messages.size)
 
+    // بروفايل جهة الاتصال: بيتفتح من الضغط على الاسم في الهيدر
+    var showContactProfile by remember { mutableStateOf(false) }
+    if (showContactProfile) {
+        val lastSeenText = when {
+            otherUser.online && !otherUser.hideOnline -> "متصل الآن"
+            otherUser.lastSeen > 0L -> "آخر ظهور " + chatTimeLabel(otherUser.lastSeen)
+            else -> ""
+        }
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showContactProfile = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            ContactProfileContent(
+                user = otherUser,
+                lastSeenText = lastSeenText,
+                onBack = { showContactProfile = false },
+                onCall = { showContactProfile = false; startCall(context, otherUser, video = false) },
+                onVideoCall = { showContactProfile = false; startCall(context, otherUser, video = true) },
+                onMessage = { showContactProfile = false }
+            )
+        }
+    }
+
     Scaffold(
         containerColor = com.creatix.chatapp.ui.theme.chatWallpaperColor(MaterialTheme.colorScheme.background),
         topBar = {
@@ -450,72 +473,12 @@ fun ChatScreen(
                     title = {
                         // لازم الاسم يفضل ظاهر: الصورة عرضها ثابت والكلام بياخد الباقي وبيتقطع بنقط،
                         // بدل ما الشريط يزحم العنوان لصفر عرض ويطلع شريط مقطوع مكان الاسم
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            with(sharedTransitionScope) {
-                                if (otherUser.photoUrl.isNotBlank()) {
-                                    AsyncImage(
-                                        model = otherUser.photoUrl,
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(CircleShape)
-                                            .sharedElement(
-                                                state = rememberSharedContentState(key = "profile-${otherUser.uid}"),
-                                                animatedVisibilityScope = animatedVisibilityScope
-                                            )
-                                            .clickable { onOpenProfilePhoto() }
-                                    )
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                                            .clickable { onOpenProfilePhoto() },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            (otherUser.displayName.firstOrNull() ?: '?').toString(),
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f, fill = false)) {
-                                Text(
-                                    otherUser.displayName.ifBlank { otherUser.email },
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontWeight = FontWeight.SemiBold,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                if (otherUserTyping) {
-                                    Text(
-                                        "بيكتب دلوقتي...",
-                                        fontSize = 12.sp,
-                                        fontStyle = FontStyle.Italic,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                } else if (otherUser.bio.isNotBlank()) {
-                                    Text(
-                                        otherUser.bio,
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
+                        ChatHeaderTitle(
+                            user = otherUser,
+                            typing = otherUserTyping,
+                            onOpenProfile = { showContactProfile = true },
+                            onOpenPhoto = onOpenProfilePhoto
+                        )
                     },
                     actions = {
                         // 4 أيقونات بس في الشريط (بحث، قايمة، مكالمة، فيديو) — الباقي جوه قايمة ⋮

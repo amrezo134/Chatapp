@@ -123,6 +123,10 @@ fun ChatListScreen(
     var filter by remember { mutableStateOf("all") }
     var showJoin by remember { mutableStateOf(false) }
     var showStatus by remember { mutableStateOf(false) }
+    // الفلاتر (غير المقروء / المفضلة / الجروبات / القوايم + انضم بكود + الحالات) بقت في شيت صغير
+    var showFilterSheet by remember { mutableStateOf(false) }
+    var showNewChatSheet by remember { mutableStateOf(false) }
+    val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     var gateKey by remember { mutableStateOf<String?>(null) }
     var gateOpen by remember { mutableStateOf<(() -> Unit)?>(null) }
     var gatePin by remember { mutableStateOf("") }
@@ -168,6 +172,53 @@ fun ChatListScreen(
     val archivedKeys = com.creatix.chatapp.util.ChatFlags.archived.keys
     val myUidNow = authViewModel.currentUid
     val joinName by chatViewModel.myDisplayName.collectAsState()
+    if (showNewChatSheet) {
+        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { showNewChatSheet = false }) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
+                Text("محادثة جديدة", fontWeight = FontWeight.Bold, fontSize = 17.sp,
+                    modifier = Modifier.padding(start = 20.dp, top = 4.dp, bottom = 8.dp))
+                SheetMenuItem(R.drawable.ic_app_sparkle, "المساعد الذكي") { showNewChatSheet = false; onOpenAiChat() }
+                SheetMenuItem(R.drawable.ic_app_user, "الجروب العام") { showNewChatSheet = false; onOpenGroupChat() }
+                SheetMenuItem(R.drawable.ic_app_plus, "جروب جديد") { showNewChatSheet = false; onOpenCreateGroup() }
+                SheetMenuItem(R.drawable.ic_app_chat, "إضافة صاحب") { showNewChatSheet = false; showAddFriend = true }
+            }
+        }
+    }
+
+    if (showFilterSheet) {
+        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { showFilterSheet = false }) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
+                Text("المزيد", fontWeight = FontWeight.Bold, fontSize = 17.sp,
+                    modifier = Modifier.padding(start = 20.dp, top = 4.dp, bottom = 8.dp))
+                SheetMenuItem(R.drawable.ic_app_phone, "المكالمات") { showFilterSheet = false; showCallsSheet = true }
+                SheetMenuItem(R.drawable.ic_app_chat, "إضافة صاحب") { showFilterSheet = false; showAddFriend = true }
+                SheetMenuItem(R.drawable.ic_app_camera, "الحالات") { showFilterSheet = false; showStatus = true }
+                SheetMenuItem(R.drawable.ic_app_grid, "انضم بكود") { showFilterSheet = false; showJoin = true }
+                SheetMenuItem(R.drawable.ic_app_user, "الملف الشخصي") { showFilterSheet = false; onOpenProfile() }
+                HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                val filterOptions = listOf("all" to "الكل", "unread" to "غير المقروء", "fav" to "المفضلة", "groups" to "الجروبات") +
+                    com.creatix.chatapp.util.ChatFlags.listNames().map { "list:$it" to it }
+                filterOptions.forEach { (k, label) ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .clickable { filter = k; showFilterSheet = false }
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            painter = painterResource(if (filter == k) R.drawable.ic_app_check else R.drawable.ic_app_sliders),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(label, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        }
+    }
+
     if (showJoin) JoinByCodeDialog(myUidNow ?: "", joinName) { showJoin = false }
     if (showStatus && myUidNow != null) StatusDialog(myUidNow, joinName) { showStatus = false }
     LaunchedEffect(myUidNow) { myUidNow?.let { socialVm.start(it) } }
@@ -358,40 +409,52 @@ fun ChatListScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        floatingActionButtonPosition = FabPosition.Start,
-        floatingActionButton = {
-            Column(horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box {
-                    FloatingActionButton(
-                        onClick = onOpenAiChat,
-                        containerColor = Color.Transparent,
-                        elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp),
+        bottomBar = {
+            androidx.compose.material3.Surface(
+                color = MaterialTheme.colorScheme.background,
+                tonalElevation = 0.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
                         modifier = Modifier
-                            .shadow(10.dp, CircleShape)
-                            .background(AccentGreen, CircleShape)
+                            .size(46.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onSurface)
+                            .clickable { showNewChatSheet = true },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(painterResource(R.drawable.ic_app_sparkle), contentDescription = "المساعد الذكي", tint = com.creatix.chatapp.ui.theme.OnAccent)
+                        Icon(
+                            painter = painterResource(R.drawable.ic_app_plus),
+                            contentDescription = "محادثة جديدة",
+                            tint = MaterialTheme.colorScheme.surface,
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
-                }
-                Box {
-                    FloatingActionButton(
-                        onClick = onOpenGroupChat,
-                        containerColor = Color.Transparent,
-                        elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp),
+                    Spacer(Modifier.width(10.dp))
+                    Box(
                         modifier = Modifier
-                            .shadow(10.dp, CircleShape)
-                            .background(AccentGreen, CircleShape)
+                            .weight(1f)
+                            .height(46.dp)
+                            .clip(RoundedCornerShape(23.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable { showNewChatSheet = true },
+                        contentAlignment = Alignment.CenterStart
                     ) {
-                        Icon(painterResource(R.drawable.ic_app_user), contentDescription = "الجروب العام", tint = com.creatix.chatapp.ui.theme.OnAccent)
+                        Text(
+                            "اكتب رسالة...",
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 16.dp)
+                        )
                     }
-                    if (groupUnreadCount > 0) {
-                        Badge(
-                            modifier = Modifier.align(Alignment.TopEnd),
-                            containerColor = MaterialTheme.colorScheme.error
-                        ) {
-                            Text(if (groupUnreadCount > 99) "99+" else groupUnreadCount.toString())
-                        }
-                    }
+                    Spacer(Modifier.width(10.dp))
+                    TipIconButton(R.drawable.ic_app_camera, "الحالات", { showStatus = true }, tint = MaterialTheme.colorScheme.onSurface)
                 }
             }
         },
@@ -404,18 +467,17 @@ fun ChatListScreen(
                 TopAppBar(
                     title = {
                         Text(
-                            "المحادثات",
+                            "الشات",
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleLarge
+                            fontSize = 26.sp
                         )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     actions = {
-                        TipIconButton(R.drawable.ic_app_phone, "المكالمات", { showCallsSheet = true }, tint = MaterialTheme.colorScheme.onSurface)
-                        TipIconButton(R.drawable.ic_app_user, "إضافة صاحب", { showAddFriend = true }, tint = MaterialTheme.colorScheme.onSurface)
-                        TipIconButton(R.drawable.ic_app_plus, "إنشاء جروب جديد", onOpenCreateGroup, tint = MaterialTheme.colorScheme.onSurface)
-                        TipIconButton(R.drawable.ic_app_more, "المزيد", onOpenProfile, tint = MaterialTheme.colorScheme.onSurface)
+                        TipIconButton(R.drawable.ic_app_search, "بحث", { searchFocus.requestFocus() }, tint = MaterialTheme.colorScheme.onSurface)
+                        TipIconButton(R.drawable.ic_app_plus, "محادثة جديدة", onOpenCreateGroup, tint = MaterialTheme.colorScheme.onSurface)
+                        TipIconButton(R.drawable.ic_app_more, "المزيد", { showFilterSheet = true }, tint = MaterialTheme.colorScheme.onSurface)
                     }
                 )
             }
@@ -425,39 +487,29 @@ fun ChatListScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { chatViewModel.onSearchQueryChange(it) },
-                placeholder = { Text("دور على مستخدم بالاسم...") },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_app_search), contentDescription = null) },
+                placeholder = { Text("دوّر على أي محادثة", fontSize = 14.sp) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_app_search), contentDescription = null, modifier = Modifier.size(19.dp)) },
                 trailingIcon = {
                     if (searchQuery.isNotBlank()) {
                         TipIconButton(R.drawable.ic_app_close, "مسح البحث", { chatViewModel.onSearchQueryChange("") })
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(18.dp),
+                textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
+                shape = RoundedCornerShape(24.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                     focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                     unfocusedBorderColor = Color.Transparent,
-                    focusedBorderColor = MaterialTheme.colorScheme.primary
+                    focusedBorderColor = Color.Transparent
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .focusRequester(searchFocus)
             )
 
             LazyColumn(modifier = Modifier.weight(1f)) {
-                item {
-                    LazyRow(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        val chips = listOf("all" to "الكل", "unread" to "غير المقروء", "fav" to "المفضلة", "groups" to "الجروبات") +
-                            com.creatix.chatapp.util.ChatFlags.listNames().map { "list:$it" to it }
-                        item { AssistChip(onClick = { showJoin = true }, label = { Text("انضم بكود") }) }
-                        item { AssistChip(onClick = { showStatus = true }, label = { Text("الحالات") }) }
-                        items(chips.size) { i ->
-                            val (k, label) = chips[i]
-                            FilterChip(selected = filter == k, onClick = { filter = k }, label = { Text(label) })
-                        }
-                    }
-                }
                 if (hasUsername == false) {
                     item { UsernameBanner(onClick = { showUsernameDialog = true }) }
                 }
@@ -498,9 +550,6 @@ fun ChatListScreen(
                     }
                 }
                 if (groupsShown.isNotEmpty() && searchQuery.isBlank()) {
-                    item {
-                        SectionLabel("الجروبات بتاعتي")
-                    }
                     // itemsIndexed بدل indexOf جوه كل عنصر: كان بيدوّر على العنصر في القايمة كلها لكل صف في كل رسم
                     itemsIndexed(groupsShown, key = { _, g -> "group_${g.id}" }) { gi, group ->
                         Column {
@@ -517,9 +566,6 @@ fun ChatListScreen(
                             pinned = com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in pinnedKeys
                         )
                         }
-                    }
-                    item {
-                        SectionLabel("المحادثات")
                     }
                 }
 
@@ -550,6 +596,13 @@ fun ChatListScreen(
 
                 itemsIndexed(usersShown, key = { _, u -> u.uid }) { index, user ->
                     AnimatedListRow(index = index) {
+                        if (index > 0) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 70.dp),
+                                thickness = 0.6.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant
+                            )
+                        }
                         UserRow(
                             user = user,
                             last = lastFor(user),

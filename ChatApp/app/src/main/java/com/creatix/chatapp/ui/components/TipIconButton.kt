@@ -106,12 +106,12 @@ fun TipLabel(text: String) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.inverseSurface)
+            .background(Color.White)
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
         Text(
             text = text,
-            color = MaterialTheme.colorScheme.inverseOnSurface,
+            color = Color.Black,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold
         )

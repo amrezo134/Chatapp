@@ -116,6 +116,7 @@ object UpdateChecker {
 
     /** بيبدأ التحميل بمحمّل التحميل بتاع النظام. بيرجع رقم التحميل أو null لو فشل. */
     fun startDownload(context: Context, info: UpdateInfo): Long? = try {
+        cleanupOldApks(context)
         val request = DownloadManager.Request(Uri.parse(info.apkUrl))
             .setTitle("تحديث Chatapp ${info.versionName}")
             .setDescription("بيحمّل النسخة الجديدة")
@@ -168,6 +169,20 @@ object UpdateChecker {
         md.digest().joinToString("") { "%02x".format(it) }
     }
 
+    /** بيمسح أي ملفات تحديث قديمة اتزلّت قبل كده، عشان الذاكرة ما تتكومش */
+    fun cleanupOldApks(context: Context, keep: File? = null) {
+        try {
+            val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: return
+            dir.listFiles()?.forEach { f ->
+                if (f.isFile && f.name.startsWith("Chatapp-") && f.name.endsWith(".apk") && f.absolutePath != keep?.absolutePath) {
+                    f.delete()
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "cleanup failed: ${e.message}")
+        }
+    }
+
     /** بيفتح مُثبّت النظام على الملف اللي اتنزّل */
     fun install(context: Context, file: File) {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
@@ -176,7 +191,17 @@ object UpdateChecker {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(intent)
+        try {
+            context.startActivity(intent)
+        } catch (e: Exception) {
+            // بعض أجهزة الأندرويد مش بتفتح ACTION_VIEW على ملف APK، فبنجرب الشكل القديم
+            val fallback = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+                data = uri
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(fallback)
+        }
     }
 
     fun sizeLabel(bytes: Long): String =

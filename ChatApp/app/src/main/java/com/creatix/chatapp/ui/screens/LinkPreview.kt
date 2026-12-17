@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
+import com.creatix.chatapp.ui.theme.onSentBubble
 
 data class LinkInfo(val url: String, val title: String, val desc: String, val image: String)
 

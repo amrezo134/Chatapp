@@ -35,6 +35,7 @@ import coil.compose.AsyncImage
 import com.creatix.chatapp.util.fileNameFromUrl
 import com.creatix.chatapp.util.rememberFileDownloader
 import kotlinx.coroutines.delay
+import com.creatix.chatapp.ui.theme.onSentBubble
 
 /**
  * شريط علوي واحد لكل الفيوورز: قفل على الشمال، اسم الملف في النص، والشغلات على اليمين.

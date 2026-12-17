@@ -506,7 +506,7 @@ fun GroupChatScreen(
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("", modifier = Modifier.padding(end = 8.dp))
+                    Icon(painter = androidx.compose.ui.res.painterResource(R.drawable.ic_app_pin), contentDescription = "مثبتة", modifier = Modifier.size(14.dp).padding(end = 8.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
                     Column(modifier = Modifier.weight(1f)) {
                         Text((p["senderName"] as? String).orEmpty(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         Text((p["text"] as? String).orEmpty(), maxLines = 2, style = MaterialTheme.typography.bodySmall)
@@ -764,7 +764,12 @@ private fun GroupMessageBubble(
         modifier = Modifier.fillMaxWidth().background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent),
         horizontalAlignment = if (isMine) Alignment.End else Alignment.Start
     ) {
-        if (isStarredMsg) Text("", fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
+        if (isStarredMsg) Icon(
+            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_app_star),
+            contentDescription = "مفضلة",
+            modifier = Modifier.size(11.dp).padding(horizontal = 1.dp),
+            tint = if (isMine) MaterialTheme.colorScheme.onSentBubble else MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Box(
             modifier = Modifier
                 .shadow(if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else if (isMine) 3.dp else 1.dp, bubbleShape, clip = false)

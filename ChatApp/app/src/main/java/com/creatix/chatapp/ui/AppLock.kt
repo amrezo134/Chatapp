@@ -84,7 +84,7 @@ fun AppLockOverlay(activity: FragmentActivity) {
     LaunchedEffect(Unit) { if (bio) showBio() }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("", fontSize = 48.sp)
+            Icon(painter = androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_lock), contentDescription = null, modifier = Modifier.size(44.dp), tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(12.dp))
             Text("التطبيق مقفول", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(16.dp))

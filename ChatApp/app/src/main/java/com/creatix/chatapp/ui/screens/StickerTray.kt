@@ -136,7 +136,7 @@ fun StickerTray(
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (st.isVideo) {
-                                    Text("", style = MaterialTheme.typography.headlineSmall)
+                                    StickerVideoThumb(st, Modifier.fillMaxSize().padding(4.dp))
                                 } else {
                                     AsyncImage(
                                         model = if (st.url.isNotBlank()) st.url else java.io.File(st.localPath),
@@ -146,13 +146,19 @@ fun StickerTray(
                                     )
                                 }
                                 if (st.id in favs) {
-                                    Text("", style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.TopStart).padding(3.dp))
+                                    Icon(
+                                        painter = androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_star),
+                                        contentDescription = "مفضل",
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.align(Alignment.TopStart).padding(3.dp).size(13.dp)
+                                    )
                                 }
                                 if (st.hasSound) {
-                                    Text(
-                                        "",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        modifier = Modifier.align(Alignment.BottomEnd).padding(3.dp)
+                                    Icon(
+                                        painter = androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_volume),
+                                        contentDescription = "بصوت",
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.align(Alignment.BottomEnd).padding(3.dp).size(13.dp)
                                     )
                                 }
                             }
@@ -184,4 +190,62 @@ fun StickerBubbleImage(url: String, modifier: Modifier = Modifier) {
         contentScale = ContentScale.Fit,
         modifier = modifier.size(140.dp)
     )
+}
+
+/** أول فريم من ملصق الفيديو، من الملف المحلي أو من الرابط، ومحفوظ في الكاش */
+@Composable
+private fun StickerVideoThumb(st: Sticker, modifier: Modifier = Modifier) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val bmp by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, st.id) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { firstFrame(ctx, st) }
+    }
+    val b = bmp
+    if (b != null) {
+        androidx.compose.foundation.Image(
+            bitmap = b.asImageBitmap(),
+            contentDescription = "ملصق فيديو",
+            contentScale = ContentScale.Fit,
+            modifier = modifier
+        )
+    } else {
+        Box(modifier, contentAlignment = Alignment.Center) {
+            Icon(
+                painter = androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_video),
+                contentDescription = "ملصق فيديو",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+private fun firstFrame(ctx: android.content.Context, st: Sticker): android.graphics.Bitmap? {
+    return try {
+        val file = when {
+            st.localPath.isNotBlank() && java.io.File(st.localPath).exists() -> java.io.File(st.localPath)
+            st.url.isNotBlank() -> {
+                val f = java.io.File(ctx.cacheDir, "sticker_thumb_${st.id.hashCode()}.mp4")
+                if (!f.exists() || f.length() < 1000L) {
+                    val req = okhttp3.Request.Builder().url(st.url).apply {
+                        com.creatix.chatapp.util.AuthToken.headersFor(st.url).forEach { (k, v) -> addHeader(k, v) }
+                    }.build()
+                    okhttp3.OkHttpClient().newCall(req).execute().use { r ->
+                        if (!r.isSuccessful) return null
+                        f.writeBytes(r.body?.bytes() ?: return null)
+                    }
+                }
+                f
+            }
+            else -> return null
+        }
+        val retriever = android.media.MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(file.absolutePath)
+            retriever.getFrameAtTime(0, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        } finally {
+            try { retriever.release() } catch (e: Exception) {}
+        }
+    } catch (e: Exception) {
+        null
+    }
 }

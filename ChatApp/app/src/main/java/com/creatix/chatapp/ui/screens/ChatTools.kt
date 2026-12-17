@@ -176,7 +176,13 @@ fun ChatToolsBar(tools: ChatTools, modifier: Modifier = Modifier) {
                 FilterChip(
                     selected = tools.starredOnly,
                     onClick = { tools.starredOnly = !tools.starredOnly },
-                    label = { Text("") },
+                    label = {
+                        Icon(
+                            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_app_star),
+                            contentDescription = "المفضلة بس",
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
                     modifier = Modifier.padding(start = 6.dp)
                 )
                 TipIconButton(R.drawable.ic_app_close, "إغلاق البحث", { tools.searching = false; tools.query = ""; tools.starredOnly = false })

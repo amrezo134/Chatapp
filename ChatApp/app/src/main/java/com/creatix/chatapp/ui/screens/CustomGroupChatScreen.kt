@@ -886,7 +886,12 @@ private fun CustomGroupMessageBubble(
         modifier = Modifier.fillMaxWidth().background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent),
         horizontalAlignment = if (isMine) Alignment.End else Alignment.Start
     ) {
-        if (isStarredMsg) Text("", fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
+        if (isStarredMsg) Icon(
+            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_app_star),
+            contentDescription = "مفضلة",
+            modifier = Modifier.size(11.dp).padding(horizontal = 1.dp),
+            tint = if (isMine) MaterialTheme.colorScheme.onSentBubble else MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Box(
             modifier = Modifier
                 .shadow(if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else if (isMine) 3.dp else 1.dp, bubbleShape, clip = false)

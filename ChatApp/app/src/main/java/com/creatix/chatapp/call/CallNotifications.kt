@@ -16,26 +16,27 @@ import com.creatix.chatapp.R
 /** إشعار المكالمة الواردة (شكل مكالمة: رنة + شاشة كاملة لو النظام سمح) */
 object CallNotifications {
 
-    private const val CHANNEL_ID = "incoming_calls_channel"
+    // قناة جديدة (v2): أندرويد مابيسمحش بتغيير صوت قناة موجودة، فلو استخدمنا القديمة
+    // هيفضل يرن مرتين (صوت القناة + رنة التطبيق). القناة دي صامتة والرنة بتاعتنا لوحدها.
+    private const val CHANNEL_ID = "incoming_calls_v2"
     private const val CHANNEL_NAME = "المكالمات الواردة"
+    private const val OLD_CHANNEL_ID = "incoming_calls_channel"
     const val NOTIFICATION_ID = 7712
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            try {
+                // القناة القديمة كانت ليها صوت، وبنتخلص منها عشان مايفضلش يرن مرتين
+                manager.deleteNotificationChannel(OLD_CHANNEL_ID)
+            } catch (e: Exception) {
+                // مش مشكلة لو مش موجودة
+            }
             if (manager.getNotificationChannel(CHANNEL_ID) == null) {
-                val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
                 val channel = NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "رنة المكالمات الجاية"
-                    enableVibration(true)
-                    vibrationPattern = longArrayOf(0, 800, 600, 800, 600, 800)
-                    setSound(
-                        sound,
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build()
-                    )
+                    description = "رنة المكالمات الجاية (الرنة من التطبيق نفسه)"
+                    setSound(null, null)
+                    enableVibration(false)
                     lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                 }
                 manager.createNotificationChannel(channel)
@@ -77,6 +78,10 @@ object CallNotifications {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
+            .setSilent(true)
+            .setSound(null)
+            .setVibrate(null)
+            .setDefaults(0)
             .setContentIntent(fullScreen)
             .setFullScreenIntent(fullScreen, true)
             .addAction(0, "رد", answer)

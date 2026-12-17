@@ -400,14 +400,13 @@ fun StickerMakerScreen(
 
                 if (shown != null) {
                     Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(enabled = !busy, onClick = { cutout() }) { Text("قص الخلفية") }
-                        OutlinedButton(enabled = !busy, onClick = { editingPicture = true }) { Text("كتابة / رسم / قص") }
-                        OutlinedButton(
-                            enabled = !busy && original != null,
-                            onClick = { shown = original }
-                        ) { Text("استرجاع الأصل") }
-                    }
+                    StickerToolsRow(
+                        enabled = !busy,
+                        canRestore = original != null,
+                        onCutout = { cutout() },
+                        onEdit = { editingPicture = true },
+                        onRestore = { shown = original }
+                    )
                 }
 
                 message?.let {

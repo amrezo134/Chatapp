@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -165,6 +166,68 @@ class DesignGalleryTest {
                     ) {
                         Icon(painterResource(R.drawable.ic_app_send), contentDescription = null,
                             tint = OnAccent, modifier = Modifier.size(22.dp))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun bubblesLight() = render(false, "bubbles-light") { BubbleMatrix() }
+
+    @Test
+    fun bubblesDark() = render(true, "bubbles-dark") { BubbleMatrix() }
+
+    /** كل تركيبة فقاعة: واردة/صادرة، عادية/مقتبسة، ومعاها الوقت وحالة القراءة */
+    @Composable
+    private fun BubbleMatrix() {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("فقاعات الرسايل", fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground)
+            BubbleSample("واردة عادية", mine = false, quoted = false)
+            BubbleSample("واردة مقتبسة", mine = false, quoted = true)
+            BubbleSample("صادرة عادية", mine = true, quoted = false)
+            BubbleSample("صادرة مقتبسة", mine = true, quoted = true)
+        }
+    }
+
+    @Composable
+    private fun BubbleSample(label: String, mine: Boolean, quoted: Boolean) {
+        val bg = if (mine) ChatAppSentBubbleGradient else SolidColor(MaterialTheme.colorScheme.bubbleReceived)
+        val ink = if (mine) MaterialTheme.colorScheme.onSentBubble else MaterialTheme.colorScheme.onSurface
+        val sub = if (mine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.8f)
+        else MaterialTheme.colorScheme.onSurfaceVariant
+        val shape = if (mine) RoundedCornerShape(16.dp, 16.dp, 16.dp, 6.dp)
+        else RoundedCornerShape(16.dp, 16.dp, 6.dp, 16.dp)
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+            Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(3.dp))
+            Column(Modifier.width(250.dp).clip(shape).background(bg).padding(10.dp)) {
+                if (quoted) {
+                    Box(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                            .background(if (mine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.10f)
+                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                    ) {
+                        Text("الرسالة اللي بترد عليها", fontSize = 11.sp,
+                            color = if (mine) ink.copy(alpha = 0.85f) else MaterialTheme.colorScheme.primary)
+                    }
+                    Spacer(Modifier.height(5.dp))
+                }
+                Text("ده نص الرسالة، لازم يبان واضح على الفقاعة في الوضعين",
+                    fontSize = 13.sp, color = ink)
+                Spacer(Modifier.height(4.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("١٢:٤٥", fontSize = 10.sp, color = sub)
+                    if (mine) {
+                        Spacer(Modifier.width(4.dp))
+                        Icon(painterResource(R.drawable.ic_app_check), contentDescription = null,
+                            tint = sub, modifier = Modifier.size(12.dp))
                     }
                 }
             }

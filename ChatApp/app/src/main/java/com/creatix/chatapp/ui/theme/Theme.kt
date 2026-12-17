@@ -103,9 +103,16 @@ val bubbleSent: Color
 val ColorScheme.onSentBubble: Color
     @Composable get() = if (appIsDark()) OnSentBubbleDark else OnSentBubbleLight
 
+/**
+ * الوضع اللي الثيم اترسم بيه فعلًا. بيتحط من ChatAppTheme، وبالتالي أي توكن (لون فقاعة،
+ * لون نص) بيتحسب من نفس الوضع اللي الشاشة شغالة بيه، مش من إعداد النظام.
+ */
+val LocalIsDark = androidx.compose.runtime.staticCompositionLocalOf<Boolean?> { null }
+
 /** الوضع الفعلي حسب اختيار المستخدم (زي النظام / فاتح / داكن) */
 @Composable
 fun appIsDark(): Boolean {
+    LocalIsDark.current?.let { return it }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     com.creatix.chatapp.util.ThemePrefs.load(ctx)
     return when (com.creatix.chatapp.util.ThemePrefs.mode) {
@@ -146,12 +153,14 @@ fun ChatAppTheme(
             baseDensity.density, baseDensity.fontScale * com.creatix.chatapp.util.LookPrefs.fontScale
         )
     ) {
-        MaterialTheme(
-            colorScheme = colorScheme,
-            typography = Typography,
-            shapes = Shapes,
-            content = content
-        )
+        androidx.compose.runtime.CompositionLocalProvider(LocalIsDark provides darkTheme) {
+            MaterialTheme(
+                colorScheme = colorScheme,
+                typography = Typography,
+                shapes = Shapes,
+                content = content
+            )
+        }
     }
 }
 

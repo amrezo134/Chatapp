@@ -268,7 +268,9 @@ fun GroupChatScreen(
                     title = {
                         Column {
                             Text("الجروب العام", color = Color.White, fontWeight = FontWeight.SemiBold)
-                            memberCount?.let {
+                            // عدد أعضاء الجروب العام بيظهر لصاحب التطبيق بس
+                            // (نفس المصدر الوحيد اللي بيحدد الأدمن: SocialRepository.ADMIN_EMAIL)
+                            if (isAdmin) memberCount?.let {
                                 Text(com.creatix.chatapp.ui.memberCountLabel(it), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
                             }
                         }

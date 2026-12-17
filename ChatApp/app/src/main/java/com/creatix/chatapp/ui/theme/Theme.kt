@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 private val LightColors = lightColorScheme(
-    primary = BrandPrimary,
+    primary = AccentGreen,          // اللون الأساسي الجديد: أخضر التطبيق (سويتشات، أزرار، تحديد)
     onPrimary = Color.White,
     primaryContainer = Color(0xFFE3E1FF),
     onPrimaryContainer = BrandPrimaryDark,
@@ -34,7 +34,7 @@ private val LightColors = lightColorScheme(
 )
 
 private val DarkColors = darkColorScheme(
-    primary = BrandPrimaryLight,
+    primary = AccentGreen,          // نفس الأخضر في الفاتح كمان
     onPrimary = Color(0xFF1B1440),
     primaryContainer = Color(0xFF3A339C),
     onPrimaryContainer = Color(0xFFE3E1FF),

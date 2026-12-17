@@ -26,6 +26,7 @@ import kotlinx.coroutines.tasks.await
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -93,7 +94,7 @@ fun ProfileScreen(
         topBar = {
             Box(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
                 TopAppBar(
-                    title = { Text("الملف الشخصي", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold) },
+                    title = { Text("حسابي", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 20.sp) },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     navigationIcon = {
                         com.creatix.chatapp.ui.components.TipIconButton(
@@ -101,6 +102,16 @@ fun ProfileScreen(
                             "رجوع",
                             onBack,
                             tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    },
+                    actions = {
+                        com.creatix.chatapp.ui.components.TipIconButton(
+                            com.creatix.chatapp.R.drawable.ic_app_pencil,
+                            "تعديل الملف",
+                            {
+                                pickPhotoLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            },
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 )
@@ -112,90 +123,75 @@ fun ProfileScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(Modifier.height(16.dp))
 
-            with(sharedTransitionScope) {
-                Box {
-                    if (photoUrl.isNotBlank()) {
-                        AsyncImage(
-                            model = photoUrl,
-                            contentDescription = displayName,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(128.dp)
-                                .shadow(8.dp, CircleShape)
-                                .clip(CircleShape)
-                                .border(3.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                                .sharedElement(
-                                    state = rememberSharedContentState(key = "profile-$myUid"),
-                                    animatedVisibilityScope = animatedVisibilityScope
+            ProfileIdentity(
+                name = displayName,
+                phone = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.phoneNumber.orEmpty(),
+                username = myProfile?.username.orEmpty()
+            ) {
+                with(sharedTransitionScope) {
+                    Box {
+                        if (photoUrl.isNotBlank()) {
+                            AsyncImage(
+                                model = photoUrl,
+                                contentDescription = displayName,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(92.dp)
+                                    .clip(CircleShape)
+                                    .sharedElement(
+                                        state = rememberSharedContentState(key = "profile-$myUid"),
+                                        animatedVisibilityScope = animatedVisibilityScope
+                                    )
+                                    .clickable { onOpenMyPhoto() }
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(92.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .sharedElement(
+                                        state = rememberSharedContentState(key = "profile-$myUid"),
+                                        animatedVisibilityScope = animatedVisibilityScope
+                                    )
+                                    .clickable {
+                                        pickPhotoLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    (displayName.firstOrNull() ?: '?').toString(),
+                                    fontSize = 30.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.Bold
                                 )
-                                .clickable { onOpenMyPhoto() }
-                        )
-                    } else {
+                            }
+                        }
                         Box(
                             modifier = Modifier
-                                .size(128.dp)
-                                .shadow(8.dp, CircleShape)
+                                .align(Alignment.BottomEnd)
+                                .size(38.dp)
+                                .shadow(4.dp, CircleShape)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .sharedElement(
-                                    state = rememberSharedContentState(key = "profile-$myUid"),
-                                    animatedVisibilityScope = animatedVisibilityScope
-                                )
+                                .background(MaterialTheme.colorScheme.primary)
                                 .clickable {
                                     pickPhotoLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                                 },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                (displayName.firstOrNull() ?: '?').toString(),
-                                fontSize = 44.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .size(38.dp)
-                            .shadow(4.dp, CircleShape)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary)
-                            .clickable {
-                                pickPhotoLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (isUploadingPhoto) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = com.creatix.chatapp.ui.theme.OnDark)
-                        } else {
-                            Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_camera), contentDescription = "غيّر صورة البروفايل", tint = com.creatix.chatapp.ui.theme.OnDark, modifier = Modifier.size(20.dp))
+                            if (isUploadingPhoto) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = com.creatix.chatapp.ui.theme.OnDark)
+                            } else {
+                                Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_camera), contentDescription = "غيّر صورة البروفايل", tint = com.creatix.chatapp.ui.theme.OnDark, modifier = Modifier.size(20.dp))
+                            }
                         }
                     }
                 }
-            }
-
-            Spacer(Modifier.height(18.dp))
-
-            Text(
-                text = displayName,
-                style = MaterialTheme.typography.headlineSmall
-            )
-
-            val myUsername = myProfile?.username.orEmpty()
-            if (myUsername.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "@$myUsername",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
 
             Spacer(Modifier.height(24.dp))
@@ -235,17 +231,55 @@ fun ProfileScreen(
                 }
             }
 
-            PrivacyCard(myUid)
-            com.creatix.chatapp.ui.AppLockCard()
-            AppearanceNotifCard()
-            LookCard()
-            Spacer(Modifier.height(12.dp))
-            StorageCard()
-            Spacer(Modifier.height(12.dp))
-            LoginGuardCard()
-            Spacer(Modifier.height(12.dp))
-            E2eeCard()
-            CallLogCard()
+            // ---- بطاقة الحساب: صفوف بأيقونة وسهم زي الموكاب، وكل صف بيفتح تفاصيله في شيت ----
+            var sheet by remember { mutableStateOf("") }
+            val themeLabel = when (com.creatix.chatapp.util.ThemePrefs.mode) {
+                1 -> "فاتح"
+                2 -> "داكن"
+                else -> "زي النظام"
+            }
+            ProfileAccountRows(themeLabel = themeLabel, onRow = { sheet = it })
+            if (sheet.isNotEmpty()) {
+                val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                androidx.compose.material3.ModalBottomSheet(
+                    onDismissRequest = { sheet = "" },
+                    sheetState = sheetState
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                            .padding(horizontal = 14.dp)
+                    ) {
+                        Text(
+                            when (sheet) {
+                                "notif" -> "الإشعارات"
+                                "privacy" -> "الخصوصية"
+                                "look" -> "المظهر"
+                                "storage" -> "المساحة والتخزين"
+                                "security" -> "الأمان"
+                                else -> "سجل المكالمات"
+                            },
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            modifier = Modifier.padding(start = 6.dp, bottom = 10.dp)
+                        )
+                        when (sheet) {
+                            "notif" -> AppearanceNotifCard()
+                            "privacy" -> PrivacyCard(myUid)
+                            "look" -> LookCard()
+                            "storage" -> StorageCard()
+                            "security" -> Column {
+                                com.creatix.chatapp.ui.AppLockCard()
+                                Spacer(Modifier.height(10.dp))
+                                LoginGuardCard()
+                                Spacer(Modifier.height(10.dp))
+                                E2eeCard()
+                            }
+                            else -> CallLogCard()
+                        }
+                        Spacer(Modifier.height(28.dp))
+                    }
+                }
+            }
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
@@ -624,5 +658,114 @@ private fun CallLogCard() {
             confirmButton = { TextButton(onClick = { open = false }) { Text("إغلاق") } },
             dismissButton = { TextButton(onClick = { com.creatix.chatapp.call.CallLog.clear(ctx); version++ }) { Text("مسح السجل") } }
         )
+    }
+}
+
+/** بطاقة صفوف الحساب زي الموكاب (أيقونة + اسم + سهم)، والمفتاح بيتبعت للشاشة تفتح تفاصيله */
+@Composable
+internal fun ProfileAccountRows(themeLabel: String, onRow: (String) -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(vertical = 4.dp)) {
+            ProfileRow(com.creatix.chatapp.R.drawable.ic_app_bell, "الإشعارات") { onRow("notif") }
+            ProfileDivider()
+            ProfileRow(com.creatix.chatapp.R.drawable.ic_app_lock, "الخصوصية") { onRow("privacy") }
+            ProfileDivider()
+            ProfileRow(com.creatix.chatapp.R.drawable.ic_app_moon, "المظهر", themeLabel) { onRow("look") }
+            ProfileDivider()
+            ProfileRow(com.creatix.chatapp.R.drawable.ic_app_folder, "المساحة والتخزين") { onRow("storage") }
+            ProfileDivider()
+            ProfileRow(com.creatix.chatapp.R.drawable.ic_app_shield, "الأمان") { onRow("security") }
+            ProfileDivider()
+            ProfileRow(com.creatix.chatapp.R.drawable.ic_app_phone, "سجل المكالمات") { onRow("calls") }
+        }
+    }
+}
+
+/** صف في بطاقة الحساب: أيقونة + الاسم + (قيمة) + سهم */
+@Composable
+internal fun ProfileRow(icon: Int, label: String, value: String = "", onOpen: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onOpen() }.padding(horizontal = 10.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+            Icon(
+                androidx.compose.ui.res.painterResource(icon),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        Text(
+            label,
+            modifier = Modifier.weight(1f).padding(start = 6.dp),
+            fontSize = 15.sp,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        if (value.isNotBlank()) {
+            Text(
+                value,
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(end = 8.dp)
+            )
+        }
+        Icon(
+            androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_back),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp).rotate(180f)
+        )
+    }
+}
+
+/** فاصل بين صفوف البطاقة، بيبدأ بعد الأيقونة زي الموكاب */
+@Composable
+internal fun ProfileDivider() {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 54.dp)
+            .height(1.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+    )
+}
+
+/** صورة الحساب واسمه ورقمه: نفس الشكل اللي في الموكاب، والصورة بتتبعت من الشاشة */
+@Composable
+internal fun ProfileIdentity(
+    name: String,
+    phone: String,
+    username: String,
+    avatar: @Composable () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        avatar()
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = name,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        if (phone.isNotBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = phone,
+                fontSize = 12.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (username.isNotBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "@$username",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }

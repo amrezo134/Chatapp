@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -49,7 +50,11 @@ import org.junit.Test
 class DesignGalleryTest {
 
     @get:Rule
-    val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5, showSystemUi = false)
+    // لغة عربية عشان الرسم يطلع من اليمين للشمال زي التطبيق بالظبط
+    val paparazzi = Paparazzi(
+        deviceConfig = DeviceConfig.PIXEL_5.copy(locale = "ar-rEG"),
+        showSystemUi = false
+    )
 
     private val icons = listOf(
         R.drawable.ic_app_arrow, R.drawable.ic_app_attach, R.drawable.ic_app_back, R.drawable.ic_app_bell,
@@ -230,6 +235,51 @@ class DesignGalleryTest {
                             tint = sub, modifier = Modifier.size(12.dp))
                     }
                 }
+            }
+        }
+    }
+
+    @Test
+    fun profileDark() = render(true, "profile-dark") { ProfilePreview() }
+
+    @Test
+    fun profileLight() = render(false, "profile-light") { ProfilePreview() }
+
+    /** حسابي زي الموكاب: شريط علوي + صورة واسم ورقم + بطاقة الصفوف */
+    @Composable
+    private fun ProfilePreview() {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                com.creatix.chatapp.ui.components.TipIconButton(R.drawable.ic_app_back, "رجوع", {})
+                Text("حسابي", fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = 8.dp))
+                Spacer(Modifier.weight(1f))
+                com.creatix.chatapp.ui.components.TipIconButton(R.drawable.ic_app_pencil, "تعديل الملف", {})
+            }
+            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                com.creatix.chatapp.ui.screens.ProfileIdentity(
+                    name = "عمرو مصطفى",
+                    phone = "+20 127 494 3513",
+                    username = "amro",
+                    avatar = {
+                        Box(
+                            Modifier.size(92.dp).clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("ع", fontSize = 30.sp, fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                )
+                Spacer(Modifier.height(18.dp))
+                com.creatix.chatapp.ui.screens.ProfileAccountRows(
+                    themeLabel = if (com.creatix.chatapp.ui.theme.appIsDark()) "داكن" else "فاتح",
+                    onRow = {}
+                )
             }
         }
     }

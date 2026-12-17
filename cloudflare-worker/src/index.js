@@ -617,6 +617,67 @@ export default {
 
     // توكن مكالمة صوت/فيديو: POST /call/token
     // الجسم: {"to":"<uid الطرف التاني>"} — والهيدر: Authorization: Bearer <Firebase ID token>
+    // رنة مكالمة جماعية: POST /call/ring  {callId, channel, video, fromName, members:[uid,...]}
+    // بيرن على كل الأعضاء في طلب واحد، وبيرجع حالة كل واحد.
+    if (url.pathname === "/call/ring" && request.method === "POST") {
+      const u = await requireUser(request, env, cors);
+      if (u.res) return u.res;
+      if (tooMany(u.uid, "callring", 30, 60000)) return new Response("كتير أوي", { status: 429, headers: cors });
+      if (!env.FCM_SA_JSON) return new Response("push not configured", { status: 503, headers: cors });
+      let b;
+      try { b = await request.json(); } catch (e) { return new Response("bad request", { status: 400, headers: cors }); }
+      const callId = String(b.callId || "").slice(0, 60);
+      const channel = String(b.channel || "").slice(0, 64);
+      const video = b.video === true || b.video === "1";
+      const fromName = String(b.fromName || "").slice(0, 60);
+      const members = Array.isArray(b.members) ? b.members.map(String).filter((x) => /^[A-Za-z0-9_-]{6,64}$/.test(x)) : [];
+      if (!callId || !channel) return new Response(JSON.stringify({ error: "callId/channel required" }), { status: 400, headers: { ...cors, "Content-Type": "application/json" } });
+      const targets = [...new Set(members)].filter((m) => m !== u.uid).slice(0, 7);
+      if (!targets.length) return new Response(JSON.stringify({ error: "no members" }), { status: 400, headers: { ...cors, "Content-Type": "application/json" } });
+
+      const rawSa = env.FCM_SA_JSON.trim();
+      const sa = JSON.parse(rawSa.startsWith("{") ? rawSa : new TextDecoder().decode(Uint8Array.from(atob(rawSa), (c) => c.charCodeAt(0))));
+      let token = "";
+      let storeToken = "";
+      try { token = await googleAccessToken(sa, "https://www.googleapis.com/auth/firebase.messaging"); }
+      catch (e) { return new Response(JSON.stringify({ error: "fcm auth failed" }), { status: 502, headers: { ...cors, "Content-Type": "application/json" } }); }
+      try { storeToken = await googleAccessToken(sa, "https://www.googleapis.com/auth/datastore"); } catch (e) { storeToken = ""; }
+
+      const results = [];
+      for (const m of targets) {
+        let deviceToken = "";
+        if (storeToken) {
+          try {
+            const r = await fetch(`https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents/users/${encodeURIComponent(m)}`, {
+              headers: { "Authorization": `Bearer ${storeToken}` },
+            });
+            if (r.ok) {
+              const j = await r.json();
+              deviceToken = (j.fields && j.fields.fcmToken && j.fields.fcmToken.stringValue) || "";
+            }
+          } catch (e) { /* العضو ده هيترجع unreachable */ }
+        }
+        if (!deviceToken) { results.push({ uid: m, ok: false, reason: "no token" }); continue; }
+        const data = { type: "call_group", callId, channel, callFrom: u.uid, fromName, video: video ? "1" : "0" };
+        try {
+          const r = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+            method: "POST",
+            headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ message: { token: deviceToken, data, android: { priority: "high" } } }),
+          });
+          let detail = "";
+          try { detail = await r.text(); } catch (e) { /* مش مانع */ }
+          if (!r.ok) console.log("group ring failed", JSON.stringify({ uid: m, status: r.status, detail: detail.slice(0, 200) }));
+          results.push({ uid: m, ok: r.ok, reason: r.ok ? "" : ("FCM " + r.status) });
+        } catch (e) {
+          results.push({ uid: m, ok: false, reason: "network" });
+        }
+      }
+      return new Response(JSON.stringify({ ok: results.some((x) => x.ok), results }), {
+        headers: { ...cors, "Content-Type": "application/json" },
+      });
+    }
+
     if (url.pathname === "/call/token" && request.method === "POST") {
       const auth = request.headers.get("Authorization") || "";
       const idToken = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";

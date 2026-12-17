@@ -73,6 +73,20 @@ object CallManager {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    /**
+     * حارس الرنة: أي خروج من حالة الرنة (رد، رفض، قفل من الطرف التاني، مهلة، خطأ)
+     * بيوقف الرنة ويسيب تركيز الصوت، مهما كان المسار اللي خرج منها.
+     */
+    private val ringerGuard = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
+        var last = _state.value.phase
+        _state.collect { st ->
+            if (last == Phase.RINGING && st.phase != Phase.RINGING) {
+                CallRinger.stop()
+            }
+            last = st.phase
+        }
+    }
+
     private var engine: RtcEngine? = null
     private var appContext: Context? = null
     private var localView: SurfaceView? = null
@@ -229,6 +243,9 @@ object CallManager {
     fun accept(context: Context) {
         val st = _state.value
         if (!st.incoming || st.channel.isBlank()) return
+        // الرنة لازم تقف أول ما يرد — قبل أي حاجة تانية
+        CallRinger.stop()
+        CallNotifications.cancel(context)
         _state.update { it.copy(phase = Phase.CONNECTING) }
         scope.launch {
             try {

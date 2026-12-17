@@ -28,6 +28,15 @@ object CallRinger {
     private var vibrator: Vibrator? = null
     private val handler = Handler(Looper.getMainLooper())
     private var timeout: Runnable? = null
+    /** عشان نقدر نسيب تركيز الصوت على نفس السياق اللي خدناه منه */
+    private var appCtx: Context? = null
+    private var focusRequest: android.media.AudioFocusRequest? = null
+    private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        // حد تاني خد الصوت أو الصوت اتقفل: الرنة لازم تقف فورًا
+        if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+            handler.post { stop() }
+        }
+    }
 
     /** بيبدأ الرنة لو مش شغالة أصلاً (مش بيعمل نسخة تانية لو شغالة) */
     fun ensureStarted(context: Context) {
@@ -39,6 +48,7 @@ object CallRinger {
         stop()
         isRinging = true
         val app = context.applicationContext
+        appCtx = app
         val am = app.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
 
         when (am.ringerMode) {
@@ -50,6 +60,13 @@ object CallRinger {
             }
         }
 
+        // تركيز الصوت: بنطلبه قبل الرنة ونسيبه أول ما نوقف
+        if (!requestFocus(am)) {
+            // مفيش تركيز صوت دلوقتي: نكتفي بالاهتزاز بدل ما نرن فوق حاجة تانية
+            vibrate(app)
+            scheduleTimeout(app)
+            return
+        }
         try {
             player = MediaPlayer().apply {
                 setAudioAttributes(
@@ -75,6 +92,7 @@ object CallRinger {
         isRinging = false
         timeout?.let { handler.removeCallbacks(it) }
         timeout = null
+        abandonFocus()
         try {
             player?.let {
                 if (it.isPlaying) it.stop()
@@ -90,6 +108,48 @@ object CallRinger {
             // مش مشكلة
         }
         vibrator = null
+    }
+
+    private fun requestFocus(am: AudioManager): Boolean = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            val req = android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                .setAudioAttributes(attrs)
+                .setOnAudioFocusChangeListener(focusListener, handler)
+                .build()
+            focusRequest = req
+            am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        } else {
+            @Suppress("DEPRECATION")
+            am.requestAudioFocus(
+                focusListener,
+                AudioManager.STREAM_RING,
+                AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
+            ) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "focus failed: ${e.message}")
+        true // لو حصل خطأ في التركيز، نكمل الرنة عادي
+    }
+
+    private fun abandonFocus() {
+        try {
+            val am = appCtx?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            if (am != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    focusRequest?.let { am.abandonAudioFocusRequest(it) }
+                } else {
+                    @Suppress("DEPRECATION")
+                    am.abandonAudioFocus(focusListener)
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "abandon focus failed: ${e.message}")
+        }
+        focusRequest = null
     }
 
     private fun scheduleTimeout(app: Context) {

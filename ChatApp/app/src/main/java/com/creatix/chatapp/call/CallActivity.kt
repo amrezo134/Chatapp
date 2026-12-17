@@ -192,6 +192,17 @@ class CallActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * لو المستخدم ساب شاشة الرنة (رجوع أو خروج) والمكالمة لسه بترن، الرنة تقف فورًا.
+     * الإشعار بيفضل موجود عشان تبان في الشريط كأنها مكالمة جاية.
+     */
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations && CallManager.state.value.phase == CallManager.Phase.RINGING) {
+            CallRinger.stop()
+        }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         val phase = CallManager.state.value.phase

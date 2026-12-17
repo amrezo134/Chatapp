@@ -754,7 +754,8 @@ internal fun ProfileIdentity(
         if (phone.isNotBlank()) {
             Spacer(Modifier.height(2.dp))
             Text(
-                text = phone,
+                // الأرقام واللوجين اللاتيني بيتقروا من الشمال لليمين، والقوسين بيمنعوا القلب
+                text = "\u202A$phone\u202C",
                 fontSize = 12.5.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -762,7 +763,7 @@ internal fun ProfileIdentity(
         if (username.isNotBlank()) {
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "@$username",
+                text = "\u202A@$username\u202C",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

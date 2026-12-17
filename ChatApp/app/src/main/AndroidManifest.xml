@@ -107,7 +107,7 @@
         <!-- الأيقونة واللون الافتراضي لأي إشعار يجي من Firebase مباشرة (Data-only messages) -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
-            android:resource="@drawable/ic_stat_rasl" />
+            android:resource="@drawable/ic_rasl_notification" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_color"
             android:resource="@color/notification_color" />

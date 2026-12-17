@@ -23,7 +23,7 @@ object NotifType {
      * من غير أي كود هنا.
      */
     @DrawableRes
-    fun smallIcon(kind: String): Int = R.drawable.ic_stat_rasl
+    fun smallIcon(kind: String): Int = R.drawable.ic_rasl_notification
 
     /** أيقونة النوع، لسه مستخدمة في مكان الإشعار الواسع (large icon) لو احتجناها */
     @DrawableRes

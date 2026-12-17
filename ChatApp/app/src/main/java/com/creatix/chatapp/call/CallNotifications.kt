@@ -73,7 +73,7 @@ object CallNotifications {
         val text = if (video) "مكالمة فيديو واردة" else "مكالمة صوتية واردة"
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_rasl)
+            .setSmallIcon(R.drawable.ic_rasl_notification)
             .setContentTitle(title)
             .setContentText(text)
             .setCategory(NotificationCompat.CATEGORY_CALL)

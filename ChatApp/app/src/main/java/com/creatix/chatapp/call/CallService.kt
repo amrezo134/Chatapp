@@ -26,7 +26,7 @@ class CallService : Service() {
     }
 
     private fun buildNotification() = NotificationCompat.Builder(this, CHANNEL_ID)
-        .setSmallIcon(R.drawable.ic_stat_rasl)
+        .setSmallIcon(R.drawable.ic_rasl_notification)
         .setContentTitle("مكالمة جارية")
         .setContentText("اضغط للرجوع للمكالمة")
         .setOngoing(true)

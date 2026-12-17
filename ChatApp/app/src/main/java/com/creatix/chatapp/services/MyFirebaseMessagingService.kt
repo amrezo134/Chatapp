@@ -369,7 +369,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             )
             val remote = androidx.core.app.RemoteInput.Builder("reply_text").setLabel("اكتب ردك").build()
             replyBuilder.addAction(
-                NotificationCompat.Action.Builder(R.drawable.ic_stat_rasl, "رد", replyPi)
+                NotificationCompat.Action.Builder(R.drawable.ic_rasl_notification, "رد", replyPi)
                     .addRemoteInput(remote).setAllowGeneratedReplies(false).build()
             )
         }

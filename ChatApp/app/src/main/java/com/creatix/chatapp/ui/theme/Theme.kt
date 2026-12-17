@@ -122,6 +122,22 @@ fun ChatAppTheme(
 ) {
     val colorScheme = if (darkTheme) DarkColors else LightColors
 
+    // ألوان شريط الحالة والنافيجيشن تتبع الوضع اللي شغال فعلًا (فاتح/داكن) مش إعدادات النظام بس
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (!view.isInEditMode) {
+        androidx.compose.runtime.SideEffect {
+            var ctx: android.content.Context? = view.context
+            while (ctx is android.content.ContextWrapper && ctx !is android.app.Activity) ctx = ctx.baseContext
+            val window = (ctx as? android.app.Activity)?.window
+            if (window != null) {
+                androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
+                    isAppearanceLightStatusBars = !darkTheme
+                    isAppearanceLightNavigationBars = !darkTheme
+                }
+            }
+        }
+    }
+
     val lookCtx = androidx.compose.ui.platform.LocalContext.current
     com.creatix.chatapp.util.LookPrefs.load(lookCtx)
     val baseDensity = androidx.compose.ui.platform.LocalDensity.current

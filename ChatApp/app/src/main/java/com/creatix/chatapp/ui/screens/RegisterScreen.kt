@@ -1,55 +1,27 @@
 package com.creatix.chatapp.ui.screens
 
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
+import com.creatix.chatapp.ui.components.TipIconButton
+import com.creatix.chatapp.R
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AlternateEmail
-import androidx.compose.material.icons.filled.Badge
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
-import com.creatix.chatapp.ui.theme.ChatAppBrandGradient
-import com.creatix.chatapp.viewmodel.AuthState
+import com.creatix.chatapp.ui.theme.AccentGreen
 import com.creatix.chatapp.viewmodel.AuthViewModel
 import com.creatix.chatapp.viewmodel.ChatViewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
+/**
+ * الحسابات الجديدة بتتعمل من Creatix Mail بس، فالشاشة دي بتشرح الطريق وتفتح التطبيق.
+ */
 @Composable
 fun RegisterScreen(
     viewModel: AuthViewModel,
@@ -57,36 +29,89 @@ fun RegisterScreen(
     onRegisterSuccess: () -> Unit,
     onGoToLogin: () -> Unit
 ) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val ctx = LocalContext.current
+
+    fun openCreatixMail() {
+        val pm = ctx.packageManager
+        val launch = pm.getLaunchIntentForPackage("com.creatix.chatmail")
+        try {
+            ctx.startActivity(
+                launch ?: android.content.Intent(
+                    android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse("https://github.com/amrezo134/Creatix-Mail/releases/latest")
+                )
+            )
+        } catch (_: Exception) { }
+    }
+
     Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.Center
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 22.dp)
     ) {
-        Text("إنشاء حساب جديد", style = MaterialTheme.typography.headlineSmall)
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TipIconButton(R.drawable.ic_app_back, "رجوع", onGoToLogin)
+            Spacer(Modifier.width(6.dp))
+            Text(
+                "حساب جديد",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+        }
+
+        Spacer(Modifier.weight(1f))
+
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_app_user),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(28.dp)
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "الحساب بيتعمل من Creatix Mail",
+            fontSize = 19.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground
+        )
         Spacer(Modifier.height(8.dp))
         Text(
-            "الحسابات الجديدة بتتعمل من تطبيق Creatix Mail بس (إيميل جديد باسمك وتاريخ ميلادك). " +
-                "اعمل إيميلك هناك، وبعدين ارجع هنا وادخل بنفس الإيميل والباسورد.",
-            style = MaterialTheme.typography.bodyMedium
+            "افتح Creatix Mail، اعمل إيميل جديد باسمك وتاريخ ميلادك، وبعدين ارجع هنا وادخل بنفس الإيميل والباسورد.",
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            lineHeight = 20.sp
         )
-        Spacer(Modifier.height(16.dp))
-        Button(onClick = {
-            val pm = ctx.packageManager
-            val launch = pm.getLaunchIntentForPackage("com.creatix.chatmail")
-            try {
-                ctx.startActivity(
-                    launch ?: android.content.Intent(
-                        android.content.Intent.ACTION_VIEW,
-                        android.net.Uri.parse("https://github.com/amrezo134/Creatix-Mail/releases/latest")
-                    )
-                )
-            } catch (_: Exception) { }
-        }, modifier = Modifier.fillMaxWidth()) { Text("افتح Creatix Mail لإنشاء إيميل") }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = onGoToLogin, modifier = Modifier.fillMaxWidth()) { Text("عندي حساب، دخول") }
+
+        Spacer(Modifier.height(22.dp))
+
+        Button(
+            onClick = { openCreatixMail() },
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = AccentGreen, contentColor = Color.White),
+            modifier = Modifier.fillMaxWidth().height(50.dp)
+        ) {
+            Text("افتح Creatix Mail", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(Modifier.height(10.dp))
+        OutlinedButton(
+            onClick = onGoToLogin,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().height(50.dp)
+        ) {
+            Text("عندي حساب، دخول", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+        }
+
+        Spacer(Modifier.weight(1.2f))
     }
 }
-
-@Composable
-private fun slideUp() = slideInVertically(initialOffsetY = { it / 6 })
-

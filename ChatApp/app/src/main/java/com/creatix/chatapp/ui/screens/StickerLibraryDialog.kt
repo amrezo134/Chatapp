@@ -13,17 +13,16 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
@@ -80,52 +79,117 @@ fun StickerLibraryDialog(
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
-            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.85f).padding(10.dp),
-            shape = RoundedCornerShape(20.dp)
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.88f).padding(horizontal = 10.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface
         ) {
-            Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
+            Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "مكتبة الملصقات",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TipIconButton(R.drawable.ic_app_close, "قفل", onClose)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "مكتبة الملصقات",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            "ضغطة تبعت · ضغطة طويلة للإبلاغ",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TipIconButton(R.drawable.ic_app_close, "إغلاق", onClose)
                 }
+
+                Spacer(Modifier.height(12.dp))
+
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
-                    placeholder = { Text("دوّر بكلمة: ضحك، حزين، cat...") },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_app_search), contentDescription = null) },
+                    shape = RoundedCornerShape(14.dp),
+                    textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
+                    placeholder = { Text("دوّر بكلمة: ضحك، حزين، cat...", fontSize = 13.sp) },
+                    leadingIcon = {
+                        Icon(
+                            painterResource(R.drawable.ic_app_search),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedBorderColor = com.creatix.chatapp.ui.theme.AccentGreen
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "ضغطة تبعت · ضغطة طويلة للإبلاغ",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                info?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-                Spacer(Modifier.height(8.dp))
+
+                info?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(com.creatix.chatapp.ui.theme.AccentGreen.copy(alpha = 0.14f))
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
 
                 when {
                     loading || searching -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+                        CircularProgressIndicator(
+                            strokeWidth = 2.dp,
+                            color = com.creatix.chatapp.ui.theme.AccentGreen,
+                            modifier = Modifier.size(28.dp)
+                        )
                     }
                     error != null -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        Text(error!!, color = MaterialTheme.colorScheme.error)
+                        Text(error!!, fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
                     }
-                    shown.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    shown.isEmpty() -> Column(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_app_star),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
                         Text(
-                            if (query.isBlank()) "المكتبة فاضية لسه. انشر أول ملصق!" else "مفيش ملصقات قريبة من \"$query\"",
+                            if (query.isBlank()) "المكتبة فاضية لسه" else "مفيش ملصقات قريبة من \"$query\"",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            if (query.isBlank()) "انشر أول ملصق وهيبان هنا" else "جرّب كلمة تانية",
+                            fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     else -> LazyVerticalGrid(
                         columns = GridCells.Fixed(4),
                         modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(bottom = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -133,8 +197,8 @@ fun StickerLibraryDialog(
                             Box(
                                 modifier = Modifier
                                     .aspectRatio(1f)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
                                     .combinedClickable(
                                         onClick = { onPick(Sticker(id = st.id, url = st.url, isVideo = st.thumb.isNotBlank(), hasSound = st.thumb.isNotBlank())) },
                                         onLongClick = { menuFor = st }
@@ -145,7 +209,7 @@ fun StickerLibraryDialog(
                                     model = if (st.thumb.isNotBlank()) st.thumb else st.url,
                                     contentDescription = st.caption,
                                     contentScale = ContentScale.Fit,
-                                    modifier = Modifier.fillMaxSize().padding(4.dp)
+                                    modifier = Modifier.fillMaxSize().padding(5.dp)
                                 )
                             }
                         }
@@ -157,18 +221,31 @@ fun StickerLibraryDialog(
 
     menuFor?.let { st ->
         val mine = st.ownerUid == myUid
-        AlertDialog(
-            onDismissRequest = { menuFor = null },
-            title = { Text(if (mine) "ملصقك" else "ملصق في المكتبة") },
-            text = {
-                Text(
-                    if (mine || isAdmin) "تقدر تحذفه من المكتبة (بيتمسح للكل)."
-                    else "لو الملصق مش مناسب ابلّغ عنه. بعد ٣ بلاغات من ٣ أشخاص مختلفين بيختفي."
-                )
-            },
-            confirmButton = {
+        Dialog(onDismissRequest = { menuFor = null }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(vertical = 8.dp)
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
+                    Text(
+                        if (mine) "ملصقك" else "ملصق في المكتبة",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (mine || isAdmin) "تقدر تحذفه من المكتبة (بيتمسح للكل)."
+                        else "لو الملصق مش مناسب ابلّغ عنه. بعد ٣ بلاغات من ٣ أشخاص مختلفين بيختفي.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 if (mine || isAdmin) {
-                    TextButton(onClick = {
+                    StickerMenuRow(R.drawable.ic_app_trash, "احذف من المكتبة") {
                         menuFor = null
                         scope.launch {
                             try {
@@ -178,10 +255,10 @@ fun StickerLibraryDialog(
                                 info = "اتمسح من المكتبة"
                             } catch (e: Exception) { info = friendlyError(e) }
                         }
-                    }) { Text("احذف من المكتبة") }
+                    }
                 }
                 if (!mine) {
-                    TextButton(onClick = {
+                    StickerMenuRow(R.drawable.ic_app_shield, "ابلّغ عن الملصق") {
                         menuFor = null
                         scope.launch {
                             try {
@@ -189,10 +266,30 @@ fun StickerLibraryDialog(
                                 info = "تم الإبلاغ، شكرًا"
                             } catch (e: Exception) { info = friendlyError(e) }
                         }
-                    }) { Text("ابلّغ عن الملصق") }
+                    }
                 }
-            },
-            dismissButton = { TextButton(onClick = { menuFor = null }) { Text("إلغاء") } }
+                StickerMenuRow(R.drawable.ic_app_close, "إلغاء") { menuFor = null }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StickerMenuRow(icon: Int, label: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onClick, onLongClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(19.dp)
         )
+        Spacer(Modifier.width(12.dp))
+        Text(label, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
     }
 }

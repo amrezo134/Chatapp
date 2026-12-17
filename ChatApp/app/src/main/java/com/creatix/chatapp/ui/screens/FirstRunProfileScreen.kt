@@ -2,33 +2,32 @@ package com.creatix.chatapp.ui.screens
 
 import com.creatix.chatapp.ui.components.TipIconButton
 import com.creatix.chatapp.R
-import androidx.compose.ui.res.painterResource
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.creatix.chatapp.repository.ChatRepository
+import com.creatix.chatapp.ui.theme.AccentGreen
 import com.creatix.chatapp.viewmodel.ChatViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -104,21 +103,48 @@ fun FirstRunProfileScreen(
         }
     }
 
-    Surface(Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Spacer(Modifier.height(24.dp))
-            Text("خلّي حسابك يبان", fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Text(
-                "صورة واسم ونبذة بسيطة — تقدر تغيّرهم في أي وقت من الملف الشخصي.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 6.dp, bottom = 22.dp)
-            )
+    fun fieldColors() = TextFieldDefaults.colors(
+        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        focusedIndicatorColor = Color.Transparent,
+        unfocusedIndicatorColor = Color.Transparent,
+        disabledIndicatorColor = Color.Transparent
+    )
 
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 22.dp)
+    ) {
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "خلّي حسابك يبان",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "صورة واسم ونبذة بسيطة. تقدر تغيّرهم في أي وقت.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            TextButton(onClick = { finish() }, enabled = !busy) {
+                Text("بعدين", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        Spacer(Modifier.height(20.dp))
+
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
             Box(contentAlignment = Alignment.BottomEnd) {
                 val shown = picked?.toString() ?: photoUrl
                 if (shown.isNotBlank()) {
@@ -126,49 +152,111 @@ fun FirstRunProfileScreen(
                         model = shown,
                         contentDescription = "صورة الحساب",
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(112.dp).clip(CircleShape)
+                        modifier = Modifier.size(104.dp).clip(CircleShape)
                     )
                 } else {
                     Box(
-                        Modifier.size(112.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
+                        Modifier.size(104.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
                         contentAlignment = Alignment.Center
-                    ) { Text("🙂", fontSize = 40.sp) }
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_app_user),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(40.dp)
+                        )
+                    }
                 }
                 Box(
-                    Modifier.size(36.dp).clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary)
-                        .clickable { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(2.dp)
+                        .clip(CircleShape)
+                        .background(AccentGreen),
                     contentAlignment = Alignment.Center
-                ) { Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_camera), contentDescription = "غيّر الصورة", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp)) }
+                ) {
+                    TipIconButton(
+                        icon = R.drawable.ic_app_camera,
+                        label = "غيّر الصورة",
+                        onClick = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        tint = Color.White,
+                        size = 34.dp,
+                        iconSize = 17.dp
+                    )
+                }
             }
-            TextButton(onClick = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                Text(if (picked == null && photoUrl.isBlank()) "اختار صورة" else "غيّر الصورة")
-            }
-
-            Spacer(Modifier.height(10.dp))
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it.take(40) },
-                label = { Text("اسمك") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(10.dp))
-            OutlinedTextField(
-                value = bio,
-                onValueChange = { bio = it.take(140) },
-                label = { Text("نبذة عنك (اختياري)") },
-                minLines = 2,
-                maxLines = 4,
-                modifier = Modifier.fillMaxWidth()
-            )
-            if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
-
-            Spacer(Modifier.height(20.dp))
-            Button(onClick = { save() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp)) {
-                Text(if (busy) "..." else "حفظ")
-            }
-            TextButton(onClick = { finish() }, enabled = !busy) { Text("بعدين") }
         }
+        Spacer(Modifier.height(10.dp))
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            TextButton(onClick = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                Text(
+                    if (picked == null && photoUrl.isBlank()) "اختار صورة" else "غيّر الصورة",
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+        TextField(
+            value = name,
+            onValueChange = { name = it.take(40) },
+            placeholder = { Text("اسمك", fontSize = 14.sp) },
+            leadingIcon = {
+                Icon(
+                    painter = painterResource(R.drawable.ic_app_user),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(19.dp)
+                )
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+            textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
+            colors = fieldColors(),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(10.dp))
+        TextField(
+            value = bio,
+            onValueChange = { bio = it.take(140) },
+            placeholder = { Text("نبذة عنك (اختياري)", fontSize = 14.sp) },
+            leadingIcon = {
+                Icon(
+                    painter = painterResource(R.drawable.ic_app_text),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(19.dp)
+                )
+            },
+            minLines = 2,
+            maxLines = 4,
+            shape = RoundedCornerShape(16.dp),
+            textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
+            colors = fieldColors(),
+            modifier = Modifier.fillMaxWidth()
+        )
+        if (error.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(error, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+        }
+
+        Spacer(Modifier.height(20.dp))
+        Button(
+            onClick = { save() },
+            enabled = !busy,
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = AccentGreen, contentColor = Color.White),
+            modifier = Modifier.fillMaxWidth().height(50.dp)
+        ) {
+            if (busy) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+            } else {
+                Text("حفظ", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Spacer(Modifier.height(24.dp))
     }
 }

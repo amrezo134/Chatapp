@@ -5,18 +5,12 @@ import com.creatix.chatapp.R
 import androidx.compose.ui.res.painterResource
 import android.media.MediaPlayer
 import android.net.Uri
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -27,6 +21,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -41,7 +37,61 @@ import com.creatix.chatapp.util.rememberFileDownloader
 import kotlinx.coroutines.delay
 
 /**
- * فيوور صور بملء الشاشة مع إمكانية التكبير/التصغير والسحب (pinch to zoom).
+ * شريط علوي واحد لكل الفيوورز: قفل على الشمال، اسم الملف في النص، والشغلات على اليمين.
+ * كل زرار في دايرة هادية شفافة عشان يبان فوق أي صورة أو فيديو.
+ */
+@Composable
+private fun ViewerTopBar(
+    title: String,
+    onClose: () -> Unit,
+    actions: @Composable RowScope.() -> Unit = {}
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.Black.copy(alpha = 0.55f))
+            .statusBarsPadding()
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ViewerCircleButton(R.drawable.ic_app_close, "إغلاق", onClose)
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = title,
+            color = Color.White.copy(alpha = 0.85f),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(8.dp))
+        actions()
+    }
+}
+
+@Composable
+private fun ViewerCircleButton(icon: Int, label: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.10f)),
+        contentAlignment = Alignment.Center
+    ) {
+        TipIconButton(
+            icon = icon,
+            label = label,
+            onClick = onClick,
+            tint = Color.White,
+            size = 44.dp,
+            iconSize = 22.dp
+        )
+    }
+}
+
+/**
+ * فيوور صور بملء الشاشة: تكبير بالإصبعين، دبل تاب يكبّر ويرجّع، وتحميل من فوق.
  */
 @Composable
 fun ImageViewerDialog(url: String, onDismiss: () -> Unit) {
@@ -49,6 +99,7 @@ fun ImageViewerDialog(url: String, onDismiss: () -> Unit) {
     var offsetX by remember { mutableStateOf(0f) }
     var offsetY by remember { mutableStateOf(0f) }
     val download = rememberFileDownloader()
+    val fileName = remember(url) { fileNameFromUrl(url, "image.jpg") }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(
@@ -58,9 +109,27 @@ fun ImageViewerDialog(url: String, onDismiss: () -> Unit) {
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoom, _ ->
                         scale = (scale * zoom).coerceIn(1f, 5f)
-                        offsetX += pan.x
-                        offsetY += pan.y
+                        if (scale <= 1.02f) {
+                            offsetX = 0f
+                            offsetY = 0f
+                        } else {
+                            offsetX += pan.x
+                            offsetY += pan.y
+                        }
                     }
+                }
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onDoubleTap = {
+                            if (scale > 1.02f) {
+                                scale = 1f
+                                offsetX = 0f
+                                offsetY = 0f
+                            } else {
+                                scale = 2.5f
+                            }
+                        }
+                    )
                 }
         ) {
             AsyncImage(
@@ -76,24 +145,10 @@ fun ImageViewerDialog(url: String, onDismiss: () -> Unit) {
                         translationY = offsetY
                     )
             )
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                TipIconButton(
-                    R.drawable.ic_app_download,
-                    "تحميل الصورة",
-                    { download(url, fileNameFromUrl(url, "image.jpg")) },
-                    tint = Color.White
-                )
-                TipIconButton(
-                    R.drawable.ic_app_close,
-                    "إغلاق",
-                    onDismiss,
-                    tint = Color.White
-                )
+            ViewerTopBar(title = fileName, onClose = onDismiss) {
+                ViewerCircleButton(R.drawable.ic_app_download, "تحميل الصورة") {
+                    download(url, fileName)
+                }
             }
         }
     }
@@ -106,6 +161,7 @@ fun ImageViewerDialog(url: String, onDismiss: () -> Unit) {
 fun VideoPlayerDialog(url: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val download = rememberFileDownloader()
+    val fileName = remember(url) { fileNameFromUrl(url, "video.mp4") }
     val exoPlayer = remember {
         ExoPlayer.Builder(context).setMediaSourceFactory(com.creatix.chatapp.util.AuthToken.mediaSourceFactory(context)).build().apply {
             setMediaItem(MediaItem.fromUri(Uri.parse(url)))
@@ -127,48 +183,82 @@ fun VideoPlayerDialog(url: String, onDismiss: () -> Unit) {
                 },
                 modifier = Modifier.fillMaxSize()
             )
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                IconButton(
-                    onClick = { download(url, fileNameFromUrl(url, "video.mp4")) },
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.5f))
-                ) {
-                    Icon(painterResource(R.drawable.ic_app_download), contentDescription = "تحميل", tint = Color.White)
+            Column(modifier = Modifier.fillMaxSize()) {
+                ViewerTopBar(title = fileName, onClose = onDismiss) {
+                    ViewerCircleButton(R.drawable.ic_app_download, "تحميل الفيديو") {
+                        download(url, fileName)
+                    }
                 }
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.5f))
-                ) {
-                    Icon(painterResource(R.drawable.ic_app_close), contentDescription = "إغلاق", tint = Color.White)
-                }
+                Spacer(Modifier.weight(1f))
             }
         }
     }
 }
 
 /**
- * عرض المستندات (PDF / Word / Excel / PowerPoint...) جوه التطبيق عن طريق Google Docs Viewer
- * (WebView بيحمل رابط عرض عن بُعد للملف، من غير ما نحتاج مكتبات معالجة ملفات تقيلة).
+ * المستندات (PDF / Word / Excel / PowerPoint...) مش بتتعرض جوه التطبيق:
+ * الملف بيتحفظ في التنزيلات وبتفتحه من هناك، عشان مفيش رفع للملف لأي خدمة عرض خارجية.
  */
 @Composable
 fun DocumentViewerDialog(url: String, fileName: String, onDismiss: () -> Unit) {
-    // مفيش فتح للرابط برا التطبيق ولا بعت للرابط لأي خدمة: الملف بيتنزل بتوكن الدخول وبتفتحه من التنزيلات
     val download = rememberFileDownloader()
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { androidx.compose.material3.Text(" " + fileName.ifBlank { "مستند" }) },
-        text = { androidx.compose.material3.Text("الملف بيتحفظ في مجلد التنزيلات وتفتحه من هناك.") },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = { download(url, fileName.ifBlank { "document" }); onDismiss() }) { androidx.compose.material3.Text("تحميل") } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { androidx.compose.material3.Text("إغلاق") } }
-    )
+    val name = fileName.ifBlank { "مستند" }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(20.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_app_folder),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = name,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "الملف بيتحفظ في مجلد التنزيلات وتفتحه من هناك.",
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(18.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onDismiss) {
+                    Text("إلغاء", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Button(
+                    onClick = { download(url, fileName.ifBlank { "document" }); onDismiss() },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = com.creatix.chatapp.ui.theme.AccentGreen,
+                        contentColor = Color.Black
+                    )
+                ) {
+                    Text("تحميل", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
 }
 
 /**
@@ -244,11 +334,12 @@ fun AudioPlayerBubble(url: String, isMine: Boolean, fileName: String = "") {
                 .background(tint.copy(alpha = 0.15f))
         ) {
             Icon(
-                painter = androidx.compose.ui.res.painterResource(
-                    if (isPlaying) com.creatix.chatapp.R.drawable.ic_app_stop else com.creatix.chatapp.R.drawable.ic_app_fwd
+                painter = painterResource(
+                    if (isPlaying) R.drawable.ic_app_pause else R.drawable.ic_app_play
                 ),
-                contentDescription = if (isPlaying) "إيقاف" else "تشغيل",
-                tint = tint
+                contentDescription = if (isPlaying) "إيقاف مؤقت" else "تشغيل",
+                tint = tint,
+                modifier = Modifier.size(18.dp)
             )
         }
         Spacer(Modifier.width(8.dp))
@@ -306,11 +397,13 @@ fun AudioPlayerBubble(url: String, isMine: Boolean, fileName: String = "") {
             contentPadding = PaddingValues(horizontal = 4.dp),
             modifier = Modifier.height(32.dp)
         ) { Text(if (speed == 1f) "1x" else if (speed == 1.5f) "1.5x" else "2x", fontSize = 11.sp, color = tint) }
-        IconButton(
+        TipIconButton(
+            icon = R.drawable.ic_app_download,
+            label = "تحميل المقطع",
             onClick = { download(url, fileName.ifBlank { fileNameFromUrl(url, "audio.m4a") }) },
-            modifier = Modifier.size(32.dp)
-        ) {
-            Icon(painterResource(R.drawable.ic_app_download), contentDescription = "تحميل", tint = tint, modifier = Modifier.size(18.dp))
-        }
+            tint = tint,
+            size = 32.dp,
+            iconSize = 18.dp
+        )
     }
 }

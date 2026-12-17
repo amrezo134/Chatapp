@@ -72,7 +72,7 @@ object CallNotifications {
         val title = fromName.ifBlank { "مكالمة واردة" }
         val text = if (video) "مكالمة فيديو واردة" else "مكالمة صوتية واردة"
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_rasl_notification)
             .setContentTitle(title)
             .setContentText(text)
@@ -87,9 +87,20 @@ object CallNotifications {
             .setDefaults(0)
             .setContentIntent(fullScreen)
             .setFullScreenIntent(fullScreen, true)
-            .addAction(0, "رد", answer)
-            .addAction(0, "رفض", decline)
-            .build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // شكل مكالمة حقيقي على أندرويد ١٢+: زرا الرد والرفض جايين من CallStyle نفسه
+            val caller = android.app.Person.Builder()
+                .setName(title)
+                .setImportant(true)
+                .build()
+            builder.setStyle(
+                NotificationCompat.CallStyle.forIncomingCall(caller, decline, answer)
+            )
+        } else {
+            builder.addAction(0, "رد", answer)
+                .addAction(0, "رفض", decline)
+        }
+        val notification = builder.build()
 
         try {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)

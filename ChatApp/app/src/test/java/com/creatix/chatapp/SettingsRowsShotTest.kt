@@ -79,6 +79,18 @@ class SettingsRowsShotTest {
             Spacer(Modifier.height(12.dp))
             AppCard {
                 Column(Modifier.padding(16.dp)) {
+                    com.creatix.chatapp.ui.components.FullScreenCallSettingRow(
+                        supported = true, allowed = false, onOpenSettings = {}
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    com.creatix.chatapp.ui.components.FullScreenCallSettingRow(
+                        supported = true, allowed = true, onOpenSettings = {}
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            AppCard {
+                Column(Modifier.padding(16.dp)) {
                     SplitViewSetting(
                         splitOn = false,
                         orientation = 1,

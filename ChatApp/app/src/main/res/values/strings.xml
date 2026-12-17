@@ -33,4 +33,11 @@
     <string name="split_orientation_title">When should it be side by side?</string>
     <string name="split_orientation_landscape">Landscape only</string>
     <string name="split_orientation_both">Landscape and portrait</string>
+
+    <!-- إشعار المكالمات بملء الشاشة -->
+    <string name="call_fullscreen_title">Full-screen call notifications</string>
+    <string name="call_fullscreen_allowed">Allowed</string>
+    <string name="call_fullscreen_blocked">Not allowed - calls show as a normal notification</string>
+    <string name="call_fullscreen_open">Allow</string>
+    <string name="call_fullscreen_hint">Android needs this permission for an incoming call to take over the screen. Without it the call still rings with answer and decline buttons.</string>
 </resources>

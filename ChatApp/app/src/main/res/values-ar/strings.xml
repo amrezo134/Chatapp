@@ -32,4 +32,11 @@
     <string name="split_orientation_title">تتقسّم إمتى؟</string>
     <string name="split_orientation_landscape">بالعرض بس</string>
     <string name="split_orientation_both">بالعرض والطول</string>
+
+    <!-- إشعار المكالمات بملء الشاشة -->
+    <string name="call_fullscreen_title">إشعار المكالمات بملء الشاشة</string>
+    <string name="call_fullscreen_allowed">مسموح</string>
+    <string name="call_fullscreen_blocked">مش مسموح — المكالمة بتنزل كإشعار عادي</string>
+    <string name="call_fullscreen_open">اسمح</string>
+    <string name="call_fullscreen_hint">أندرويد محتاج الإذن ده عشان المكالمة الجاية تفتح الشاشة. من غيره المكالمة بترن عادي وفيه زرا رد ورفض.</string>
 </resources>

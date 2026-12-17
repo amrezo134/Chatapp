@@ -629,6 +629,13 @@ private fun LookCard() {
                 onOrientation = { com.creatix.chatapp.util.LookPrefs.setSplitOrientation(ctx, it) }
             )
             Spacer(Modifier.height(10.dp))
+            // إذن إشعار المكالمات بملء الشاشة (أندرويد ١٤+)
+            com.creatix.chatapp.ui.components.FullScreenCallSettingRow(
+                supported = com.creatix.chatapp.ui.components.FullScreenIntentAccess.isSupported(),
+                allowed = com.creatix.chatapp.ui.components.FullScreenIntentAccess.isAllowed(ctx),
+                onOpenSettings = { com.creatix.chatapp.ui.components.FullScreenIntentAccess.openSettings(ctx) }
+            )
+            Spacer(Modifier.height(10.dp))
             // تطبيق البريد: حالته الحية وزرار يفتحه أو ينزّله
             com.creatix.chatapp.ui.components.MailAppSettingRow(
                 installed = mailInstalled,

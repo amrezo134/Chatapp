@@ -184,7 +184,7 @@ private class EArrow(val color: Int, val width: Float) {
     var y2 by mutableStateOf(0.5f)
 }
 
-private enum class EMode { NONE, CROP, DRAW, ARROW, TEXT }
+internal enum class EMode { NONE, CROP, DRAW, ARROW, TEXT }
 
 /** مصفوفة السطوع والتباين، مستخدمة في المعاينة وفي الحفظ عشان اللي شايفه هو اللي بيتحفظ */
 private fun adjustMatrix(bright: Float, contrast: Float): android.graphics.ColorMatrix {
@@ -1188,7 +1188,7 @@ fun VideoTimeline(
 // ------------------------------------------------------------------ شريط أدوات المحرر
 
 @Composable
-private fun EditorToolStrip(
+internal fun EditorToolStrip(
     mode: EMode,
     onCrop: () -> Unit,
     onRotate: () -> Unit,
@@ -1214,7 +1214,7 @@ private fun EditorToolStrip(
 }
 
 @Composable
-private fun EditorToolTile(icon: Int, label: String, on: Boolean, onClick: () -> Unit) {
+internal fun EditorToolTile(icon: Int, label: String, on: Boolean, onClick: () -> Unit) {
     Column(
         Modifier
             .clip(RoundedCornerShape(12.dp))
@@ -1246,7 +1246,7 @@ private fun EditorToolTile(icon: Int, label: String, on: Boolean, onClick: () ->
 }
 
 @Composable
-private fun AdjustPanel(
+internal fun AdjustPanel(
     bright: Float,
     contrast: Float,
     onBright: (Float) -> Unit,

@@ -561,6 +561,7 @@ fun CustomGroupChatScreen(
         }
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+            com.creatix.chatapp.ui.theme.ChatWallpaper(Modifier.matchParentSize())
             ChatToolsBar(chatTools, Modifier.align(Alignment.TopCenter).zIndex(1f))
             LazyColumn(
                 state = listState,

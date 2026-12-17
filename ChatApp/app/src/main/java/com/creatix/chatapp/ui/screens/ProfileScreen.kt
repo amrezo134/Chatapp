@@ -546,7 +546,7 @@ private fun LookCard() {
             Spacer(Modifier.height(8.dp))
             Text("خلفية الشات", fontWeight = FontWeight.SemiBold)
             FlowRow {
-                listOf(0 to "عادية", 1 to "أخضر", 2 to "أزرق", 3 to "وردي", 4 to "رملي").forEach { (v, label) ->
+                listOf(0 to "نمط", 1 to "أخضر", 2 to "أزرق", 3 to "وردي", 4 to "رملي", 5 to "سادة").forEach { (v, label) ->
                     FilterChip(selected = wp == v, onClick = { com.creatix.chatapp.util.LookPrefs.setWallpaper(ctx, v) },
                         label = { Text(label) }, modifier = Modifier.padding(end = 4.dp))
                 }

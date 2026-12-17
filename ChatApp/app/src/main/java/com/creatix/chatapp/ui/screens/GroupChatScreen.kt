@@ -498,6 +498,7 @@ fun GroupChatScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
+            com.creatix.chatapp.ui.theme.ChatWallpaper(Modifier.matchParentSize())
             Column(modifier = Modifier.fillMaxSize()) {
             ChatToolsBar(chatTools)
             pinned?.let { p ->

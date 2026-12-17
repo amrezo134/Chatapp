@@ -18,7 +18,7 @@ jobs:
         run: echo "$GOOGLE_SERVICES_JSON" | base64 -d > ChatApp/app/google-services.json
       - name: Render
         working-directory: ChatApp
-        run: gradle :app:recordPaparazziDebug --no-daemon --console=plain --stacktrace
+        run: gradle :app:recordPaparazziDebug --no-daemon --console=plain --stacktrace -Pandroid.enableJetifier=false
       - uses: actions/upload-artifact@v4
         if: always()
         with:

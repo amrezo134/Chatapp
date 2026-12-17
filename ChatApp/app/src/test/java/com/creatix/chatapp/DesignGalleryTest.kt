@@ -76,6 +76,102 @@ class DesignGalleryTest {
     }
 
     @Test
+    fun wallpaperLight() = render(false, "wallpaper-light") { WallpaperPreview(false) }
+
+    @Test
+    fun wallpaperDark() = render(true, "wallpaper-dark") { WallpaperPreview(true) }
+
+    @Test
+    fun editorChromeDark() = render(true, "editor-chrome-dark") { EditorChromePreview() }
+
+    /** خلفية الشات بالنمط ومعاها فقاعات عشان نشوف القراية واضحة ولا لأ */
+    @Composable
+    private fun WallpaperPreview(dark: Boolean) {
+        Box(Modifier.fillMaxSize()) {
+            com.creatix.chatapp.ui.theme.ChatPatternLayer(Modifier.fillMaxSize(), dark = dark)
+            Column(
+                modifier = Modifier.fillMaxSize().padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier.width(210.dp).clip(RoundedCornerShape(16.dp, 16.dp, 16.dp, 6.dp))
+                        .background(MaterialTheme.colorScheme.bubbleReceived).padding(10.dp)
+                ) {
+                    Text("رسالة واردة على الخلفية بالنمط، لازم تفضل واضحة",
+                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                }
+                Box(
+                    modifier = Modifier.width(190.dp).align(Alignment.End)
+                        .clip(RoundedCornerShape(16.dp, 16.dp, 6.dp, 16.dp))
+                        .background(ChatAppSentBubbleGradient).padding(10.dp)
+                ) {
+                    Text("ورسالة مني كمان", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSentBubble)
+                }
+            }
+        }
+    }
+
+    /** شريط أدوات المحرر زي الموكاب: شريط علوي + صورة + شريط الأدوات + شريط الكتابة */
+    @Composable
+    private fun EditorChromePreview() {
+        Surface(modifier = Modifier.fillMaxSize(), color = com.creatix.chatapp.ui.theme.ScrimBlack) {
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    com.creatix.chatapp.ui.components.TipIconButton(R.drawable.ic_app_close, "إلغاء", {})
+                    Spacer(Modifier.weight(1f))
+                    com.creatix.chatapp.ui.components.TipIconButton(R.drawable.ic_app_undo, "تراجع", {})
+                    com.creatix.chatapp.ui.components.TipIconButton(R.drawable.ic_app_redo, "إعادة", {})
+                    com.creatix.chatapp.ui.components.TipIconButton(R.drawable.ic_app_check, "حفظ", {})
+                }
+                Box(
+                    Modifier.weight(1f).fillMaxWidth().padding(16.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(painterResource(R.drawable.ic_app_image), contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                        modifier = Modifier.size(42.dp))
+                }
+                com.creatix.chatapp.ui.screens.EditorToolStrip(
+                    mode = com.creatix.chatapp.ui.screens.EMode.DRAW,
+                    onCrop = {}, onRotate = {}, onAdjust = {}, onDraw = {},
+                    onText = {}, onArrow = {}, onSticker = {}
+                )
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(painterResource(R.drawable.ic_app_plus), contentDescription = null,
+                        tint = com.creatix.chatapp.ui.theme.OnDark, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        modifier = Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(23.dp))
+                            .background(com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.08f))
+                            .padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Text("اكتب تعليق على الصورة...",
+                            color = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.55f), fontSize = 14.sp)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Box(
+                        modifier = Modifier.size(46.dp).clip(RoundedCornerShape(23.dp))
+                            .background(AccentGreen),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(painterResource(R.drawable.ic_app_send), contentDescription = null,
+                            tint = OnAccent, modifier = Modifier.size(22.dp))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun galleryLight() = render(false, "components-light") { Gallery() }
 
     @Test

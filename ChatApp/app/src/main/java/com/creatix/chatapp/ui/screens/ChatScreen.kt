@@ -795,12 +795,12 @@ fun ChatScreen(
         }
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        com.creatix.chatapp.ui.theme.ChatWallpaper(Modifier.matchParentSize())
         LiveLocationBanner(otherUser.uid, otherUser.displayName, Modifier.align(Alignment.TopCenter).zIndex(2f))
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
                 .padding(horizontal = 10.dp),
             contentPadding = PaddingValues(top = (chatTools.topInset + 10).dp, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)

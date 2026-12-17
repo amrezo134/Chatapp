@@ -199,12 +199,15 @@ fun GroupInfoScreen(
 
                     Spacer(Modifier.height(14.dp))
                     Text(group.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        com.creatix.chatapp.ui.memberCountLabel(group.memberIds.size),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    // عدد الأعضاء بيظهر لصاحب الجروب بس (مالك الجروب)
+                    if (isOwner) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            com.creatix.chatapp.ui.memberCountLabel(group.memberIds.size),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
@@ -240,7 +243,7 @@ fun GroupInfoScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "الأعضاء (${group.memberIds.size})",
+                        if (isOwner) "الأعضاء (${group.memberIds.size})" else "الأعضاء",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f)

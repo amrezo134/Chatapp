@@ -340,11 +340,15 @@ fun CustomGroupChatScreen(
                             Spacer(Modifier.width(10.dp))
                             Column {
                                 Text(group.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    com.creatix.chatapp.ui.memberCountLabel(group.memberIds.size),
-                                    fontSize = 12.sp,
-                                    color = Color.White.copy(alpha = 0.8f)
-                                )
+                                // عدد الأعضاء لصاحب الجروب بس
+                                val myUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+                                if (group.isOwner(myUid)) {
+                                    Text(
+                                        com.creatix.chatapp.ui.memberCountLabel(group.memberIds.size),
+                                        fontSize = 12.sp,
+                                        color = Color.White.copy(alpha = 0.8f)
+                                    )
+                                }
                             }
                         }
                     },

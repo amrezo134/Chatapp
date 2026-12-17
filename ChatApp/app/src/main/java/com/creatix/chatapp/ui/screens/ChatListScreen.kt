@@ -1,5 +1,6 @@
 package com.creatix.chatapp.ui.screens
 
+import androidx.compose.runtime.awaitDispose
 import com.creatix.chatapp.ui.components.TipIconButton
 import com.creatix.chatapp.R
 import androidx.compose.ui.res.painterResource
@@ -75,6 +76,32 @@ fun ChatListScreen(
     }
     val lastRows by lastRowsFlow.collectAsState(initial = emptyList())
     val lastByChat = remember(lastRows) { lastRows.associateBy { it.chatKey } }
+    // وقت ومعاينة آخر رسالة من السيرفر: كل مستند شات فيه lastMessage و lastTimestamp بيتحدثوا مع كل رسالة.
+    // كده القايمة بتعرض الوقت لكل المحادثات، مش بس اللي اتفتحت على الجهاز.
+    val serverLast by androidx.compose.runtime.produceState<Map<String, Pair<String, Long>>>(emptyMap(), myUid) {
+        if (myUid.isBlank()) return@produceState
+        val reg = com.google.firebase.firestore.FirebaseFirestore.getInstance()
+            .collection("chats")
+            .whereArrayContains("participants", myUid)
+            .addSnapshotListener { snap, _ ->
+                if (snap != null) {
+                    value = snap.documents.associate { d ->
+                        d.id to ((d.getString("lastMessage").orEmpty()) to (d.getLong("lastTimestamp") ?: 0L))
+                    }
+                }
+            }
+        awaitDispose { reg.remove() }
+    }
+    fun lastFor(user: ChatUser): com.creatix.chatapp.data.local.LastMessageRow? {
+        val chatKey = "chat:" + com.creatix.chatapp.data.chatIdFor(myUid, user.uid)
+        val cached = lastByChat[chatKey]
+        val srv = serverLast[com.creatix.chatapp.data.chatIdFor(myUid, user.uid)]
+        return when {
+            srv != null && srv.second > (cached?.timestamp ?: 0L) ->
+                com.creatix.chatapp.data.local.LastMessageRow(chatKey, srv.first, srv.second, "", "")
+            else -> cached
+        }
+    }
     var showUsernameDialog by remember { mutableStateOf(false) }
     var showAddFriend by remember { mutableStateOf(false) }
     var showCallsSheet by remember { mutableStateOf(false) }
@@ -521,7 +548,7 @@ fun ChatListScreen(
                     AnimatedListRow(index = index) {
                         UserRow(
                             user = user,
-                            last = lastByChat["chat:" + com.creatix.chatapp.data.chatIdFor(myUid, user.uid)],
+                            last = lastFor(user),
                             isOnline = presenceMap[user.uid] == true && !user.hideOnline,
                             isTyping = typingUsers[user.uid] == true,
                             unread = unreadCounts[user.uid] ?: 0,

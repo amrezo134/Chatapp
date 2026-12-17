@@ -549,7 +549,7 @@ class ChatRepository {
             pollQuestion.isBlank() && eventTitle.isBlank() && contactName.isBlank())
             com.creatix.chatapp.util.E2ee.peerPub(context, receiverId) else null
         val previewText = when {
-            text.isNotBlank() -> if (encPeer != null) "🔒 رسالة مشفرة" else text
+            text.isNotBlank() -> if (encPeer != null) "رسالة مشفرة" else text
             fileType == "image" -> "صورة"
             fileType == "video" -> "فيديو"
             fileType == "audio" -> "مقطع صوتي"
@@ -598,7 +598,7 @@ class ChatRepository {
         val expiry = java.util.Date(System.currentTimeMillis() + 30L * 86400000L)
         val wireMessage = if (encPeer != null) message.copy(
             text = com.creatix.chatapp.util.E2ee.encrypt(context, encPeer, text),
-            replyToText = if (message.replyToText.isNotBlank()) "🔒" else "",
+            replyToText = if (message.replyToText.isNotBlank()) "رسالة مشفرة" else "",
             expireAt = expiry
         ) else message.copy(expireAt = expiry)
 

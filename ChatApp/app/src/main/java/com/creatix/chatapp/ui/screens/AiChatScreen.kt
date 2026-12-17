@@ -1,5 +1,7 @@
 package com.creatix.chatapp.ui.screens
 
+import androidx.compose.ui.res.painterResource
+import com.creatix.chatapp.R
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -304,7 +306,7 @@ fun AiChatScreen(
                             pickImage.launch(androidx.activity.result.PickVisualMediaRequest(
                                 androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
                         }
-                    ) { Icon(Icons.Default.Image, contentDescription = "إرفاق صورة") }
+                    ) { Icon(painterResource(R.drawable.ic_app_image), contentDescription = "إرفاق صورة") }
                     IconButton(
                         enabled = !isSending && !isTranscribing,
                         onClick = {
@@ -315,7 +317,7 @@ fun AiChatScreen(
                         }
                     ) {
                         Icon(
-                            if (recording) Icons.Default.Stop else Icons.Default.Mic,
+                            painterResource(if (recording) R.drawable.ic_app_stop else R.drawable.ic_app_mic),
                             contentDescription = "تسجيل صوتي",
                             tint = if (recording) MaterialTheme.colorScheme.error else LocalContentColor.current
                         )
@@ -324,7 +326,7 @@ fun AiChatScreen(
                         value = inputText,
                         onValueChange = { inputText = it },
                         placeholder = { Text("اكتب سؤالك هنا...") },
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(20.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                             focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -342,7 +344,7 @@ fun AiChatScreen(
                             .size(48.dp)
                             .clip(CircleShape)
                             .background(
-                                if (canSend) ChatAppBrandGradient
+                                if (canSend) androidx.compose.ui.graphics.SolidColor(com.creatix.chatapp.ui.theme.AccentGreen)
                                 else androidx.compose.ui.graphics.Brush.linearGradient(
                                     listOf(
                                         MaterialTheme.colorScheme.surfaceVariant,
@@ -473,14 +475,17 @@ private fun AiMessageBubble(
                             .widthIn(max = if (isFromUser) 280.dp else 330.dp)
                             .clip(
                                 RoundedCornerShape(
-                                    topStart = 18.dp,
-                                    topEnd = 18.dp,
-                                    bottomStart = if (isFromUser) 18.dp else 4.dp,
-                                    bottomEnd = if (isFromUser) 4.dp else 18.dp
+                                    topStart = 16.dp,
+                                    topEnd = 16.dp,
+                                    bottomStart = if (isFromUser) 16.dp else 6.dp,
+                                    bottomEnd = if (isFromUser) 6.dp else 16.dp
                                 )
                             )
                             .then(
-                                if (isFromUser) Modifier.background(ChatAppSentBubbleGradient)
+                                if (isFromUser) Modifier.background(
+                                    if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF2A3947)
+                                    else Color(0xFFD7E9DF)
+                                )
                                 else Modifier.background(
                                     if (isError) MaterialTheme.colorScheme.errorContainer
                                     else MaterialTheme.colorScheme.bubbleReceived

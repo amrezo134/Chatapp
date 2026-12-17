@@ -245,46 +245,25 @@ fun ForwardDialog(
     onForwardToGroup: (ChatGroup) -> Unit,
     onForwardToUser: (ChatUser) -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("إعادة توجيه إلى") },
-        text = {
-            LazyColumn(modifier = Modifier.heightIn(max = 400.dp)) {
-                item {
-                    Text(
-                        text = "الجروب العام",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onForwardToGlobalGroup() }
-                            .padding(vertical = 12.dp)
-                    )
-                    Divider()
-                }
-                items(groups) { group ->
-                    Text(
-                        text = group.name,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onForwardToGroup(group) }
-                            .padding(vertical = 12.dp)
-                    )
-                    Divider()
-                }
-                items(users) { user ->
-                    Text(
-                        text = user.displayName.ifBlank { user.email },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onForwardToUser(user) }
-                            .padding(vertical = 12.dp)
-                    )
-                    Divider()
-                }
-            }
+    PeoplePickerSheet(
+        title = "إعادة توجيه إلى",
+        people = users,
+        groups = groups,
+        searchable = true,
+        extraTop = {
+            PickerRow(
+                name = "الجروب العام",
+                sub = "كل مستخدمي التطبيق",
+                photoUrl = "",
+                isGroup = true,
+                selected = false,
+                multi = false,
+                onClick = { onForwardToGlobalGroup() }
+            )
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("إلغاء") }
-        }
+        onPickPerson = { u -> onForwardToUser(u) },
+        onPickGroup = { g -> onForwardToGroup(g) },
+        onClose = onDismiss
     )
 }
 

@@ -100,30 +100,16 @@ fun ShareTargetPicker(chatViewModel: ChatViewModel, myUid: String) {
         }
     }
 
-    AlertDialog(
-        onDismissRequest = { ShareInbox.data = null },
-        title = { Text("ابعت لـ...") },
-        text = {
-            androidx.compose.foundation.lazy.LazyColumn(modifier = androidx.compose.ui.Modifier.heightIn(max = 400.dp)) {
-                item {
-                    Text(
-                        (if (d.uris.isNotEmpty()) "${d.uris.size} ملف" else "") +
-                            (if (d.uris.isNotEmpty() && d.text.isNotBlank()) " + " else "") + (if (d.text.isNotBlank()) "نص" else ""),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                items(groups) { g ->
-                    Text("👥 " + g.name, modifier = androidx.compose.ui.Modifier.fillMaxWidth()
-                        .clickable { send(true, g.id) }.padding(vertical = 12.dp))
-                    Divider()
-                }
-                items(users) { u ->
-                    Text(u.displayName.ifBlank { u.email }, modifier = androidx.compose.ui.Modifier.fillMaxWidth()
-                        .clickable { send(false, u.uid) }.padding(vertical = 12.dp))
-                    Divider()
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = { ShareInbox.data = null }) { Text("إلغاء") } }
+    val summary = (if (d.uris.isNotEmpty()) "${d.uris.size} ملف" else "") +
+        (if (d.uris.isNotEmpty() && d.text.isNotBlank()) " + " else "") + (if (d.text.isNotBlank()) "نص" else "")
+    PeoplePickerSheet(
+        title = "ابعت لـ...",
+        people = users,
+        groups = groups,
+        header = summary,
+        searchable = true,
+        onPickPerson = { u -> send(false, u.uid) },
+        onPickGroup = { g -> send(true, g.id) },
+        onClose = { ShareInbox.data = null }
     )
 }

@@ -1,5 +1,8 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.ui.components.TipIconButton
+import com.creatix.chatapp.R
+import androidx.compose.ui.res.painterResource
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -124,9 +127,7 @@ fun ProfilePhotoScreen(
 
             if (canEdit) {
                 Box(modifier = Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 4.dp)) {
-                    IconButton(onClick = { menuExpanded = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "خيارات", tint = Color.White)
-                    }
+                    TipIconButton(R.drawable.ic_app_more, "خيارات", { menuExpanded = true })
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                         DropdownMenuItem(
                             text = { Text("غيّر الصورة") },
@@ -138,7 +139,7 @@ fun ProfilePhotoScreen(
                         )
                         DropdownMenuItem(
                             text = { Text("عدّل البايو") },
-                            leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_app_pencil), contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
                                 showBioEditor = true

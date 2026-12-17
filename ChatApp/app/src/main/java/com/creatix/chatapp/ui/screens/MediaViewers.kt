@@ -1,5 +1,8 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.ui.components.TipIconButton
+import com.creatix.chatapp.R
+import androidx.compose.ui.res.painterResource
 import android.media.MediaPlayer
 import android.net.Uri
 import android.webkit.WebView
@@ -85,7 +88,7 @@ fun ImageViewerDialog(url: String, onDismiss: () -> Unit) {
                         .clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.5f))
                 ) {
-                    Icon(Icons.Default.Download, contentDescription = "تحميل", tint = Color.White)
+                    Icon(painterResource(R.drawable.ic_app_download), contentDescription = "تحميل", tint = Color.White)
                 }
                 IconButton(
                     onClick = onDismiss,
@@ -93,7 +96,7 @@ fun ImageViewerDialog(url: String, onDismiss: () -> Unit) {
                         .clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.5f))
                 ) {
-                    Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color.White)
+                    Icon(painterResource(R.drawable.ic_app_close), contentDescription = "إغلاق", tint = Color.White)
                 }
             }
         }
@@ -140,7 +143,7 @@ fun VideoPlayerDialog(url: String, onDismiss: () -> Unit) {
                         .clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.5f))
                 ) {
-                    Icon(Icons.Default.Download, contentDescription = "تحميل", tint = Color.White)
+                    Icon(painterResource(R.drawable.ic_app_download), contentDescription = "تحميل", tint = Color.White)
                 }
                 IconButton(
                     onClick = onDismiss,
@@ -148,7 +151,7 @@ fun VideoPlayerDialog(url: String, onDismiss: () -> Unit) {
                         .clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.5f))
                 ) {
-                    Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color.White)
+                    Icon(painterResource(R.drawable.ic_app_close), contentDescription = "إغلاق", tint = Color.White)
                 }
             }
         }
@@ -309,7 +312,7 @@ fun AudioPlayerBubble(url: String, isMine: Boolean, fileName: String = "") {
             onClick = { download(url, fileName.ifBlank { fileNameFromUrl(url, "audio.m4a") }) },
             modifier = Modifier.size(32.dp)
         ) {
-            Icon(Icons.Default.Download, contentDescription = "تحميل", tint = tint, modifier = Modifier.size(18.dp))
+            Icon(painterResource(R.drawable.ic_app_download), contentDescription = "تحميل", tint = tint, modifier = Modifier.size(18.dp))
         }
     }
 }

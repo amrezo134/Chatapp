@@ -1,5 +1,8 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.ui.components.TipIconButton
+import com.creatix.chatapp.R
+import androidx.compose.ui.res.painterResource
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -110,7 +113,7 @@ fun rememberChatTools(chatKey: String): ChatTools {
 @Composable
 fun ChatSearchAction(tools: ChatTools) {
     IconButton(onClick = { tools.searching = !tools.searching; if (!tools.searching) { tools.query = ""; tools.starredOnly = false } }) {
-        Icon(Icons.Default.Search, contentDescription = "بحث في المحادثة", tint = Color.White)
+        Icon(painterResource(R.drawable.ic_app_search), contentDescription = "بحث في المحادثة", tint = Color.White)
     }
 }
 
@@ -141,7 +144,7 @@ fun ChatToolsBar(tools: ChatTools, modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { tools.clearSelection() }) { Icon(Icons.Default.Close, contentDescription = "إلغاء التحديد") }
+                TipIconButton(R.drawable.ic_app_close, "إلغاء التحديد", { tools.clearSelection() })
                 Text("${tools.selected.size} متحددة", modifier = Modifier.weight(1f))
                 TextButton(onClick = {
                     val ids = tools.selected.toList()
@@ -173,9 +176,7 @@ fun ChatToolsBar(tools: ChatTools, modifier: Modifier = Modifier) {
                     label = { Text("") },
                     modifier = Modifier.padding(start = 6.dp)
                 )
-                IconButton(onClick = { tools.searching = false; tools.query = ""; tools.starredOnly = false }) {
-                    Icon(Icons.Default.Close, contentDescription = "إغلاق البحث")
-                }
+                TipIconButton(R.drawable.ic_app_close, "إغلاق البحث", { tools.searching = false; tools.query = ""; tools.starredOnly = false })
             }
         }
     }

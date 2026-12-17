@@ -1,5 +1,8 @@
 package com.creatix.chatapp.ui
 
+import com.creatix.chatapp.ui.components.TipIconButton
+import com.creatix.chatapp.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
@@ -59,7 +62,7 @@ fun ScrollToBottomButton(listState: LazyListState, modifier: Modifier = Modifier
             },
             modifier = modifier.padding(12.dp)
         ) {
-            Icon(Icons.Default.KeyboardArrowDown, contentDescription = "انزل لآخر رسالة")
+            Icon(painterResource(R.drawable.ic_app_fwd), contentDescription = "انزل لآخر رسالة")
         }
     }
 }

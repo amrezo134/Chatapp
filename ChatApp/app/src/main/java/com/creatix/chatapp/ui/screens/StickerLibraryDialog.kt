@@ -1,5 +1,8 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.ui.components.TipIconButton
+import com.creatix.chatapp.R
+import androidx.compose.ui.res.painterResource
 import com.creatix.chatapp.util.friendlyError
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -88,14 +91,14 @@ fun StickerLibraryDialog(
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
                     )
-                    IconButton(onClick = onClose) { Icon(Icons.Default.Close, contentDescription = "قفل") }
+                    TipIconButton(R.drawable.ic_app_close, "قفل", onClose)
                 }
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
                     placeholder = { Text("دوّر بكلمة: ضحك، حزين، cat...") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_app_search), contentDescription = null) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(4.dp))

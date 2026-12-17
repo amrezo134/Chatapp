@@ -200,7 +200,15 @@ private fun RecentCallRow(
     canCallBack: Boolean,
     onCallAgain: () -> Unit
 ) {
-    val dir = if (entry.incoming) "واردة" else "صادرة"
+    // المكالمة الفائتة لازم تبان، مش مجرد "واردة"
+    val missed = entry.incoming && entry.outcome == "missed"
+    val declined = entry.incoming && entry.outcome == "declined"
+    val dir = when {
+        missed -> "مكالمة فائتة"
+        declined -> "مرفوضة"
+        entry.incoming -> "واردة"
+        else -> "صادرة"
+    }
     val kind = if (entry.video) "فيديو" else "صوت"
     val whenText = try {
         java.text.SimpleDateFormat("d MMM  HH:mm", java.util.Locale.getDefault())
@@ -222,7 +230,7 @@ private fun RecentCallRow(
                     if (entry.video) com.creatix.chatapp.R.drawable.ic_app_video else com.creatix.chatapp.R.drawable.ic_app_phone
                 ),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (missed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -232,7 +240,7 @@ private fun RecentCallRow(
             Text(
                 "$dir • $kind${if (whenText.isNotBlank()) " • $whenText" else ""}",
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (missed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

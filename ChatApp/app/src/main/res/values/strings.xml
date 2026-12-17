@@ -40,4 +40,12 @@
     <string name="call_fullscreen_blocked">Not allowed - calls show as a normal notification</string>
     <string name="call_fullscreen_open">Allow</string>
     <string name="call_fullscreen_hint">Android needs this permission for an incoming call to take over the screen. Without it the call still rings with answer and decline buttons.</string>
+
+    <!-- إشعار المكالمات الفائتة -->
+    <string name="channel_missed_calls">Missed calls</string>
+    <string name="channel_missed_calls_desc">A notification when you miss a call</string>
+    <plurals name="missed_calls">
+        <item quantity="one">%1$d missed call</item>
+        <item quantity="other">%1$d missed calls</item>
+    </plurals>
 </resources>

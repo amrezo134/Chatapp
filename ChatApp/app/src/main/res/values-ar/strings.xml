@@ -39,4 +39,15 @@
     <string name="call_fullscreen_blocked">مش مسموح — المكالمة بتنزل كإشعار عادي</string>
     <string name="call_fullscreen_open">اسمح</string>
     <string name="call_fullscreen_hint">أندرويد محتاج الإذن ده عشان المكالمة الجاية تفتح الشاشة. من غيره المكالمة بترن عادي وفيه زرا رد ورفض.</string>
+
+    <!-- إشعار المكالمات الفائتة -->
+    <string name="channel_missed_calls">مكالمات فائتة</string>
+    <string name="channel_missed_calls_desc">إشعار لما تفوتك مكالمة</string>
+    <plurals name="missed_calls">
+        <item quantity="one">مكالمة فائتة</item>
+        <item quantity="two">مكالمتان فائتتان</item>
+        <item quantity="few">%1$d مكالمات فائتة</item>
+        <item quantity="many">%1$d مكالمة فائتة</item>
+        <item quantity="other">%1$d مكالمة فائتة</item>
+    </plurals>
 </resources>

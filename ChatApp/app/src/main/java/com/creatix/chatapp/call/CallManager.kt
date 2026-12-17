@@ -582,7 +582,13 @@ object CallManager {
                     before.incoming -> "missed"
                     else -> "unanswered"
                 }
-                appContext?.let { CallLog.add(it, CallLog.Entry(before.peerName, before.video, before.incoming, outcome, now, dur)) }
+                appContext?.let { app ->
+                    CallLog.add(app, CallLog.Entry(before.peerName, before.video, before.incoming, outcome, now, dur, before.peerUid))
+                    // المكالمة الفائتة بتسيب إشعار بعدّاد لكل محادثة
+                    if (outcome == "missed" && before.peerUid.isNotBlank()) {
+                        MissedCallNotifier.show(app, before.peerUid, before.peerName)
+                    }
+                }
             } catch (e: Exception) { Log.e(TAG, "call log failed: ${e.message}") }
         }
         declinedByMe = false

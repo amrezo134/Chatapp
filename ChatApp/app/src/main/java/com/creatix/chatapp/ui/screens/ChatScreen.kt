@@ -427,6 +427,11 @@ fun ChatScreen(
         onDispose { chatViewModel.setTyping(chatId, myUid, false) }
     }
 
+    // فتح المحادثة بيصفّر عدّاد المكالمات الفائتة ويشيل إشعارها
+    LaunchedEffect(chatId) {
+        com.creatix.chatapp.call.MissedCallNotifier.clear(context, otherUser.uid)
+    }
+
     LaunchedEffect(text) {
         if (text.isNotEmpty()) {
             chatViewModel.setTyping(chatId, myUid, true)

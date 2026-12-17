@@ -13,6 +13,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -222,6 +223,7 @@ fun ViewOnceAction(tools: ChatTools) {
 }
 
 /** قايمة ⋮ في الشات: تصدير المحادثة ومسحها (مسح عندي بس) */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ChatMenuAction(
     onExport: () -> String,

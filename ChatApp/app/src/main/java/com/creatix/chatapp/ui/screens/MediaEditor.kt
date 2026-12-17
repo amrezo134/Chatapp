@@ -265,6 +265,22 @@ internal fun ImageEditorDialog(
     var showEmoji by remember { mutableStateOf(false) }
     var showStickerPicker by remember { mutableStateOf(false) }
     var lastRot by remember { mutableStateOf(0f) }
+    // خطوط الإرشاد وقت الالتصاق (نسبة من الصورة: 0..1)
+    var snapLineY by remember { mutableStateOf(-1f) }
+    var snapLineX by remember { mutableStateOf(-1f) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var snappedNow by remember { mutableStateOf(false) }
+
+    /** يقرّب الزاوية لأقرب 0/90/180/270 لو قريبة، ويرجّع true لو التصق */
+    fun snapAngle(deg: Float): Pair<Float, Boolean> {
+        val targets = floatArrayOf(0f, 90f, 180f, 270f, 360f, -90f, -180f)
+        var best = deg
+        var snapped = false
+        for (t in targets) {
+            if (Math.abs(deg - t) <= 5f) { best = t % 360f; snapped = true; break }
+        }
+        return best to snapped
+    }
 
     fun undoLast() {
         when {
@@ -477,18 +493,44 @@ internal fun ImageEditorDialog(
                                                     tg.y = (tg.y + pan.y / dh).coerceIn(0f, 1f)
                                                     if (zoom != 1f) tg.size = (tg.size * zoom).coerceIn(0.02f, 0.5f)
                                                     if (rotation != 0f) {
-                                                        tg.rot = (tg.rot + rotation) % 360f
+                                                        val raw = (tg.rot + rotation) % 360f
+                                                        val (snapped, didSnap) = snapAngle(raw)
+                                                        tg.rot = snapped
                                                         lastRot = tg.rot
+                                                        // خط الإرشاد حسب اتجاه العنصر: أفقي لـ0/180، رأسي لـ90/270
+                                                        val a = ((snapped % 360f) + 360f) % 360f
+                                                        if (didSnap && (a < 5f || Math.abs(a - 180f) < 5f)) snapLineY = tg.y else if (didSnap) snapLineX = tg.x
+                                                        if (didSnap && !snappedNow) {
+                                                            snappedNow = true
+                                                            try { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove) } catch (e: Exception) {}
+                                                        } else if (!didSnap) { snappedNow = false }
                                                     }
+                                                    // التصاق بالمنتصف أفقيًا/رأسيًا لو قريب
+                                                    if (Math.abs(tg.x - 0.5f) < 0.015f) { tg.x = 0.5f; snapLineX = 0.5f }
+                                                    else if (snapLineX == 0.5f) snapLineX = -1f
+                                                    if (Math.abs(tg.y - 0.5f) < 0.015f) { tg.y = 0.5f; snapLineY = 0.5f }
+                                                    else if (snapLineY == 0.5f) snapLineY = -1f
                                                 }
                                                 is ESticker -> {
                                                     tg.x = (tg.x + pan.x / dw).coerceIn(0f, 1f)
                                                     tg.y = (tg.y + pan.y / dh).coerceIn(0f, 1f)
                                                     if (zoom != 1f) tg.scale = (tg.scale * zoom).coerceIn(0.05f, 1.5f)
                                                     if (rotation != 0f) {
-                                                        tg.rot = (tg.rot + rotation) % 360f
+                                                        val raw = (tg.rot + rotation) % 360f
+                                                        val (snapped, didSnap) = snapAngle(raw)
+                                                        tg.rot = snapped
                                                         lastRot = tg.rot
+                                                        val a = ((snapped % 360f) + 360f) % 360f
+                                                        if (didSnap && (a < 5f || Math.abs(a - 180f) < 5f)) snapLineY = tg.y else if (didSnap) snapLineX = tg.x
+                                                        if (didSnap && !snappedNow) {
+                                                            snappedNow = true
+                                                            try { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove) } catch (e: Exception) {}
+                                                        } else if (!didSnap) { snappedNow = false }
                                                     }
+                                                    if (Math.abs(tg.x - 0.5f) < 0.015f) { tg.x = 0.5f; snapLineX = 0.5f }
+                                                    else if (snapLineX == 0.5f) snapLineX = -1f
+                                                    if (Math.abs(tg.y - 0.5f) < 0.015f) { tg.y = 0.5f; snapLineY = 0.5f }
+                                                    else if (snapLineY == 0.5f) snapLineY = -1f
                                                 }
                                             }
                                         }
@@ -543,6 +585,26 @@ internal fun ImageEditorDialog(
                             drawOverlays(nc, b.width, b.height, strokes, texts, stickers)
                             nc.restore()
                         }
+                        // خطوط الإرشاد وقت الالتصاق: خط وهمي عبر الشاشة، ومش بيتحفظ في الصورة
+                        if (snapLineY >= 0f) {
+                            val yy = oy + snapLineY * dh
+                            drawLine(
+                                Color(0xFF00E5FF),
+                                Offset(0f, yy),
+                                Offset(size.width, yy),
+                                strokeWidth = 1.5f
+                            )
+                        }
+                        if (snapLineX >= 0f) {
+                            val xx = ox + snapLineX * dw
+                            drawLine(
+                                Color(0xFF00E5FF),
+                                Offset(xx, 0f),
+                                Offset(xx, size.height),
+                                strokeWidth = 1.5f
+                            )
+                        }
+
                         if (mode == EMode.CROP) {
                             val l = ox + crop[0] * dw; val t = oy + crop[1] * dh
                             val r = ox + crop[2] * dw; val bt = oy + crop[3] * dh

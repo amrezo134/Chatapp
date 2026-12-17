@@ -295,7 +295,8 @@ fun GroupChatScreen(
                             onClear = { shownMessages.forEach { chatTools.hideForMe(it.id) } },
                             media = shownMessages.filter { !it.deleted }.map { MediaEntry(it.fileType, it.fileUrl, it.fileName, it.text) }
                         ,
-                            muteKey = com.creatix.chatapp.util.MuteStore.groupKey("global_group"))
+                            muteKey = com.creatix.chatapp.util.MuteStore.groupKey("global_group"),
+                            wallpaperKey = "group:global")
                         val muteCtx = androidx.compose.ui.platform.LocalContext.current
                         val muteKey = com.creatix.chatapp.util.MuteStore.groupKey("global_group")
                         val isMuted = muteKey in com.creatix.chatapp.util.MuteStore.muted
@@ -498,7 +499,7 @@ fun GroupChatScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            com.creatix.chatapp.ui.theme.ChatWallpaper(Modifier.matchParentSize())
+            com.creatix.chatapp.ui.theme.ChatWallpaper(Modifier.matchParentSize(), "group:global")
             Column(modifier = Modifier.fillMaxSize()) {
             ChatToolsBar(chatTools)
             pinned?.let { p ->

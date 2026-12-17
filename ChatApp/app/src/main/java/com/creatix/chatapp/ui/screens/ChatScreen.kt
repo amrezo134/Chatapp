@@ -528,7 +528,8 @@ fun ChatScreen(
                             onScheduleClick = { showScheduleDialog = true },
                             onDisappearClick = { showDisappearDialog = true }
                         ,
-                            muteKey = com.creatix.chatapp.util.MuteStore.userKey(otherUser.uid))
+                            muteKey = com.creatix.chatapp.util.MuteStore.userKey(otherUser.uid),
+                            wallpaperKey = "chat:$chatId")
                         TipIconButton(R.drawable.ic_app_phone, "مكالمة صوتية", {
                             startCall(context, otherUser, video = false)
                         }, tint = MaterialTheme.colorScheme.onSurface)
@@ -795,7 +796,7 @@ fun ChatScreen(
         }
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-        com.creatix.chatapp.ui.theme.ChatWallpaper(Modifier.matchParentSize())
+        com.creatix.chatapp.ui.theme.ChatWallpaper(Modifier.matchParentSize(), "chat:$chatId")
         LiveLocationBanner(otherUser.uid, otherUser.displayName, Modifier.align(Alignment.TopCenter).zIndex(2f))
         LazyColumn(
             state = listState,

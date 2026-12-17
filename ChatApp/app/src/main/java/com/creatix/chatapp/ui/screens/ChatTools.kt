@@ -244,10 +244,12 @@ fun ChatMenuAction(
     media: List<MediaEntry> = emptyList(),
     onScheduleClick: (() -> Unit)? = null,
     onDisappearClick: (() -> Unit)? = null,
-    muteKey: String? = null
+    muteKey: String? = null,
+    wallpaperKey: String? = null
 ) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var open by remember { mutableStateOf(false) }
+    var showWallpaper by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var showMedia by remember { mutableStateOf(false) }
     TipIconButton(icon = R.drawable.ic_app_more, label = "خيارات المحادثة", onClick = { open = true })
@@ -291,12 +293,16 @@ fun ChatMenuAction(
                         com.creatix.chatapp.util.MuteStore.setMuted(ctx, muteKey, !mutedNow)
                     }
                 }
+                if (wallpaperKey != null) {
+                    SheetMenuItem(com.creatix.chatapp.R.drawable.ic_app_image, "خلفية الشات") { open = false; showWallpaper = true }
+                }
                 SheetMenuItem(com.creatix.chatapp.R.drawable.ic_app_folder, "الوسائط والملفات والروابط") { open = false; showMedia = true }
                 SheetMenuItem(com.creatix.chatapp.R.drawable.ic_app_trash, "مسح المحادثة (عندي بس)", danger = true) { open = false; confirmClear = true }
             }
         }
     }
     if (showMedia) MediaListDialog(media) { showMedia = false }
+    if (showWallpaper && wallpaperKey != null) WallpaperPickerDialog(wallpaperKey) { showWallpaper = false }
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },

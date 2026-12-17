@@ -374,7 +374,8 @@ fun CustomGroupChatScreen(
                             onClear = { shownMessages.forEach { chatTools.hideForMe(it.id) } },
                             media = shownMessages.filter { !it.deleted }.map { MediaEntry(it.fileType, it.fileUrl, it.fileName, it.text) }
                         ,
-                            muteKey = com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}"))
+                            muteKey = com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}"),
+                            wallpaperKey = "group:${group.id}")
                     },
                     navigationIcon = {
                         com.creatix.chatapp.ui.components.TipIconButton(
@@ -561,7 +562,7 @@ fun CustomGroupChatScreen(
         }
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            com.creatix.chatapp.ui.theme.ChatWallpaper(Modifier.matchParentSize())
+            com.creatix.chatapp.ui.theme.ChatWallpaper(Modifier.matchParentSize(), "group:${group.id}")
             ChatToolsBar(chatTools, Modifier.align(Alignment.TopCenter).zIndex(1f))
             LazyColumn(
                 state = listState,

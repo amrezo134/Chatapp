@@ -551,6 +551,20 @@ private fun LookCard() {
                         label = { Text(label) }, modifier = Modifier.padding(end = 4.dp))
                 }
             }
+            var showWallpaperPicker by remember { mutableStateOf(false) }
+            val hasOwn = com.creatix.chatapp.util.Wallpapers.hasGlobal(ctx)
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(
+                    if (hasOwn) "فيه صورة خلفية خاصة بيك" else "تقدر تحط صورة من معرضك خلفية لكل الشاتات",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { showWallpaperPicker = true }) {
+                    Text(if (hasOwn) "تغيير الصورة" else "صورة من المعرض")
+                }
+            }
+            if (showWallpaperPicker) WallpaperPickerDialog(null) { showWallpaperPicker = false }
             Spacer(Modifier.height(8.dp))
             Text("عن التطبيق", fontWeight = FontWeight.SemiBold)
             val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }

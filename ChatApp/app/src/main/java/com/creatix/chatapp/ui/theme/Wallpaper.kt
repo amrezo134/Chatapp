@@ -22,10 +22,25 @@ import com.creatix.chatapp.util.LookPrefs
  * النمط من أيقونات التطبيق نفسها، بلون خفيف جدًا عشان الفقاعات تفضل واضحة.
  */
 @Composable
-fun ChatWallpaper(modifier: Modifier = Modifier) {
+fun ChatWallpaper(modifier: Modifier = Modifier, chatKey: String? = null) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // بنقرا النسخة عشان أي تغيير في الخلفية يرسم الشاشة تاني
+    val v = com.creatix.chatapp.util.Wallpapers.version
+    val img = androidx.compose.runtime.remember(chatKey, v) { com.creatix.chatapp.util.Wallpapers.fileFor(ctx, chatKey) }
     val base = chatWallpaperColor(MaterialTheme.colorScheme.background)
     Box(modifier.fillMaxSize().background(base)) {
-        if (LookPrefs.wallpaper == 0) ChatPatternLayer(Modifier.fillMaxSize())
+        if (img != null) {
+            coil.compose.AsyncImage(
+                model = img,
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            // طبقة خفيفة فوق الصورة عشان الفقاعات تفضل مقروءة
+            Box(Modifier.fillMaxSize().background(base.copy(alpha = if (appIsDark()) 0.18f else 0.12f)))
+        } else if (LookPrefs.wallpaper == 0) {
+            ChatPatternLayer(Modifier.fillMaxSize())
+        }
     }
 }
 

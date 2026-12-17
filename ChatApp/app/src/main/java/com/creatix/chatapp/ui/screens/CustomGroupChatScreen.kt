@@ -819,7 +819,14 @@ private fun CustomGroupMessageBubble(
     var showFullEmojiPicker by remember(message.id) { mutableStateOf(false) }
 
     // لون فقاعة الطرف التاني زي واتساب: أبيض في الوضع الفاتح وأسود مزرق في الغامق
-    val incomingBubble = if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF202C33) else Color(0xFFFFFFFF)
+    // نفس معاملة الشات الفردي: في الوضع الغامق فقاعة الطرف التاني سودا بنص أبيض
+    val darkTheme = androidx.compose.foundation.isSystemInDarkTheme()
+    val incomingBubble = if (darkTheme) Color.Black else Color(0xFFFFFFFF)
+    val incomingText = if (darkTheme) Color.White else Color(0xFF111111)
+    val incomingSub = if (darkTheme) Color.White.copy(alpha = 0.7f) else incomingSub
+    // أقصى عرض نسبة من الشاشة مش رقم ثابت، عشان مفيش فقاعة تخرج بره الشاشة
+    val maxBubbleWidth = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.80f)
+        .coerceIn(180f, 320f).dp
     val bubbleShape = if (isMine) {
         RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp)
     } else {
@@ -856,7 +863,7 @@ private fun CustomGroupMessageBubble(
                     onLongClick = { if (!message.deleted) menuExpanded = true }
                 )
                 .padding(horizontal = if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else 14.dp, vertical = if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else 9.dp)
-                .widthIn(max = 260.dp)
+                .widthIn(max = maxBubbleWidth)
         ) {
             MessageActionsMenu(
                 expanded = menuExpanded,
@@ -887,7 +894,7 @@ private fun CustomGroupMessageBubble(
                     text = "🚫 تم حذف هذه الرسالة",
                     fontStyle = FontStyle.Italic,
                     fontSize = 13.sp,
-                    color = if (isMine) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (isMine) Color.White.copy(alpha = 0.8f) else incomingSub
                 )
                 return@Box
             }
@@ -905,7 +912,7 @@ private fun CustomGroupMessageBubble(
                         text = "↪ تم التوجيه",
                         fontSize = 11.sp,
                         fontStyle = FontStyle.Italic,
-                        color = if (isMine) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (isMine) Color.White.copy(alpha = 0.8f) else incomingSub
                     )
                 }
                 if (message.fileUrl.isNotBlank()) {
@@ -933,7 +940,7 @@ private fun CustomGroupMessageBubble(
                         "video" -> {
                             Text(
                                 text = "🎬 ${message.fileName.ifBlank { "فيديو" }} (اضغط للتشغيل)",
-                                color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface
+                                color = if (isMine) Color.White else incomingText
                             )
                         }
                         "audio" -> {
@@ -942,7 +949,7 @@ private fun CustomGroupMessageBubble(
                         "document" -> {
                             Text(
                                 text = "📄 ${message.fileName.ifBlank { "مستند" }} (اضغط للفتح)",
-                                color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface
+                                color = if (isMine) Color.White else incomingText
                             )
                         }
                     }
@@ -950,13 +957,13 @@ private fun CustomGroupMessageBubble(
                 if (message.text.isNotBlank()) {
                     Text(
                         text = com.creatix.chatapp.ui.formatChat(message.text),
-                        color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface,
+                        color = if (isMine) Color.White else incomingText,
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
                 if (message.text.isNotBlank()) LinkPreviewCard(message.text, isMine)
                 // سطر المعلومات زي واتساب: الوقت تحت في آخر الفقاعة
-                val infoColor = if (isMine) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
+                val infoColor = if (isMine) Color.White.copy(alpha = 0.75f) else incomingSub
                 Row(
                     modifier = Modifier.align(Alignment.End).padding(top = 2.dp),
                     verticalAlignment = Alignment.CenterVertically

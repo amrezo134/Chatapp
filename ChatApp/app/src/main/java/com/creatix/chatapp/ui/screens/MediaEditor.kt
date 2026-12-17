@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
@@ -159,6 +160,24 @@ private fun drawOverlays(
     }
 }
 
+/** بيحمّل صورة الملصق (ملف على التليفون أو لينك) كـBitmap عشان يتحرق على الصورة */
+private fun loadStickerBitmap(st: com.creatix.chatapp.data.Sticker): Bitmap? = try {
+    val bytes = when {
+        st.localPath.isNotBlank() && File(st.localPath).exists() -> File(st.localPath).readBytes()
+        st.url.startsWith("http") -> {
+            val client = okhttp3.OkHttpClient()
+            val req = okhttp3.Request.Builder().url(st.url).build()
+            client.newCall(req).execute().use { it.body?.bytes() }
+        }
+        st.url.startsWith("file://") -> File(java.net.URI(st.url)).readBytes()
+        st.url.startsWith("/") -> File(st.url).readBytes()
+        else -> null
+    }
+    bytes?.let { decodeForEdit(it) }
+} catch (e: Exception) {
+    null
+}
+
 private fun decodeForEdit(bytes: ByteArray): Bitmap? {
     return try {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -235,6 +254,7 @@ internal fun ImageEditorDialog(
 
     var caption by remember { mutableStateOf("") }
     var showEmoji by remember { mutableStateOf(false) }
+    var showStickerPicker by remember { mutableStateOf(false) }
 
     fun undoLast() {
         when {
@@ -333,9 +353,10 @@ internal fun ImageEditorDialog(
                     tool("✂", mode == EMode.CROP) { mode = if (mode == EMode.CROP) EMode.NONE else EMode.CROP }
                     IconButton(onClick = { rotate90() }) { Text("⟳", color = Color.White, fontSize = 20.sp) }
                     tool("✏", mode == EMode.DRAW) { mode = if (mode == EMode.DRAW) EMode.NONE else EMode.DRAW }
-                    tool("Aa", mode == EMode.TEXT) { mode = if (mode == EMode.TEXT) EMode.NONE else EMode.TEXT }
+                    // Aa بيفتح لوحة المفاتيح على طول بخانة نص جاهزة للكتابة
+                    tool("Aa", mode == EMode.TEXT) { mode = EMode.TEXT; askText = true }
                     tool("😀", showEmoji) { showEmoji = !showEmoji }
-                    IconButton(onClick = { stickerPicker.launch("image/*") }) { Text("🖼", fontSize = 18.sp) }
+                    IconButton(onClick = { showStickerPicker = true }) { Text("🖼", fontSize = 18.sp) }
                     IconButton(onClick = { undoLast() }) { Text("↶", color = Color.White, fontSize = 20.sp) }
                     if (allowOnce) {
                         FilterChip(
@@ -557,15 +578,45 @@ internal fun ImageEditorDialog(
                     ) { Text("➤", color = Color.White, fontSize = 20.sp) }
                 }
             }
+
+            // مكتبة الملصقات بتاعة التطبيق نفسها (ملصقاتك وملصقات المكتبة)، والمختار بيتحرق على الصورة
+            if (showStickerPicker) {
+                StickerTray(
+                    stickers = com.creatix.chatapp.data.StickerStore.load(ctx),
+                    onPick = { st ->
+                        showStickerPicker = false
+                        if (st.isVideo) {
+                            android.widget.Toast.makeText(ctx, "الملصقات المتحركة مش مدعومة في المحرر لسه", android.widget.Toast.LENGTH_SHORT).show()
+                        } else {
+                            scope.launch {
+                                val sb = withContext(Dispatchers.IO) { loadStickerBitmap(st) }
+                                if (sb != null) stickers.add(ESticker(sb))
+                            }
+                        }
+                    },
+                    onNew = { showStickerPicker = false },
+                    onDelete = { st -> com.creatix.chatapp.data.StickerStore.remove(ctx, st.id) },
+                    onClose = { showStickerPicker = false }
+                )
+            }
         }
     }
 
     if (askText) {
         var value by remember { mutableStateOf("") }
+        val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+        androidx.compose.runtime.LaunchedEffect(Unit) { focus.requestFocus() }
         AlertDialog(
             onDismissRequest = { askText = false },
             title = { Text("اكتب النص") },
-            text = { OutlinedTextField(value = value, onValueChange = { value = it }, singleLine = true) },
+            text = {
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it },
+                    singleLine = true,
+                    modifier = Modifier.focusRequester(focus)
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     if (value.isNotBlank()) texts.add(EText(value.trim(), color))

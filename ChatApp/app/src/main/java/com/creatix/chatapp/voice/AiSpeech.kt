@@ -1,6 +1,7 @@
 package com.creatix.chatapp.voice
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.util.Log
 import com.creatix.chatapp.config.AppConfig
@@ -98,7 +99,8 @@ object AiSpeech {
     suspend fun speakAwait(context: Context, text: String): String? {
         val app = context.applicationContext
         _state.value = State(messageId = "call", loading = true)
-        val err = speakInternal(app, "call-" + hash(text.take(400)), text)
+        // صوت المكالمة بيتشغّل كصوت مكالمة عشان يطلع من الودن (أو السماعة) زي مكالمة عادية
+        val err = speakInternal(app, "call-" + hash(text.take(400)), text, callAudio = true)
         _state.value = State()
         return err
     }
@@ -126,7 +128,12 @@ object AiSpeech {
         player = null
     }
 
-    private suspend fun speakInternal(context: Context, key: String, text: String): String? {
+    private suspend fun speakInternal(
+        context: Context,
+        key: String,
+        text: String,
+        callAudio: Boolean = false
+    ): String? {
         // سقف بسيط: أطول رد بنقراه أول ١٢٠٠ حرف بس، عشان الرد الطويل مياكلش الحد اليومي كله
         val parts = chunks(text.take(1200))
         if (parts.isEmpty()) return "مفيش نص أقدر أقراه في الرسالة دي"
@@ -147,14 +154,14 @@ object AiSpeech {
         }
         _state.value = State(messageId = key, playing = true)
         for (f in files) {
-            val perr = playFile(f)
+            val perr = playFile(f, callAudio)
             if (perr != null) return perr
         }
         return null
     }
 
     /** بيشغّل ملف صوتي، وبيرجع رسالة عربي لو الملف مش سليم أو المشغّل رفضه */
-    private suspend fun playFile(f: File): String? = suspendCancellableCoroutine { cont ->
+    private suspend fun playFile(f: File, callAudio: Boolean = false): String? = suspendCancellableCoroutine { cont ->
         val mp = MediaPlayer()
         player = mp
         val startedAt = System.currentTimeMillis()
@@ -170,6 +177,14 @@ object AiSpeech {
             answer(msg)
         }
         try {
+            if (callAudio) {
+                mp.setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+            }
             mp.setDataSource(f.absolutePath)
             mp.setOnCompletionListener { p ->
                 val took = System.currentTimeMillis() - startedAt

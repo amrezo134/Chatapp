@@ -909,7 +909,7 @@ export default {
           status: 200, headers: { ...cors, "Content-Type": "application/json" },
         });
       }
-      const buf = new Uint8Array(await r.arrayBuffer());
+      const buf = fixWavSizes(await r.arrayBuffer());
       return new Response(buf, {
         headers: {
           ...cors,
@@ -918,6 +918,34 @@ export default {
           "Cache-Control": "no-store",
         },
       });
+    }
+
+    // Groq بيرجّع WAV متدفق وفيه حجم 0xFFFFFFFF في هيدر RIFF وفي chunk البيانات،
+    // وأندرويد (MediaPlayer) مش بيعرف يشغّل الملف كده ويفضل ساكت من غير أي خطأ.
+    // هنا بنكتب الحجم الحقيقي في المكانين.
+    function fixWavSizes(input) {
+      try {
+        const src = new Uint8Array(input);
+        if (src.length < 44) return src;
+        if (!(src[0] === 0x52 && src[1] === 0x49 && src[2] === 0x46 && src[3] === 0x46)) return src;
+        const out = new Uint8Array(src);
+        const dv = new DataView(out.buffer);
+        dv.setUint32(4, out.length - 8, true);
+        let i = 12;
+        while (i + 8 <= out.length) {
+          const id = String.fromCharCode(out[i], out[i + 1], out[i + 2], out[i + 3]);
+          const sz = dv.getUint32(i + 4, true);
+          if (id === "data") {
+            dv.setUint32(i + 4, out.length - (i + 8), true);
+            break;
+          }
+          if (sz > out.length) break;
+          i += 8 + sz + (sz & 1);
+        }
+        return out;
+      } catch (e) {
+        return new Uint8Array(input);
+      }
     }
 
     // قراءة ردود المساعد بصوت: POST /ai/tts  {text, voice?}
@@ -964,7 +992,7 @@ export default {
             model: "canopylabs/orpheus-arabic-saudi",
             input: text,
             voice,
-            response_format: "mp3",
+            response_format: "wav",
           }),
         });
       } catch (e) {
@@ -981,8 +1009,8 @@ export default {
           status: limited ? 429 : 502, headers: { ...cors, "Content-Type": "application/json" },
         });
       }
-      return new Response(await gr.arrayBuffer(), {
-        headers: { ...cors, "Content-Type": "audio/mpeg", "Cache-Control": "no-store" },
+      return new Response(fixWavSizes(await gr.arrayBuffer()), {
+        headers: { ...cors, "Content-Type": "audio/wav", "Cache-Control": "no-store" },
       });
     }
 

@@ -214,9 +214,11 @@ object AiSpeech {
                 if (why == "tts not configured") throw LimitError("الصوت مش متظبط على السيرفر دلوقتي")
                 throw Exception("TTS HTTP ${resp.code}: ${raw.take(150)}")
             }
-            val bytes = resp.body?.bytes() ?: throw Exception("empty body")
-            if (bytes.size < MIN_AUDIO_BYTES) throw Exception("audio too short: ${bytes.size}")
-            if (!looksLikeAudio(bytes)) throw Exception("not audio: " + bytes.take(8).joinToString(",") { it.toString() })
+            val raw = resp.body?.bytes() ?: throw Exception("empty body")
+            if (raw.size < MIN_AUDIO_BYTES) throw Exception("audio too short: ${raw.size}")
+            if (!looksLikeAudio(raw)) throw Exception("not audio: " + raw.take(8).joinToString(",") { it.toString() })
+            // لو السيرفر رجّع WAV بحجم 0xFFFFFFFF، أندرويد بيرفض يشغّله، فبنكتب الحجم الصح
+            val bytes = fixWavSizes(raw)
             dest.parentFile?.mkdirs()
             // بنكتب في ملف مؤقت وبعدين نغيّر اسمه، عشان ملف نصّ نصّ مايتشغلش
             val tmp = File(dest.absolutePath + ".part")
@@ -240,12 +242,43 @@ object AiSpeech {
         return mp3 || wav || ogg || flac
     }
 
+    /**
+     * بيكتب الحجم الحقيقي في هيدر RIFF وفي chunk البيانات.
+     * Groq بيرجّع WAV متدفق بحجم 0xFFFFFFFF، والـ MediaPlayer بيسكت عليه من غير خطأ.
+     */
+    private fun fixWavSizes(src: ByteArray): ByteArray {
+        if (src.size < 44) return src
+        fun at(i: Int) = src[i].toInt() and 0xFF
+        if (!(at(0) == 0x52 && at(1) == 0x49 && at(2) == 0x46 && at(3) == 0x46)) return src
+        val out = src.copyOf()
+        fun put32(off: Int, v: Int) {
+            out[off] = (v and 0xFF).toByte()
+            out[off + 1] = ((v ushr 8) and 0xFF).toByte()
+            out[off + 2] = ((v ushr 16) and 0xFF).toByte()
+            out[off + 3] = ((v ushr 24) and 0xFF).toByte()
+        }
+        fun get32(off: Int): Int =
+            (out[off].toInt() and 0xFF) or ((out[off + 1].toInt() and 0xFF) shl 8) or
+                    ((out[off + 2].toInt() and 0xFF) shl 16) or ((out[off + 3].toInt() and 0xFF) shl 24)
+
+        put32(4, out.size - 8)
+        var i = 12
+        while (i + 8 <= out.size) {
+            val id = String(out, i, 4, Charsets.US_ASCII)
+            val sz = get32(i + 4)
+            if (id == "data") { put32(i + 4, out.size - (i + 8)); break }
+            if (sz < 0 || sz > out.size) break
+            i += 8 + sz + (sz and 1)
+        }
+        return out
+    }
+
     /** مفتاح الكاش: الرسالة + الصوت + ترتيب الجزء + نص الجزء */
     private fun cacheFile(context: Context, key: String, index: Int, part: String): File {
         val dir = cacheDir(context)
         if (!dir.exists()) dir.mkdirs()
         val name = sha1("$VOICE|$key|$index|$part")
-        return File(dir, "$name.mp3")
+        return File(dir, "$name.wav")
     }
 
     private fun hash(s: String): String = sha1(s).take(16)

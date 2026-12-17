@@ -42,8 +42,11 @@ object AiSpeech {
     /** الصوت المستخدم في القراءة، داخل في مفتاح الكاش */
     const val VOICE = "abdullah"
 
-    /** فولدر الكاش جوه filesDir عشان يعيش بعد إغلاق التطبيق */
-    const val CACHE_DIR = "ai_tts"
+    /**
+     * فولدر الكاش جوه filesDir عشان يعيش بعد إغلاق التطبيق.
+     * النسخة v2 عشان أي ملفات قديمة اتحفظت بهيدر غلط في النسخ اللي فاتت ماتستخدمش تاني.
+     */
+    const val CACHE_DIR = "ai_tts_v2"
 
     private val JSON = "application/json; charset=utf-8".toMediaType()
     private val http = OkHttpClient.Builder()
@@ -105,10 +108,14 @@ object AiSpeech {
         try { cacheDir(context).deleteRecursively() } catch (e: Exception) {
             Log.w(TAG, "clearCache failed: ${e.message}")
         }
+        // النسخة القديمة من الكاش كمان
+        try { File(context.filesDir, "ai_tts").deleteRecursively() } catch (e: Exception) {}
     }
 
     fun cacheSize(context: Context): Long = try {
-        cacheDir(context).listFiles()?.sumOf { it.length() } ?: 0L
+        val a = cacheDir(context).listFiles()?.sumOf { it.length() } ?: 0L
+        val b = File(context.filesDir, "ai_tts").listFiles()?.sumOf { it.length() } ?: 0L
+        a + b
     } catch (e: Exception) { 0L }
 
     private fun cacheDir(context: Context): File = File(context.filesDir, CACHE_DIR)

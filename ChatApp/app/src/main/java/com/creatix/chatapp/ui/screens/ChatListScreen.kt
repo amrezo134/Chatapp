@@ -1,6 +1,5 @@
 package com.creatix.chatapp.ui.screens
 
-import androidx.compose.runtime.awaitDispose
 import com.creatix.chatapp.ui.components.TipIconButton
 import com.creatix.chatapp.R
 import androidx.compose.ui.res.painterResource
@@ -78,20 +77,24 @@ fun ChatListScreen(
     val lastByChat = remember(lastRows) { lastRows.associateBy { it.chatKey } }
     // وقت ومعاينة آخر رسالة من السيرفر: كل مستند شات فيه lastMessage و lastTimestamp بيتحدثوا مع كل رسالة.
     // كده القايمة بتعرض الوقت لكل المحادثات، مش بس اللي اتفتحت على الجهاز.
-    val serverLast by androidx.compose.runtime.produceState<Map<String, Pair<String, Long>>>(emptyMap(), myUid) {
-        if (myUid.isBlank()) return@produceState
+    val serverLastState = remember {
+        androidx.compose.runtime.mutableStateOf<Map<String, Pair<String, Long>>>(emptyMap())
+    }
+    androidx.compose.runtime.DisposableEffect(myUid) {
+        if (myUid.isBlank()) return@DisposableEffect onDispose { }
         val reg = com.google.firebase.firestore.FirebaseFirestore.getInstance()
             .collection("chats")
             .whereArrayContains("participants", myUid)
             .addSnapshotListener { snap, _ ->
                 if (snap != null) {
-                    value = snap.documents.associate { d ->
+                    serverLastState.value = snap.documents.associate { d ->
                         d.id to ((d.getString("lastMessage").orEmpty()) to (d.getLong("lastTimestamp") ?: 0L))
                     }
                 }
             }
-        awaitDispose { reg.remove() }
+        onDispose { reg.remove() }
     }
+    val serverLast = serverLastState.value
     fun lastFor(user: ChatUser): com.creatix.chatapp.data.local.LastMessageRow? {
         val chatKey = "chat:" + com.creatix.chatapp.data.chatIdFor(myUid, user.uid)
         val cached = lastByChat[chatKey]

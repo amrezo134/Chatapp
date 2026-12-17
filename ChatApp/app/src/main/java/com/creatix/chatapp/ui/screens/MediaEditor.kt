@@ -361,17 +361,6 @@ internal fun ImageEditorDialog(
             }
             Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             Column(Modifier.fillMaxSize()) {
-                val tool: @Composable (String, Boolean, () -> Unit) -> Unit = { label, on, act ->
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (on) com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.25f) else Color.Transparent)
-                            .clickable { act() },
-                        contentAlignment = Alignment.Center
-                    ) { Text(label, color = com.creatix.chatapp.ui.theme.OnDark, fontSize = 18.sp) }
-                }
-
                 // الشريط العلوي: قفل / قص / تدوير / قلم / نص / إيموجي / ملصق / تراجع
                 Row(
                     Modifier
@@ -412,7 +401,7 @@ internal fun ImageEditorDialog(
                         PALETTE.forEach { c ->
                             Box(
                                 Modifier.size(28.dp).clip(CircleShape).background(Color(c))
-                                    .border(if (c == color) 3.dp else 1.dp, if (c == color) Color.Cyan else Color.Gray, CircleShape)
+                                    .border(if (c == color) 3.dp else 1.dp, if (c == color) com.creatix.chatapp.ui.theme.AccentGreen else com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.45f), CircleShape)
                                     .clickable { color = c; EditToolState.color = c }
                             )
                         }
@@ -701,7 +690,7 @@ internal fun ImageEditorDialog(
                         Icon(
                             painter = painterResource(R.drawable.ic_app_send),
                             contentDescription = "إرسال",
-                            tint = com.creatix.chatapp.ui.theme.OnDark,
+                            tint = com.creatix.chatapp.ui.theme.OnAccent,
                             modifier = Modifier.size(22.dp)
                         )
                     }

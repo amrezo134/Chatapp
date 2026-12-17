@@ -664,7 +664,7 @@ private fun CallLogCard() {
 /** بطاقة صفوف الحساب زي الموكاب (أيقونة + اسم + سهم)، والمفتاح بيتبعت للشاشة تفتح تفاصيله */
 @Composable
 internal fun ProfileAccountRows(themeLabel: String, onRow: (String) -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    com.creatix.chatapp.ui.components.AppCard {
         Column(Modifier.padding(vertical = 4.dp)) {
             ProfileRow(com.creatix.chatapp.R.drawable.ic_app_bell, "الإشعارات") { onRow("notif") }
             ProfileDivider()

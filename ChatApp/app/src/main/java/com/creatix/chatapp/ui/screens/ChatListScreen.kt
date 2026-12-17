@@ -533,15 +533,32 @@ fun ChatListScreen(
                     filter.startsWith("list:") -> "${filter.removePrefix("list:")}\u0001$key" in listKeys
                     else -> true
                 }
+                // الترتيب: المثبت الأول، وبعدين الأحدث رسالة فوق، ولو الوقت متساوي بنفس المفتاح
+                // عشان الترتيب يبقى ثابت وما يتنططش بين رسمة ورسمة
+                fun groupLastTs(g: ChatGroup): Long {
+                    val cached = lastByChat["cg_${g.id}"]?.timestamp ?: 0L
+                    return maxOf(g.lastTimestamp, cached)
+                }
                 val groupsShown = myCustomGroups
                     .filter { passes(com.creatix.chatapp.util.MuteStore.groupKey("cg_${it.id}"), customGroupUnreadCounts[it.id] ?: 0, true) }
                     .filter { (com.creatix.chatapp.util.MuteStore.groupKey("cg_${it.id}") in archivedKeys) == showArchived }
-                    .sortedByDescending { com.creatix.chatapp.util.MuteStore.groupKey("cg_${it.id}") in pinnedKeys }
-                    .sortedWith(compareBy({ it.community.isBlank() }, { it.community }))
+                    .sortedWith(
+                        com.creatix.chatapp.util.ChatListOrder.comparator<ChatGroup>(
+                            keyOf = { "cg_${it.id}" },
+                            isPinned = { com.creatix.chatapp.util.MuteStore.groupKey("cg_${it.id}") in pinnedKeys },
+                            lastActivity = { groupLastTs(it) }
+                        )
+                    )
                 val usersShown = users
                     .filter { filter != "groups" && passes(com.creatix.chatapp.util.MuteStore.userKey(it.uid), unreadCounts[it.uid] ?: 0, false) }
                     .filter { (com.creatix.chatapp.util.MuteStore.userKey(it.uid) in archivedKeys) == showArchived || searchQuery.isNotBlank() }
-                    .sortedByDescending { com.creatix.chatapp.util.MuteStore.userKey(it.uid) in pinnedKeys }
+                    .sortedWith(
+                        com.creatix.chatapp.util.ChatListOrder.comparator<ChatUser>(
+                            keyOf = { "chat:${it.uid}" },
+                            isPinned = { com.creatix.chatapp.util.MuteStore.userKey(it.uid) in pinnedKeys },
+                            lastActivity = { lastFor(it)?.timestamp ?: 0L }
+                        )
+                    )
                 val archivedCount = users.count { com.creatix.chatapp.util.MuteStore.userKey(it.uid) in archivedKeys } +
                     myCustomGroups.count { com.creatix.chatapp.util.MuteStore.groupKey("cg_${it.id}") in archivedKeys }
                 if (archivedCount > 0 && searchQuery.isBlank()) {

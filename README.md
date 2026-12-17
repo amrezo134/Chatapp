@@ -33,7 +33,7 @@
 
 جاهز تجرب التطبيق؟ حمّل أحدث نسخة APK من هنا 👇
 
-### 🔗 [**تحميل Creatix Chat (APK)**](https://github.com/amrezo134/Chatapp/releases/tag/Release_v0.1)
+### 🔗 [**تحميل Creatix Chat (APK)**](https://github.com/amrezo134/chatapp-downloads/releases/latest)
 
 > ⚠️ *ملاحظة:* لازم تفعّل خيار **"السماح بالتثبيت من مصادر غير معروفة"** في إعدادات موبايلك الأول عشان التطبيق يتثبت بنجاح.
 

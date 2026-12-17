@@ -558,13 +558,13 @@ private fun LookCard() {
             TextButton(onClick = {
                 val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(android.content.Intent.EXTRA_TEXT, "جرّب تطبيق Chatapp: https://github.com/amrezo134/Chatapp/releases")
+                    putExtra(android.content.Intent.EXTRA_TEXT, "جرّب تطبيق Chatapp: https://github.com/amrezo134/chatapp-downloads/releases/latest")
                 }
                 ctx.startActivity(android.content.Intent.createChooser(send, "ادعُ صديق").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             }) { Text("ادعُ صديق") }
             TextButton(onClick = {
                 ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
-                    android.net.Uri.parse("https://amrezo134.github.io/Chatapp/privacy.html")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    android.net.Uri.parse("https://creatix-chat.pages.dev/privacy")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             }) { Text("سياسة الخصوصية") }
         }
     }

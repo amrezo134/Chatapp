@@ -2,16 +2,17 @@ package com.creatix.chatapp
 
 import com.creatix.chatapp.ui.screens.ShareSend
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * مسار المشاركة: الشغل لازم يخلص حتى لو قايمة اختيار الشات اتقفلت،
@@ -24,20 +25,20 @@ class ShareSendTest {
 
     @Test
     fun workSurvivesThePickerBeingClosed() = runBlocking {
-        var sent = false
+        val sent = AtomicBoolean(false)
         val pickerScope = CoroutineScope(Job())
         val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-        ShareSend.launch(
+        val job = ShareSend.launch(
             scope = appScope,
-            work = { delay(60); sent = true },
+            work = { delay(60); sent.set(true) },
             clear = { }
         )
         // المستخدم اختار الشات فالقايمة اتقفلت وسكوبها اتلغى
         pickerScope.cancel()
-        delay(200)
+        withTimeout(5_000) { job.join() }
 
-        assertTrue("الإرسال لازم يخلص بعد ما القايمة تتقفل", sent)
+        assertTrue("الإرسال لازم يخلص بعد ما القايمة تتقفل", sent.get())
     }
 
     @Test
@@ -45,29 +46,29 @@ class ShareSendTest {
         val order = mutableListOf<String>()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
 
-        ShareSend.launch(
+        val job = ShareSend.launch(
             scope = scope,
             work = { order.add("send") },
             clear = { order.add("clear") }
         )
-        delay(50)
+        withTimeout(5_000) { job.join() }
 
         assertEquals(listOf("send", "clear"), order)
     }
 
     @Test
     fun theInboxIsStillClearedWhenTheWorkFails() = runBlocking {
-        var cleared = false
+        val cleared = AtomicBoolean(false)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
 
         val job = ShareSend.launch(
             scope = scope,
             work = { throw IllegalStateException("read failed") },
-            clear = { cleared = true }
+            clear = { cleared.set(true) }
         )
-        delay(50)
+        withTimeout(5_000) { job.join() }
 
-        assertTrue("القايمة لازم تتقفل حتى لو القراءة فشلت", cleared)
+        assertTrue("القايمة لازم تتقفل حتى لو القراءة فشلت", cleared.get())
         assertTrue(job.isCompleted)
     }
 }

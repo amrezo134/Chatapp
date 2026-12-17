@@ -1,0 +1,176 @@
+package com.creatix.chatapp
+
+import app.cash.paparazzi.DeviceConfig
+import app.cash.paparazzi.Paparazzi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.creatix.chatapp.ui.screens.WhatsNewOverlay
+import com.creatix.chatapp.ui.theme.AccentGreen
+import com.creatix.chatapp.ui.theme.ChatAppSentBubbleGradient
+import com.creatix.chatapp.ui.theme.ChatAppTheme
+import com.creatix.chatapp.ui.theme.OnAccent
+import com.creatix.chatapp.ui.theme.bubbleReceived
+import com.creatix.chatapp.ui.theme.onSentBubble
+import org.junit.Rule
+import org.junit.Test
+
+/**
+ * صور للتصميم من غير تليفون: بترسم مكونات التطبيق الحقيقية (نفس التوكنز والأشكال)
+ * في الوضعين الفاتح والداكن.
+ */
+class DesignGalleryTest {
+
+    @get:Rule
+    val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5, showSystemUi = false)
+
+    private val icons = listOf(
+        R.drawable.ic_app_arrow, R.drawable.ic_app_attach, R.drawable.ic_app_back, R.drawable.ic_app_bell,
+        R.drawable.ic_app_bell_off, R.drawable.ic_app_brush, R.drawable.ic_app_camera, R.drawable.ic_app_chat,
+        R.drawable.ic_app_check, R.drawable.ic_app_close, R.drawable.ic_app_clock, R.drawable.ic_app_copy,
+        R.drawable.ic_app_crop, R.drawable.ic_app_download, R.drawable.ic_app_emoji, R.drawable.ic_app_folder,
+        R.drawable.ic_app_fwd, R.drawable.ic_app_grid, R.drawable.ic_app_hourglass, R.drawable.ic_app_image,
+        R.drawable.ic_app_lock, R.drawable.ic_app_mic, R.drawable.ic_app_moon, R.drawable.ic_app_more,
+        R.drawable.ic_app_mute, R.drawable.ic_app_pause, R.drawable.ic_app_pencil, R.drawable.ic_app_phone,
+        R.drawable.ic_app_pin, R.drawable.ic_app_play, R.drawable.ic_app_plus, R.drawable.ic_app_reply,
+        R.drawable.ic_app_rotate, R.drawable.ic_app_search, R.drawable.ic_app_send, R.drawable.ic_app_settings,
+        R.drawable.ic_app_shield, R.drawable.ic_app_sliders, R.drawable.ic_app_sparkle, R.drawable.ic_app_star,
+        R.drawable.ic_app_stop, R.drawable.ic_app_switchcam, R.drawable.ic_app_text, R.drawable.ic_app_trash,
+        R.drawable.ic_app_undo, R.drawable.ic_app_user, R.drawable.ic_app_video, R.drawable.ic_app_volume
+    )
+
+    @Test
+    fun whatsNewLight() = render(false, "whats-new-light") {
+        WhatsNewOverlay(onDismiss = {})
+    }
+
+    @Test
+    fun whatsNewDark() = render(true, "whats-new-dark") {
+        WhatsNewOverlay(onDismiss = {})
+    }
+
+    @Test
+    fun galleryLight() = render(false, "components-light") { Gallery() }
+
+    @Test
+    fun galleryDark() = render(true, "components-dark") { Gallery() }
+
+    private fun render(dark: Boolean, name: String, content: @Composable () -> Unit) {
+        paparazzi.snapshot(name = name) {
+            ChatAppTheme(darkTheme = dark) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    content()
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun Gallery() {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text("أيقونات مرسومة", fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                icons.chunked(8).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { ic ->
+                            Box(
+                                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(painterResource(ic), contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+            }
+
+            Text("فقاعات الرسايل", fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    modifier = Modifier.width(180.dp).clip(RoundedCornerShape(16.dp, 16.dp, 6.dp, 16.dp))
+                        .background(ChatAppSentBubbleGradient).padding(10.dp)
+                ) {
+                    Text("رسالة مني، أخضر هادي في الفاتح وغامق في الداكن",
+                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSentBubble)
+                }
+                Box(
+                    modifier = Modifier.width(150.dp).clip(RoundedCornerShape(16.dp, 16.dp, 16.dp, 6.dp))
+                        .background(MaterialTheme.colorScheme.bubbleReceived).padding(10.dp)
+                ) {
+                    Text("ورد الطرف التاني", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+
+            Text("أزرار وشارات", fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(
+                    onClick = {},
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentGreen, contentColor = OnAccent)
+                ) { Text("زرار أساسي", fontSize = 13.sp) }
+                OutlinedButton(onClick = {}, shape = RoundedCornerShape(14.dp)) {
+                    Text("زرار تاني", fontSize = 13.sp)
+                }
+                Box(
+                    modifier = Modifier.size(26.dp).clip(RoundedCornerShape(13.dp)).background(AccentGreen),
+                    contentAlignment = Alignment.Center
+                ) { Text("3", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = OnAccent) }
+            }
+
+            Text("مربعات محايدة", fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("أ", "م", "س").forEach { letter ->
+                    Box(
+                        modifier = Modifier.size(46.dp).clip(RoundedCornerShape(23.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(letter, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Spacer(Modifier.width(4.dp))
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(46.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                )
+            }
+        }
+    }
+}

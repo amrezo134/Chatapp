@@ -1245,9 +1245,9 @@ private fun MessageBubble(
 
     // لون فقاعة الطرف التاني: أبيض في الفاتح، وأسود بنص أبيض في الغامق (زي ما اتطلب)
     val darkTheme = androidx.compose.foundation.isSystemInDarkTheme()
-    val incomingBubble = if (darkTheme) MaterialTheme.colorScheme.surfaceVariant else Color(0xFFFFFFFF)
-    val incomingText = if (darkTheme) Color.White else Color(0xFF111111)
-    val incomingSub = if (darkTheme) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val incomingBubble = MaterialTheme.colorScheme.bubbleReceived
+    val incomingText = MaterialTheme.colorScheme.onSurface
+    val incomingSub = MaterialTheme.colorScheme.onSurfaceVariant
     // أقصى عرض للفقاعة نسبة من عرض الشاشة، مش رقم ثابت، عشان ماتخرجش بره الشاشة على أي موبايل
     val maxBubbleWidth = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.80f)
         .coerceIn(180f, 320f).dp
@@ -1269,7 +1269,7 @@ private fun MessageBubble(
                 .background(
                     if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) androidx.compose.ui.graphics.SolidColor(Color.Transparent)
                     else if (isMine) androidx.compose.ui.graphics.SolidColor(
-                        if (darkTheme) Color(0xFF2A3947) else Color(0xFFD7E9DF)
+                        MaterialTheme.colorScheme.surfaceVariant
                     )
                     else androidx.compose.ui.graphics.SolidColor(incomingBubble)
                 )
@@ -1326,7 +1326,7 @@ private fun MessageBubble(
                     text = " تم حذف هذه الرسالة",
                     fontStyle = FontStyle.Italic,
                     fontSize = 13.sp,
-                    color = if (isMine) Color.White.copy(alpha = 0.8f) else incomingSub
+                    color = if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.8f) else incomingSub
                 )
                 return@Box
             }
@@ -1336,11 +1336,11 @@ private fun MessageBubble(
                         text = " تم التوجيه",
                         fontSize = 11.sp,
                         fontStyle = FontStyle.Italic,
-                        color = if (isMine) Color.White.copy(alpha = 0.8f) else incomingSub
+                        color = if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.8f) else incomingSub
                     )
                 }
                 if (message.replyToText.isNotBlank() || message.replyToId.isNotBlank()) {
-                    val quoteColor = if (isMine) Color.White else MaterialTheme.colorScheme.primary
+                    val quoteColor = if (isMine) MaterialTheme.colorScheme.onSentBubble else MaterialTheme.colorScheme.primary
                     Row(
                         modifier = Modifier
                             .height(androidx.compose.foundation.layout.IntrinsicSize.Min)
@@ -1363,7 +1363,7 @@ private fun MessageBubble(
                                 fontSize = 11.sp,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
-                                color = if (isMine) Color.White.copy(alpha = 0.85f) else incomingSub
+                                color = if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.85f) else incomingSub
                             )
                         }
                     }
@@ -1377,7 +1377,7 @@ private fun MessageBubble(
                         Text(
                             text = if (isMine) " صورة مرة واحدة (اتبعتت)"
                                 else if (opened) " اتفتحت (مرة واحدة)" else " صورة مرة واحدة، اضغط للفتح",
-                            color = if (isMine) Color.White else incomingText
+                            color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
                         )
                     } else when (message.fileType) {
                         "image", "sticker" -> {
@@ -1403,7 +1403,7 @@ private fun MessageBubble(
                         "video" -> {
                             Text(
                                 text = " ${message.fileName.ifBlank { "فيديو" }} (اضغط للتشغيل)",
-                                color = if (isMine) Color.White else incomingText
+                                color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
                             )
                         }
                         "audio" -> {
@@ -1412,7 +1412,7 @@ private fun MessageBubble(
                         "document" -> {
                             Text(
                                 text = " ${message.fileName.ifBlank { "مستند" }} (اضغط للفتح)",
-                                color = if (isMine) Color.White else incomingText
+                                color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
                             )
                         }
                     }
@@ -1420,7 +1420,7 @@ private fun MessageBubble(
                 if (message.contactName.isNotBlank()) {
                     Text(
                         text = " ${message.contactName}${if (message.contactPhone.isNotBlank()) " - ${message.contactPhone}" else ""}",
-                        color = if (isMine) Color.White else incomingText
+                        color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
                     )
                 }
                 if (message.pollQuestion.isNotBlank()) {
@@ -1428,13 +1428,13 @@ private fun MessageBubble(
                         Text(
                             text = " ${message.pollQuestion}",
                             fontWeight = FontWeight.SemiBold,
-                            color = if (isMine) Color.White else incomingText
+                            color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
                         )
                         message.pollOptions.forEach { opt ->
                             Text(
                                 text = "• $opt",
                                 fontSize = 13.sp,
-                                color = if (isMine) Color.White.copy(alpha = 0.9f) else incomingSub
+                                color = if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.9f) else incomingSub
                             )
                         }
                     }
@@ -1442,13 +1442,13 @@ private fun MessageBubble(
                 if (message.eventTitle.isNotBlank()) {
                     Text(
                         text = " ${message.eventTitle}",
-                        color = if (isMine) Color.White else incomingText
+                        color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
                     )
                 }
                 if (message.text.isNotBlank()) {
                     Text(
                         text = com.creatix.chatapp.ui.formatChat(message.text),
-                        color = if (isMine) Color.White else incomingText,
+                        color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText,
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }

@@ -12,16 +12,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 private val LightColors = lightColorScheme(
-    primary = AccentGreen,          // اللون الأساسي الجديد: أخضر التطبيق (سويتشات، أزرار، تحديد)
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFE3E1FF),
-    onPrimaryContainer = BrandPrimaryDark,
-    secondary = BrandSecondary,
+    primary = AccentGreen,
+    onPrimary = OnAccent,
+    primaryContainer = Color(0xFFDFF3E6),
+    onPrimaryContainer = Color(0xFF0C3A24),
+    secondary = LightOnSurfaceVariant,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFCFF4EE),
-    onSecondaryContainer = Color(0xFF0B4F49),
-    tertiary = BrandTertiary,
-    onTertiary = Color.White,
+    secondaryContainer = Color(0xFFE7EBED),
+    onSecondaryContainer = LightOnSurface,
+    tertiary = AccentGreenDark,
+    onTertiary = OnAccent,
     background = LightBackground,
     onBackground = LightOnSurface,
     surface = LightSurface,
@@ -29,21 +29,24 @@ private val LightColors = lightColorScheme(
     surfaceVariant = LightSurfaceVariant,
     onSurfaceVariant = LightOnSurfaceVariant,
     outline = LightOutline,
+    outlineVariant = Color(0xFFE7EBEE),
     error = ErrorRed,
     onError = Color.White,
+    inverseSurface = LightOnSurface,
+    inverseOnSurface = Color.White,
 )
 
 private val DarkColors = darkColorScheme(
-    primary = AccentGreen,          // نفس الأخضر في الفاتح كمان
-    onPrimary = Color(0xFF1B1440),
-    primaryContainer = Color(0xFF3A339C),
-    onPrimaryContainer = Color(0xFFE3E1FF),
-    secondary = BrandSecondary,
-    onSecondary = Color(0xFF04302B),
-    secondaryContainer = Color(0xFF0F4A43),
-    onSecondaryContainer = Color(0xFFCFF4EE),
-    tertiary = BrandTertiary,
-    onTertiary = Color(0xFF3D2100),
+    primary = AccentGreen,
+    onPrimary = OnAccent,
+    primaryContainer = Color(0xFF173D2C),
+    onPrimaryContainer = Color(0xFFD8F3E1),
+    secondary = DarkOnSurfaceVariant,
+    onSecondary = Color(0xFF10141A),
+    secondaryContainer = DarkSurfaceVariant,
+    onSecondaryContainer = DarkOnSurface,
+    tertiary = AccentGreenSoft,
+    onTertiary = Color(0xFF06281A),
     background = DarkBackground,
     onBackground = DarkOnSurface,
     surface = DarkSurface,
@@ -51,8 +54,11 @@ private val DarkColors = darkColorScheme(
     surfaceVariant = DarkSurfaceVariant,
     onSurfaceVariant = DarkOnSurfaceVariant,
     outline = DarkOutline,
-    error = ErrorRed,
-    onError = Color.White,
+    outlineVariant = Color(0xFF2B2B3D),
+    error = ErrorRedDark,
+    onError = Color(0xFF2A0A0A),
+    inverseSurface = DarkOnSurface,
+    inverseOnSurface = DarkBackground,
 )
 
 /** ألوان مفاتيح التبديل: حدود ومسار واضحة في الوضعين الفاتح والداكن
@@ -77,17 +83,25 @@ fun chatCheckboxColors() = CheckboxDefaults.colors(
     checkmarkColor = MaterialTheme.colorScheme.onPrimary,
 )
 
-/** تدرج لوني موحّد يُستخدم في الـ AppBar الرئيسي وشاشات الدخول والزرار الرئيسي */
+/** خلفية الزرار الرئيسي: أخضر واحد، مش تدرج */
 val ChatAppBrandGradient
-    @Composable get() = Brush.linearGradient(listOf(GradientStart, GradientMid, GradientEnd))
+    @Composable get() = Brush.linearGradient(listOf(AccentGreen, AccentGreen))
 
-/** تدرج فقاعة الرسالة المرسلة (بتاعتي) */
+/** فقاعة رسالتي أنا: أخضر هادي في الفاتح وأخضر غامق في الداكن */
 val ChatAppSentBubbleGradient
-    @Composable get() = Brush.linearGradient(listOf(BubbleSentGradientStart, BubbleSentGradientEnd))
+    @Composable get() = Brush.linearGradient(listOf(bubbleSent, bubbleSent))
 
 /** لون فقاعة الرسالة المستقبَلة حسب الوضع (فاتح/داكن) */
 val ColorScheme.bubbleReceived: Color
-    @Composable get() = if (appIsDark()) BubbleReceivedDark else BubbleReceivedLight
+    @Composable get() = if (appIsDark()) ReceivedBubbleDark else ReceivedBubbleLight
+
+/** خلفية فقاعة رسالتي */
+val bubbleSent: Color
+    @Composable get() = if (appIsDark()) SentBubbleDark else SentBubbleLight
+
+/** النص والأيقونات جوه فقاعة رسالتي */
+val ColorScheme.onSentBubble: Color
+    @Composable get() = if (appIsDark()) OnSentBubbleDark else OnSentBubbleLight
 
 /** الوضع الفعلي حسب اختيار المستخدم (زي النظام / فاتح / داكن) */
 @Composable
@@ -128,8 +142,8 @@ fun ChatAppTheme(
 /** لون خلفية الشات حسب اختيار المستخدم (0 = الافتراضي) */
 @Composable
 fun chatWallpaperColor(default: Color): Color {
-    val light = listOf(0xFFE8F5E9, 0xFFE3F2FD, 0xFFFCE4EC, 0xFFFFF8E1)
-    val dark = listOf(0xFF14261A, 0xFF10202E, 0xFF2A1520, 0xFF2A2412)
+    val light = listOf(0xFFE9F5EE, 0xFFEDF0F2, 0xFFF1EFF5, 0xFFF3F1E9)
+    val dark = listOf(0xFF101F17, 0xFF141420, 0xFF1B1620, 0xFF1B1A12)
     val i = com.creatix.chatapp.util.LookPrefs.wallpaper
     if (i <= 0 || i > 4) return default
     return Color(if (appIsDark()) dark[i - 1] else light[i - 1])

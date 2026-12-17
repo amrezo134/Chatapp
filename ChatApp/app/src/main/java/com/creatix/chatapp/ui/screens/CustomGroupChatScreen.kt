@@ -542,7 +542,7 @@ fun CustomGroupChatScreen(
                                 .size(46.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (canSend) ChatAppSentBubbleGradient
+                                    if (canSend) androidx.compose.ui.graphics.SolidColor(com.creatix.chatapp.ui.theme.AccentGreen)
                                     else Brush.linearGradient(
                                         listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
                                     )
@@ -941,7 +941,7 @@ private fun CustomGroupMessageBubble(
                     text = " تم حذف هذه الرسالة",
                     fontStyle = FontStyle.Italic,
                     fontSize = 13.sp,
-                    color = if (isMine) Color.White.copy(alpha = 0.8f) else incomingSub
+                    color = if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.8f) else incomingSub
                 )
                 return@Box
             }
@@ -959,7 +959,7 @@ private fun CustomGroupMessageBubble(
                         text = " تم التوجيه",
                         fontSize = 11.sp,
                         fontStyle = FontStyle.Italic,
-                        color = if (isMine) Color.White.copy(alpha = 0.8f) else incomingSub
+                        color = if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.8f) else incomingSub
                     )
                 }
                 if (message.fileUrl.isNotBlank()) {
@@ -987,7 +987,7 @@ private fun CustomGroupMessageBubble(
                         "video" -> {
                             Text(
                                 text = " ${message.fileName.ifBlank { "فيديو" }} (اضغط للتشغيل)",
-                                color = if (isMine) Color.White else incomingText
+                                color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
                             )
                         }
                         "audio" -> {
@@ -996,7 +996,7 @@ private fun CustomGroupMessageBubble(
                         "document" -> {
                             Text(
                                 text = " ${message.fileName.ifBlank { "مستند" }} (اضغط للفتح)",
-                                color = if (isMine) Color.White else incomingText
+                                color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
                             )
                         }
                     }
@@ -1004,7 +1004,7 @@ private fun CustomGroupMessageBubble(
                 if (message.text.isNotBlank()) {
                     Text(
                         text = com.creatix.chatapp.ui.formatChat(message.text),
-                        color = if (isMine) Color.White else incomingText,
+                        color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText,
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }

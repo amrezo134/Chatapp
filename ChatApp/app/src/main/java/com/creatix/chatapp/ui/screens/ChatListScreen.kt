@@ -68,6 +68,13 @@ fun ChatListScreen(
     val requests by socialVm.requests.collectAsState()
     val socialMsg by socialVm.message.collectAsState()
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    val myUid = authViewModel.currentUid.orEmpty()
+    val lastRowsFlow = remember {
+        com.creatix.chatapp.data.local.ChatDatabase.dao()?.observeLastPerChat()
+            ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    }
+    val lastRows by lastRowsFlow.collectAsState(initial = emptyList())
+    val lastByChat = remember(lastRows) { lastRows.associateBy { it.chatKey } }
     var showUsernameDialog by remember { mutableStateOf(false) }
     var showAddFriend by remember { mutableStateOf(false) }
     var showCallsSheet by remember { mutableStateOf(false) }
@@ -471,6 +478,7 @@ fun ChatListScreen(
                         }
                         CustomGroupRow(
                             group = group,
+                            last = lastByChat["group:${group.id}"],
                             unreadCount = customGroupUnreadCounts[group.id] ?: 0,
                             onClick = { com.creatix.chatapp.util.ChatFlags.unreadMarks.set(appCtx, com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}"), false); gate(com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}")) { onOpenCustomGroup(group) } },
                             onLongClick = { groupMuteTarget = group },
@@ -513,6 +521,7 @@ fun ChatListScreen(
                     AnimatedListRow(index = index) {
                         UserRow(
                             user = user,
+                            last = lastByChat["chat:" + com.creatix.chatapp.data.chatIdFor(myUid, user.uid)],
                             isOnline = presenceMap[user.uid] == true && !user.hideOnline,
                             isTyping = typingUsers[user.uid] == true,
                             unread = unreadCounts[user.uid] ?: 0,
@@ -559,6 +568,7 @@ private fun AnimatedListRow(index: Int, content: @Composable () -> Unit) {
 @Composable
 private fun UserRow(
     user: ChatUser,
+    last: com.creatix.chatapp.data.local.LastMessageRow? = null,
     isOnline: Boolean,
     isTyping: Boolean,
     unread: Int,
@@ -626,13 +636,34 @@ private fun UserRow(
         Spacer(Modifier.width(12.dp))
 
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                (if (pinned) " " else "") + (if (com.creatix.chatapp.util.MuteStore.userKey(user.uid) in com.creatix.chatapp.util.ChatFlags.unreadMarks.keys) " " else "") + user.displayName.ifBlank { user.email } + if (muted) " " else "",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    user.displayName.ifBlank { user.email },
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (pinned) {
+                    Spacer(Modifier.width(5.dp))
+                    Icon(
+                        painter = painterResource(R.drawable.ic_app_pin),
+                        contentDescription = "مثبت",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+                if (muted) {
+                    Spacer(Modifier.width(5.dp))
+                    Icon(
+                        painter = painterResource(R.drawable.ic_app_bell_off),
+                        contentDescription = "مكتوم",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+            }
             Spacer(Modifier.height(3.dp))
             if (isTyping) {
                 Text(
@@ -641,40 +672,42 @@ private fun UserRow(
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Medium
                 )
-            } else if (user.bio.isNotBlank()) {
+            } else {
+                val preview = chatPreviewText(last)
                 Text(
-                    user.bio,
+                    preview ?: if (user.bio.isNotBlank()) user.bio else (if (isOnline) "متصل الآن" else "غير متصل"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-            } else {
-                Text(
-                    if (isOnline) "متصل الآن" else "غير متصل",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
 
-        if (unread > 0) {
-            Spacer(Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .defaultMinSize(minWidth = 20.dp)
-                    .height(20.dp)
-                    .clip(CircleShape)
-                    .background(Color.White)
-                    .padding(horizontal = 6.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = if (unread > 99) "99+" else unread.toString(),
-                    color = Color.Black,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold
-                )
+        Spacer(Modifier.width(8.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            val t = chatTimeLabel(last?.timestamp ?: 0L)
+            if (t.isNotBlank()) {
+                Text(t, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (unread > 0) {
+                Spacer(Modifier.height(5.dp))
+                Box(
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 20.dp)
+                        .height(20.dp)
+                        .clip(CircleShape)
+                        .background(Color.White)
+                        .padding(horizontal = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (unread > 99) "99+" else unread.toString(),
+                        color = Color.Black,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
     }
@@ -682,7 +715,7 @@ private fun UserRow(
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun CustomGroupRow(group: ChatGroup, unreadCount: Int, onClick: () -> Unit, onLongClick: () -> Unit = {}, muted: Boolean = false, pinned: Boolean = false) {
+private fun CustomGroupRow(group: ChatGroup, last: com.creatix.chatapp.data.local.LastMessageRow? = null, unreadCount: Int, onClick: () -> Unit, onLongClick: () -> Unit = {}, muted: Boolean = false, pinned: Boolean = false) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -712,16 +745,27 @@ private fun CustomGroupRow(group: ChatGroup, unreadCount: Int, onClick: () -> Un
         Spacer(Modifier.width(12.dp))
 
         Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    group.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (pinned) {
+                    Spacer(Modifier.width(5.dp))
+                    Icon(painterResource(R.drawable.ic_app_pin), contentDescription = "مثبت", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(13.dp))
+                }
+                if (muted) {
+                    Spacer(Modifier.width(5.dp))
+                    Icon(painterResource(R.drawable.ic_app_bell_off), contentDescription = "مكتوم", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(13.dp))
+                }
+            }
+            Spacer(Modifier.height(3.dp))
             Text(
-                (if (pinned) " " else "") + (if (com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in com.creatix.chatapp.util.ChatFlags.unreadMarks.keys) " " else "") + group.name + if (muted) " " else "",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                group.lastMessage.ifBlank { "مفيش رسائل لسه" },
+                chatPreviewText(last) ?: group.lastMessage.ifBlank { "مفيش رسائل لسه" },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -749,4 +793,37 @@ private fun CustomGroupRow(group: ChatGroup, unreadCount: Int, onClick: () -> Un
             }
         }
     }
+}
+
+
+/** معاينة آخر رسالة: نص، أو نوع الملف لو الرسالة مش نص */
+private fun chatPreviewText(last: com.creatix.chatapp.data.local.LastMessageRow?): String? {
+    if (last == null) return null
+    if (last.text.isNotBlank()) return last.text.take(80)
+    return when (last.fileType) {
+        "image" -> "صورة"
+        "video" -> "فيديو"
+        "audio" -> "رسالة صوتية"
+        "document" -> "مستند"
+        "sticker" -> "ملصق"
+        "contact" -> "جهة اتصال"
+        "poll" -> "استطلاع"
+        "event" -> "مناسبة"
+        else -> null
+    }
+}
+
+/** وقت آخر رسالة بشكل مختصر: الساعة لو النهاردة، أمس، أو التاريخ */
+private fun chatTimeLabel(ts: Long): String {
+    if (ts <= 0L) return ""
+    val now = java.util.Calendar.getInstance()
+    val then = java.util.Calendar.getInstance().apply { timeInMillis = ts }
+    val sameDay = now.get(java.util.Calendar.YEAR) == then.get(java.util.Calendar.YEAR) &&
+        now.get(java.util.Calendar.DAY_OF_YEAR) == then.get(java.util.Calendar.DAY_OF_YEAR)
+    if (sameDay) return "%02d:%02d".format(then.get(java.util.Calendar.HOUR_OF_DAY), then.get(java.util.Calendar.MINUTE))
+    val y = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, -1) }
+    if (y.get(java.util.Calendar.YEAR) == then.get(java.util.Calendar.YEAR) &&
+        y.get(java.util.Calendar.DAY_OF_YEAR) == then.get(java.util.Calendar.DAY_OF_YEAR)
+    ) return "أمس"
+    return "%02d/%02d".format(then.get(java.util.Calendar.DAY_OF_MONTH), then.get(java.util.Calendar.MONTH) + 1)
 }

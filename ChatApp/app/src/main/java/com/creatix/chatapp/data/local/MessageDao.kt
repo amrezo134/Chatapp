@@ -7,8 +7,26 @@ import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
+/** آخر رسالة في كل محادثة — عشان قائمة الشات تعرض معاينة ووقت */
+data class LastMessageRow(
+    val chatKey: String,
+    val text: String,
+    val timestamp: Long,
+    val senderId: String,
+    val fileType: String
+)
+
 @Dao
 abstract class MessageDao {
+
+    /** آخر رسالة في كل محادثة من الكاش المحلي */
+    @Query(
+        "SELECT chatKey, text, timestamp, senderId, fileType FROM cached_messages " +
+            "WHERE COALESCE(NULLIF(serverTimestampMillis, 0), timestamp) = (" +
+            "SELECT MAX(COALESCE(NULLIF(m.serverTimestampMillis, 0), m.timestamp)) " +
+            "FROM cached_messages m WHERE m.chatKey = cached_messages.chatKey)"
+    )
+    abstract fun observeLastPerChat(): Flow<List<LastMessageRow>>
 
     /**
      * الرسايل مرتبة بمفتاح السيرفر لو موجود (serverTimestampMillis)، وإلا بوقت التليفون —

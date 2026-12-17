@@ -51,6 +51,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     // الشات اللي لازم نفتحه لو اليوزر جاي من إشعار (state عشان يفضل يحدث الشاشة حتى لو مفيش recreate)
     private val pendingChatUid = mutableStateOf<String?>(null)
     private val pendingGroupKey = mutableStateOf<String?>(null)
+    // جاي من إشعار رد المساعد الذكي
+    private val pendingAi = mutableStateOf(false)
 
     // اليوزر المسجل دخوله حاليًا (بيتحدث من AuthStateListener) — بنستخدمه لمنطق الباك اب
     private val loggedInUid = mutableStateOf<String?>(null)
@@ -89,6 +91,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         com.creatix.chatapp.ui.screens.ShareInbox.fromIntent(intent)
         pendingChatUid.value = intent?.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_CHAT_UID) ?: intent?.data?.takeIf { it.scheme == "chatapp" }?.lastPathSegment
         pendingGroupKey.value = intent?.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_GROUP_KEY)
+        pendingAi.value = intent?.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_AI) == "1"
         AiChatRepository.init(applicationContext)
         ChatDatabase.init(applicationContext)
         try { if (com.creatix.chatapp.repository.ChatRepository().hasOutbox(applicationContext)) com.creatix.chatapp.services.OutboxWorker.enqueue(applicationContext) } catch (_: Exception) { }
@@ -96,11 +99,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
         // بنحاول نحدّث التوكن فورًا (لو فيه جلسة دخول محفوظة ومسترجعة بالفعل)...
         refreshFcmToken()
+        // اشتراك الجروب العام: مع كل فتح للتطبيق (ولو فشل قبل كده بيتظبط هنا)
+        MyFirebaseMessagingService.subscribeGlobalGroup(applicationContext)
         // ...وبرضو بنراقب أي تغيير في حالة تسجيل الدخول (زي استرجاع الجلسة بعد التثبيت الجديد
         // أو تسجيل دخول جديد) عشان نضمن إن التوكن هيتحدث حتى لو onCreate اتنفذ قبل الأوان
         FirebaseAuth.getInstance().addAuthStateListener { auth ->
             loggedInUid.value = auth.currentUser?.uid
             refreshFcmToken()
+            if (auth.currentUser != null) MyFirebaseMessagingService.subscribeGlobalGroup(applicationContext)
         }
 
         com.creatix.chatapp.ui.AppLock.onColdStart(applicationContext)
@@ -230,7 +236,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                         pendingChatUid = pendingChatUid.value,
                         onPendingChatUidConsumed = { pendingChatUid.value = null },
                         pendingGroupKey = pendingGroupKey.value,
-                        onPendingGroupKeyConsumed = { pendingGroupKey.value = null }
+                        onPendingGroupKeyConsumed = { pendingGroupKey.value = null },
+                        pendingAi = pendingAi.value,
+                        onPendingAiConsumed = { pendingAi.value = false }
                     )
                 }
             }
@@ -245,5 +253,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         com.creatix.chatapp.ui.screens.ShareInbox.fromIntent(intent)
         pendingChatUid.value = intent.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_CHAT_UID) ?: intent.data?.takeIf { it.scheme == "chatapp" }?.lastPathSegment
         pendingGroupKey.value = intent.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_GROUP_KEY)
+        if (intent.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_AI) == "1") pendingAi.value = true
     }
 }

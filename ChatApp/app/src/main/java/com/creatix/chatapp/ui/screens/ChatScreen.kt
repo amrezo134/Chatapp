@@ -113,7 +113,14 @@ fun ChatScreen(
     val chatId = remember { chatIdFor(myUid, otherUser.uid) }
     val messages by chatViewModel.messages.collectAsState()
     val chatTools = rememberChatTools("chat:$chatId")
-    DisposableEffect(chatTools) { ActiveChatTools.tools = chatTools; onDispose { if (ActiveChatTools.tools === chatTools) ActiveChatTools.tools = null } }
+    DisposableEffect(chatTools) {
+        ActiveChatTools.tools = chatTools
+        com.creatix.chatapp.ui.AppForeground.setActive("chat:$chatId")
+        onDispose {
+            if (ActiveChatTools.tools === chatTools) ActiveChatTools.tools = null
+            com.creatix.chatapp.ui.AppForeground.clearActive("chat:$chatId")
+        }
+    }
     chatTools.otherNoReceipts = otherUser.noReadReceipts
     // الحساب ده كان بيتعمل مع كل إعادة رسم (وكل حرف بيتكتب في الشات)، فبقى محفوظ ومربوط بالحاجات اللي بتغيّره فعلاً
     val shownMessages = remember(messages, chatTools.query, chatTools.starredOnly, chatTools.disappearMs, chatTools.disappearSince) {

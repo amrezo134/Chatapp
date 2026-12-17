@@ -81,6 +81,11 @@ fun AiChatScreen(
     val conversationId by viewModel.conversationId.collectAsState()
     var showHistory by remember { mutableStateOf(false) }
     var showVoiceCall by remember { mutableStateOf(false) }
+    // شاشة المساعد مفتوحة = مفيش إشعار لرد المساعد، وأي شاشة تانية = الإشعار بيوصل
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        com.creatix.chatapp.ui.AppForeground.setActive("ai")
+        onDispose { com.creatix.chatapp.ui.AppForeground.clearActive("ai") }
+    }
     // الرسالة اللي بترد عليها دلوقتي (بتتحط من السحب أو من قائمة الضغط المطول)
     var replyTo by remember { mutableStateOf<AiChatMessage?>(null) }
     val context = LocalContext.current

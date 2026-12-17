@@ -149,6 +149,8 @@ class AiChatViewModel : ViewModel() {
                 _messages.value = _messages.value + m
                 reply.usage?.let { saveUsage(it) }
                 if (d != null && cid != null) persist(cid, m)
+                // الرد يوصل كإشعار لو شاشة المساعد مش مفتوحة قدامه (زي أي رسالة تانية)
+                appContext?.let { com.creatix.chatapp.services.AiReplyNotifier.notifyReply(it, reply.text) }
                 reply.text
             },
             onFailure = { error ->

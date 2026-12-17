@@ -126,7 +126,14 @@ fun CustomGroupChatScreen(
 
     val messages by chatViewModel.customGroupMessages.collectAsState()
     val chatTools = rememberChatTools("group:${group.id}")
-    DisposableEffect(chatTools) { ActiveChatTools.tools = chatTools; onDispose { if (ActiveChatTools.tools === chatTools) ActiveChatTools.tools = null } }
+    DisposableEffect(chatTools) {
+        ActiveChatTools.tools = chatTools
+        com.creatix.chatapp.ui.AppForeground.setActive("group:${group.id}")
+        onDispose {
+            if (ActiveChatTools.tools === chatTools) ActiveChatTools.tools = null
+            com.creatix.chatapp.ui.AppForeground.clearActive("group:${group.id}")
+        }
+    }
     val shownMessages = chatTools.apply(messages, { it.id }, { it.text }, { it.timestamp })
     chatTools.pins = group.pins
     chatTools.disappearMs = group.disappearMs

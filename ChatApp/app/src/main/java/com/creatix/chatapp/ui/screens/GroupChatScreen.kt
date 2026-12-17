@@ -88,7 +88,14 @@ fun GroupChatScreen(
     LaunchedEffect(myUid) { chatViewModel.loadMyDisplayName(myUid) }
     val messages by chatViewModel.groupMessages.collectAsState()
     val chatTools = rememberChatTools("global")
-    DisposableEffect(chatTools) { ActiveChatTools.tools = chatTools; onDispose { if (ActiveChatTools.tools === chatTools) ActiveChatTools.tools = null } }
+    DisposableEffect(chatTools) {
+        ActiveChatTools.tools = chatTools
+        com.creatix.chatapp.ui.AppForeground.setActive("global")
+        onDispose {
+            if (ActiveChatTools.tools === chatTools) ActiveChatTools.tools = null
+            com.creatix.chatapp.ui.AppForeground.clearActive("global")
+        }
+    }
     val shownMessages = chatTools.apply(messages, { it.id }, { it.text }, { it.timestamp })
 
     val typingNames by chatViewModel.groupTypingNames.collectAsState()

@@ -80,7 +80,9 @@ fun AppNavigation(
     pendingChatUid: String? = null,
     onPendingChatUidConsumed: () -> Unit = {},
     pendingGroupKey: String? = null,
-    onPendingGroupKeyConsumed: () -> Unit = {}
+    onPendingGroupKeyConsumed: () -> Unit = {},
+    pendingAi: Boolean = false,
+    onPendingAiConsumed: () -> Unit = {}
 ) {
     val navController: NavHostController = rememberNavController()
     val chatViewModel = remember { ChatViewModel() }
@@ -121,6 +123,13 @@ fun AppNavigation(
             MyFirebaseMessagingService.keyForChat(authViewModel.currentUid.orEmpty(), uid)
         )
         onPendingChatUidConsumed()
+    }
+
+    // إشعار رد المساعد الذكي: بيفتح شاشة المساعد
+    LaunchedEffect(pendingAi) {
+        if (!pendingAi || !authViewModel.isLoggedIn) return@LaunchedEffect
+        navController.navigate(Routes.AI_CHAT) { popUpTo(Routes.CHAT_LIST) }
+        onPendingAiConsumed()
     }
 
     // إشعار جروب: بيفتح الجروب نفسه (العام أو جروب مخصص) مش التطبيق بس

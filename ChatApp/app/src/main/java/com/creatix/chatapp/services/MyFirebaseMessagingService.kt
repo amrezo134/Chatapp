@@ -33,6 +33,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         const val CHANNEL_NAME = "رسائل الشات"
         const val EXTRA_OPEN_CHAT_UID = "openChatWithUid"
         const val EXTRA_OPEN_GROUP_KEY = "openGroupKey"
+        const val EXTRA_OPEN_AI = "openAiChat"
         private const val EXTRA_SENDER_KEY = "senderKey"
 
         // بنخزن هنا كل الرسائل اللي لسه معروضة كإشعار لكل شخص،
@@ -73,6 +74,37 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
                 }
             }
         }
+        /**
+         * اشتراك الجروب العام في الـ topic. بيتنادى مع كل فتح للتطبيق ومع تجديد التوكن،
+         * فلو أول اشتراك فشل (مفيش نت مثلًا) بيتظبط في الفتحة اللي بعدها.
+         * ولو فشل بنسجله في debug_logs عشان السبب يبان بدل التخمين.
+         */
+        fun subscribeGlobalGroup(context: Context) {
+            try {
+                com.google.firebase.messaging.FirebaseMessaging.getInstance()
+                    .subscribeToTopic("global_group")
+                    .addOnCompleteListener { task ->
+                        if (task.isSuccessful) {
+                            android.util.Log.i("FCM", "subscribed to global_group")
+                        } else {
+                            val msg = task.exception?.message ?: "unknown"
+                            android.util.Log.w("FCM", "global_group subscribe failed: $msg")
+                            try {
+                                FirebaseFirestore.getInstance().collection("debug_logs").add(
+                                    mapOf(
+                                        "status" to "topic_fail",
+                                        "message" to ("global_group: " + msg.take(200)),
+                                        "timestamp" to System.currentTimeMillis()
+                                    )
+                                )
+                            } catch (_: Exception) { }
+                        }
+                    }
+            } catch (e: Exception) {
+                android.util.Log.w("FCM", "subscribe threw: ${e.javaClass.simpleName}")
+            }
+        }
+
         /** مفتاح المحادثة اللي بيستخدم في الإشعارات والقفل: "chat:<chatId>" أو "group:<id>" أو "global" */
         fun keyForChat(me: String, peerUid: String): String =
             "chat:" + com.creatix.chatapp.data.chatIdFor(peerUid, me)
@@ -123,6 +155,8 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         FirebaseFirestore.getInstance().collection("users")
             .document(uid)
             .update("fcmToken", token)
+        // التوكن الجديد لازم يشترك تاني في الجروب العام
+        subscribeGlobalGroup(applicationContext)
     }
 
     /** لما إشعار يوصل والتطبيق شغال (foreground) أو في الخلفية */
@@ -160,7 +194,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         // التطبيق مفتوح في المقدمة: مفيش إشعار بس لو المحادثة نفسها هي اللي مفتوحة قدامه.
         // لو فاتح محادثة تانية، الإشعار لازم يوصله زي ما التطبيق مقفول.
         if (com.creatix.chatapp.ui.AppForeground.isForeground &&
-            com.creatix.chatapp.ui.screens.ActiveChatTools.tools?.chatKey == convKey) return
+            com.creatix.chatapp.ui.AppForeground.activeKey == convKey) return
 
         val isGroupNotif = !groupKey.isNullOrBlank()
         if (isGroupNotif && !com.creatix.chatapp.util.NotifPrefs.groupsOn(applicationContext)) return

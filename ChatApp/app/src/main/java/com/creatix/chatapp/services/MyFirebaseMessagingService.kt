@@ -30,6 +30,12 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
 
     companion object {
         const val CHANNEL_ID = "chat_messages_channel"
+
+        /** مفتاح التجميع: كل إشعارات الشات (رسايل ومكالمات فائتة) تحت بندل واحد */
+        const val NOTIF_GROUP = "com.creatix.chatapp.chats"
+
+        /** إشعار الملخّص بتاع البندل */
+        const val SUMMARY_ID = 7700
         const val EXTRA_OPEN_CHAT_UID = "openChatWithUid"
         const val EXTRA_OPEN_GROUP_KEY = "openGroupKey"
         const val EXTRA_OPEN_AI = "openAiChat"
@@ -45,6 +51,10 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             if (senderKey.isBlank()) return
             pendingMessages.remove(senderKey)
             NotificationManagerCompat.from(context).cancel(senderKey.hashCode())
+            // البندل مايفضلش فاضي ومعلّق في الشريط
+            if (pendingMessages.isEmpty()) {
+                try { NotificationManagerCompat.from(context).cancel(SUMMARY_ID) } catch (_: Exception) { }
+            }
         }
 
         /**
@@ -124,6 +134,9 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         override fun onReceive(context: Context, intent: Intent) {
             val senderKey = intent.getStringExtra(EXTRA_SENDER_KEY) ?: return
             pendingMessages.remove(senderKey)
+            if (pendingMessages.isEmpty()) {
+                try { NotificationManagerCompat.from(context).cancel(SUMMARY_ID) } catch (_: Exception) { }
+            }
         }
     }
 
@@ -383,11 +396,16 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             .setContentIntent(contentPendingIntent)
             .setDeleteIntent(dismissPendingIntent)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            // كل إشعار محادثة جوه بندل واحد، والمحادثة نفسها بتتعامل ككونفرزيشن
+            .setGroup(NOTIF_GROUP)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+            .setShortcutId(senderKey)
             .build()
 
 
         try {
             NotificationManagerCompat.from(this).notify(notificationId, notification)
+            postSummary()
         } catch (e: SecurityException) {
             // المستخدم لسه ما ادّاش إذن الإشعارات (أندرويد 13+)
 Log.w("FCM", "Notification permission not granted: ${friendlyError(e)}")
@@ -398,5 +416,44 @@ Log.e("FCM", "notify() failed: ${e.javaClass.simpleName} - ${friendlyError(e)}",
 
     private fun createChannelIfNeeded() {
         ensureNotificationChannel(applicationContext)
+    }
+
+    /**
+     * إشعار الملخّص بتاع البندل: بيجمع إشعارات المحادثات تحت بعضها في الشريط،
+     * وصامت عشان ما يزعجش مرتين — التنبيه بييجي من إشعار المحادثة نفسه.
+     */
+    private fun postSummary() {
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        val pi = PendingIntent.getActivity(
+            this, SUMMARY_ID, openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val style = NotificationCompat.InboxStyle()
+        val conversations = pendingMessages.size
+        pendingMessages.values.forEach { lines ->
+            lines.lastOrNull()?.let { style.addLine(it) }
+        }
+        style.setBigContentTitle(getString(R.string.app_name))
+            .setSummaryText(if (conversations > 0) "$conversations" else "")
+        val summary = NotificationCompat.Builder(this, channelFor(this, "summary"))
+            .setSmallIcon(R.drawable.ic_rasl_notification)
+            .setColor(getColor(R.color.notification_color))
+            .setStyle(style)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .setGroup(NOTIF_GROUP)
+            .setGroupSummary(true)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setSilent(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(this).notify(SUMMARY_ID, summary)
+        } catch (e: SecurityException) {
+            Log.w("FCM", "summary not allowed: ${friendlyError(e)}")
+        }
     }
 }

@@ -1,5 +1,8 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.ui.components.TipIconButton
+import com.creatix.chatapp.R
+import androidx.compose.ui.res.painterResource
 import com.creatix.chatapp.util.friendlyError
 
 import androidx.compose.ui.zIndex
@@ -354,9 +357,7 @@ fun CustomGroupChatScreen(
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     actions = {
-                        IconButton(onClick = { showGroupCallPicker = true }) {
-                            Icon(Icons.Default.Call, contentDescription = "مكالمة جماعية", tint = Color.White)
-                        }
+                        TipIconButton(R.drawable.ic_app_phone, "مكالمة جماعية", { showGroupCallPicker = true }, tint = Color.White)
                         ChatSearchAction(chatTools)
                         DisappearAction(chatTools, group.isAdmin(myUid))
                         ChatMenuAction(
@@ -394,9 +395,7 @@ fun CustomGroupChatScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        IconButton(onClick = { editingMessage = null; text = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = "إلغاء التعديل")
-                        }
+                        TipIconButton(R.drawable.ic_app_close, "إلغاء التعديل", { editingMessage = null; text = "" }, tint = Color.White)
                     }
                 }
                 if (uploadingCount > 0) {
@@ -423,12 +422,8 @@ fun CustomGroupChatScreen(
                         .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = { showStickerTray = true }) {
-                        Icon(Icons.Default.EmojiEmotions, contentDescription = "ملصقات")
-                    }
-                    IconButton(onClick = { showAttachmentMenu = true }) {
-                        Icon(Icons.Default.AttachFile, contentDescription = "إرفاق")
-                    }
+                    TipIconButton(R.drawable.ic_app_emoji, "ملصقات", { showStickerTray = true }, tint = Color.White)
+                    TipIconButton(R.drawable.ic_app_attach, "إرفاق", { showAttachmentMenu = true }, tint = Color.White)
                     if (isRecordingAudio) {
                         Row(
                             modifier = Modifier
@@ -438,7 +433,7 @@ fun CustomGroupChatScreen(
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.Mic, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                            Icon(painterResource(R.drawable.ic_app_mic), contentDescription = null, tint = MaterialTheme.colorScheme.error)
                             Spacer(Modifier.width(8.dp))
                             Text("بيسجّل صوت...", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -484,7 +479,7 @@ fun CustomGroupChatScreen(
                                 .clip(CircleShape)
                                 .background(ChatAppSentBubbleGradient)
                         ) {
-                            Icon(Icons.Default.Stop, contentDescription = "إيقاف وإرسال", tint = Color.White)
+                            Icon(painterResource(R.drawable.ic_app_stop), contentDescription = "إيقاف وإرسال", tint = Color.White)
                         }
                     } else if (!canSend) {
                         // زرار الميكروفون لما مفيش نص متكتوب
@@ -516,7 +511,7 @@ fun CustomGroupChatScreen(
                                     listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
                                 ))
                         ) {
-                            Icon(Icons.Default.Mic, contentDescription = "تسجيل صوت", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(painterResource(R.drawable.ic_app_mic), contentDescription = "تسجيل صوت", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
                         IconButton(
@@ -543,8 +538,7 @@ fun CustomGroupChatScreen(
                                     )
                                 )
                         ) {
-                            Icon(
-                                Icons.Default.Send,
+                            Icon(painterResource(R.drawable.ic_app_send),
                                 contentDescription = "إرسال",
                                 tint = if (canSend) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -824,8 +818,7 @@ private fun GroupAvatarWithInfoBadge(
                 .clickable { onOpenInfo() },
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                Icons.Default.Info,
+            Icon(painterResource(R.drawable.ic_app_shield),
                 contentDescription = "معلومات الجروب",
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(12.dp)

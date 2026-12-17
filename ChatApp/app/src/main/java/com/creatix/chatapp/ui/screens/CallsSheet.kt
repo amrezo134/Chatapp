@@ -1,5 +1,8 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.ui.components.TipIconButton
+import com.creatix.chatapp.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -186,12 +189,8 @@ fun CallPersonRow(
                 )
             }
         }
-        IconButton(onClick = onCall) {
-            Icon(Icons.Default.Call, contentDescription = "مكالمة صوتية", tint = MaterialTheme.colorScheme.primary)
-        }
-        IconButton(onClick = onVideo) {
-            Icon(Icons.Default.Videocam, contentDescription = "مكالمة فيديو", tint = MaterialTheme.colorScheme.primary)
-        }
+        TipIconButton(R.drawable.ic_app_phone, "مكالمة صوتية", onCall, tint = Color.White)
+        TipIconButton(R.drawable.ic_app_video, "مكالمة فيديو", onVideo, tint = Color.White)
     }
 }
 
@@ -237,8 +236,7 @@ private fun RecentCallRow(
             )
         }
         IconButton(onClick = onCallAgain, enabled = canCallBack) {
-            Icon(
-                Icons.Default.Call,
+            Icon(painterResource(R.drawable.ic_app_phone),
                 contentDescription = "اتصل تاني",
                 tint = if (canCallBack) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
             )

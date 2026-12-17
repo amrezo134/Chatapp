@@ -1,5 +1,8 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.ui.components.TipIconButton
+import com.creatix.chatapp.R
+import androidx.compose.ui.res.painterResource
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -224,7 +227,7 @@ fun GroupInfoScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("البايو", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
                         if (isAdmin) {
-                            Icon(Icons.Default.Edit, contentDescription = "عدّل البايو", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                            Icon(painterResource(R.drawable.ic_app_pencil), contentDescription = "عدّل البايو", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                         }
                     }
                     Spacer(Modifier.height(4.dp))
@@ -250,7 +253,7 @@ fun GroupInfoScreen(
                     )
                     if (isAdmin) {
                         TextButton(onClick = { showAddMembers = true }) {
-                            Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(painterResource(R.drawable.ic_app_user), contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("إضافة")
                         }
@@ -326,7 +329,7 @@ fun GroupInfoScreen(
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                             modifier = Modifier.fillMaxWidth().height(48.dp)
                         ) {
-                            Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(painterResource(R.drawable.ic_app_trash), contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text("حذف الجروب", fontWeight = FontWeight.SemiBold)
                         }
@@ -482,9 +485,7 @@ private fun GroupMemberRow(
         }
         if (canPromote || canRemove || canDemote || canTag) {
             Box {
-                IconButton(onClick = { menuExpanded = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "خيارات")
-                }
+                TipIconButton(R.drawable.ic_app_more, "خيارات", { menuExpanded = true }, tint = Color.White)
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     if (canPromote) DropdownMenuItem(
                         text = { Text("خليه مشرف") },
@@ -558,7 +559,7 @@ private fun AddGroupMembersDialog(
                     value = searchText,
                     onValueChange = { searchText = it },
                     placeholder = { Text("دور على مستخدم...") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_app_search), contentDescription = null) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()

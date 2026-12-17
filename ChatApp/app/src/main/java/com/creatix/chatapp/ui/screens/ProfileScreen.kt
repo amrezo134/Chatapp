@@ -588,7 +588,7 @@ private fun CallLogCard() {
                 else androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     items(items.size) { i ->
                         val e = items[i]
-                        val arrow = if (e.incoming) "↙" else "↗"
+                        val arrow = if (e.incoming) "" else ""
                         val kind = if (e.video) "فيديو" else "صوت"
                         val res = when (e.outcome) {
                             "done" -> "${e.durationSec / 60}:${"%02d".format(e.durationSec % 60)}"

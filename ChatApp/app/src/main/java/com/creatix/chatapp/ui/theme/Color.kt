@@ -43,3 +43,9 @@ val BubbleReceivedDark = Color(0xFF242433)
 val OnlineGreen = Color(0xFF2ECC71)
 val ErrorRed = Color(0xFFE5484D)
 val SeenBlue = Color(0xFF6FD8FF)
+
+// ===== Accent (اللون الأساسي الجديد: أخضر واحد في التطبيق كله) =====
+// الأيقونات نفسها أبيض/أسود بس، والأخضر بيتحط على الأزرار الأساسية بس.
+val AccentGreen = Color(0xFF1FA463)
+val AccentGreenDark = Color(0xFF16804C)
+val AccentGreenSoft = Color(0xFF25D366)

@@ -165,7 +165,7 @@ fun DocumentViewerDialog(url: String, fileName: String, onDismiss: () -> Unit) {
     val download = rememberFileDownloader()
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
-        title = { androidx.compose.material3.Text("📄 " + fileName.ifBlank { "مستند" }) },
+        title = { androidx.compose.material3.Text(" " + fileName.ifBlank { "مستند" }) },
         text = { androidx.compose.material3.Text("الملف بيتحفظ في مجلد التنزيلات وتفتحه من هناك.") },
         confirmButton = { androidx.compose.material3.TextButton(onClick = { download(url, fileName.ifBlank { "document" }); onDismiss() }) { androidx.compose.material3.Text("تحميل") } },
         dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { androidx.compose.material3.Text("إغلاق") } }
@@ -284,7 +284,7 @@ fun AudioPlayerBubble(url: String, isMine: Boolean, fileName: String = "") {
             }
             Spacer(Modifier.height(2.dp))
             Text(
-                text = if (isPrepared) "${formatMs(currentPos)} / ${formatMs(duration)}" else "🎤 مقطع صوتي",
+                text = if (isPrepared) "${formatMs(currentPos)} / ${formatMs(duration)}" else " مقطع صوتي",
                 fontSize = 11.sp,
                 color = tint.copy(alpha = 0.85f)
             )

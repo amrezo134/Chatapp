@@ -298,7 +298,7 @@ private fun CallScreen(
                                     )
                                 }
                                 Text(
-                                    p.name + if (p.muted) "  🔇" else "",
+                                    p.name + if (p.muted) " " else "",
                                     color = Color.White,
                                     fontSize = 12.sp,
                                     modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)

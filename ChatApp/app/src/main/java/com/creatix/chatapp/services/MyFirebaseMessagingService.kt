@@ -149,14 +149,16 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         if (isGroupNotif && !com.creatix.chatapp.util.NotifPrefs.groupsOn(applicationContext)) return
         if (!isGroupNotif && !com.creatix.chatapp.util.NotifPrefs.messagesOn(applicationContext)) return
         // الإشعار اللي جاي من السيرفر عام ("رسالة جديدة"): نص الرسالة بنجيبه إحنا على التليفون ونفكّه محليًا
+        var notifKind = NotifType.TEXT
         val shownBody = if (com.creatix.chatapp.util.NotifPrefs.hideContent(applicationContext)) "رسالة جديدة" else {
             val generic = body.isBlank() || body == "رسالة جديدة"
             val local = if (generic) fetchPreview(senderUid, groupKey, fromUid) else null
-            local ?: com.creatix.chatapp.util.E2eeGroup.decryptForTopic(groupKey.orEmpty(), com.creatix.chatapp.util.E2ee.decryptIfNeeded(body)).ifBlank { "رسالة جديدة" }
+            if (local != null) notifKind = local.kind
+            local?.text ?: com.creatix.chatapp.util.E2eeGroup.decryptForTopic(groupKey.orEmpty(), com.creatix.chatapp.util.E2ee.decryptIfNeeded(body)).ifBlank { "رسالة جديدة" }
         }
 
         try {
-            showNotification(title, shownBody, senderUid)
+            showNotification(title, shownBody, senderUid, notifKind)
         } catch (e: Exception) {
             Log.e("FCM", "showNotification failed: ${e.javaClass.simpleName} - ${friendlyError(e)}", e)
         }
@@ -167,42 +169,44 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
      * بيجيب آخر رسالة من المرسل من Firestore (بحساب المستخدم المسجّل على التليفون) ويفك تشفيرها محليًا.
      * لو أي حاجة فشلت (مفيش نت، الرسالة اتمسحت، التشفير مقفول) بيرجع null والإشعار يفضل "رسالة جديدة".
      */
-    private fun fetchPreview(senderUid: String, groupKey: String?, fromUid: String?): String? {
+    private data class Preview(val text: String?, val kind: String)
+
+    private fun fetchPreview(senderUid: String, groupKey: String?, fromUid: String?): Preview {
         return try {
-            val me = FirebaseAuth.getInstance().currentUser?.uid ?: return null
+            val me = FirebaseAuth.getInstance().currentUser?.uid ?: return Preview(null, NotifType.TEXT)
             val db = FirebaseFirestore.getInstance()
             val col = when {
                 groupKey == "global_group" -> db.collection("groups").document(com.creatix.chatapp.data.GLOBAL_GROUP_ID).collection("messages")
                 groupKey?.startsWith("cg_") == true -> db.collection("custom_groups").document(groupKey.removePrefix("cg_")).collection("messages")
                 senderUid.isNotBlank() -> db.collection("chats").document(com.creatix.chatapp.data.chatIdFor(senderUid, me)).collection("messages")
-                else -> return null
+                else -> return Preview(null, NotifType.TEXT)
             }
             val who = if (!groupKey.isNullOrBlank()) fromUid.orEmpty() else senderUid
             val snap = com.google.android.gms.tasks.Tasks.await(
                 col.orderBy("timestamp", com.google.firebase.firestore.Query.Direction.DESCENDING).limit(6).get(),
                 8, java.util.concurrent.TimeUnit.SECONDS
             )
-            val doc = snap.documents.firstOrNull { it.getString("senderId") == who && it.getBoolean("deleted") != true } ?: return null
+            val doc = snap.documents.firstOrNull { it.getString("senderId") == who && it.getBoolean("deleted") != true } ?: return Preview(null, NotifType.TEXT)
             val raw = doc.getString("text").orEmpty()
             if (raw.isNotBlank()) {
                 val dec = com.creatix.chatapp.util.E2eeGroup.decryptForTopic(groupKey.orEmpty(), com.creatix.chatapp.util.E2ee.decryptIfNeeded(raw))
-                if (dec == raw && raw.startsWith("enc")) return null
-                if (dec.startsWith("enc1:") || dec.startsWith("🔒")) return null
-                return dec.take(200)
+                if (dec == raw && raw.startsWith("enc")) return Preview(null, NotifType.TEXT)
+                if (dec.startsWith("enc1:") || dec.startsWith("")) return Preview(null, NotifType.TEXT)
+                return Preview(dec.take(200), NotifType.TEXT)
             }
             when (doc.getString("fileType").orEmpty()) {
-                "image" -> "📷 صورة"
-                "video" -> "🎥 فيديو"
-                "audio" -> "🎤 رسالة صوتية"
-                "document" -> "📄 مستند"
-                "sticker" -> "ملصق"
-                "contact" -> "👤 جهة اتصال"
-                "poll" -> "📊 استطلاع"
-                "event" -> "📅 مناسبة"
-                else -> if (doc.getString("fileUrl").orEmpty().isNotBlank()) "📎 مرفق" else null
+                "image" -> Preview("صورة", NotifType.IMAGE)
+                "video" -> Preview("فيديو", NotifType.VIDEO)
+                "audio" -> Preview("رسالة صوتية", NotifType.VOICE)
+                "document" -> Preview("مستند", NotifType.DOCUMENT)
+                "sticker" -> Preview("ملصق", NotifType.STICKER)
+                "contact" -> Preview("جهة اتصال", NotifType.CONTACT)
+                "poll" -> Preview("استطلاع", NotifType.TEXT)
+                "event" -> Preview("مناسبة", NotifType.TEXT)
+                else -> if (doc.getString("fileUrl").orEmpty().isNotBlank()) Preview("مرفق", NotifType.DOCUMENT) else Preview(null, NotifType.TEXT)
             }
         } catch (e: Exception) {
-            null
+            Preview(null, NotifType.TEXT)
         }
     }
 
@@ -253,7 +257,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         }
     }
 
-    private fun showNotification(title: String, body: String, senderUid: String) {
+    private fun showNotification(title: String, body: String, senderUid: String, kind: String = NotifType.TEXT) {
         createChannelIfNeeded()
 
         // مفتاح تجميع الرسائل: بيستخدم الـ senderUid لو موجود، عشان كل محادثة
@@ -310,7 +314,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             )
         }
         val notification = replyBuilder
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(NotifType.smallIcon(kind))
             .setColor(getColor(R.color.notification_color))
             .setStyle(messagingStyle)
             .setContentTitle(title)

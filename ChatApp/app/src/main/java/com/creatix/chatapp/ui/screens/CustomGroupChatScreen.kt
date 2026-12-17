@@ -134,7 +134,7 @@ fun CustomGroupChatScreen(
     }
     chatTools.onPinMessage = { id ->
         messages.firstOrNull { it.id == id }?.let { m ->
-            val np = (group.pins.filter { it["id"] != id } + mapOf("id" to id, "text" to m.text.ifBlank { "📎 مرفق" }.take(80), "by" to myUid)).takeLast(3)
+            val np = (group.pins.filter { it["id"] != id } + mapOf("id" to id, "text" to m.text.ifBlank { " مرفق" }.take(80), "by" to myUid)).takeLast(3)
             com.google.firebase.firestore.FirebaseFirestore.getInstance().collection("custom_groups").document(group.id).update("pins", np)
         }
     }
@@ -877,7 +877,7 @@ private fun CustomGroupMessageBubble(
         modifier = Modifier.fillMaxWidth().background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent),
         horizontalAlignment = if (isMine) Alignment.End else Alignment.Start
     ) {
-        if (isStarredMsg) Text("⭐", fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
+        if (isStarredMsg) Text("", fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
         Box(
             modifier = Modifier
                 .shadow(if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else if (isMine) 3.dp else 1.dp, bubbleShape, clip = false)
@@ -931,7 +931,7 @@ private fun CustomGroupMessageBubble(
             }
             if (message.deleted) {
                 Text(
-                    text = "🚫 تم حذف هذه الرسالة",
+                    text = " تم حذف هذه الرسالة",
                     fontStyle = FontStyle.Italic,
                     fontSize = 13.sp,
                     color = if (isMine) Color.White.copy(alpha = 0.8f) else incomingSub
@@ -949,7 +949,7 @@ private fun CustomGroupMessageBubble(
                 }
                 if (message.forwarded) {
                     Text(
-                        text = "↪ تم التوجيه",
+                        text = " تم التوجيه",
                         fontSize = 11.sp,
                         fontStyle = FontStyle.Italic,
                         color = if (isMine) Color.White.copy(alpha = 0.8f) else incomingSub
@@ -979,7 +979,7 @@ private fun CustomGroupMessageBubble(
                         }
                         "video" -> {
                             Text(
-                                text = "🎬 ${message.fileName.ifBlank { "فيديو" }} (اضغط للتشغيل)",
+                                text = " ${message.fileName.ifBlank { "فيديو" }} (اضغط للتشغيل)",
                                 color = if (isMine) Color.White else incomingText
                             )
                         }
@@ -988,7 +988,7 @@ private fun CustomGroupMessageBubble(
                         }
                         "document" -> {
                             Text(
-                                text = "📄 ${message.fileName.ifBlank { "مستند" }} (اضغط للفتح)",
+                                text = " ${message.fileName.ifBlank { "مستند" }} (اضغط للفتح)",
                                 color = if (isMine) Color.White else incomingText
                             )
                         }

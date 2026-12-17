@@ -28,7 +28,7 @@ fun E2eeCard() {
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text("🔒 التشفير التجريبي (E2EE)", fontWeight = FontWeight.SemiBold)
+            Text(" التشفير التجريبي (E2EE)", fontWeight = FontWeight.SemiBold)
             Text("نسخة تجريبية: بيشفّر الرسايل النصية في الشات الخاص بس. جرّبه على موبايلين قبل ما تعتمد عليه. الصور والملفات والجروبات مش مشفرة.", style = MaterialTheme.typography.bodySmall)
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text("تفعيل التشفير على الجهاز ده", modifier = Modifier.weight(1f))
@@ -97,7 +97,7 @@ private fun LinkedBrowsers(uid: String) {
         onDispose { reg.remove() }
     }
     Spacer(Modifier.height(6.dp))
-    Text("💻 المتصفحات المربوطة", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+    Text(" المتصفحات المربوطة", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
     Text(
         "أي متصفح مربوط بياخد رسايلك الخاصة ويأكد استلامه، وبعدها نسخة السيرفر بتتمسح. لو شلت الربط مش هيوصله جديد.",
         style = MaterialTheme.typography.bodySmall

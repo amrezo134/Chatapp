@@ -59,7 +59,7 @@ fun StickerTray(
                     TextButton(onClick = {
                         favs = if (st.id in favs) favs - st.id else favs + st.id
                         sp.edit().putStringSet("favs", favs).apply(); menuFor = null
-                    }) { Text(if (st.id in favs) "شيل من المفضلة" else "⭐ ضيف للمفضلة") }
+                    }) { Text(if (st.id in favs) "شيل من المفضلة" else " ضيف للمفضلة") }
                     TextButton(onClick = { menuFor = null; onDelete(st) }) { Text("مسح الملصق", color = MaterialTheme.colorScheme.error) }
                 }
             },
@@ -137,7 +137,7 @@ fun StickerTray(
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (st.isVideo) {
-                                    Text("🎬", style = MaterialTheme.typography.headlineSmall)
+                                    Text("", style = MaterialTheme.typography.headlineSmall)
                                 } else {
                                     AsyncImage(
                                         model = if (st.url.isNotBlank()) st.url else java.io.File(st.localPath),
@@ -147,11 +147,11 @@ fun StickerTray(
                                     )
                                 }
                                 if (st.id in favs) {
-                                    Text("⭐", style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.TopStart).padding(3.dp))
+                                    Text("", style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.TopStart).padding(3.dp))
                                 }
                                 if (st.hasSound) {
                                     Text(
-                                        "🔊",
+                                        "",
                                         style = MaterialTheme.typography.labelSmall,
                                         modifier = Modifier.align(Alignment.BottomEnd).padding(3.dp)
                                     )

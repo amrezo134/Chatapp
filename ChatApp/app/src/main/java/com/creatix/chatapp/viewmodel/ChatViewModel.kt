@@ -535,7 +535,7 @@ class ChatViewModel(
         _createGroupState.value = CreateGroupState.Loading
         viewModelScope.launch {
             try {
-                val finalName = if (channel && !name.trim().startsWith("📢")) "📢 " + name.trim() else name.trim()
+                val finalName = if (channel && !name.trim().startsWith("")) " " + name.trim() else name.trim()
                 val groupId = repository.createCustomGroup(finalName, ownerId, memberIds)
                 if (channel) repository.makeChannel(groupId)
                 _createGroupState.value = CreateGroupState.Success(groupId)

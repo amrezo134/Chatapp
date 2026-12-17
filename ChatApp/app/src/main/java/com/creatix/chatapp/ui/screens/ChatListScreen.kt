@@ -100,7 +100,7 @@ fun ChatListScreen(
     }
     if (gateKey != null) AlertDialog(
         onDismissRequest = { gateKey = null },
-        title = { Text("🔒 الشات مقفول") },
+        title = { Text(" الشات مقفول") },
         text = {
             OutlinedTextField(value = gatePin, onValueChange = { gatePin = it.filter(Char::isDigit).take(8); gateWrong = false },
                 label = { Text("الكود") }, singleLine = true, isError = gateWrong,
@@ -184,13 +184,13 @@ fun ChatListScreen(
             text = {
                 Column {
                     TextButton(onClick = { toggleChatLock(key); blockTarget = null }) {
-                        Text(if (key in com.creatix.chatapp.util.ChatFlags.locked.keys) "🔓 فك قفل الشات" else "🔒 قفل الشات")
+                        Text(if (key in com.creatix.chatapp.util.ChatFlags.locked.keys) " فك قفل الشات" else " قفل الشات")
                     }
                     TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.pinned.set(appCtx, key, !isPinned); blockTarget = null }) {
                         Text(if (isPinned) "شيل التثبيت" else "ثبّت فوق")
                     }
                     TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.favorites.set(appCtx, key, key !in favKeys); blockTarget = null }) {
-                        Text(if (key in favKeys) "شيل من المفضلة" else "⭐ أضف للمفضلة")
+                        Text(if (key in favKeys) "شيل من المفضلة" else " أضف للمفضلة")
                     }
                     TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.unreadMarks.set(appCtx, key, key !in markKeys); blockTarget = null }) {
                         Text(if (key in markKeys) "شيل علامة غير مقروء" else "علّم كغير مقروء")
@@ -207,7 +207,7 @@ fun ChatListScreen(
                         com.creatix.chatapp.util.ChatSoundStore.set(appCtx, key, (cur + 1) % 4)
                         blockTarget = null
                     }) {
-                        Text("🔔 صوت الإشعار: ${com.creatix.chatapp.util.ChatSoundStore.label(com.creatix.chatapp.util.ChatSoundStore.get(appCtx, key))} (اضغط للتغيير)")
+                        Text(" صوت الإشعار: ${com.creatix.chatapp.util.ChatSoundStore.label(com.creatix.chatapp.util.ChatSoundStore.get(appCtx, key))} (اضغط للتغيير)")
                     }
                     TextButton(onClick = { reportTarget = t; blockTarget = null }) {
                         Text("إبلاغ عن المستخدم", color = MaterialTheme.colorScheme.error)
@@ -247,13 +247,13 @@ fun ChatListScreen(
             text = {
                 Column {
                     TextButton(onClick = { toggleChatLock(key); groupMuteTarget = null }) {
-                        Text(if (key in com.creatix.chatapp.util.ChatFlags.locked.keys) "🔓 فك قفل الشات" else "🔒 قفل الشات")
+                        Text(if (key in com.creatix.chatapp.util.ChatFlags.locked.keys) " فك قفل الشات" else " قفل الشات")
                     }
                     TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.pinned.set(appCtx, key, !isPinned); groupMuteTarget = null }) {
                         Text(if (isPinned) "شيل التثبيت" else "ثبّت فوق")
                     }
                     TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.favorites.set(appCtx, key, key !in favKeys); groupMuteTarget = null }) {
-                        Text(if (key in favKeys) "شيل من المفضلة" else "⭐ أضف للمفضلة")
+                        Text(if (key in favKeys) "شيل من المفضلة" else " أضف للمفضلة")
                     }
                     TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.unreadMarks.set(appCtx, key, key !in markKeys); groupMuteTarget = null }) {
                         Text(if (key in markKeys) "شيل علامة غير مقروء" else "علّم كغير مقروء")
@@ -300,7 +300,7 @@ fun ChatListScreen(
                     names.forEach { n ->
                         val inIt = "$n\u0001$tk" in listKeys
                         TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.lists.set(appCtx, "$n\u0001$tk", !inIt); listPickTarget = null }) {
-                            Text((if (inIt) "✔ " else "") + n)
+                            Text((if (inIt) " " else "") + n)
                         }
                     }
                     OutlinedTextField(value = newName, onValueChange = { newName = it.take(20) }, label = { Text("قايمة جديدة") }, singleLine = true)
@@ -474,7 +474,7 @@ fun ChatListScreen(
                     itemsIndexed(groupsShown, key = { _, g -> "group_${g.id}" }) { gi, group ->
                         Column {
                         if (group.community.isNotBlank() && (gi == 0 || groupsShown[gi - 1].community != group.community)) {
-                            SectionLabel("🏘 ${group.community}")
+                            SectionLabel(" ${group.community}")
                         }
                         CustomGroupRow(
                             group = group,
@@ -623,7 +623,7 @@ private fun UserRow(
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                (if (pinned) "📌 " else "") + (if (com.creatix.chatapp.util.MuteStore.userKey(user.uid) in com.creatix.chatapp.util.ChatFlags.unreadMarks.keys) "🔵 " else "") + user.displayName.ifBlank { user.email } + if (muted) "  🔕" else "",
+                (if (pinned) " " else "") + (if (com.creatix.chatapp.util.MuteStore.userKey(user.uid) in com.creatix.chatapp.util.ChatFlags.unreadMarks.keys) " " else "") + user.displayName.ifBlank { user.email } + if (muted) " " else "",
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -708,7 +708,7 @@ private fun CustomGroupRow(group: ChatGroup, unreadCount: Int, onClick: () -> Un
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                (if (pinned) "📌 " else "") + (if (com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in com.creatix.chatapp.util.ChatFlags.unreadMarks.keys) "🔵 " else "") + group.name + if (muted) "  🔕" else "",
+                (if (pinned) " " else "") + (if (com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in com.creatix.chatapp.util.ChatFlags.unreadMarks.keys) " " else "") + group.name + if (muted) " " else "",
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

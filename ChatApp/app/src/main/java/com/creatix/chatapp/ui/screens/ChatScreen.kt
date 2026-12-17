@@ -128,7 +128,7 @@ fun ChatScreen(
         chatTools.onSetDisappear = { ms -> ref.update(mapOf("disappearMs" to ms, "disappearSince" to System.currentTimeMillis())) }
         chatTools.onPinMessage = { id ->
             messages.firstOrNull { it.id == id }?.let { m ->
-                val np = (chatTools.pins.filter { it["id"] != id } + mapOf("id" to id, "text" to m.text.ifBlank { "📎 مرفق" }.take(80), "by" to myUid)).takeLast(3)
+                val np = (chatTools.pins.filter { it["id"] != id } + mapOf("id" to id, "text" to m.text.ifBlank { " مرفق" }.take(80), "by" to myUid)).takeLast(3)
                 ref.update("pins", np)
             }
         }
@@ -1231,7 +1231,7 @@ private fun MessageBubble(
         modifier = Modifier.fillMaxWidth().background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent),
         horizontalAlignment = if (isMine) Alignment.End else Alignment.Start
     ) {
-        if (isStarredMsg) Text("⭐", fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
+        if (isStarredMsg) Text("", fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
         Box(
             modifier = Modifier
                 .shadow(if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else if (isMine) 3.dp else 1.dp, bubbleShape, clip = false)
@@ -1291,7 +1291,7 @@ private fun MessageBubble(
             }
             if (message.deleted) {
                 Text(
-                    text = "🚫 تم حذف هذه الرسالة",
+                    text = " تم حذف هذه الرسالة",
                     fontStyle = FontStyle.Italic,
                     fontSize = 13.sp,
                     color = if (isMine) Color.White.copy(alpha = 0.8f) else incomingSub
@@ -1301,7 +1301,7 @@ private fun MessageBubble(
             Column {
                 if (message.forwarded) {
                     Text(
-                        text = "↪ تم التوجيه",
+                        text = " تم التوجيه",
                         fontSize = 11.sp,
                         fontStyle = FontStyle.Italic,
                         color = if (isMine) Color.White.copy(alpha = 0.8f) else incomingSub
@@ -1343,8 +1343,8 @@ private fun MessageBubble(
                         val openedKey = "once|" + message.id
                         val opened = openedKey in MessageLocalStore.hidden
                         Text(
-                            text = if (isMine) "📷 صورة مرة واحدة (اتبعتت)"
-                                else if (opened) "📷 اتفتحت (مرة واحدة)" else "📷 صورة مرة واحدة، اضغط للفتح",
+                            text = if (isMine) " صورة مرة واحدة (اتبعتت)"
+                                else if (opened) " اتفتحت (مرة واحدة)" else " صورة مرة واحدة، اضغط للفتح",
                             color = if (isMine) Color.White else incomingText
                         )
                     } else when (message.fileType) {
@@ -1370,7 +1370,7 @@ private fun MessageBubble(
                         }
                         "video" -> {
                             Text(
-                                text = "🎬 ${message.fileName.ifBlank { "فيديو" }} (اضغط للتشغيل)",
+                                text = " ${message.fileName.ifBlank { "فيديو" }} (اضغط للتشغيل)",
                                 color = if (isMine) Color.White else incomingText
                             )
                         }
@@ -1379,7 +1379,7 @@ private fun MessageBubble(
                         }
                         "document" -> {
                             Text(
-                                text = "📄 ${message.fileName.ifBlank { "مستند" }} (اضغط للفتح)",
+                                text = " ${message.fileName.ifBlank { "مستند" }} (اضغط للفتح)",
                                 color = if (isMine) Color.White else incomingText
                             )
                         }
@@ -1387,14 +1387,14 @@ private fun MessageBubble(
                 }
                 if (message.contactName.isNotBlank()) {
                     Text(
-                        text = "👤 ${message.contactName}${if (message.contactPhone.isNotBlank()) " - ${message.contactPhone}" else ""}",
+                        text = " ${message.contactName}${if (message.contactPhone.isNotBlank()) " - ${message.contactPhone}" else ""}",
                         color = if (isMine) Color.White else incomingText
                     )
                 }
                 if (message.pollQuestion.isNotBlank()) {
                     Column {
                         Text(
-                            text = "📊 ${message.pollQuestion}",
+                            text = " ${message.pollQuestion}",
                             fontWeight = FontWeight.SemiBold,
                             color = if (isMine) Color.White else incomingText
                         )
@@ -1409,7 +1409,7 @@ private fun MessageBubble(
                 }
                 if (message.eventTitle.isNotBlank()) {
                     Text(
-                        text = "📅 ${message.eventTitle}",
+                        text = " ${message.eventTitle}",
                         color = if (isMine) Color.White else incomingText
                     )
                 }
@@ -1435,7 +1435,7 @@ private fun MessageBubble(
                     if (isMine) {
                         Spacer(Modifier.width(3.dp))
                         Text(
-                            text = if (message.pending) "🕓" else if (message.seen && ActiveChatTools.tools?.otherNoReceipts != true) "✓✓" else "✓",
+                            text = if (message.pending) "" else if (message.seen && ActiveChatTools.tools?.otherNoReceipts != true) "" else "",
                             fontSize = 10.sp,
                             color = if (message.seen && ActiveChatTools.tools?.otherNoReceipts != true) com.creatix.chatapp.ui.theme.SeenBlue else infoColor
                         )

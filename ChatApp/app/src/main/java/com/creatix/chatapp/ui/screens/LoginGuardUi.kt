@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 fun LoginGuardCard() {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text("🛡️ التحقق بخطوتين (كود الدخول)", fontWeight = FontWeight.SemiBold)
+            Text(" التحقق بخطوتين (كود الدخول)", fontWeight = FontWeight.SemiBold)
             Text(
                 "الحماية شغالة إجباري لكل الحسابات ومش ممكن تتقفل: أي دخول من جهاز جديد بيطلب كود من ٦ أرقام بيوصل لتطبيق Creatix Mail (لازم يكون متثبت ومسجل بنفس الحساب ومعمول له 12 كلمة استرجاع).",
                 style = MaterialTheme.typography.bodySmall

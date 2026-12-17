@@ -29,7 +29,7 @@ class AiChatViewModel : ViewModel() {
     }
 
     private val greeting = AiChatMessage(
-        text = "أهلاً! أنا مساعدك الذكي جوه التطبيق، اسألني أي حاجة 👋",
+        text = "أهلاً! أنا مساعدك الذكي جوه التطبيق، اسألني أي حاجة ",
         isFromUser = false
     )
 
@@ -256,7 +256,7 @@ class AiChatViewModel : ViewModel() {
         if (trimmed.isBlank() || _isSending.value) return
         _pendingImage.value = null
 
-        val shown = if (image != null) "📷 $trimmed" else trimmed
+        val shown = if (image != null) " $trimmed" else trimmed
         val userMsg = AiChatMessage(
             text = if (quote.isNullOrBlank()) shown else com.creatix.chatapp.data.AiQuote.encode(quote, shown),
             isFromUser = true, imageBase64 = image

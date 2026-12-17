@@ -287,7 +287,7 @@ fun GroupChatScreen(
                         IconButton(onClick = {
                             com.creatix.chatapp.util.MuteStore.setMuted(muteCtx, muteKey, !isMuted)
                             android.widget.Toast.makeText(muteCtx, if (!isMuted) "اتكتم الجروب" else "اتفعلت الإشعارات", android.widget.Toast.LENGTH_SHORT).show()
-                        }) { Text(if (isMuted) "🔕" else "🔔", fontSize = 20.sp) }
+                        }) { Text(if (isMuted) "" else "", fontSize = 20.sp) }
                     },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
@@ -491,7 +491,7 @@ fun GroupChatScreen(
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("📌", modifier = Modifier.padding(end = 8.dp))
+                    Text("", modifier = Modifier.padding(end = 8.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text((p["senderName"] as? String).orEmpty(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         Text((p["text"] as? String).orEmpty(), maxLines = 2, style = MaterialTheme.typography.bodySmall)
@@ -749,7 +749,7 @@ private fun GroupMessageBubble(
         modifier = Modifier.fillMaxWidth().background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent),
         horizontalAlignment = if (isMine) Alignment.End else Alignment.Start
     ) {
-        if (isStarredMsg) Text("⭐", fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
+        if (isStarredMsg) Text("", fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
         Box(
             modifier = Modifier
                 .shadow(if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else if (isMine) 3.dp else 1.dp, bubbleShape, clip = false)
@@ -804,7 +804,7 @@ private fun GroupMessageBubble(
             }
             if (message.deleted) {
                 Text(
-                    text = "🚫 تم حذف هذه الرسالة",
+                    text = " تم حذف هذه الرسالة",
                     fontStyle = FontStyle.Italic,
                     fontSize = 13.sp,
                     color = if (isMine) Color.White.copy(alpha = 0.8f) else incomingSub
@@ -822,7 +822,7 @@ private fun GroupMessageBubble(
                 }
                 if (message.forwarded) {
                     Text(
-                        text = "↪ تم التوجيه",
+                        text = " تم التوجيه",
                         fontSize = 11.sp,
                         fontStyle = FontStyle.Italic,
                         color = if (isMine) Color.White.copy(alpha = 0.8f) else incomingSub
@@ -852,7 +852,7 @@ private fun GroupMessageBubble(
                         }
                         "video" -> {
                             Text(
-                                text = "🎬 ${message.fileName.ifBlank { "فيديو" }} (اضغط للتشغيل)",
+                                text = " ${message.fileName.ifBlank { "فيديو" }} (اضغط للتشغيل)",
                                 color = if (isMine) Color.White else incomingText
                             )
                         }
@@ -861,7 +861,7 @@ private fun GroupMessageBubble(
                         }
                         "document" -> {
                             Text(
-                                text = "📄 ${message.fileName.ifBlank { "مستند" }} (اضغط للفتح)",
+                                text = " ${message.fileName.ifBlank { "مستند" }} (اضغط للفتح)",
                                 color = if (isMine) Color.White else incomingText
                             )
                         }

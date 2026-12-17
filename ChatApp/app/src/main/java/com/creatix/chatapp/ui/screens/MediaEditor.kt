@@ -1,5 +1,10 @@
 package com.creatix.chatapp.ui.screens
 
+import androidx.compose.ui.res.painterResource
+import com.creatix.chatapp.R
+import com.creatix.chatapp.ui.theme.AccentGreen
+import com.creatix.chatapp.ui.theme.AccentGreenDark
+import com.creatix.chatapp.ui.components.TipIconButton
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
@@ -376,20 +381,20 @@ internal fun ImageEditorDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    IconButton(onClick = onCancel) { Text("✕", color = Color.White, fontSize = 20.sp) }
-                    tool("✂", mode == EMode.CROP) { mode = if (mode == EMode.CROP) EMode.NONE else EMode.CROP }
-                    IconButton(onClick = { rotate90() }) { Text("⟳", color = Color.White, fontSize = 20.sp) }
-                    tool("✏", mode == EMode.DRAW) { mode = if (mode == EMode.DRAW) EMode.NONE else EMode.DRAW }
+                    TipIconButton(R.drawable.ic_app_close, "إلغاء", onCancel)
+                    TipIconButton(R.drawable.ic_app_crop, "قص", { mode = if (mode == EMode.CROP) EMode.NONE else EMode.CROP }, active = mode == EMode.CROP)
+                    TipIconButton(R.drawable.ic_app_rotate, "تدوير", { rotate90() })
+                    TipIconButton(R.drawable.ic_app_brush, "رسم", { mode = if (mode == EMode.DRAW) EMode.NONE else EMode.DRAW }, active = mode == EMode.DRAW)
                     // Aa بيفتح لوحة المفاتيح على طول بخانة نص جاهزة للكتابة
-                    tool("Aa", mode == EMode.TEXT) { mode = EMode.TEXT; askText = true }
-                    tool("😀", showEmoji) { showEmoji = !showEmoji }
-                    IconButton(onClick = { showStickerPicker = true }) { Text("🖼", fontSize = 18.sp) }
-                    IconButton(onClick = { undoLast() }) { Text("↶", color = Color.White, fontSize = 20.sp) }
+                    TipIconButton(R.drawable.ic_app_text, "نص", { mode = EMode.TEXT; askText = true }, active = mode == EMode.TEXT)
+                    TipIconButton(R.drawable.ic_app_emoji, "إيموجي", { showEmoji = !showEmoji }, active = showEmoji)
+                    TipIconButton(R.drawable.ic_app_image, "ستيكر", { showStickerPicker = true })
+                    TipIconButton(R.drawable.ic_app_undo, "تراجع", { undoLast() })
                     if (allowOnce) {
                         FilterChip(
                             selected = EditOnce.on,
                             onClick = { EditOnce.on = !EditOnce.on },
-                            label = { Text(if (EditOnce.on) "① مرة واحدة" else "① عادي", fontSize = 11.sp) }
+                            label = { Text(if (EditOnce.on) "مرة واحدة" else "عادي", fontSize = 11.sp) }
                         )
                     }
                 }
@@ -689,10 +694,17 @@ internal fun ImageEditorDialog(
                             .padding(start = 4.dp)
                             .size(46.dp)
                             .clip(CircleShape)
-                            .background(if (saving) Color(0xFF1B5E20) else Color(0xFF25D366))
+                            .background(if (saving) AccentGreenDark else AccentGreen)
                             .clickable(enabled = !saving) { doSend() },
                         contentAlignment = Alignment.Center
-                    ) { Text("➤", color = Color.White, fontSize = 20.sp) }
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_app_send),
+                            contentDescription = "إرسال",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 }
             }
             }

@@ -282,9 +282,9 @@ fun AiChatScreen(
                     ) {
                         Text(
                             when {
-                                recording -> "🔴 بسجّل... اضغط على الميكروفون تاني عشان توقف"
+                                recording -> " بسجّل... اضغط على الميكروفون تاني عشان توقف"
                                 isTranscribing -> "⏳ بحوّل الصوت لنص..."
-                                else -> "📷 صورة جاهزة للإرسال"
+                                else -> " صورة جاهزة للإرسال"
                             },
                             style = MaterialTheme.typography.labelMedium,
                             modifier = Modifier.weight(1f)
@@ -635,7 +635,7 @@ private fun UsageBar(usage: com.creatix.chatapp.repository.AiUsage?) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
-                "⚡ Groq: متبقي $remaining من ${usage.limit} طلب",
+                " Groq: متبقي $remaining من ${usage.limit} طلب",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

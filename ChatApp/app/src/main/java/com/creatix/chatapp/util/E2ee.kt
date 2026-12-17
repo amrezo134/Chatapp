@@ -27,7 +27,7 @@ object E2ee {
     @Volatile var appContext: Context? = null
     private const val PREFS = "e2ee_prefs"
     const val PREFIX = "enc1:"
-    const val LOCKED_TEXT = "🔒 رسالة مشفرة (المفتاح مش موجود على الجهاز ده)"
+    const val LOCKED_TEXT = " رسالة مشفرة (المفتاح مش موجود على الجهاز ده)"
 
     internal fun p(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     internal fun b64(b: ByteArray) = Base64.encodeToString(b, Base64.NO_WRAP)

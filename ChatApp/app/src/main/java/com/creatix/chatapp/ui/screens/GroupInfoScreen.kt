@@ -292,7 +292,7 @@ fun GroupInfoScreen(
                     var showCom by remember { mutableStateOf(false) }
                     var comText by remember(group.community) { mutableStateOf(group.community) }
                     TextButton(onClick = { showCom = true }, modifier = Modifier.padding(horizontal = 12.dp)) {
-                        Text("🏘 المجتمع: " + group.community.ifBlank { "مفيش (اضغط للتحديد)" })
+                        Text(" المجتمع: " + group.community.ifBlank { "مفيش (اضغط للتحديد)" })
                     }
                     if (showCom) AlertDialog(
                         onDismissRequest = { showCom = false },
@@ -467,7 +467,7 @@ private fun GroupMemberRow(
                 overflow = TextOverflow.Ellipsis
             )
             if (tag.isNotBlank()) {
-                Text("🏷 $tag", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                Text(" $tag", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
             }
             if (isTargetOwner || isTargetAdmin) {
                 Text(

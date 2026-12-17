@@ -88,7 +88,7 @@ class SocialViewModel : ViewModel() {
             val err = repo.claimUsername(myUid, raw, u?.displayName ?: "", u?.photoUrl ?: "")
             if (err != null) _message.value = err else {
                 refreshMe(myUid)
-                _message.value = "تم حجز اليوزرنيم ✅"
+                _message.value = "تم حجز اليوزرنيم "
             }
         }
     }
@@ -115,7 +115,7 @@ class SocialViewModel : ViewModel() {
             val err = repo.sendRequest(me, toUid)
             if (err == null) {
                 prefs.edit().putLong("day", today).putInt("count", count + 1).apply()
-                _message.value = "اتبعت الطلب ✅"
+                _message.value = "اتبعت الطلب "
                 _lookup.value = null
             } else _message.value = err
         }
@@ -123,7 +123,7 @@ class SocialViewModel : ViewModel() {
 
     fun accept(myUid: String, req: FriendRequest) {
         viewModelScope.launch {
-            try { repo.acceptRequest(myUid, req); _message.value = "بقيتوا أصحاب ✅" }
+            try { repo.acceptRequest(myUid, req); _message.value = "بقيتوا أصحاب " }
             catch (e: Exception) { _message.value = "ما قدرناش نقبل الطلب، جرب تاني" }
         }
     }
@@ -139,7 +139,7 @@ class SocialViewModel : ViewModel() {
 
     fun pin(messageId: String, text: String, senderName: String) {
         viewModelScope.launch {
-            try { repo.pinGlobalMessage(messageId, text, senderName); _message.value = "تم التثبيت 📌" }
+            try { repo.pinGlobalMessage(messageId, text, senderName); _message.value = "تم التثبيت " }
             catch (e: Exception) { _message.value = "التثبيت للأدمن بس" }
         }
     }

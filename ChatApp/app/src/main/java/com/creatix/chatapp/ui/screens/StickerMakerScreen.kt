@@ -327,7 +327,7 @@ fun StickerMakerScreen(
                             modifier = Modifier.fillMaxSize().padding(8.dp)
                         )
                         vid != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(if (videoHasSound) "🎬 ملصق صوتي" else "🎬 ملصق فيديو (من غير صوت)", style = MaterialTheme.typography.titleMedium)
+                            Text(if (videoHasSound) " ملصق صوتي" else " ملصق فيديو (من غير صوت)", style = MaterialTheme.typography.titleMedium)
                             Text(
                                 "%.1f ثانية · %.1f ميجا".format(videoMs / 1000.0, vid.size / 1024.0 / 1024.0),
                                 style = MaterialTheme.typography.bodySmall

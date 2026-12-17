@@ -123,7 +123,7 @@ fun ChatToolsBar(tools: ChatTools, modifier: Modifier = Modifier) {
     if (pin != null) {
         Surface(tonalElevation = 3.dp, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth().height(44.dp)) {
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("📌 ${if (tools.pins.size > 1) "(${tools.pins.size}) " else ""}", fontSize = 13.sp)
+                Text(" ${if (tools.pins.size > 1) "(${tools.pins.size}) " else ""}", fontSize = 13.sp)
                 Text(
                     pin["text"].orEmpty().ifBlank { "رسالة" },
                     maxLines = 1,
@@ -148,7 +148,7 @@ fun ChatToolsBar(tools: ChatTools, modifier: Modifier = Modifier) {
                     val allStarred = ids.all { tools.isStarred(it) }
                     ids.forEach { if (tools.isStarred(it) == allStarred) tools.toggleStar(it) }
                     tools.clearSelection()
-                }) { Text("⭐ نجمة") }
+                }) { Text(" نجمة") }
                 TextButton(onClick = {
                     tools.selected.toList().forEach { tools.hideForMe(it) }
                     tools.clearSelection()
@@ -170,7 +170,7 @@ fun ChatToolsBar(tools: ChatTools, modifier: Modifier = Modifier) {
                 FilterChip(
                     selected = tools.starredOnly,
                     onClick = { tools.starredOnly = !tools.starredOnly },
-                    label = { Text("⭐") },
+                    label = { Text("") },
                     modifier = Modifier.padding(start = 6.dp)
                 )
                 IconButton(onClick = { tools.searching = false; tools.query = ""; tools.starredOnly = false }) {
@@ -204,7 +204,7 @@ fun DisappearDialog(tools: ChatTools, canChange: Boolean = true, onDismiss: () -
                     Text("الرسايل الجديدة بس هتختفي من الشاشة بعد المدة. الرسايل القديمة مش بتتأثر.", style = MaterialTheme.typography.bodySmall)
                     opts.forEach { (ms, label) ->
                         TextButton(enabled = canChange, onClick = { tools.onSetDisappear?.invoke(ms); onDismiss() }) {
-                            Text((if (tools.disappearMs == ms) "✔ " else "") + label)
+                            Text((if (tools.disappearMs == ms) " " else "") + label)
                         }
                     }
                     if (!canChange) Text("المشرفين بس يقدروا يغيروها في الجروب", style = MaterialTheme.typography.bodySmall)
@@ -253,7 +253,7 @@ fun ChatMenuAction(
                     fontSize = 18.sp,
                     modifier = Modifier.padding(start = 20.dp, top = 4.dp, bottom = 8.dp)
                 )
-                SheetMenuItem("⬇", "تصدير المحادثة") {
+                SheetMenuItem("", "تصدير المحادثة") {
                     open = false
                     val txt = onExport()
                     val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
@@ -267,8 +267,8 @@ fun ChatMenuAction(
                 if (onDisappearClick != null) {
                     SheetMenuItem("⏳", "رسايل بتختفي") { open = false; onDisappearClick() }
                 }
-                SheetMenuItem("🖼", "الوسائط والملفات والروابط") { open = false; showMedia = true }
-                SheetMenuItem("🗑", "مسح المحادثة (عندي بس)", danger = true) { open = false; confirmClear = true }
+                SheetMenuItem("", "الوسائط والملفات والروابط") { open = false; showMedia = true }
+                SheetMenuItem("", "مسح المحادثة (عندي بس)", danger = true) { open = false; confirmClear = true }
             }
         }
     }

@@ -99,9 +99,9 @@ object AiChatRepository {
     private const val CACHE_TTL_MS = 5 * 60 * 1000L // 5 دقايق
 
     private const val GENERIC_FALLBACK =
-        "مفهمتش قصدك بالظبط 🤔 ممكن توضحلي أكتر؟"
+        "مفهمتش قصدك بالظبط ممكن توضحلي أكتر؟"
     private const val NOT_READY_FALLBACK =
-        "البوت لسه بيتحضّر، جرّب تاني بعد شوية 🙏"
+        "البوت لسه بيتحضّر، جرّب تاني بعد شوية "
 
     /** لسه متاحة لو عايز تجبر تحديث فوري (مثلاً بعد إضافة سؤال وانت في وضع الاختبار). */
     fun invalidateCache() {
@@ -301,10 +301,10 @@ object AiChatRepository {
                 Result.success(askAi(history, providerHint, systemExtra))
             } catch (e: Exception) {
                 Log.e("AiChat", "AI failed (${e.javaClass.simpleName}): ${e.message}", e)
-                // أي مشكلة → البوت المحلي بالكلمات المفتاحية
-                val fallback = localBotReply(lastUserMsg)
-                // سبب الفشل بيتسجل في Log بس (مبقاش بيظهر في الرد)
-                fallback.map { AiReply(it, "keyword-bot") }
+ // أي مشكلة البوت المحلي بالكلمات المفتاحية
+ val fallback = localBotReply(lastUserMsg)
+ // سبب الفشل بيتسجل في Log بس (مبقاش بيظهر في الرد)
+ fallback.map { AiReply(it, "keyword-bot") }
             }
         }
 

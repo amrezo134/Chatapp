@@ -89,7 +89,10 @@ class CallActivity : ComponentActivity() {
                 video = intent.getBooleanExtra(EXTRA_VIDEO, false)
             )
         } else {
-            CallNotifications.cancel(this)
+            // شاشة المكالمة الواردة: بنشيل الإشعار بس، والرنة لازم تفضل شغالة —
+            // ولو الشاشة فتحت بعد ما التطبيق كان مقفول، بنتأكد إنها بدأت (من غير نسخة تانية)
+            CallNotifications.cancelNotificationOnly(this)
+            CallRinger.ensureStarted(this)
         }
 
         setContent {

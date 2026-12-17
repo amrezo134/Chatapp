@@ -97,13 +97,18 @@ object CallNotifications {
         CallRinger.start(context)
     }
 
-    fun cancel(context: Context) {
-        // بنوقف الرنة الأول قبل أي حاجة، عشان ما تفضلش شغالة بعد الرد أو الرفض
-        CallRinger.stop()
+    /** بيشيل الإشعار بس من غير ما يوقف الرنة (شاشة المكالمة بتستخدمه وهي لسه بترن) */
+    fun cancelNotificationOnly(context: Context) {
         try {
             NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
         } catch (e: Exception) {
         }
+    }
+
+    fun cancel(context: Context) {
+        // بنوقف الرنة الأول قبل أي حاجة، عشان ما تفضلش شغالة بعد الرد أو الرفض
+        CallRinger.stop()
+        cancelNotificationOnly(context)
     }
 
     /** زر "رفض" في الإشعار */

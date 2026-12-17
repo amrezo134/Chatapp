@@ -22,12 +22,22 @@ object CallRinger {
     private const val RING_TIMEOUT_MS = 60_000L
 
     private var player: MediaPlayer? = null
+    /** هل الرنة شغالة دلوقتي؟ عشان ما نبدأش نسخة تانية فوقها */
+    var isRinging: Boolean = false
+        private set
     private var vibrator: Vibrator? = null
     private val handler = Handler(Looper.getMainLooper())
     private var timeout: Runnable? = null
 
+    /** بيبدأ الرنة لو مش شغالة أصلاً (مش بيعمل نسخة تانية لو شغالة) */
+    fun ensureStarted(context: Context) {
+        if (isRinging) return
+        start(context)
+    }
+
     fun start(context: Context) {
         stop()
+        isRinging = true
         val app = context.applicationContext
         val am = app.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
 
@@ -62,6 +72,7 @@ object CallRinger {
     }
 
     fun stop() {
+        isRinging = false
         timeout?.let { handler.removeCallbacks(it) }
         timeout = null
         try {

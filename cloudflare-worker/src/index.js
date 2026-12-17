@@ -214,6 +214,55 @@ async function fetchReleaseFrom(RELEASE_REPO, env, now) {
   return data;
 }
 
+// ---------------- أحدث نسخة من تطبيقات الويندوز (الريبو الخاص) ----------------
+// التوكن (env.GITHUB_TOKEN) بيتحط كـ secret على الـ Worker، وقراءة بس. مبيوصلش لأي تطبيق.
+const DESKTOP_REPO = "amrezo134/Chatapp";
+const desktopCache = new Map();
+
+function cmpVersion(a, b) {
+  const x = String(a).split(".").map((n) => parseInt(n, 10) || 0);
+  const y = String(b).split(".").map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const p = x[i] || 0, q = y[i] || 0;
+    if (p !== q) return p > q ? 1 : -1;
+  }
+  return 0;
+}
+
+async function fetchDesktopLatest(prefix, env) {
+  const now = Date.now();
+  const hit = desktopCache.get(prefix);
+  if (hit && now - hit.at < 10 * 60 * 1000) return hit.data;
+  if (!env.GITHUB_TOKEN) throw new Error("GITHUB_TOKEN secret not set");
+  const r = await fetch(`https://api.github.com/repos/${DESKTOP_REPO}/releases?per_page=100`, {
+    headers: {
+      "Accept": "application/vnd.github+json",
+      "User-Agent": "Chatapp-Worker",
+      "Authorization": `Bearer ${env.GITHUB_TOKEN}`,
+    },
+  });
+  if (!r.ok) throw new Error(`github ${r.status}`);
+  const list = await r.json();
+  let best = null;
+  for (const rel of Array.isArray(list) ? list : []) {
+    const tag = String(rel.tag_name || "");
+    if (rel.draft || !tag.startsWith(prefix)) continue;
+    const version = tag.slice(prefix.length);
+    if (!best || cmpVersion(version, best.version) > 0) {
+      best = {
+        version,
+        tag,
+        url: String(rel.html_url || ""),
+        notes: String(rel.body || "").slice(0, 700),
+        publishedAt: String(rel.published_at || ""),
+      };
+    }
+  }
+  if (!best) throw new Error("no release for this app");
+  desktopCache.set(prefix, { at: now, data: best });
+  return best;
+}
+
 let lastStatsRun = 0;
 
 // ---------------- لازم يوزر مسجل فعلًا: بنتحقق من توقيع توكن Firebase (مش مجرد وجود الهيدر) ----------------
@@ -399,6 +448,22 @@ export default {
         });
       } catch (e) {
         return new Response(JSON.stringify({ error: String(e).slice(0, 200) }), {
+          status: 502, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+    }
+
+    // أحدث نسخة من تطبيقات الويندوز: /desktop/latest و /mail-desktop/latest
+    // بيقروا الريبو الخاص بتوكن بيتقرا من سيرفر الـ Worker بس (مفيش توكن في تطبيق الويندوز)
+    if ((url.pathname === "/desktop/latest" || url.pathname === "/mail-desktop/latest") && request.method === "GET") {
+      try {
+        const prefix = url.pathname === "/desktop/latest" ? "Desktop_v" : "MailDesktop_v";
+        const data = await fetchDesktopLatest(prefix, env);
+        return new Response(JSON.stringify(data), {
+          headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "public, max-age=600" },
+        });
+      } catch (e) {
+        return new Response(JSON.stringify({ error: "unavailable" }), {
           status: 502, headers: { ...cors, "Content-Type": "application/json" },
         });
       }

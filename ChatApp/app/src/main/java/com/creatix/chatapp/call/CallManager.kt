@@ -43,6 +43,9 @@ object CallManager {
     private const val TAG = "CallManager"
     private const val RING_TIMEOUT_MS = 45_000L
 
+    /** مفتاح المكالمة الحالية: عشان مايتسجلش نفس الفائتة مرتين (التطبيق + شبكة أمان وقت الرنة) */
+    private var currentCallId: String = ""
+
     enum class Phase { IDLE, RINGING, CONNECTING, CONNECTED, ENDED }
 
     /** مشارك في مكالمة جماعية */
@@ -236,6 +239,8 @@ object CallManager {
             incoming = true,
             speaker = video
         )
+        currentCallId = "$fromUid@" + System.currentTimeMillis()
+        RingSafety.schedule(context, currentCallId, fromUid, fromName, RING_TIMEOUT_MS)
         startRingTimeout()
     }
 
@@ -583,10 +588,13 @@ object CallManager {
                     else -> "unanswered"
                 }
                 appContext?.let { app ->
-                    CallLog.add(app, CallLog.Entry(before.peerName, before.video, before.incoming, outcome, now, dur, before.peerUid))
-                    // المكالمة الفائتة بتسيب إشعار بعدّاد لكل محادثة
-                    if (outcome == "missed" && before.peerUid.isNotBlank()) {
-                        MissedCallNotifier.show(app, before.peerUid, before.peerName)
+                    // مرة واحدة بس لكل مكالمة: التطبيق وشبكة أمان وقت الرنة بيسجلوا نفس المكالمة
+                    if (CallOutcomeGuard.claim(app, currentCallId)) {
+                        CallLog.add(app, CallLog.Entry(before.peerName, before.video, before.incoming, outcome, now, dur, before.peerUid))
+                        // المكالمة الفائتة بتسيب إشعار بعدّاد لكل محادثة
+                        if (outcome == "missed" && before.peerUid.isNotBlank()) {
+                            MissedCallNotifier.show(app, before.peerUid, before.peerName)
+                        }
                     }
                 }
             } catch (e: Exception) { Log.e(TAG, "call log failed: ${e.message}") }
@@ -599,7 +607,11 @@ object CallManager {
                 startedAt = 0L
             )
         }
-        appContext?.let { CallService.stop(it) }
+        appContext?.let { app ->
+            CallService.stop(app)
+            RingSafety.cancel(app)
+        }
+        currentCallId = ""
         // ضمان إضافي: أي نهاية مكالمة (رد/رفض/إنهاء/مهلة) بتوقف الرنة
         CallRinger.stop()
     }

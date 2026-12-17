@@ -97,6 +97,10 @@
     </service>
 
     <receiver
+        android:name=".call.RingTimeoutReceiver"
+        android:exported="false" />
+
+    <receiver
         android:name=".services.MyFirebaseMessagingService$DismissReceiver"
         android:exported="false" />
 

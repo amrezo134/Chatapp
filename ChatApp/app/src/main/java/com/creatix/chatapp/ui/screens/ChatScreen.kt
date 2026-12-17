@@ -815,6 +815,24 @@ fun ChatScreen(
         com.creatix.chatapp.ui.theme.ChatWallpaper(Modifier.matchParentSize(), "chat:$chatId")
         LiveLocationBanner(otherUser.uid, otherUser.displayName, Modifier.align(Alignment.TopCenter).zIndex(2f))
         LazyColumn(
+    // سجلات المكالمات الفائتة في المحادثة دي: بتترسم كسطر نظام في مكانها الزمني وقت الرسم بس،
+    // ومش بتتكتب في قاعدة البيانات ولا في قائمة الرسايل، فمفيش أي مساس بالكاش أو بالحذف.
+    val missedCalls = remember(otherUser.uid, messages.size) {
+        com.creatix.chatapp.call.CallLog.all(context)
+            .filter { it.incoming && it.outcome == "missed" && it.peerUid == otherUser.uid }
+    }
+    val missedRows = remember(missedCalls, shownMessages) {
+        val before = HashMap<Int, MutableList<com.creatix.chatapp.call.CallLog.Entry>>()
+        val after = ArrayList<com.creatix.chatapp.call.CallLog.Entry>()
+        for (c in missedCalls) {
+            val idx = shownMessages.indexOfFirst { it.timestamp > c.at }
+            if (idx < 0) after.add(c) else before.getOrPut(idx) { ArrayList() }.add(c)
+        }
+        before to after
+    }
+    val missedBefore = missedRows.first
+    val missedAfter = missedRows.second
+
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
@@ -823,6 +841,7 @@ fun ChatScreen(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             itemsIndexed(shownMessages, key = { index, message -> message.id.ifBlank { "t${message.timestamp}_$index" } }) { index, message ->
+                missedBefore[index]?.forEach { m -> MissedCallLine(m.at, m.video) }
                 // تجميع الرسايل: رسايل نفس الشخص ورا بعض في نفس اليوم بتقرب من بعض،
                 // وأول رسالة في يوم جديد بيطلع فوقها فاصل تاريخ.
                 val prev = shownMessages.getOrNull(index - 1)
@@ -886,6 +905,13 @@ fun ChatScreen(
                         enter = fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 5 }
                     ) { row() }
                 } else row()
+            }
+            if (missedAfter.isNotEmpty()) {
+                item(key = "missed_tail") {
+                    Column {
+                        missedAfter.forEach { m -> MissedCallLine(m.at, m.video) }
+                    }
+                }
             }
         }
         ChatToolsBar(chatTools, Modifier.align(Alignment.TopCenter))
@@ -1560,4 +1586,27 @@ private fun chatDayLabel(ts: Long): String {
         then.get(java.util.Calendar.MONTH) + 1,
         then.get(java.util.Calendar.YEAR)
     )
+}
+
+/** سطر "مكالمة فائتة" جوه المحادثة: بيتعرض وقت الرسم بس، ومش رسالة ولا بيتخزن */
+@Composable
+private fun MissedCallLine(at: Long, video: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painterResource(if (video) R.drawable.ic_app_video else R.drawable.ic_app_phone),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(14.dp)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            "مكالمة فائتة · " + chatTimeLabel(at),
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.error
+        )
+    }
 }

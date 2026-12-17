@@ -90,6 +90,7 @@ fun AppNavigation(
 
     val startDestination = if (authViewModel.isLoggedIn) Routes.CHAT_LIST else Routes.LOGIN
 
+
     // الحماية بخطوتين إجبارية: أي حساب مسجل لسه ما فعّلهاش (أو داخل من جهاز جديد)
     // لازم يعدي بكود من Creatix Mail قبل ما يشوف أي شاشة — حتى لو الجلسة لسه شغالة.
     var guardPassed by remember { mutableStateOf(!authViewModel.isLoggedIn) }

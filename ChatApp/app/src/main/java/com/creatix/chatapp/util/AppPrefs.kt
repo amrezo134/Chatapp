@@ -33,6 +33,13 @@ object NotifPrefs {
     fun set(c: Context, key: String, v: Boolean) { p(c).edit().putBoolean(key, v).apply() }
 }
 
+/** شاشة "الجديد": علم واحد على الجهاز، بتظهر مرة واحدة بس ومش لكل إصدار */
+object WhatsNewStore {
+    private fun p(c: Context) = c.applicationContext.getSharedPreferences("whats_new_prefs", Context.MODE_PRIVATE)
+    fun shouldShow(c: Context) = !p(c).getBoolean("shown", false)
+    fun markShown(c: Context) { p(c).edit().putBoolean("shown", true).apply() }
+}
+
 /** حجم الخط وخلفية الشات: محفوظين على الجهاز */
 object LookPrefs {
     private var loaded = false

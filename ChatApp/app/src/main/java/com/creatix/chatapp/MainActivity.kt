@@ -53,6 +53,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val pendingGroupKey = mutableStateOf<String?>(null)
     // جاي من إشعار رد المساعد الذكي
     private val pendingAi = mutableStateOf(false)
+    // شاشة "الجديد": مرة واحدة بس بعد التحديث
+    private val showWhatsNew = mutableStateOf(false)
 
     // اليوزر المسجل دخوله حاليًا (بيتحدث من AuthStateListener) — بنستخدمه لمنطق الباك اب
     private val loggedInUid = mutableStateOf<String?>(null)
@@ -108,6 +110,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             refreshFcmToken()
             if (auth.currentUser != null) MyFirebaseMessagingService.subscribeGlobalGroup(applicationContext)
         }
+
+        // أول فتحة بعد التحديث: نعرض "الجديد" فوق التطبيق (مرة واحدة بس)
+        showWhatsNew.value = com.creatix.chatapp.util.WhatsNewStore.shouldShow(applicationContext)
 
         com.creatix.chatapp.ui.AppLock.onColdStart(applicationContext)
         com.creatix.chatapp.ui.AppLock.applySecure(this)
@@ -231,6 +236,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     UpdatePrompt()
                     com.creatix.chatapp.sync.WebSyncPrompt()
 
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                     AppNavigation(
                         authViewModel = authViewModel,
                         pendingChatUid = pendingChatUid.value,
@@ -240,6 +246,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                         pendingAi = pendingAi.value,
                         onPendingAiConsumed = { pendingAi.value = false }
                     )
+                    // شاشة "الجديد" فوق التطبيق: أي دوسة أو سحبة بتقفلها وخلاص مابترجعش
+                    if (showWhatsNew.value) {
+                        com.creatix.chatapp.ui.screens.WhatsNewOverlay {
+                            com.creatix.chatapp.util.WhatsNewStore.markShown(applicationContext)
+                            showWhatsNew.value = false
+                        }
+                    }
+                    }
                 }
             }
         }

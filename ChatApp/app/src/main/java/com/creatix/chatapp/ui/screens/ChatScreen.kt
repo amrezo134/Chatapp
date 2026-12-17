@@ -637,16 +637,22 @@ fun ChatScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.surface)
-                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TipIconButton(R.drawable.ic_app_emoji, "ملصقات", { showStickerTray = true }, tint = Color.White)
-                    TipIconButton(R.drawable.ic_app_attach, "إرفاق", { showAttachmentMenu = true }, tint = Color.White)
+                    TipIconButton(
+                        R.drawable.ic_app_emoji, "ملصقات", { showStickerTray = true },
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TipIconButton(
+                        R.drawable.ic_app_attach, "إرفاق", { showAttachmentMenu = true },
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     if (isRecordingAudio) {
                         Row(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(24.dp))
+                                .clip(RoundedCornerShape(20.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -663,11 +669,11 @@ fun ChatScreen(
                             onValueChange = { tfv = it; text = it.text },
                             modifier = Modifier.fillMaxWidth().onFocusChanged { composerFocused = it.isFocused },
                             placeholder = { Text("اكتب رسالة...") },
-                            shape = RoundedCornerShape(24.dp),
+                            shape = RoundedCornerShape(20.dp),
                             maxLines = 4,
                             colors = OutlinedTextFieldDefaults.colors(
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                                 unfocusedBorderColor = Color.Transparent,
                                 focusedBorderColor = Color.Transparent
                             )
@@ -695,7 +701,7 @@ fun ChatScreen(
                             modifier = Modifier
                                 .size(46.dp)
                                 .clip(CircleShape)
-                                .background(ChatAppSentBubbleGradient)
+                                .background(com.creatix.chatapp.ui.theme.AccentGreen)
                         ) {
                             Icon(painterResource(R.drawable.ic_app_stop), contentDescription = "إيقاف وإرسال", tint = Color.White)
                         }
@@ -759,7 +765,7 @@ fun ChatScreen(
                         modifier = Modifier
                             .size(46.dp)
                             .clip(CircleShape)
-                            .background(if (canSend) ChatAppSentBubbleGradient else Brush.linearGradient(
+                            .background(if (canSend) androidx.compose.ui.graphics.SolidColor(com.creatix.chatapp.ui.theme.AccentGreen) else Brush.linearGradient(
                                 listOf(
                                     MaterialTheme.colorScheme.surfaceVariant,
                                     MaterialTheme.colorScheme.surfaceVariant
@@ -1205,16 +1211,16 @@ private fun MessageBubble(
 
     // لون فقاعة الطرف التاني: أبيض في الفاتح، وأسود بنص أبيض في الغامق (زي ما اتطلب)
     val darkTheme = androidx.compose.foundation.isSystemInDarkTheme()
-    val incomingBubble = if (darkTheme) Color.Black else Color(0xFFFFFFFF)
+    val incomingBubble = if (darkTheme) MaterialTheme.colorScheme.surfaceVariant else Color(0xFFFFFFFF)
     val incomingText = if (darkTheme) Color.White else Color(0xFF111111)
     val incomingSub = if (darkTheme) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
     // أقصى عرض للفقاعة نسبة من عرض الشاشة، مش رقم ثابت، عشان ماتخرجش بره الشاشة على أي موبايل
     val maxBubbleWidth = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.80f)
         .coerceIn(180f, 320f).dp
     val bubbleShape = if (isMine) {
-        RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp)
+        RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 6.dp)
     } else {
-        RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 4.dp, bottomEnd = 18.dp)
+        RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 6.dp, bottomEnd = 16.dp)
     }
 
     Column(
@@ -1224,11 +1230,13 @@ private fun MessageBubble(
         if (isStarredMsg) Text("", fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp))
         Box(
             modifier = Modifier
-                .shadow(if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else if (isMine) 3.dp else 1.dp, bubbleShape, clip = false)
+                .shadow(0.dp, bubbleShape, clip = false)
                 .clip(bubbleShape)
                 .background(
                     if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) androidx.compose.ui.graphics.SolidColor(Color.Transparent)
-                    else if (isMine) ChatAppSentBubbleGradient
+                    else if (isMine) androidx.compose.ui.graphics.SolidColor(
+                        if (darkTheme) Color(0xFF2A3947) else Color(0xFFD7E9DF)
+                    )
                     else androidx.compose.ui.graphics.SolidColor(incomingBubble)
                 )
                 .combinedClickable(

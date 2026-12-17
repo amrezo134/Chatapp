@@ -25,14 +25,17 @@ rel="$(curl -sS "${auth[@]}" "$API/repos/$PRIVATE_REPO/releases/tags/$TAG")"
 echo "$rel" | jq -e '.id' >/dev/null || { echo "مفيش release بالاسم ده"; exit 1; }
 
 apk_name="$(echo "$rel" | jq -r '[.assets[] | select(.name|ascii_downcase|endswith(".apk"))][0].name // empty')"
-apk_url="$(echo "$rel" | jq -r '[.assets[] | select(.name|ascii_downcase|endswith(".apk"))][0].url // empty')"
-json_url="$(echo "$rel" | jq -r '[.assets[] | select(.name=="latest.json")][0].url // empty')"
+apk_url="$(echo "$rel" | jq -r '[.assets[] | select(.name|ascii_downcase|endswith(".apk"))][0].browser_download_url // empty')"
+json_url="$(echo "$rel" | jq -r '[.assets[] | select(.name=="latest.json")][0].browser_download_url // empty')"
 [ -n "$apk_name" ] || { echo "الـ release مفيهوش أبك"; exit 1; }
 [ -n "$json_url" ] || { echo "الـ release مفيهوش latest.json"; exit 1; }
 
 echo "== تنزيل $apk_name"
-curl -sSL "${auth[@]}" -H "Accept: application/octet-stream" -o "$work/$apk_name" "$apk_url"
-curl -sSL "${auth[@]}" -H "Accept: application/octet-stream" -o "$work/latest.json" "$json_url"
+curl -sSL -H "Authorization: token $GH_TOKEN" -o "$work/$apk_name" "$apk_url"
+curl -sSL -H "Authorization: token $GH_TOKEN" -o "$work/latest.json" "$json_url"
+# حماية: لو التنزيل رجّع صفحة JSON بدل الملف، نوقف
+file "$work/$apk_name" | grep -qi 'zip\|android\|apk' || { echo "الملف اللي اتنزّل مش أبك:"; file "$work/$apk_name"; exit 1; }
+jq -e '.versionCode' "$work/latest.json" >/dev/null || { echo "latest.json بايظ"; exit 1; }
 
 echo "== تصحيح رابط الأبك في latest.json"
 jq --arg u "https://github.com/$PUBLIC_REPO/releases/download/$TAG/$apk_name" '.apkUrl = $u' \

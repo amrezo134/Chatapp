@@ -24,12 +24,14 @@ fun StorageCard() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var cacheSize by remember { mutableStateOf(-1L) }
     var stickerSize by remember { mutableStateOf(0L) }
+    var speechSize by remember { mutableStateOf(0L) }
     LaunchedEffect(cacheSize < 0) {
         if (cacheSize < 0) {
             val (c, s) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 dirSize(ctx.cacheDir) to dirSize(File(ctx.filesDir, "stickers"))
             }
             cacheSize = c; stickerSize = s
+            speechSize = com.creatix.chatapp.voice.AiSpeech.cacheSize(ctx)
         }
     }
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -42,6 +44,7 @@ fun StorageCard() {
             }
             Text("ملفات مؤقتة (صور مصغرة ومعاينات): ${if (cacheSize < 0) "..." else fmt(cacheSize)}", style = MaterialTheme.typography.bodySmall)
             Text("الاستيكرز المحفوظة: ${fmt(stickerSize)}", style = MaterialTheme.typography.bodySmall)
+            Text("أصوات الرسايل المحفوظة: ${fmt(speechSize)}", style = MaterialTheme.typography.bodySmall)
             Text("المسح بيشيل الملفات المؤقتة بس. الرسايل والصور المستلمة مش بتتمس.", style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = {
                 val me = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
@@ -56,6 +59,8 @@ fun StorageCard() {
             TextButton(onClick = {
                 Thread {
                     ctx.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+                    // صوت الرسايل المحفوظ بيتشال هو كمان
+                    com.creatix.chatapp.voice.AiSpeech.clearCache(ctx)
                 }.start()
                 cacheSize = -1L
             }) { Text("امسح الملفات المؤقتة") }

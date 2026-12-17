@@ -28,14 +28,22 @@ import kotlin.coroutines.resume
 /**
  * قراءة ردود المساعد بصوت (Groq TTS عن طريق الـ Worker).
  *
- * - الرد بيتقسم لأجزاء أقل من 200 حرف (حد Groq) وبيتقرأ ورا بعضه.
- * - كل جزء بيتخزن على التليفون بمفتاح من نصه، فلو نفس الرد اتقرا تاني مش بيتحسب تاني.
- * - أي جزء فشل بيوقف القراءة ويرجع رسالة عربي واضحة.
+ * - أول ضغطة على زرار السماعة بتنزّل صوت الرسالة وتخزّنه على التليفون، وأي ضغطة بعد كده
+ *   بتشغّل الملف المحفوظ على طول من غير ما تكلّم Groq تاني (توفير للحد اليومي).
+ * - الملف بيتخزن باسم مبني على (الرسالة + الصوت + ترتيب الجزء + نص الجزء)، فبيفضل موجود
+ *   بعد ما التطبيق يتقفل، وبيتمسح مع مسح الملفات المؤقتة.
+ * - أي فشل بيرجع رسالة عربي واضحة بدل ما يسكت.
  */
 object AiSpeech {
 
     private const val TAG = "AiSpeech"
     const val MAX_CHUNK = 190
+
+    /** الصوت المستخدم في القراءة، داخل في مفتاح الكاش */
+    const val VOICE = "abdullah"
+
+    /** فولدر الكاش جوه filesDir عشان يعيش بعد إغلاق التطبيق */
+    const val CACHE_DIR = "ai_tts"
 
     private val JSON = "application/json; charset=utf-8".toMediaType()
     private val http = OkHttpClient.Builder()
@@ -87,10 +95,23 @@ object AiSpeech {
     suspend fun speakAwait(context: Context, text: String): String? {
         val app = context.applicationContext
         _state.value = State(messageId = "call", loading = true)
-        val err = speakInternal(app, "call", text)
+        val err = speakInternal(app, "call-" + hash(text.take(400)), text)
         _state.value = State()
         return err
     }
+
+    /** بيتنادى من مسح الملفات المؤقتة */
+    fun clearCache(context: Context) {
+        try { cacheDir(context).deleteRecursively() } catch (e: Exception) {
+            Log.w(TAG, "clearCache failed: ${e.message}")
+        }
+    }
+
+    fun cacheSize(context: Context): Long = try {
+        cacheDir(context).listFiles()?.sumOf { it.length() } ?: 0L
+    } catch (e: Exception) { 0L }
+
+    private fun cacheDir(context: Context): File = File(context.filesDir, CACHE_DIR)
 
     private fun releasePlayer() {
         try { player?.stop() } catch (_: Exception) {}
@@ -98,46 +119,62 @@ object AiSpeech {
         player = null
     }
 
-    private suspend fun speakInternal(context: Context, messageId: String, text: String): String? {
+    private suspend fun speakInternal(context: Context, key: String, text: String): String? {
         // سقف بسيط: أطول رد بنقراه أول ١٢٠٠ حرف بس، عشان الرد الطويل مياكلش الحد اليومي كله
         val parts = chunks(text.take(1200))
-        if (parts.isEmpty()) return null
+        if (parts.isEmpty()) return "مفيش نص أقدر أقراه في الرسالة دي"
         val files = ArrayList<File>()
-        for (part in parts) {
-            val f = cacheFile(context, part)
-            if (!f.exists() || f.length() < 1000L) {
+        for ((i, part) in parts.withIndex()) {
+            val f = cacheFile(context, key, i, part)
+            if (!f.exists() || f.length() < MIN_AUDIO_BYTES) {
                 try {
                     fetchChunk(part, f)
                 } catch (e: LimitError) {
                     return e.message
                 } catch (e: Exception) {
                     Log.w(TAG, "tts fetch failed: ${e.message}")
-                    return "مش قادر أشغّل الصوت دلوقتي، جرّب تاني"
+                    return "مش قادر أجيب الصوت دلوقتي، جرّب تاني"
                 }
             }
             files.add(f)
         }
-        _state.value = State(messageId = messageId, playing = true)
+        _state.value = State(messageId = key, playing = true)
         for (f in files) {
-            if (!playFile(f)) break
+            val perr = playFile(f)
+            if (perr != null) return perr
         }
         return null
     }
 
-    private suspend fun playFile(f: File): Boolean = suspendCancellableCoroutine { cont ->
+    /** بيشغّل ملف صوتي، وبيرجع رسالة عربي لو الملف مش سليم أو المشغّل رفضه */
+    private suspend fun playFile(f: File): String? = suspendCancellableCoroutine { cont ->
         val mp = MediaPlayer()
         player = mp
+        val startedAt = System.currentTimeMillis()
+        var answered = false
+        fun answer(err: String?) {
+            if (answered) return
+            answered = true
+            if (cont.isActive) cont.resume(err)
+        }
+        fun fail(msg: String) {
+            // الملف وحش؟ نمسحه عشان الضغطة الجاية تنزّله من جديد
+            try { f.delete() } catch (_: Exception) {}
+            answer(msg)
+        }
         try {
             mp.setDataSource(f.absolutePath)
             mp.setOnCompletionListener { p ->
+                val took = System.currentTimeMillis() - startedAt
                 try { p.release() } catch (_: Exception) {}
                 if (player === p) player = null
-                if (cont.isActive) cont.resume(true)
+                if (took < 400L) fail("الملف الصوتي طلع مش سليم، دوس تاني") else answer(null)
             }
-            mp.setOnErrorListener { p, _, _ ->
+            mp.setOnErrorListener { p, what, extra ->
+                Log.w(TAG, "media error what=$what extra=$extra")
                 try { p.release() } catch (_: Exception) {}
                 if (player === p) player = null
-                if (cont.isActive) cont.resume(false)
+                fail("الصوت مش راضي يشتغل على التليفون")
                 true
             }
             mp.prepare()
@@ -149,13 +186,14 @@ object AiSpeech {
         } catch (e: Exception) {
             Log.w(TAG, "play failed: ${e.message}")
             try { mp.release() } catch (_: Exception) {}
-            if (cont.isActive) cont.resume(false)
+            if (player === mp) player = null
+            fail("الصوت مش راضي يشتغل على التليفون")
         }
     }
 
     private suspend fun fetchChunk(text: String, dest: File) = withContext(Dispatchers.IO) {
         val idToken = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token ?: ""
-        val body = JSONObject().put("text", text).toString()
+        val body = JSONObject().put("text", text).put("voice", VOICE).toString()
         val request = Request.Builder()
             .url("${AppConfig.WORKER_BASE_URL}/ai/tts")
             .addHeader("Authorization", "Bearer $idToken")
@@ -177,19 +215,44 @@ object AiSpeech {
                 throw Exception("TTS HTTP ${resp.code}: ${raw.take(150)}")
             }
             val bytes = resp.body?.bytes() ?: throw Exception("empty body")
-            if (bytes.size < 1000) throw Exception("audio too short")
+            if (bytes.size < MIN_AUDIO_BYTES) throw Exception("audio too short: ${bytes.size}")
+            if (!looksLikeAudio(bytes)) throw Exception("not audio: " + bytes.take(8).joinToString(",") { it.toString() })
             dest.parentFile?.mkdirs()
-            dest.writeBytes(bytes)
+            // بنكتب في ملف مؤقت وبعدين نغيّر اسمه، عشان ملف نصّ نصّ مايتشغلش
+            val tmp = File(dest.absolutePath + ".part")
+            tmp.writeBytes(bytes)
+            if (!tmp.renameTo(dest)) { dest.writeBytes(bytes); tmp.delete() }
         }
     }
 
-    /** مفتاح الكاش من نص الجزء نفسه: نفس الرد = نفس الملف = مش بيتحسب تاني */
-    private fun cacheFile(context: Context, part: String): File {
-        val dir = File(context.filesDir, "ai_tts")
+    /** أقل حجم ممكن لملف صوت حقيقي */
+    private const val MIN_AUDIO_BYTES = 900L
+
+    /** فحص سريع إن اللي رجع فعلاً صوت (mp3 / wav / ogg) مش صفحة خطأ ولا JSON */
+    private fun looksLikeAudio(b: ByteArray): Boolean {
+        if (b.size < 64) return false
+        fun at(i: Int) = b[i].toInt() and 0xFF
+        val mp3 = (at(0) == 0xFF && (at(1) and 0xE0) == 0xE0) ||
+                (at(0) == 0x49 && at(1) == 0x44 && at(2) == 0x33) // ID3
+        val wav = at(0) == 0x52 && at(1) == 0x49 && at(2) == 0x46 && at(3) == 0x46 // RIFF
+        val ogg = at(0) == 0x4F && at(1) == 0x67 && at(2) == 0x67 && at(3) == 0x53 // OggS
+        val flac = at(0) == 0x66 && at(1) == 0x4C && at(2) == 0x61 && at(3) == 0x43 // fLaC
+        return mp3 || wav || ogg || flac
+    }
+
+    /** مفتاح الكاش: الرسالة + الصوت + ترتيب الجزء + نص الجزء */
+    private fun cacheFile(context: Context, key: String, index: Int, part: String): File {
+        val dir = cacheDir(context)
         if (!dir.exists()) dir.mkdirs()
+        val name = sha1("$VOICE|$key|$index|$part")
+        return File(dir, "$name.mp3")
+    }
+
+    private fun hash(s: String): String = sha1(s).take(16)
+
+    private fun sha1(s: String): String {
         val md = MessageDigest.getInstance("SHA-1")
-        val hash = md.digest(part.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
-        return File(dir, "$hash.wav")
+        return md.digest(s.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
     }
 
     /** تقسيم الرد لأجزاء تحت حد Groq (200 حرف) على حدود الجمل، وبعدين الكلمات */

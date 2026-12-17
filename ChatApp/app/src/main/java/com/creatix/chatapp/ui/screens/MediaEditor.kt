@@ -106,6 +106,12 @@ private val EDIT_EMOJIS = listOf("😀","😂","😍","😎","👍","❤️","�
 
 private enum class EMode { NONE, CROP, DRAW, TEXT }
 
+/** إعدادات القلم اللي بتفضل محفوظة طول الجلسة (سُمك الخط واللون) */
+private object EditToolState {
+    var thick by mutableStateOf(0.012f)
+    var color by mutableStateOf(0xFFE53935.toInt())
+}
+
 private val PALETTE = listOf(
     0xFFFFFFFF.toInt(), 0xFF000000.toInt(), 0xFFE53935.toInt(), 0xFFFFB300.toInt(),
     0xFF43A047.toInt(), 0xFF1E88E5.toInt(), 0xFF8E24AA.toInt()
@@ -211,8 +217,8 @@ internal fun ImageEditorDialog(
         }
     }
     var mode by remember { mutableStateOf(EMode.NONE) }
-    var color by remember { mutableStateOf(PALETTE[2]) }
-    var thick by remember { mutableStateOf(0.012f) }
+    var color by remember { mutableStateOf(EditToolState.color) }
+    var thick by remember { mutableStateOf(EditToolState.thick) }
     var crop by remember { mutableStateOf(floatArrayOf(0f, 0f, 1f, 1f)) } // l,t,r,b (0..1)
     var askText by remember { mutableStateOf(false) }
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
@@ -337,18 +343,34 @@ internal fun ImageEditorDialog(
                             Box(
                                 Modifier.size(28.dp).clip(CircleShape).background(Color(c))
                                     .border(if (c == color) 3.dp else 1.dp, if (c == color) Color.Cyan else Color.Gray, CircleShape)
-                                    .clickable { color = c }
+                                    .clickable { color = c; EditToolState.color = c }
                             )
                         }
                         if (mode == EMode.DRAW) {
                             listOf(0.006f to "رفيع", 0.012f to "وسط", 0.024f to "سميك").forEach { (w, label) ->
-                                FilterChip(selected = thick == w, onClick = { thick = w }, label = { Text(label) })
+                                FilterChip(selected = thick == w, onClick = { thick = w; EditToolState.thick = w }, label = { Text(label) })
                             }
                         } else {
                             FilterChip(selected = false, onClick = { texts.lastOrNull()?.let { it.size = (it.size - 0.015f).coerceAtLeast(0.03f) } }, label = { Text("أ-") })
                             FilterChip(selected = false, onClick = { texts.lastOrNull()?.let { it.size = (it.size + 0.015f).coerceAtMost(0.22f) } }, label = { Text("أ+") })
                             FilterChip(selected = false, onClick = { askText = true }, label = { Text("أضف نص") })
                         }
+                    }
+                }
+
+                // سُمك القلم بمقاس حر (زي الواتساب): بيتحفظ طول الجلسة
+                if (mode == EMode.DRAW) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("سُمك القلم", color = Color.White, fontSize = 12.sp)
+                        Slider(
+                            value = thick,
+                            onValueChange = { thick = it; EditToolState.thick = it },
+                            valueRange = 0.003f..0.05f,
+                            modifier = Modifier.weight(1f).padding(start = 8.dp)
+                        )
                     }
                 }
 

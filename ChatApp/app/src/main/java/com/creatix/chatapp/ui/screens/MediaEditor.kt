@@ -176,7 +176,30 @@ private class ESticker(val bmp: Bitmap) {
 
 private val EDIT_EMOJIS = listOf("😀","😂","😍","😎","👍","❤️","🔥","🎉","🙏","✨","😢","💔")
 
-private enum class EMode { NONE, CROP, DRAW, TEXT }
+/** سهم مرسوم على الصورة: من نقطة لنقطة، وبيتحرق على الصورة وقت الحفظ */
+private class EArrow(val color: Int, val width: Float) {
+    var x1 by mutableStateOf(0.5f)
+    var y1 by mutableStateOf(0.5f)
+    var x2 by mutableStateOf(0.5f)
+    var y2 by mutableStateOf(0.5f)
+}
+
+private enum class EMode { NONE, CROP, DRAW, ARROW, TEXT }
+
+/** مصفوفة السطوع والتباين، مستخدمة في المعاينة وفي الحفظ عشان اللي شايفه هو اللي بيتحفظ */
+private fun adjustMatrix(bright: Float, contrast: Float): android.graphics.ColorMatrix {
+    val m = android.graphics.ColorMatrix()
+    val t = (1f - contrast) * 127.5f + bright * 255f
+    m.set(
+        floatArrayOf(
+            contrast, 0f, 0f, 0f, t,
+            0f, contrast, 0f, 0f, t,
+            0f, 0f, contrast, 0f, t,
+            0f, 0f, 0f, 1f, 0f
+        )
+    )
+    return m
+}
 
 /** إعدادات القلم اللي بتفضل محفوظة طول الجلسة (سُمك الخط واللون) */
 private object EditToolState {
@@ -191,7 +214,8 @@ private val PALETTE = listOf(
 
 private fun drawOverlays(
     c: android.graphics.Canvas, w: Int, h: Int,
-    strokes: List<EStroke>, texts: List<EText>, stickers: List<ESticker> = emptyList()
+    strokes: List<EStroke>, texts: List<EText>, stickers: List<ESticker> = emptyList(),
+    arrows: List<EArrow> = emptyList()
 ) {
     val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     for (s in strokes) {
@@ -209,6 +233,25 @@ private fun drawOverlays(
             path.moveTo(s.pts[0].x * w, s.pts[0].y * h)
             for (i in 1 until s.pts.size) path.lineTo(s.pts[i].x * w, s.pts[i].y * h)
             c.drawPath(path, p)
+        }
+    }
+    for (a in arrows) {
+        val x1 = a.x1 * w; val y1 = a.y1 * h; val x2 = a.x2 * w; val y2 = a.y2 * h
+        val dx = x2 - x1; val dy = y2 - y1
+        val len = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+        if (len < 2f) continue
+        p.style = android.graphics.Paint.Style.STROKE
+        p.strokeCap = android.graphics.Paint.Cap.ROUND
+        p.strokeJoin = android.graphics.Paint.Join.ROUND
+        p.color = a.color
+        p.strokeWidth = a.width * w
+        c.drawLine(x1, y1, x2, y2, p)
+        val head = (a.width * w * 3.4f).coerceAtLeast(w * 0.022f)
+        val ang = Math.atan2(dy.toDouble(), dx.toDouble())
+        for (s in floatArrayOf(-0.45f, 0.45f)) {
+            val hx = x2 - head * Math.cos(ang + s).toFloat()
+            val hy = y2 - head * Math.sin(ang + s).toFloat()
+            c.drawLine(x2, y2, hx, hy, p)
         }
     }
     val tp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
@@ -301,6 +344,9 @@ internal fun ImageEditorDialog(
     val strokes = remember { mutableStateListOf<EStroke>() }
     val texts = remember { mutableStateListOf<EText>() }
     val stickers = remember { mutableStateListOf<ESticker>() }
+    val arrows = remember { mutableStateListOf<EArrow>() }
+    // كل تراجع بيحفظ خطوة ترجيع، وزر الإعادة بيرجّع آخر خطوة اتشالت
+    val redoStack = remember { mutableStateListOf<() -> Unit>() }
     // ملصق/إيموجي كصورة: بنختار صورة من التليفون وبنحطها فوق الصورة كطبقة تتحرق عليها وقت الحفظ
     val stickerPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -312,7 +358,10 @@ internal fun ImageEditorDialog(
             if (sb != null) stickers.add(ESticker(sb))
         }
     }
-    var mode by remember { mutableStateOf(EMode.NONE) }
+    var mode by remember { mutableStateOf(EMode.DRAW) }
+    var showAdjust by remember { mutableStateOf(false) }
+    var bright by remember { mutableStateOf(0f) }
+    var contrast by remember { mutableStateOf(1f) }
     var color by remember { mutableStateOf(EditToolState.color) }
     var thick by remember { mutableStateOf(EditToolState.thick) }
     var crop by remember { mutableStateOf(floatArrayOf(0f, 0f, 1f, 1f)) } // l,t,r,b (0..1)
@@ -322,15 +371,14 @@ internal fun ImageEditorDialog(
 
     fun bake() {
         val b = bmp ?: return
-        if (strokes.isEmpty() && texts.isEmpty() && stickers.isEmpty()) return
+        if (strokes.isEmpty() && texts.isEmpty() && stickers.isEmpty() && arrows.isEmpty()) return
         val copy = b.copy(Bitmap.Config.ARGB_8888, true)
-        drawOverlays(android.graphics.Canvas(copy), copy.width, copy.height, strokes, texts, stickers)
+        drawOverlays(android.graphics.Canvas(copy), copy.width, copy.height, strokes, texts, stickers, arrows)
         bmp = copy
-        strokes.clear(); texts.clear(); stickers.clear()
+        strokes.clear(); texts.clear(); stickers.clear(); arrows.clear()
     }
 
     var caption by remember { mutableStateOf("") }
-    var showEmoji by remember { mutableStateOf(false) }
     var showStickerPicker by remember { mutableStateOf(false) }
     var lastRot by remember { mutableStateOf(0f) }
     // خطوط الإرشاد وقت الالتصاق (نسبة من الصورة: 0..1)
@@ -352,12 +400,28 @@ internal fun ImageEditorDialog(
 
     fun undoLast() {
         when {
-            mode == EMode.TEXT && stickers.isNotEmpty() -> stickers.removeAt(stickers.lastIndex)
-            mode == EMode.TEXT && texts.isNotEmpty() -> texts.removeAt(texts.lastIndex)
-            strokes.isNotEmpty() -> strokes.removeAt(strokes.lastIndex)
-            texts.isNotEmpty() -> texts.removeAt(texts.lastIndex)
-            stickers.isNotEmpty() -> stickers.removeAt(stickers.lastIndex)
+            arrows.isNotEmpty() -> { val a = arrows.removeAt(arrows.lastIndex); redoStack.add { arrows.add(a) } }
+            strokes.isNotEmpty() -> { val s = strokes.removeAt(strokes.lastIndex); redoStack.add { strokes.add(s) } }
+            texts.isNotEmpty() -> { val t = texts.removeAt(texts.lastIndex); redoStack.add { texts.add(t) } }
+            stickers.isNotEmpty() -> { val st = stickers.removeAt(stickers.lastIndex); redoStack.add { stickers.add(st) } }
         }
+    }
+
+    fun redoLast() {
+        if (redoStack.isNotEmpty()) redoStack.removeAt(redoStack.lastIndex).invoke()
+    }
+
+    /** بيطبّق السطوع والتباين على الصورة نفسها مش على الشاشة بس */
+    fun applyAdjust() {
+        val src = bmp ?: return
+        if (bright == 0f && contrast == 1f) { showAdjust = false; return }
+        val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+        val ap = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+        ap.colorFilter = android.graphics.ColorMatrixColorFilter(adjustMatrix(bright, contrast))
+        android.graphics.Canvas(out).drawBitmap(src, 0f, 0f, ap)
+        bmp = out
+        bright = 0f; contrast = 1f
+        showAdjust = false
     }
 
     fun applyCrop() {
@@ -424,24 +488,12 @@ internal fun ImageEditorDialog(
             }
             Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             Column(Modifier.fillMaxSize()) {
-                // الشريط العلوي: قفل / قص / تدوير / قلم / نص / إيموجي / ملصق / تراجع
+                // الشريط العلوي زي الموكاب: إلغاء (يمين) / تراجع / إعادة / حفظ (شمال)
                 Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 6.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     TipIconButton(R.drawable.ic_app_close, "إلغاء", onCancel)
-                    TipIconButton(R.drawable.ic_app_crop, "قص", { mode = if (mode == EMode.CROP) EMode.NONE else EMode.CROP }, active = mode == EMode.CROP)
-                    TipIconButton(R.drawable.ic_app_rotate, "تدوير", { rotate90() })
-                    TipIconButton(R.drawable.ic_app_brush, "رسم", { mode = if (mode == EMode.DRAW) EMode.NONE else EMode.DRAW }, active = mode == EMode.DRAW)
-                    // Aa بيفتح لوحة المفاتيح على طول بخانة نص جاهزة للكتابة
-                    TipIconButton(R.drawable.ic_app_text, "نص", { mode = EMode.TEXT; askText = true }, active = mode == EMode.TEXT)
-                    TipIconButton(R.drawable.ic_app_emoji, "إيموجي", { showEmoji = !showEmoji }, active = showEmoji)
-                    TipIconButton(R.drawable.ic_app_image, "ستيكر", { showStickerPicker = true })
-                    TipIconButton(R.drawable.ic_app_undo, "تراجع", { undoLast() })
                     if (allowOnce) {
                         FilterChip(
                             selected = EditOnce.on,
@@ -449,6 +501,10 @@ internal fun ImageEditorDialog(
                             label = { Text(if (EditOnce.on) "مرة واحدة" else "عادي", fontSize = 11.sp) }
                         )
                     }
+                    Spacer(Modifier.weight(1f))
+                    TipIconButton(R.drawable.ic_app_undo, "تراجع", { undoLast() })
+                    TipIconButton(R.drawable.ic_app_redo, "إعادة", { redoLast() })
+                    TipIconButton(R.drawable.ic_app_check, "حفظ", { doSend() })
                 }
 
                 // شريط الألوان/الحجم بتاع القلم بس (زي الموكاب)
@@ -495,14 +551,18 @@ internal fun ImageEditorDialog(
                 }
 
                 // الإيموجي كصورة: بيتضاف كنص كبير وبيتحرق على الصورة
-                if (showEmoji && mode == EMode.TEXT) {
+                if (mode == EMode.TEXT) {
                     Row(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         EDIT_EMOJIS.forEach { e ->
-                            Text(e, fontSize = 26.sp, modifier = Modifier.clickable { texts.add(EText(e, color).also { it.size = 0.18f }) })
+                            Text(e, fontSize = 26.sp, modifier = Modifier.clickable {
+                                redoStack.clear()
+                                texts.add(EText(e, color).also { it.size = 0.18f })
+                                mode = EMode.TEXT
+                            })
                         }
                     }
                 }
@@ -638,6 +698,18 @@ internal fun ImageEditorDialog(
                                             }
                                         )
                                     }
+                                    EMode.ARROW -> detectDragGestures(
+                                        onDragStart = { p ->
+                                            val n = norm(p)
+                                            redoStack.clear()
+                                            arrows.add(EArrow(color, thick).also { it.x1 = n.x; it.y1 = n.y; it.x2 = n.x; it.y2 = n.y })
+                                        },
+                                        onDrag = { change, _ ->
+                                            change.consume()
+                                            val n = norm(change.position)
+                                            arrows.lastOrNull()?.let { it.x2 = n.x; it.y2 = n.y }
+                                        }
+                                    )
                                     else -> {}
                                 }
                             }
@@ -647,8 +719,12 @@ internal fun ImageEditorDialog(
                             nc.save()
                             nc.translate(ox, oy)
                             nc.scale(scale, scale)
-                            nc.drawBitmap(b, 0f, 0f, null)
-                            drawOverlays(nc, b.width, b.height, strokes, texts, stickers)
+                            val adjPaint = if (showAdjust)
+                                android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG).apply {
+                                    colorFilter = android.graphics.ColorMatrixColorFilter(adjustMatrix(bright, contrast))
+                                } else null
+                            nc.drawBitmap(b, 0f, 0f, adjPaint)
+                            drawOverlays(nc, b.width, b.height, strokes, texts, stickers, arrows)
                             nc.restore()
                         }
                         // مقبض الدوران فوق العنصر المختار في وضع النص/الملصقات
@@ -748,7 +824,7 @@ internal fun ImageEditorDialog(
                     onClose = { showStickerPicker = false }
                 )
                 // مساحة محجوزة للشريط السفلي المثبّت
-                Spacer(Modifier.height(78.dp))
+                Spacer(Modifier.height(132.dp))
             }
 
             Box(
@@ -758,6 +834,26 @@ internal fun ImageEditorDialog(
                     .navigationBarsPadding()
                     .imePadding()
             ) {
+                Column {
+                if (showAdjust) {
+                    AdjustPanel(
+                        bright = bright, contrast = contrast,
+                        onBright = { bright = it }, onContrast = { contrast = it },
+                        onApply = { applyAdjust() },
+                        onCancel = { bright = 0f; contrast = 1f; showAdjust = false }
+                    )
+                }
+                // شريط الأدوات زي الموكاب: أيقونة + الاسم تحتها، والمختار في مربع أبيض
+                EditorToolStrip(
+                    mode = mode,
+                    onCrop = { mode = if (mode == EMode.CROP) EMode.NONE else EMode.CROP },
+                    onRotate = { rotate90() },
+                    onAdjust = { showAdjust = !showAdjust },
+                    onDraw = { mode = if (mode == EMode.DRAW) EMode.NONE else EMode.DRAW },
+                    onText = { mode = EMode.TEXT; askText = true },
+                    onArrow = { mode = if (mode == EMode.ARROW) EMode.NONE else EMode.ARROW },
+                    onSticker = { showStickerPicker = true }
+                )
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -822,6 +918,7 @@ internal fun ImageEditorDialog(
                             )
                         }
                     }
+                }
                 }
             }
             }
@@ -1084,6 +1181,97 @@ fun VideoTimeline(
                     },
                 contentAlignment = Alignment.Center
             ) { Box(Modifier.fillMaxHeight().width(8.dp).background(com.creatix.chatapp.ui.theme.AccentGreen)) }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ شريط أدوات المحرر
+
+@Composable
+private fun EditorToolStrip(
+    mode: EMode,
+    onCrop: () -> Unit,
+    onRotate: () -> Unit,
+    onAdjust: () -> Unit,
+    onDraw: () -> Unit,
+    onText: () -> Unit,
+    onArrow: () -> Unit,
+    onSticker: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.Top
+    ) {
+        EditorToolTile(R.drawable.ic_app_crop, "قص", mode == EMode.CROP, onCrop)
+        EditorToolTile(R.drawable.ic_app_rotate, "تدوير", false, onRotate)
+        EditorToolTile(R.drawable.ic_app_sliders, "تعديل", false, onAdjust)
+        EditorToolTile(R.drawable.ic_app_brush, "رسم", mode == EMode.DRAW, onDraw)
+        EditorToolTile(R.drawable.ic_app_text, "نص", mode == EMode.TEXT, onText)
+        EditorToolTile(R.drawable.ic_app_arrow, "سهم", mode == EMode.ARROW, onArrow)
+        EditorToolTile(R.drawable.ic_app_emoji, "ملصق", false, onSticker)
+    }
+}
+
+@Composable
+private fun EditorToolTile(icon: Int, label: String, on: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 5.dp, vertical = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (on) com.creatix.chatapp.ui.theme.OnDark else com.creatix.chatapp.ui.theme.CallSurface),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = label,
+                tint = if (on) com.creatix.chatapp.ui.theme.ScrimBlack else com.creatix.chatapp.ui.theme.OnDark,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            label,
+            color = if (on) com.creatix.chatapp.ui.theme.OnDark else com.creatix.chatapp.ui.theme.OnDarkMuted,
+            fontSize = 10.sp
+        )
+    }
+}
+
+@Composable
+private fun AdjustPanel(
+    bright: Float,
+    contrast: Float,
+    onBright: (Float) -> Unit,
+    onContrast: (Float) -> Unit,
+    onApply: () -> Unit,
+    onCancel: () -> Unit
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("سطوع", color = com.creatix.chatapp.ui.theme.OnDark, fontSize = 11.sp)
+            Slider(
+                value = bright, onValueChange = onBright, valueRange = -0.35f..0.35f,
+                modifier = Modifier.weight(1f).padding(start = 8.dp)
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("تباين", color = com.creatix.chatapp.ui.theme.OnDark, fontSize = 11.sp)
+            Slider(
+                value = contrast, onValueChange = onContrast, valueRange = 0.5f..1.8f,
+                modifier = Modifier.weight(1f).padding(start = 8.dp)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onApply) { Text("تطبيق") }
+            TextButton(onClick = onCancel) { Text("إلغاء", color = com.creatix.chatapp.ui.theme.OnDark) }
         }
     }
 }

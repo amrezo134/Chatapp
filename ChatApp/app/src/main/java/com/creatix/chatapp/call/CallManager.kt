@@ -45,6 +45,9 @@ object CallManager {
 
     enum class Phase { IDLE, RINGING, CONNECTING, CONNECTED, ENDED }
 
+    /** مشارك في مكالمة جماعية */
+    data class Participant(val uid: String, val name: String, val muted: Boolean = false, val videoOn: Boolean = true)
+
     data class CallState(
         val phase: Phase = Phase.IDLE,
         val channel: String = "",
@@ -57,7 +60,10 @@ object CallManager {
         val cameraOn: Boolean = true,
         val remoteVideoOn: Boolean = false,
         val message: String = "",
-        val startedAt: Long = 0L
+        val startedAt: Long = 0L,
+        val callId: String = "",
+        val group: Boolean = false,
+        val participants: Map<String, Participant> = emptyMap()
     )
 
     private val _state = MutableStateFlow(CallState())
@@ -70,6 +76,8 @@ object CallManager {
     private var localView: SurfaceView? = null
     private var remoteView: SurfaceView? = null
     private var remoteUid = 0
+    /** مشهد كل مشارك على حدة (مكالمة جماعية) */
+    private val remoteViews = mutableMapOf<Int, SurfaceView>()
     private var ringTimeout: Job? = null
     private var declinedByMe = false
 
@@ -81,13 +89,26 @@ object CallManager {
         override fun onUserJoined(uid: Int, elapsed: Int) {
             remoteUid = uid
             ringTimeout?.cancel()
-            _state.update {
-                it.copy(phase = Phase.CONNECTED, startedAt = System.currentTimeMillis())
+            _state.update { st ->
+                val p = st.participants.toMutableMap()
+                p[uid.toString()] = p[uid.toString()] ?: Participant(uid = uid.toString(), name = "مشارك")
+                st.copy(
+                    phase = Phase.CONNECTED,
+                    startedAt = if (st.startedAt > 0) st.startedAt else System.currentTimeMillis(),
+                    participants = p
+                )
             }
             bindRemoteVideo()
+            remoteViews[uid]?.let { bindRemoteVideoFor(uid, it) }
         }
 
         override fun onUserOffline(uid: Int, reason: Int) {
+            remoteViews.remove(uid)
+            val st = _state.value
+            if (st.group) {
+                _state.update { s2 -> s2.copy(participants = s2.participants - uid.toString()) }
+                return
+            }
             if (uid != remoteUid) return
             _state.update { it.copy(message = "الطرف التاني قفل المكالمة") }
             endInternal(sendPush = false)
@@ -195,7 +216,7 @@ object CallManager {
         _state.update { it.copy(phase = Phase.CONNECTING) }
         scope.launch {
             try {
-                val creds = fetchToken(context, st.peerUid, st.channel)
+                val creds = fetchToken(context, st.peerUid, st.channel, st.callId)
                 joinChannel(context, creds, st.video)
             } catch (e: Exception) {
                 Log.e(TAG, "accept failed: ${e.message}")
@@ -290,6 +311,94 @@ object CallManager {
     fun attachRemoteView(view: SurfaceView) {
         remoteView = view
         bindRemoteVideo()
+    }
+
+    /** مكالمة جماعية: كل مشارك ليه مشهده */
+    fun attachRemoteView(uid: Int, view: SurfaceView) {
+        remoteViews[uid] = view
+        bindRemoteVideoFor(uid, view)
+    }
+
+    private fun bindRemoteVideoFor(uid: Int, view: SurfaceView) {
+        val e = engine ?: return
+        try {
+            e.setupRemoteVideo(VideoCanvas(view, Constants.RENDER_MODE_HIDDEN, uid))
+        } catch (ex: Exception) {
+            Log.w(TAG, "bind remote $uid failed: ${ex.message}")
+        }
+    }
+
+    /** كتم/فك كتم مشارك معين في مكالمة جماعية */
+    fun muteParticipant(uid: String, muted: Boolean) {
+        val e = engine ?: return
+        val id = uid.toIntOrNull() ?: return
+        try {
+            e.muteRemoteAudioStream(id, muted)
+        } catch (ex: Exception) {
+            Log.w(TAG, "mute participant failed: ${ex.message}")
+        }
+        _state.update { st ->
+            val p = st.participants.toMutableMap()
+            p[uid]?.let { p[uid] = it.copy(muted = muted) }
+            st.copy(participants = p)
+        }
+    }
+
+    /** بدء مكالمة جماعية: المتصل بينشئ المستند ويرن على الأعضاء، وبعدها يدخل القناة */
+    fun startGroup(
+        context: Context,
+        callId: String,
+        channel: String,
+        video: Boolean,
+        names: Map<String, String> = emptyMap()
+    ) {
+        if (_state.value.phase != Phase.IDLE && _state.value.phase != Phase.ENDED) return
+        appContext = context.applicationContext
+        _state.value = CallState(
+            phase = Phase.CONNECTING,
+            channel = channel,
+            callId = callId,
+            group = true,
+            video = video,
+            incoming = false,
+            speaker = video,
+            participants = names.mapValues { (uid, n) -> Participant(uid = uid, name = n) }
+        )
+        scope.launch {
+            try {
+                val creds = fetchToken(context, "", channel, callId)
+                joinChannel(context, creds, video)
+            } catch (e: Exception) {
+                Log.e(TAG, "startGroup failed: ${e.message}")
+                _state.update { it.copy(message = friendlyError(e), phase = Phase.ENDED) }
+                endInternal(sendPush = false)
+            }
+        }
+    }
+
+    /** رنة مكالمة جماعية وصلت (من رسالة call_group) */
+    fun prepareIncomingGroup(
+        context: Context,
+        callId: String,
+        channel: String,
+        fromUid: String,
+        fromName: String,
+        video: Boolean
+    ) {
+        appContext = context.applicationContext
+        _state.value = CallState(
+            phase = Phase.RINGING,
+            channel = channel,
+            callId = callId,
+            group = true,
+            peerUid = fromUid,
+            peerName = fromName,
+            video = video,
+            incoming = true,
+            speaker = video,
+            participants = mapOf(fromUid to Participant(uid = fromUid, name = fromName))
+        )
+        startRingTimeout()
     }
 
     fun detachViews() {
@@ -470,7 +579,8 @@ object CallManager {
     private suspend fun fetchToken(
         context: Context,
         peerUid: String,
-        channel: String = ""
+        channel: String = "",
+        callId: String = ""
     ): CallCredentials = withContext(Dispatchers.IO) {
         val user = FirebaseAuth.getInstance().currentUser
             ?: throw IllegalStateException("مش مسجل دخول")
@@ -485,7 +595,8 @@ object CallManager {
             setRequestProperty("Content-Type", "application/json; charset=UTF-8")
             setRequestProperty("Authorization", "Bearer $idToken")
         }
-        val body = JSONObject().put("to", peerUid).toString()
+        val body = if (callId.isNotBlank()) JSONObject().put("callId", callId).toString()
+                   else JSONObject().put("to", peerUid).toString()
         conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
         val code = conn.responseCode
         val text = (if (code in 200..299) conn.inputStream else conn.errorStream)

@@ -12,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -222,7 +223,53 @@ private fun CallScreen(
     Box(modifier = Modifier.fillMaxSize().background(Color(0xFF0B0F14))) {
         val showRemoteVideo = state.video && state.phase == CallManager.Phase.CONNECTED
 
-        if (showRemoteVideo) {
+        if (state.group && state.participants.isNotEmpty()) {
+            // مكالمة جماعية: شبكة مشاركين، كل واحد بمشهده واسمه وأيقونة الكتم
+            val cols = if (state.participants.size <= 2) 1 else 2
+            Column(
+                modifier = Modifier.fillMaxSize().padding(top = 44.dp, bottom = 130.dp, start = 8.dp, end = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val list = state.participants.values.toList()
+                list.chunked(cols).forEach { rowItems ->
+                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        rowItems.forEach { p ->
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(Color(0xFF16202A))
+                                    .clickable { CallManager.muteParticipant(p.uid, !p.muted) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                val uidInt = p.uid.toIntOrNull()
+                                if (state.video && uidInt != null) {
+                                    AndroidView(
+                                        factory = { ctx -> SurfaceView(ctx).also { CallManager.attachRemoteView(uidInt, it) } },
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Text(
+                                        (p.name.firstOrNull() ?: '?').toString(),
+                                        color = Color.White,
+                                        fontSize = 30.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Text(
+                                    p.name + if (p.muted) "  🔇" else "",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
+                                )
+                            }
+                        }
+                        if (rowItems.size < cols) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        } else if (showRemoteVideo) {
             AndroidView(
                 factory = { ctx -> SurfaceView(ctx).also { CallManager.attachRemoteView(it) } },
                 modifier = Modifier.fillMaxSize()

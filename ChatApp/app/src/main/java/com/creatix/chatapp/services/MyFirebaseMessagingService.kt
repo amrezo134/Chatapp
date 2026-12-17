@@ -123,7 +123,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
 
         // مكالمات: رن / رفض / إنهاء (مش رسايل شات)
         val callType = message.data["type"].orEmpty()
-        if (callType == "call" || callType == "call_decline" || callType == "call_end" || callType == "call_cancel") {
+        if (callType == "call" || callType == "call_group" || callType == "call_decline" || callType == "call_end" || callType == "call_cancel") {
             handleCallEvent(callType, message.data)
             return
         }
@@ -227,6 +227,23 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
                 val name = data["fromName"].orEmpty()
                 val video = data["video"] == "1"
                 com.creatix.chatapp.call.CallManager.prepareIncoming(applicationContext, channel, fromUid, name, video)
+                com.creatix.chatapp.call.CallNotifications.showIncoming(applicationContext, channel, fromUid, name, video)
+            }
+            "call_group" -> {
+                val fromUid = data["callFrom"] ?: data["from"].orEmpty()
+                val callId = data["callId"].orEmpty()
+                if (fromUid.isBlank() || fromUid == myUid || callId.isBlank() || channel.isBlank()) return
+                val phase = com.creatix.chatapp.call.CallManager.state.value.phase
+                if (phase == com.creatix.chatapp.call.CallManager.Phase.RINGING ||
+                    phase == com.creatix.chatapp.call.CallManager.Phase.CONNECTING ||
+                    phase == com.creatix.chatapp.call.CallManager.Phase.CONNECTED
+                ) {
+                    com.creatix.chatapp.call.CallManager.sendBusy(applicationContext, fromUid, channel)
+                    return
+                }
+                val name = data["fromName"].orEmpty()
+                val video = data["video"] == "1"
+                com.creatix.chatapp.call.CallManager.prepareIncomingGroup(applicationContext, callId, channel, fromUid, name, video)
                 com.creatix.chatapp.call.CallNotifications.showIncoming(applicationContext, channel, fromUid, name, video)
             }
             else -> {

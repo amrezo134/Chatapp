@@ -41,22 +41,21 @@ enum class AttachmentType {
 private data class AttachmentItem(
     val type: AttachmentType,
     val label: String,
-    val icon: ImageVector,
-    val color: Color
+    @androidx.annotation.DrawableRes val icon: Int
 )
 
 private val attachmentItems = listOf(
-    AttachmentItem(AttachmentType.DOCUMENT, "مستند", Icons.Filled.Description, Color(0xFF7F66FF)),
-    AttachmentItem(AttachmentType.MEDIA, "الصور ومقاطع الفيديو", Icons.Filled.Image, Color(0xFF3E7BFA)),
-    AttachmentItem(AttachmentType.CAMERA, "الكاميرا", Icons.Filled.CameraAlt, Color(0xFFE5484D)),
-    AttachmentItem(AttachmentType.VIDEO_NOTE, "فيديو نوت", Icons.Filled.CameraAlt, Color(0xFF8E44AD)),
-    AttachmentItem(AttachmentType.AUDIO, "مقطع صوتي", Icons.Filled.Headset, Color(0xFFFF9F5A)),
-    AttachmentItem(AttachmentType.CONTACT, "جهة اتصال", Icons.Filled.Person, Color(0xFF3E9BFA)),
-    AttachmentItem(AttachmentType.POLL, "استطلاع رأي", Icons.Filled.Poll, Color(0xFFE8B400)),
-    AttachmentItem(AttachmentType.EVENT, "مناسبة", Icons.Filled.Event, Color(0xFFE5484D)),
-    AttachmentItem(AttachmentType.LOCATION, "الموقع", Icons.Filled.LocationOn, Color(0xFF1FA67A)),
-    AttachmentItem(AttachmentType.LIVE_LOCATION, "موقع مباشر", Icons.Filled.LocationOn, Color(0xFF138A5E)),
-    AttachmentItem(AttachmentType.STICKER, "ملصق جديد", Icons.Filled.InsertEmoticon, Color(0xFF2ECC71)),
+    AttachmentItem(AttachmentType.DOCUMENT, "مستند", R.drawable.ic_app_folder),
+    AttachmentItem(AttachmentType.MEDIA, "الصور ومقاطع الفيديو", R.drawable.ic_app_image),
+    AttachmentItem(AttachmentType.CAMERA, "الكاميرا", R.drawable.ic_app_camera),
+    AttachmentItem(AttachmentType.VIDEO_NOTE, "فيديو نوت", R.drawable.ic_app_camera),
+    AttachmentItem(AttachmentType.AUDIO, "مقطع صوتي", R.drawable.ic_app_volume),
+    AttachmentItem(AttachmentType.CONTACT, "جهة اتصال", R.drawable.ic_app_user),
+    AttachmentItem(AttachmentType.POLL, "استطلاع رأي", R.drawable.ic_app_sliders),
+    AttachmentItem(AttachmentType.EVENT, "مناسبة", R.drawable.ic_app_star),
+    AttachmentItem(AttachmentType.LOCATION, "الموقع", R.drawable.ic_app_pin),
+    AttachmentItem(AttachmentType.LIVE_LOCATION, "موقع مباشر", R.drawable.ic_app_pin),
+    AttachmentItem(AttachmentType.STICKER, "ملصق جديد", R.drawable.ic_app_emoji),
 )
 
 /**
@@ -104,14 +103,14 @@ private fun AttachmentButton(item: AttachmentItem, onClick: () -> Unit) {
         Box(
             modifier = Modifier
                 .size(52.dp)
-                .background(item.color, CircleShape),
+                .background(androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = item.icon,
+                painter = androidx.compose.ui.res.painterResource(item.icon),
                 contentDescription = item.label,
-                tint = Color.White,
-                modifier = Modifier.size(26.dp)
+                tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(24.dp)
             )
         }
         Spacer(modifier = Modifier.height(6.dp))

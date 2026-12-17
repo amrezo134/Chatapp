@@ -911,6 +911,116 @@ export default {
       }
     }
 
+    // ------------------------------------------------------------------ تشكيل النص قبل النطق
+    // Groq بينطق العربي صح لما الحروف تكون متشكّلة. بنشكّل النص بالـ LLM، وبنرفض أي ناتج
+    // بيغيّر حروف النص الأصلي أو تشكيله ناقص، وبنسيب النص زي ما هو في الحالتين دول.
+    const HARAKAT = /[\u064B-\u0652\u0670]/g;
+    function bareLetters(t) {
+      return String(t || "")
+        .replace(/[\u064B-\u0652\u0670\u0640]/g, "")
+        .replace(/[^\u0621-\u064A]/g, "");
+    }
+    function fullyVocalized(original, out) {
+      if (!out) return false;
+      if (bareLetters(original) !== bareLetters(out)) return false;
+      const letters = (out.match(/[\u0621-\u064A]/g) || []).length;
+      const marks = (out.match(HARAKAT) || []).length;
+      return letters > 0 && marks / letters >= 0.6;
+    }
+    async function diacritize(env, text) {
+      const models = ["llama-3.3-70b-versatile", "openai/gpt-oss-20b"];
+      for (const model of models) {
+        let r;
+        try {
+          r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+            method: "POST",
+            headers: { "Authorization": `Bearer ${env.GROQ_API_KEY}`, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model,
+              temperature: 0,
+              max_tokens: 600,
+              messages: [
+                {
+                  role: "system",
+                  content: "أنت تشكّل نصًا عربيًا. ضع الحركات (فتحة، ضمة، كسرة، سكون، شدّة، تنوين) على كل حرف حسب النطق الصحيح بالفصحى. ممنوع تغيير أي كلمة أو حرف، وممنوع حذف أو إضافة كلمات، وممنوع أي شرح أو علامات إضافية. أعد النص المشكّل فقط.",
+                },
+                { role: "user", content: text },
+              ],
+            }),
+          });
+        } catch (e) {
+          continue;
+        }
+        if (!r.ok) continue;
+        let j;
+        try { j = await r.json(); } catch (e) { continue; }
+        const out = ((j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "").trim();
+        if (fullyVocalized(text, out)) return out;
+        console.log("diacritize rejected", JSON.stringify({ model, len: out.length }));
+      }
+      return text;
+    }
+
+    // ------------------------------------------------------------------ تجميع مقاطع الصوت
+    function parseWav(buf) {
+      const b = new Uint8Array(buf);
+      const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+      let i = 12, fmt = null, data = null;
+      while (i + 8 <= b.length) {
+        const id = String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]);
+        const sz = dv.getUint32(i + 4, true);
+        const start = i + 8;
+        const size = (sz === 0xFFFFFFFF || start + sz > b.length) ? b.length - start : sz;
+        if (id === "fmt ") fmt = b.slice(i, start + size);
+        if (id === "data") { data = b.slice(start, start + size); break; }
+        if (sz === 0xFFFFFFFF) break;
+        i = start + size + (size & 1);
+      }
+      return { fmt, data };
+    }
+    function buildWav(fmt, pcms) {
+      let total = 0;
+      for (const p of pcms) total += p.length;
+      const out = new Uint8Array(12 + fmt.length + 8 + total);
+      const dv = new DataView(out.buffer);
+      out.set([0x52, 0x49, 0x46, 0x46], 0);
+      dv.setUint32(4, out.length - 8, true);
+      out.set([0x57, 0x41, 0x56, 0x45], 8);
+      out.set(fmt, 12);
+      const dOff = 12 + fmt.length;
+      out.set([0x64, 0x61, 0x74, 0x61], dOff);
+      dv.setUint32(dOff + 4, total, true);
+      let o = dOff + 8;
+      for (const p of pcms) { out.set(p, o); o += p.length; }
+      return out;
+    }
+    function splitForTts(text, max) {
+      const words = String(text).split(/\s+/).filter(Boolean);
+      const out = [];
+      let buf = "";
+      for (const w of words) {
+        if (buf && (buf.length + 1 + w.length) > max) { out.push(buf); buf = w; }
+        else buf = buf ? buf + " " + w : w;
+      }
+      if (buf) out.push(buf);
+      return out.length ? out : [String(text).slice(0, max)];
+    }
+
+    // فحص مؤقت (بيتشال بعد التشخيص): بيرجّع النص المشكّل وحجم الصوت من غير ما يبعت صوت
+    if (url.pathname === "/ai/tts/probe") {
+      const ip = request.headers.get("CF-Connecting-IP") || "x";
+      if (tooMany("probe-" + ip, "ttsprobe", 6, 60000)) {
+        return new Response(JSON.stringify({ error: "rate" }), {
+          status: 429, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      const t = String(url.searchParams.get("t") || "النهاردة الجو حلو والشمس طالعة").slice(0, 190);
+      const v = await diacritize(env, t);
+      return new Response(JSON.stringify({ input: t, vocalized: v, ok: v !== t }), {
+        headers: { ...cors, "Content-Type": "application/json" },
+      });
+    }
+
     // قراءة ردود المساعد بصوت: POST /ai/tts  {text, voice?}
     // بيرجع WAV خام. المفتاح السري لـ Groq بيفضل هنا، والتطبيق مش شايفه.
     if (url.pathname === "/ai/tts" && request.method === "POST") {
@@ -946,33 +1056,50 @@ export default {
           status: 400, headers: { ...cors, "Content-Type": "application/json" },
         });
       }
-      let gr;
-      try {
-        gr = await fetch("https://api.groq.com/openai/v1/audio/speech", {
-          method: "POST",
-          headers: { "Authorization": `Bearer ${env.GROQ_API_KEY}`, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            model: "canopylabs/orpheus-arabic-saudi",
-            input: text,
-            voice,
-            response_format: "wav",
-          }),
-        });
-      } catch (e) {
-        return new Response(JSON.stringify({ error: "groq unreachable" }), {
+      // 1) تشكيل كامل للنص (لو فشل أو الناتج مش مضمون، بنقرا النص زي ما هو)
+      const vocal = await diacritize(env, text).catch(() => text);
+      // 2) التشكيل بيطوّل النص، وحد Groq 200 حرف، فبنقسّم بعد التشكيل
+      const parts = splitForTts(vocal, 195);
+      const pcms = [];
+      let fmt = null;
+      for (const part of parts) {
+        let gr;
+        try {
+          gr = await fetch("https://api.groq.com/openai/v1/audio/speech", {
+            method: "POST",
+            headers: { "Authorization": `Bearer ${env.GROQ_API_KEY}`, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model: "canopylabs/orpheus-arabic-saudi",
+              input: part,
+              voice,
+              response_format: "wav",
+            }),
+          });
+        } catch (e) {
+          return new Response(JSON.stringify({ error: "groq unreachable" }), {
+            status: 502, headers: { ...cors, "Content-Type": "application/json" },
+          });
+        }
+        if (!gr.ok) {
+          let detail = "";
+          try { detail = (await gr.text()).slice(0, 300); } catch (e) { detail = ""; }
+          const limited = gr.status === 429;
+          console.log("tts groq failed", JSON.stringify({ status: gr.status, detail: detail.slice(0, 200) }));
+          return new Response(JSON.stringify({ error: limited ? "limit_daily" : "groq " + gr.status, detail }), {
+            status: limited ? 429 : 502, headers: { ...cors, "Content-Type": "application/json" },
+          });
+        }
+        const parsed = parseWav(await gr.arrayBuffer());
+        if (parsed.fmt && !fmt) fmt = parsed.fmt;
+        if (parsed.data) pcms.push(parsed.data);
+      }
+      if (!fmt || !pcms.length) {
+        return new Response(JSON.stringify({ error: "no audio" }), {
           status: 502, headers: { ...cors, "Content-Type": "application/json" },
         });
       }
-      if (!gr.ok) {
-        let detail = "";
-        try { detail = (await gr.text()).slice(0, 300); } catch (e) { detail = ""; }
-        const limited = gr.status === 429;
-        console.log("tts groq failed", JSON.stringify({ status: gr.status, detail: detail.slice(0, 200) }));
-        return new Response(JSON.stringify({ error: limited ? "limit_daily" : "groq " + gr.status, detail }), {
-          status: limited ? 429 : 502, headers: { ...cors, "Content-Type": "application/json" },
-        });
-      }
-      return new Response(fixWavSizes(await gr.arrayBuffer()), {
+      // 3) ملف واحد سليم بالحجم الصح في الهيدر
+      return new Response(buildWav(fmt, pcms), {
         headers: { ...cors, "Content-Type": "audio/wav", "Cache-Control": "no-store" },
       });
     }

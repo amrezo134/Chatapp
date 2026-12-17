@@ -17,8 +17,17 @@ object NotifType {
     const val CONTACT = "contact"
     const val CALL = "call"
 
+    /**
+     * أيقونة الإشعار الصغيرة: مارك رسل. النسختين (الفاتحة والغامقة) ليهم نفس الاسم
+     * في drawable و drawable-night، فأندرويد بيختار النسخة اللي على ثيم الجهاز لوحده
+     * من غير أي كود هنا.
+     */
     @DrawableRes
-    fun smallIcon(kind: String): Int = when (kind) {
+    fun smallIcon(kind: String): Int = R.drawable.ic_stat_rasl
+
+    /** أيقونة النوع، لسه مستخدمة في مكان الإشعار الواسع (large icon) لو احتجناها */
+    @DrawableRes
+    fun typeIcon(kind: String): Int = when (kind) {
         IMAGE -> R.drawable.ic_app_image
         VIDEO -> R.drawable.ic_app_video
         VOICE -> R.drawable.ic_app_mic

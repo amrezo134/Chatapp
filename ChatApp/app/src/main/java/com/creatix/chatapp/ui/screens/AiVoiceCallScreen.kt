@@ -94,7 +94,7 @@ fun AiVoiceCallScreen(
 
     LaunchedEffect(speakerOn) {
         AiCallAudio.setSpeaker(context, speakerOn)
-        if (speakerOn) AiCallAudio.stopProximity() else AiCallAudio.startProximity()
+        if (speakerOn) AiCallAudio.stopProximity() else AiCallAudio.startProximity(context)
     }
 
     LaunchedEffect(Unit) {

@@ -814,7 +814,6 @@ fun ChatScreen(
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
         com.creatix.chatapp.ui.theme.ChatWallpaper(Modifier.matchParentSize(), "chat:$chatId")
         LiveLocationBanner(otherUser.uid, otherUser.displayName, Modifier.align(Alignment.TopCenter).zIndex(2f))
-        LazyColumn(
     // سجلات المكالمات الفائتة في المحادثة دي: بتترسم كسطر نظام في مكانها الزمني وقت الرسم بس،
     // ومش بتتكتب في قاعدة البيانات ولا في قائمة الرسايل، فمفيش أي مساس بالكاش أو بالحذف.
     val missedCalls = remember(otherUser.uid, messages.size) {
@@ -833,6 +832,7 @@ fun ChatScreen(
     val missedBefore = missedRows.first
     val missedAfter = missedRows.second
 
+        LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()

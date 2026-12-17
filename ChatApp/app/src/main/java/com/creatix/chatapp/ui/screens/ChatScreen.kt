@@ -447,6 +447,9 @@ fun ChatScreen(
 
     // بروفايل جهة الاتصال: بيتفتح من الضغط على الاسم في الهيدر
     var showContactProfile by remember { mutableStateOf(false) }
+    // الحظر والإبلاغ من بروفايل جهة الاتصال
+    val socialVm = androidx.lifecycle.viewmodel.compose.viewModel<com.creatix.chatapp.viewmodel.SocialViewModel>()
+    var showReportReasons by remember { mutableStateOf(false) }
     if (showContactProfile) {
         val lastSeenText = when {
             otherUser.online && !otherUser.hideOnline -> "متصل الآن"
@@ -460,12 +463,50 @@ fun ChatScreen(
             ContactProfileContent(
                 user = otherUser,
                 lastSeenText = lastSeenText,
-                onBack = { showContactProfile = false },
+                media = shownMessages.filter { !it.deleted && (it.fileType == "image" || it.fileType == "video") }
+                    .map { MediaEntry(it.fileType, it.fileUrl, it.fileName, it.text) }
+                    .reversed(),
+                muted = com.creatix.chatapp.util.MuteStore.isMuted(
+                    context, com.creatix.chatapp.util.MuteStore.userKey(otherUser.uid)
+                ),
+                onToggleMute = { muted ->
+                    com.creatix.chatapp.util.MuteStore.setMuted(
+                        context, com.creatix.chatapp.util.MuteStore.userKey(otherUser.uid), muted
+                    )
+                },
+                onOpenAllMedia = { showContactProfile = false },
+                onMessage = { showContactProfile = false },
                 onCall = { showContactProfile = false; startCall(context, otherUser, video = false) },
                 onVideoCall = { showContactProfile = false; startCall(context, otherUser, video = true) },
-                onMessage = { showContactProfile = false }
+                onSearch = { showContactProfile = false; chatTools.searching = true },
+                onClearChat = { showContactProfile = false; shownMessages.forEach { chatTools.hideForMe(it.id) } },
+                onBlock = {
+                    showContactProfile = false
+                    if (myUid.isNotBlank()) socialVm.block(myUid, otherUser.uid, otherUser.displayName)
+                },
+                onReport = { showContactProfile = false; showReportReasons = true },
+                onBack = { showContactProfile = false }
             )
         }
+    }
+
+    if (showReportReasons) {
+        val reasons = listOf("رسائل مزعجة (سبام)", "إساءة أو تهديد", "انتحال شخصية", "محتوى غير لائق", "سبب تاني")
+        AlertDialog(
+            onDismissRequest = { showReportReasons = false },
+            title = { Text("إبلاغ عن المستخدم") },
+            text = {
+                Column {
+                    reasons.forEach { r ->
+                        TextButton(onClick = {
+                            if (myUid.isNotBlank()) socialVm.report(myUid, otherUser.uid, r)
+                            showReportReasons = false
+                        }) { Text(r) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showReportReasons = false }) { Text("إلغاء") } }
+        )
     }
 
     Scaffold(

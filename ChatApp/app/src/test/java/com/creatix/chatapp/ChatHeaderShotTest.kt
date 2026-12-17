@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.creatix.chatapp.data.ChatUser
 import com.creatix.chatapp.ui.screens.ChatHeaderTitle
 import com.creatix.chatapp.ui.screens.ContactProfileContent
+import com.creatix.chatapp.ui.screens.MediaEntry
 import com.creatix.chatapp.ui.theme.ChatAppTheme
 import org.junit.Rule
 import org.junit.Test
@@ -51,10 +52,22 @@ class ChatHeaderShotTest {
         ContactProfileContent(
             user = user,
             lastSeenText = "متصل الآن",
-            onBack = {},
+            media = listOf(
+                MediaEntry("image", "", "a.jpg", ""),
+                MediaEntry("image", "", "b.jpg", ""),
+                MediaEntry("video", "", "c.mp4", "")
+            ),
+            muted = false,
+            onToggleMute = {},
+            onOpenAllMedia = {},
+            onMessage = {},
             onCall = {},
             onVideoCall = {},
-            onMessage = {}
+            onSearch = {},
+            onClearChat = {},
+            onBlock = {},
+            onReport = {},
+            onBack = {}
         )
     }
 
@@ -63,10 +76,22 @@ class ChatHeaderShotTest {
         ContactProfileContent(
             user = user,
             lastSeenText = "متصل الآن",
-            onBack = {},
+            media = listOf(
+                MediaEntry("image", "", "a.jpg", ""),
+                MediaEntry("image", "", "b.jpg", ""),
+                MediaEntry("video", "", "c.mp4", "")
+            ),
+            muted = false,
+            onToggleMute = {},
+            onOpenAllMedia = {},
+            onMessage = {},
             onCall = {},
             onVideoCall = {},
-            onMessage = {}
+            onSearch = {},
+            onClearChat = {},
+            onBlock = {},
+            onReport = {},
+            onBack = {}
         )
     }
 

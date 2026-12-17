@@ -927,7 +927,7 @@ export default {
       const marks = (out.match(HARAKAT) || []).length;
       return letters > 0 && marks / letters >= 0.6;
     }
-    async function diacritize(env, text) {
+    async function diacritize(env, text, attempts) {
       const models = ["llama-3.3-70b-versatile", "openai/gpt-oss-20b"];
       for (const model of models) {
         let r;
@@ -951,11 +951,20 @@ export default {
         } catch (e) {
           continue;
         }
-        if (!r.ok) continue;
+        if (!r.ok) {
+          let d = "";
+          try { d = (await r.text()).slice(0, 120); } catch (e) { d = ""; }
+          if (attempts) attempts.push({ model, status: r.status, detail: d });
+          continue;
+        }
         let j;
         try { j = await r.json(); } catch (e) { continue; }
         const out = ((j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "").trim();
-        if (fullyVocalized(text, out)) return out;
+        if (fullyVocalized(text, out)) {
+          if (attempts) attempts.push({ model, status: 200, ok: true });
+          return out;
+        }
+        if (attempts) attempts.push({ model, status: 200, ok: false, sample: out.slice(0, 80) });
         console.log("diacritize rejected", JSON.stringify({ model, len: out.length }));
       }
       return text;
@@ -1015,8 +1024,9 @@ export default {
         });
       }
       const t = String(url.searchParams.get("t") || "النهاردة الجو حلو والشمس طالعة").slice(0, 190);
-      const v = await diacritize(env, t);
-      return new Response(JSON.stringify({ input: t, vocalized: v, ok: v !== t }), {
+      const attempts = [];
+      const v = await diacritize(env, t, attempts);
+      return new Response(JSON.stringify({ input: t, vocalized: v, ok: v !== t, attempts }), {
         headers: { ...cors, "Content-Type": "application/json" },
       });
     }

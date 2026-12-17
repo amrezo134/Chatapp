@@ -28,6 +28,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.creatix.chatapp.data.Sticker
+import androidx.compose.ui.graphics.asImageBitmap
 
 /**
  * صندوق الملصقات: بيظهر فوق الكيبورد، فيه ملصقات المستخدم + زرار ملصق جديد.

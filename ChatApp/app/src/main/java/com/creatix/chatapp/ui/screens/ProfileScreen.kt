@@ -568,6 +568,18 @@ private fun LookCard() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val fs = com.creatix.chatapp.util.LookPrefs.fontScale
     val wp = com.creatix.chatapp.util.LookPrefs.wallpaper
+    // حالة تطبيق البريد بتتحدّث كل مرة الشاشة ترجع للمقدمة (مثلاً بعد ما ينزّله من المتصفح)
+    var mailInstalled by remember { mutableStateOf(com.creatix.chatapp.util.MailApp.isInstalled(ctx)) }
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                mailInstalled = com.creatix.chatapp.util.MailApp.isInstalled(ctx)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text("حجم الخط", fontWeight = FontWeight.SemiBold)
@@ -600,20 +612,20 @@ private fun LookCard() {
             }
             if (showWallpaperPicker) WallpaperPickerDialog(null) { showWallpaperPicker = false }
             Spacer(Modifier.height(8.dp))
-            Text("الشاشة المقسومة", fontWeight = FontWeight.SemiBold)
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    "القايمة والمحادثة جنب بعض على التابلت والشاشة العريضة",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
-                )
-                Switch(
-                    colors = chatSwitchColors(),
-                    checked = com.creatix.chatapp.util.LookPrefs.splitView,
-                    onCheckedChange = { com.creatix.chatapp.util.LookPrefs.setSplitView(ctx, it) }
-                )
-            }
+            // إعداد الشاشة المقسومة: مفتاح + اختيار الاتجاهات
+            com.creatix.chatapp.ui.components.SplitViewSetting(
+                splitOn = com.creatix.chatapp.util.LookPrefs.splitView,
+                orientation = com.creatix.chatapp.util.LookPrefs.splitOrientation,
+                onToggleSplit = { com.creatix.chatapp.util.LookPrefs.setSplitView(ctx, it) },
+                onOrientation = { com.creatix.chatapp.util.LookPrefs.setSplitOrientation(ctx, it) }
+            )
+            Spacer(Modifier.height(10.dp))
+            // تطبيق البريد: حالته الحية وزرار يفتحه أو ينزّله
+            com.creatix.chatapp.ui.components.MailAppSettingRow(
+                installed = mailInstalled,
+                onOpen = { com.creatix.chatapp.util.MailApp.open(ctx) },
+                onDownload = { com.creatix.chatapp.util.MailApp.openDownloadPage(ctx) }
+            )
             Spacer(Modifier.height(8.dp))
             Text("عن التطبيق", fontWeight = FontWeight.SemiBold)
             val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }

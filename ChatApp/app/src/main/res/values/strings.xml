@@ -18,4 +18,19 @@
     <!-- تطبيق البريد لازم يكون متسطب عشان الكود يوصل -->
     <string name="mail_missing_notice">You need the RASL Mail app to receive the code. It is not installed on this phone.</string>
     <string name="mail_download_button">Download the mail app</string>
+
+    <!-- صف تطبيق البريد في الإعدادات -->
+    <string name="mail_app_row_title">RASL MAIL app</string>
+    <string name="mail_app_installed">Installed</string>
+    <string name="mail_app_missing">Not installed</string>
+    <string name="mail_app_open">Open</string>
+    <string name="mail_app_download">Download</string>
+    <string name="mail_app_row_hint">The login code arrives in this app.</string>
+
+    <!-- إعداد الشاشة المقسومة -->
+    <string name="split_view_title">Side-by-side layout</string>
+    <string name="split_view_hint">The chat list and the conversation next to each other on a wide screen.</string>
+    <string name="split_orientation_title">When should it be side by side?</string>
+    <string name="split_orientation_landscape">Landscape only</string>
+    <string name="split_orientation_both">Landscape and portrait</string>
 </resources>

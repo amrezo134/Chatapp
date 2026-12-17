@@ -91,9 +91,13 @@ fun AppNavigation(
     val startDestination = if (authViewModel.isLoggedIn) Routes.CHAT_LIST else Routes.LOGIN
 
     // ---- الشاشة المقسومة: على التابلت/الشاشة العريضة بنعرض القايمة والمحادثة جنب بعض ----
-    val screenWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    val screenWidthDp = config.screenWidthDp
     com.creatix.chatapp.util.LookPrefs.load(context)
-    val splitMode = screenWidthDp >= 600 && com.creatix.chatapp.util.LookPrefs.splitView
+    // الاتجاه المسموح من الإعدادات: العرض بس، أو العرض والطول. الافتراضي الاتنين (زي ما كان)
+    val orientationAllowed = com.creatix.chatapp.util.LookPrefs.splitOrientation == 1 ||
+        config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val splitMode = screenWidthDp >= 600 && com.creatix.chatapp.util.LookPrefs.splitView && orientationAllowed
     var splitUser by remember { mutableStateOf<ChatUser?>(null) }
     var splitGroup by remember { mutableStateOf<ChatGroup?>(null) }
     var splitGlobalGroup by remember { mutableStateOf(false) }

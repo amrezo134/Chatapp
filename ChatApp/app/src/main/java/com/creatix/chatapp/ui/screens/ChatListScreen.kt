@@ -48,6 +48,8 @@ import com.creatix.chatapp.ui.theme.OnlineGreen
 import com.creatix.chatapp.viewmodel.AuthViewModel
 import com.creatix.chatapp.viewmodel.ChatViewModel
 import com.creatix.chatapp.ui.theme.AccentGreen
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.unit.sp
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable

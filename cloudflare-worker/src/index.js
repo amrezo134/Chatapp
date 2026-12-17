@@ -883,61 +883,6 @@ export default {
       }
     }
 
-    // فحص تشخيصي مؤقت للصوت: طلب Groq واحد صغير، وبيرجّع كود مختصر بس (التفاصيل في لوج الـ Worker)
-    if (url.pathname === "/ai/tts/selftest" && request.method === "GET") {
-      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-      if (tooMany(ip, "tts_selftest", 5, 60000)) {
-        return new Response(JSON.stringify({ ok: false, code: "rate" }), {
-          status: 429, headers: { ...cors, "Content-Type": "application/json" },
-        });
-      }
-      if (!env.GROQ_API_KEY) {
-        return new Response(JSON.stringify({ ok: false, code: "no_key" }), {
-          status: 200, headers: { ...cors, "Content-Type": "application/json" },
-        });
-      }
-      let status = 0, detail = "";
-      try {
-        const r = await fetch("https://api.groq.com/openai/v1/audio/speech", {
-          method: "POST",
-          headers: { "Authorization": `Bearer ${env.GROQ_API_KEY}`, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            model: "canopylabs/orpheus-arabic-saudi",
-            input: (url.searchParams.get("text") || "تجربة صوت").slice(0, 60),
-            ...(url.searchParams.get("voice") && url.searchParams.get("voice") !== "none"
-              ? { voice: url.searchParams.get("voice") } : {}),
-            response_format: "wav",
-          }),
-        });
-        status = r.status;
-        if (!r.ok) detail = (await r.text()).slice(0, 300);
-      } catch (e) {
-        console.log("tts selftest network", String(e).slice(0, 200));
-        return new Response(JSON.stringify({ ok: false, code: "network" }), {
-          status: 200, headers: { ...cors, "Content-Type": "application/json" },
-        });
-      }
-      if (status === 200) {
-        return new Response(JSON.stringify({ ok: true }), {
-          status: 200, headers: { ...cors, "Content-Type": "application/json" },
-        });
-      }
-      console.log("tts selftest failed", JSON.stringify({ status, detail }));
-      let code = "other";
-      if (status === 429) code = "quota";
-      else if (status === 401 || status === 403) code = "auth";
-      else if (status === 404 || status === 400) code = "model";
-      let errType = "", errCode = "";
-      try {
-        const j = JSON.parse(detail);
-        errType = String((j.error && j.error.type) || "").slice(0, 40);
-        errCode = String((j.error && j.error.code) || "").slice(0, 40);
-      } catch (e) { }
-      return new Response(JSON.stringify({ ok: false, code, status, errType, errCode }), {
-        status: 200, headers: { ...cors, "Content-Type": "application/json" },
-      });
-    }
-
     // قراءة ردود المساعد بصوت: POST /ai/tts  {text, voice?}
     // بيرجع WAV خام. المفتاح السري لـ Groq بيفضل هنا، والتطبيق مش شايفه.
     if (url.pathname === "/ai/tts" && request.method === "POST") {
@@ -964,7 +909,10 @@ export default {
         });
       }
       const text = String((tb && tb.text) || "").trim().slice(0, 200);
-      const voice = String((tb && tb.voice) || "Abdullah").slice(0, 30);
+      // أسماء الأصوات عند Groq بحروف صغيرة: Abdullah بترجع 400 invalid_voice
+      const VOICES = ["abdullah", "fahad", "sultan", "lulwa", "noura", "aisha"];
+      let voice = String((tb && tb.voice) || "abdullah").toLowerCase().trim().slice(0, 30);
+      if (!VOICES.includes(voice)) voice = "abdullah";
       if (!text) {
         return new Response(JSON.stringify({ error: "text required" }), {
           status: 400, headers: { ...cors, "Content-Type": "application/json" },

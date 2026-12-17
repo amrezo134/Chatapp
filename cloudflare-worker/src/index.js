@@ -903,7 +903,7 @@ export default {
           headers: { "Authorization": `Bearer ${env.GROQ_API_KEY}`, "Content-Type": "application/json" },
           body: JSON.stringify({
             model: "canopylabs/orpheus-arabic-saudi",
-            input: "ا",
+            input: (url.searchParams.get("text") || "تجربة صوت").slice(0, 60),
             voice: "Abdullah",
             response_format: "wav",
           }),
@@ -926,7 +926,13 @@ export default {
       if (status === 429) code = "quota";
       else if (status === 401 || status === 403) code = "auth";
       else if (status === 404 || status === 400) code = "model";
-      return new Response(JSON.stringify({ ok: false, code, status }), {
+      let errType = "", errCode = "";
+      try {
+        const j = JSON.parse(detail);
+        errType = String((j.error && j.error.type) || "").slice(0, 40);
+        errCode = String((j.error && j.error.code) || "").slice(0, 40);
+      } catch (e) { }
+      return new Response(JSON.stringify({ ok: false, code, status, errType, errCode }), {
         status: 200, headers: { ...cors, "Content-Type": "application/json" },
       });
     }

@@ -24,6 +24,9 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.VolumeUp
+import com.creatix.chatapp.voice.AiSpeech
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
@@ -74,6 +77,7 @@ fun AiChatScreen(
     val conversations by viewModel.conversations.collectAsState()
     val conversationId by viewModel.conversationId.collectAsState()
     var showHistory by remember { mutableStateOf(false) }
+    var showVoiceCall by remember { mutableStateOf(false) }
     // الرسالة اللي بترد عليها دلوقتي (بتتحط من السحب أو من قائمة الضغط المطول)
     var replyTo by remember { mutableStateOf<AiChatMessage?>(null) }
     val context = LocalContext.current
@@ -93,6 +97,18 @@ fun AiChatScreen(
         return
     }
     var inputText by remember { mutableStateOf("") }
+    val speech by AiSpeech.state.collectAsState()
+    LaunchedEffect(speech.error) {
+        if (speech.error.isNotBlank()) {
+            android.widget.Toast.makeText(context, speech.error, android.widget.Toast.LENGTH_LONG).show()
+            AiSpeech.stop()
+        }
+    }
+    if (showVoiceCall) {
+        BackHandler { showVoiceCall = false }
+        AiVoiceCallScreen(viewModel = viewModel, onEnd = { showVoiceCall = false })
+        return
+    }
     val pendingImage by viewModel.pendingImage.collectAsState()
     val isTranscribing by viewModel.isTranscribing.collectAsState()
     val transcript by viewModel.transcript.collectAsState()
@@ -194,6 +210,9 @@ fun AiChatScreen(
                         }
                     },
                     actions = {
+                        IconButton(onClick = { showVoiceCall = true }, enabled = !isSending) {
+                            Icon(Icons.Default.Call, contentDescription = "مكالمة صوت مع المساعد", tint = Color.White)
+                        }
                         IconButton(onClick = { viewModel.newConversation() }, enabled = !isSending) {
                             Icon(Icons.Default.Add, contentDescription = "محادثة جديدة", tint = Color.White)
                         }
@@ -523,7 +542,31 @@ private fun AiMessageBubble(
                     }
                 }
                 if (!isFromUser && !isError) {
+                    val bubbleCtx = LocalContext.current
+                    val speechState by AiSpeech.state.collectAsState()
+                    val busyHere = speechState.messageId == message.id && (speechState.loading || speechState.playing)
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { AiSpeech.toggle(bubbleCtx, message.id, body) },
+                            modifier = Modifier.size(30.dp)
+                        ) {
+                            when {
+                                speechState.messageId == message.id && speechState.loading ->
+                                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                                busyHere -> Icon(
+                                    Icons.Default.Stop,
+                                    contentDescription = "وقف القراءة",
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                else -> Icon(
+                                    Icons.Default.VolumeUp,
+                                    contentDescription = "اقرأ الرد بصوت",
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                         if (provider != null) {
                             Text(
                                 "via $provider",

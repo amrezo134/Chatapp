@@ -20,6 +20,14 @@ import kotlinx.coroutines.launch
 
 class AiChatViewModel : ViewModel() {
 
+    private companion object {
+        /** في المكالمة بس: ردود قصيرة عشان تتقري بسرعة وتدخل في حدود الـ TTS */
+        const val CALL_SYSTEM_EXTRA =
+            "انت في مكالمة صوت. خلي ردك جملة أو جملتين قصيرين بالكتير، " +
+                "بأسلوب كلام مصري طبيعي، من غير نقاط ولا ماركداون ولا رموز، " +
+                "ومفيش أي حاجة مش هتتقال بصوت عالي."
+    }
+
     private val greeting = AiChatMessage(
         text = "أهلاً! أنا مساعدك الذكي جوه التطبيق، اسألني أي حاجة 👋",
         isFromUser = false
@@ -93,6 +101,67 @@ class AiChatViewModel : ViewModel() {
             _conversationId.value = id
             _messages.value = msgs
         }
+    }
+
+    // ---- مكالمة صوت مع المساعد: كل تير بيتحفظ في محادثة عادية ----
+
+    /** بتبدأ محادثة جديدة مخصصة للمكالمة، وتفضل محفوظة لو التطبيق اتقفل في نصها */
+    fun startCallConversation() {
+        val d = dao ?: return
+        val cid = System.currentTimeMillis().toString() + "_v" + (System.nanoTime() % 100000)
+        val now = System.currentTimeMillis()
+        viewModelScope.launch {
+            d.upsertConversation(
+                AiConversationEntity(
+                    id = cid, ownerUid = uid, title = "مكالمة صوت مع المساعد",
+                    titleGenerated = true, createdAt = now, updatedAt = now
+                )
+            )
+        }
+        _conversationId.value = cid
+        _messages.value = emptyList()
+    }
+
+    /**
+     * تير واحد في المكالمة: تحويل الصوت لنص → رد المساعد → حفظ الاتنين.
+     * بترجع نص الرد (اللي بيتقرا بصوت)، أو null لو مفيش كلام مفهوم.
+     */
+    suspend fun callTurn(audio: java.io.File): String? {
+        val d = dao
+        val cid = _conversationId.value
+        val text = try {
+            AiChatRepository.transcribe(audio)
+        } catch (e: Exception) {
+            null
+        } finally {
+            try { audio.delete() } catch (_: Exception) {}
+        }
+        if (text.isNullOrBlank()) return null
+
+        val userMsg = AiChatMessage(text = text, isFromUser = true)
+        _messages.value = _messages.value + userMsg
+        if (d != null && cid != null) persist(cid, userMsg)
+
+        val result = AiChatRepository.sendMessage(_messages.value, null, CALL_SYSTEM_EXTRA)
+        return result.fold(
+            onSuccess = { reply ->
+                val m = AiChatMessage(text = reply.text, isFromUser = false, provider = reply.provider)
+                _messages.value = _messages.value + m
+                reply.usage?.let { saveUsage(it) }
+                if (d != null && cid != null) persist(cid, m)
+                reply.text
+            },
+            onFailure = { error ->
+                val m = AiChatMessage(
+                    text = friendlyError(error, "حصل خطأ، حاول تاني"),
+                    isFromUser = false,
+                    isError = true
+                )
+                _messages.value = _messages.value + m
+                if (d != null && cid != null) persist(cid, m)
+                null
+            }
+        )
     }
 
     fun deleteConversation(id: String) {

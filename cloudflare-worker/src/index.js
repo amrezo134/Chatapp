@@ -780,6 +780,67 @@ export default {
       }
     }
 
+    // قراءة ردود المساعد بصوت: POST /ai/tts  {text, voice?}
+    // بيرجع WAV خام. المفتاح السري لـ Groq بيفضل هنا، والتطبيق مش شايفه.
+    if (url.pathname === "/ai/tts" && request.method === "POST") {
+      const u = await requireUser(request, env, cors);
+      if (u.res) return u.res;
+      if (!env.GROQ_API_KEY) {
+        return new Response(JSON.stringify({ error: "tts not configured" }), {
+          status: 503, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      // حد بسيط لكل مستخدم عشان محدش يستهلك الحد اليومي كله
+      if (tooMany(u.uid, "tts", 60, 60000)) {
+        return new Response(JSON.stringify({ error: "limit" }), {
+          status: 429, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      let tb;
+      try {
+        tb = await request.json();
+      } catch {
+        return new Response(JSON.stringify({ error: "bad request" }), {
+          status: 400, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      const text = String((tb && tb.text) || "").trim().slice(0, 200);
+      const voice = String((tb && tb.voice) || "Abdullah").slice(0, 30);
+      if (!text) {
+        return new Response(JSON.stringify({ error: "text required" }), {
+          status: 400, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      let gr;
+      try {
+        gr = await fetch("https://api.groq.com/openai/v1/audio/speech", {
+          method: "POST",
+          headers: { "Authorization": `Bearer ${env.GROQ_API_KEY}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: "canopylabs/orpheus-arabic-saudi",
+            input: text,
+            voice,
+            response_format: "wav",
+          }),
+        });
+      } catch (e) {
+        return new Response(JSON.stringify({ error: "groq unreachable" }), {
+          status: 502, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      if (!gr.ok) {
+        let detail = "";
+        try { detail = (await gr.text()).slice(0, 300); } catch (e) { detail = ""; }
+        const limited = gr.status === 429;
+        return new Response(JSON.stringify({ error: limited ? "limit" : "groq " + gr.status, detail }), {
+          status: limited ? 429 : 502, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      return new Response(await gr.arrayBuffer(), {
+        headers: { ...cors, "Content-Type": "audio/wav", "Cache-Control": "no-store" },
+      });
+    }
+
     // جلب ملف: GET /file/xxxx
     if (url.pathname.startsWith("/file/") && request.method === "GET") {
       const key = decodeURIComponent(url.pathname.replace("/file/", ""));

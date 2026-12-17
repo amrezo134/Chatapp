@@ -171,7 +171,7 @@ object AiChatRepository {
         .callTimeout(75, TimeUnit.SECONDS)
         .build()
 
-    private suspend fun askAi(history: List<AiChatMessage>, providerHint: String?): AiReply {
+    private suspend fun askAi(history: List<AiChatMessage>, providerHint: String?, systemExtra: String? = null): AiReply {
         // آخر 20 رسالة حقيقية (من غير رسائل الخطأ)، وأول رسالة لازم تكون من المستخدم
         val mapped = history
             .filter { it.text.isNotBlank() && !it.isError }
@@ -182,7 +182,8 @@ object AiChatRepository {
         val limit = if (image != null) 6 else HISTORY_LIMIT
         val msgs = if (firstUserIdx >= 0) mapped.drop(firstUserIdx).takeLast(limit) else emptyList()
         if (msgs.isEmpty()) throw Exception("no messages")
-        return callWorker(msgs, SYSTEM_PROMPT, providerHint, image)
+        val system = if (systemExtra.isNullOrBlank()) SYSTEM_PROMPT else SYSTEM_PROMPT + "\n" + systemExtra
+        return callWorker(msgs, system, providerHint, image)
     }
 
     /** تحويل مقطع صوتي لنص (Groq Whisper عن طريق الـ Worker، مجاني). بيرجع النص أو يرمي خطأ. */
@@ -286,14 +287,18 @@ object AiChatRepository {
      * نفس توقيع الدالة القديمة بالظبط عشان AiChatViewModel يفضل شغال من غير أي تعديل.
      * history: كل الرسائل لحد دلوقتي — Gemini بياخدها كلها كسياق محادثة.
      */
-    suspend fun sendMessage(history: List<AiChatMessage>, providerHint: String? = null): Result<AiReply> =
+    suspend fun sendMessage(
+        history: List<AiChatMessage>,
+        providerHint: String? = null,
+        systemExtra: String? = null
+    ): Result<AiReply> =
         withContext(Dispatchers.IO) {
             val lastUserMsg = history.lastOrNull { it.isFromUser }?.text.orEmpty()
             if (lastUserMsg.isBlank() && history.lastOrNull()?.imageBase64 == null) {
                 return@withContext Result.success(AiReply(GENERIC_FALLBACK, "keyword-bot"))
             }
             try {
-                Result.success(askAi(history, providerHint))
+                Result.success(askAi(history, providerHint, systemExtra))
             } catch (e: Exception) {
                 Log.e("AiChat", "AI failed (${e.javaClass.simpleName}): ${e.message}", e)
                 // أي مشكلة → البوت المحلي بالكلمات المفتاحية

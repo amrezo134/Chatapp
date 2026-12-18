@@ -1,0 +1,21 @@
+name: release-check
+on:
+  push:
+    paths:
+      - ".github/release-trigger"
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compile the app (no APK)
+        working-directory: ChatApp
+        run: gradle :app:compileDebugKotlin --no-daemon
+      - name: Plain JVM unit tests that exist at this commit
+        working-directory: ChatApp
+        run: gradle :app:testDebugUnitTest --tests "com.creatix.chatapp.ChatListOrderTest" --tests "com.creatix.chatapp.ShareSendTest" -Pandroid.enableJetifier=false --no-daemon

@@ -47,11 +47,14 @@ object CallAuth {
                     new.admitted == old.admittedOrAll() &&
                     old.admittedOrAll().containsAll(new.members) &&
                     new.members.size < old.members.size
+            // الخروج بنفسه مسموح لللي لسه ما دخلش بس. اللي دخل بيخرج عن طريق الـWorker
+            // اللي بيشيل إذن أجورا بتاعه الأول، وبعدها بس بيشيله من المستند.
             Action.LEAVE ->
                 uid !in new.members &&
+                    uid !in old.admittedOrAll() &&
+                    new.admitted == old.admittedOrAll() &&
                     old.members.count { it !in new.members } == 1 &&
-                    new.members.count { it !in old.members } == 0 &&
-                    old.admittedOrAll().count { it !in new.admitted } == 1
+                    new.members.count { it !in old.members } == 0
             Action.OTHER -> false
         }
     }

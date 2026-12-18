@@ -1,4 +1,5 @@
 import { buildRtcToken } from "./agora.js";
+import { applyLeave, banSecondsFor, planLeave } from "./callseats.js";
 import { handleSticker } from "./sticker.js";
 
 // ---------------- عدّاد الأعضاء (meta/stats) بيتحسب من السيرفر نفسه ----------------
@@ -803,6 +804,136 @@ export default {
         }
       }
       return new Response(JSON.stringify({ ok: results.some((x) => x.ok), results }), {
+        headers: { ...cors, "Content-Type": "application/json" },
+      });
+    }
+
+    // خروج آمن من مكالمة جماعية: POST /call/leave  {"callId":"..."}
+    // الخطوات بالترتيب: نتأكد إن الطالب عضو، نشيل إذن أجورا بتاعه (banning rule على القناة والـuid)
+    // لحد ما أطول توكن ممكن يكون معاه يخلص، وبعد كده بس بنفرّغ مقعده في المستند.
+    // لو الإذن ما اتشالشش، المقعد بيفضل محجوز (فشل آمن) وما بنكتبش أي حاجة.
+    if (url.pathname === "/call/leave" && request.method === "POST") {
+      const auth = request.headers.get("Authorization") || "";
+      const idToken = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+      if (!idToken) {
+        return new Response(JSON.stringify({ error: "unauthorized" }), {
+          status: 401, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      const projectId = env.FIREBASE_PROJECT_ID || "chatapp-dc50b";
+      let me;
+      try {
+        me = (await verifyFirebaseToken(idToken, projectId)).sub;
+      } catch (e) {
+        return new Response(JSON.stringify({ error: "unauthorized" }), {
+          status: 401, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return new Response(JSON.stringify({ error: "JSON غير صالح" }), {
+          status: 400, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      const callId = String((body && body.callId) || "").trim();
+      if (!callId) {
+        return new Response(JSON.stringify({ error: "callId required" }), {
+          status: 400, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      const rawSa3 = env.FCM_SA_JSON ? env.FCM_SA_JSON.trim() : "";
+      if (!rawSa3) return new Response(JSON.stringify({ error: "push not configured" }), { status: 503, headers: { ...cors, "Content-Type": "application/json" } });
+      let sa3;
+      try {
+        sa3 = JSON.parse(rawSa3.startsWith("{") ? rawSa3 : new TextDecoder().decode(Uint8Array.from(atob(rawSa3), (c) => c.charCodeAt(0))));
+      } catch (e) {
+        return new Response(JSON.stringify({ error: "sa parse" }), { status: 500, headers: { ...cors, "Content-Type": "application/json" } });
+      }
+      const dsToken = await googleAccessToken(sa3, "https://www.googleapis.com/auth/datastore");
+      const docUrl = `https://firestore.googleapis.com/v1/projects/${sa3.project_id}/databases/(default)/documents/calls/${encodeURIComponent(callId)}`;
+      let doc = null;
+      try {
+        const rr = await fetch(docUrl, { headers: { "Authorization": `Bearer ${dsToken}` } });
+        if (rr.ok) doc = await rr.json();
+      } catch (e) { doc = null; }
+      if (!doc || !doc.fields) {
+        return new Response(JSON.stringify({ error: "call not found" }), { status: 404, headers: { ...cors, "Content-Type": "application/json" } });
+      }
+      const plan = planLeave(doc, me);
+      if (!plan.isMember) {
+        // مش عضو: مفيش مقعد يتفرغ، وده مش خطأ من ناحية المستخدم
+        return new Response(JSON.stringify({ ok: true, freed: false, reason: "not a member" }), {
+          headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      let banOk = false;
+      if (plan.needsBan) {
+        if (!env.AGORA_CUSTOMER_ID || !env.AGORA_CUSTOMER_SECRET) {
+          // من غير بيانات حساب أجورا ما نقدرش نشيل الإذن، فالمقعد بيفضل محجوز
+          return new Response(JSON.stringify({ error: "agora rest not configured", freed: false }), {
+            status: 503, headers: { ...cors, "Content-Type": "application/json" },
+          });
+        }
+        const uidG = await agoraUid(me);
+        const seconds = banSecondsFor(21600);
+        try {
+          const basic = btoa(`${env.AGORA_CUSTOMER_ID}:${env.AGORA_CUSTOMER_SECRET}`);
+          const br = await fetch("https://api.agora.io/dev/v1/kicking-rule", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Accept": "application/json",
+              "Authorization": `Basic ${basic}`,
+            },
+            body: JSON.stringify({
+              appid: env.AGORA_APP_ID,
+              cname: plan.channel,
+              uid: uidG,
+              time_in_seconds: seconds,
+              privileges: ["join_channel"],
+            }),
+          });
+          const bj = await br.json().catch(() => ({}));
+          banOk = br.ok && bj.status === "success";
+          if (!banOk) console.log("agora ban failed", JSON.stringify({ status: br.status, detail: JSON.stringify(bj).slice(0, 200) }));
+        } catch (e) {
+          banOk = false;
+          console.log("agora ban error", String(e).slice(0, 200));
+        }
+        if (!banOk) {
+          return new Response(JSON.stringify({ error: "could not revoke seat", freed: false }), {
+            status: 502, headers: { ...cors, "Content-Type": "application/json" },
+          });
+        }
+      }
+      const out = applyLeave(doc, me, banOk);
+      if (!out.freed) {
+        return new Response(JSON.stringify({ error: out.reason || "not freed", freed: false }), {
+          status: 409, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      const arr = (list) => ({ arrayValue: { values: list.map((v) => ({ stringValue: v })) } });
+      const patch = await fetch(`${docUrl}?updateMask.fieldPaths=members&updateMask.fieldPaths=admitted&updateMask.fieldPaths=seatExpires`, {
+        method: "PATCH",
+        headers: { "Authorization": `Bearer ${dsToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fields: {
+            members: arr(out.doc.members),
+            admitted: arr(out.doc.admitted),
+            seatExpires: { mapValue: { fields: {} } },
+          },
+        }),
+      });
+      if (!patch.ok) {
+        const detail = await patch.text().catch(() => "");
+        console.log("call leave patch failed", JSON.stringify({ status: patch.status, detail: detail.slice(0, 200) }));
+        return new Response(JSON.stringify({ error: "seat release write failed", freed: false }), {
+          status: 502, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ ok: true, freed: true }), {
         headers: { ...cors, "Content-Type": "application/json" },
       });
     }

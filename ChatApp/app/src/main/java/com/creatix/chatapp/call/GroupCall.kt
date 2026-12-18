@@ -247,29 +247,34 @@ object GroupCall {
         }
     }
 
-    /** الخروج: الوحيد اللي بيشيل المقعد المدخل هو صاحبه لما يمشي */
-    suspend fun markLeft(callId: String) {
-        if (callId.isBlank()) return
+    /**
+     * الخروج من مكالمة جماعية: الطلب بيروح للـWorker، اللي بيشيل إذن أجورا بتاع
+     * اللي خارج الأول (لحد ما أطول توكن ممكن يكون معاه يخلص)، وبعد كده بس بيفرّغ
+     * مقعده. لو الإذن ما اتشالشش، المقعد بيفضل محجوز والمكالمة تكمل زي ما هي.
+     */
+    suspend fun requestLeave(callId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        if (callId.isBlank()) return@withContext Result.success(Unit)
         try {
-            val me = FirebaseAuth.getInstance().currentUser?.uid ?: return
-            val docRef = FirebaseFirestore.getInstance().collection("calls").document(callId)
-            FirebaseFirestore.getInstance().runTransaction { t ->
-                val snap = t.get(docRef)
-                val members = (snap.get("members") as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
-                val admitted = (snap.get("admitted") as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
-                if (me in members) {
-                    t.update(
-                        docRef,
-                        mapOf(
-                            "members" to members.filter { it != me },
-                            "admitted" to admitted.filter { it != me }
-                        )
-                    )
-                }
-                true
-            }.await()
+            val idToken = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token.orEmpty()
+            val conn = (URL("${AppConfig.WORKER_BASE_URL}/call/leave").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                connectTimeout = 15_000
+                readTimeout = 20_000
+                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                setRequestProperty("Authorization", "Bearer $idToken")
+            }
+            val payload = JSONObject().put("callId", callId)
+            conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+            conn.disconnect()
+            Log.d(TAG, "leave result $code ${text.take(200)}")
+            if (code in 200..299) Result.success(Unit) else Result.failure(Exception("leave $code"))
         } catch (e: Exception) {
-            Log.w(TAG, "markLeft failed: ${e.message}")
+            Log.w(TAG, "requestLeave failed: ${e.message}")
+            Result.failure(e)
         }
     }
 

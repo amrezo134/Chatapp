@@ -295,7 +295,8 @@ object CallManager {
     fun hangup(context: Context) {
         val stNow = _state.value
         if (stNow.group && stNow.callId.isNotBlank()) {
-            scope.launch { com.creatix.chatapp.call.GroupCall.markLeft(stNow.callId) }
+            // المقعد ما بيتفرغش من التطبيق: الـWorker بيشيل إذن أجورا الأول وبعدها بيفرغه
+            scope.launch { com.creatix.chatapp.call.GroupCall.requestLeave(stNow.callId) }
         }
         val st = _state.value
         if (st.peerUid.isNotBlank()) {

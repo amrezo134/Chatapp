@@ -117,4 +117,26 @@ class CallSeatsTest {
         assertFalse("قناة جروب مش قناة فردية", CallSeats.promotionChannelOk("u1", "u2", "call_g_abc"))
         assertFalse(CallSeats.promotionChannelOk("", "u2", channel))
     }
+
+    @Test
+    fun aSeatFreedByLeavingCanBeTakenBySomeoneNew() {
+        // مقعدين: me وa دخلوا، وb لسه محجوز وما دخلش
+        val members = listOf("me", "a", "b")
+        val admitted = setOf("me", "a")
+        val until = mapOf("b" to 0L)
+        val drop = CallSeats.releasable(members, admitted, listOf("a", "b"), until, now = 10L)
+        assertEquals("اللي دخل ما بيتفرغش، واللي مردش بيتفرغ", listOf("b"), drop)
+        val after = members.filter { it !in drop.toSet() }
+        assertTrue("مكان اللي خرج بقى فاضي لحد جديد", CallSeats.canReserve(after.size, 1))
+    }
+
+    @Test
+    fun aReconnectKeepsTheSeatWhileItIsStillTheirs() {
+        // اللي دخل ولسه في المكالمة: مقعده ما بيتفرغش، فلو الشبكة قطعت ورجع
+        // بيلاقي مكانه زي ما هو (نفس الحساب، نفس المقعد).
+        val members = listOf("me", "a", "b")
+        val admitted = setOf("me", "a", "b")
+        assertTrue(CallSeats.releasable(members, admitted, members, mapOf("a" to 0L), now = 10L).isEmpty())
+        assertFalse("المكالمة كاملة، فمفيش مكان لحد جديد", CallSeats.canReserve(members.size, 1))
+    }
 }

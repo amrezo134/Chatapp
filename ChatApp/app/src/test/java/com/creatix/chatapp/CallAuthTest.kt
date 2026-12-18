@@ -77,10 +77,18 @@ class CallAuthTest {
     }
 
     @Test
-    fun aParticipantCanOnlyRemoveThemselves() {
+    fun onlySomeoneWhoNeverJoinedCanRemoveThemselves() {
+        // اللي دخل مقعده ما بيتفرغش من التطبيق: خروجه بيمر بالـWorker اللي بيشيل
+        // إذن أجورا بتاعه الأول، وبعد كده بس المقعد بيتفرغ لحد جديد.
         val old = doc(members = listOf("me", "a"), admitted = listOf("me", "a"), from = "me")
-        val leaving = old.copy(members = listOf("me"), admitted = listOf("me"))
-        assertTrue(CallAuth.canUpdate("a", old, leaving, now))
+        val admittedLeaving = old.copy(members = listOf("me"), admitted = listOf("me"))
+        assertFalse("اللي دخل ما بيشيلش نفسه بنفسه", CallAuth.canUpdate("a", old, admittedLeaving, now))
+
+        // اللي لسه محجوز ومردش: مفيش إذن أجورا معاه، فمقعه بيتفرغ عادي
+        val reserved = doc(members = listOf("me", "a"), admitted = listOf("me"), from = "me")
+        val reservedLeaving = reserved.copy(members = listOf("me"))
+        assertTrue("اللي ما دخلش يقدر يمشي", CallAuth.canUpdate("a", reserved, reservedLeaving, now))
+
         val removingSomeoneElse = old.copy(members = listOf("a"), admitted = listOf("a"))
         assertFalse(CallAuth.canUpdate("a", old, removingSomeoneElse, now))
     }

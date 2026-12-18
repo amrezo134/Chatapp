@@ -99,35 +99,42 @@ val ColorScheme.bubbleReceived: Color
         return receivedBubbleColor(com.creatix.chatapp.util.BubblePrefs.color, appIsDark())
     }
 
-/** نص الفقاعة الجاية (أبيض) والوقت والعلامات بنفس اللون بشفافية أقل */
+/** نص الفقاعة الجاية والوقت والعلامات، بيتحسب من لون الفقاعة المختار */
 val ColorScheme.onReceivedBubble: Color
-    @Composable get() = OnReceivedBubble
+    @Composable get() {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        com.creatix.chatapp.util.BubblePrefs.load(ctx)
+        return onReceivedBubbleColor(com.creatix.chatapp.util.BubblePrefs.color, appIsDark())
+    }
 
 /**
  * لون فقاعة الرسايل الصادرة حسب اختيار المستخدم في المظهر.
  * 0 = الافتراضي، 1 = بمبي، 2 = أزرق، 3 = أخضر. الرسايل الجاية مش بتتأثر.
  */
 fun sentBubbleColor(option: Int, dark: Boolean): Color = when (option) {
+    1 -> if (dark) ReceivedPinkDark else ReceivedPinkLight
+    2 -> if (dark) ReceivedBlueDark else ReceivedBlueLight
+    3 -> if (dark) ReceivedGreenDark else ReceivedGreenLight
+    else -> if (dark) ReceivedNeutralDark else ReceivedNeutralLight
+}
+
+/** لون النص والوقت والعلامات جوه فقاعة رسالتي، لازم يبان على كل لون */
+fun onSentBubbleColor(option: Int, dark: Boolean): Color = OnReceivedBubble
+
+/** فقاعة الرسايل الجاية: أغمق من الصادرة بنفس اللون، في الوضعين */
+fun receivedBubbleColor(option: Int, dark: Boolean): Color = when (option) {
     1 -> if (dark) SentPinkDark else SentPinkLight
     2 -> if (dark) SentBlueDark else SentBlueLight
     3 -> if (dark) SentGreenDark else SentGreenLight
     else -> if (dark) SentBubbleDark else SentBubbleLight
 }
 
-/** لون النص والوقت والعلامات جوه فقاعة رسالتي، لازم يبان على كل لون */
-fun onSentBubbleColor(option: Int, dark: Boolean): Color = when (option) {
+/** نص الفقاعة الجاية: غامق على الفاتح، فاتح على الغامق */
+fun onReceivedBubbleColor(option: Int, dark: Boolean): Color = when (option) {
     1 -> if (dark) OnSentPinkDark else OnSentPinkLight
     2 -> if (dark) OnSentBlueDark else OnSentBlueLight
     3 -> if (dark) OnSentGreenDark else OnSentGreenLight
     else -> if (dark) OnSentBubbleDark else OnSentBubbleLight
-}
-
-/** فقاعة الرسايل الجاية: أغمق من الصادرة بنفس اللون، في الوضعين */
-fun receivedBubbleColor(option: Int, dark: Boolean): Color = when (option) {
-    1 -> if (dark) ReceivedPinkDark else ReceivedPinkLight
-    2 -> if (dark) ReceivedBlueDark else ReceivedBlueLight
-    3 -> if (dark) ReceivedGreenDark else ReceivedGreenLight
-    else -> if (dark) ReceivedNeutralDark else ReceivedNeutralLight
 }
 
 /** خلفية فقاعة رسالتي */

@@ -41,6 +41,7 @@ object GroupCall {
             if (members.size < 2) return@withContext Result.failure(Exception("اختار حد واحد على الأقل"))
             val callId = newId()
             val channel = "call_g_$callId"
+            val now = System.currentTimeMillis()
             FirebaseFirestore.getInstance().collection("calls").document(callId).set(
                 mapOf(
                     "channel" to channel,
@@ -48,8 +49,11 @@ object GroupCall {
                     "fromName" to myName,
                     "video" to video,
                     "members" to members,
+                    // أنا مدخل من أول لحظة، والباقي محجوزلهم وقت
+                    "admitted" to listOf(me),
+                    "seatExpires" to members.filter { it != me }.associateWith { now + CallSeats.RESERVE_MS },
                     "status" to "ringing",
-                    "createdAt" to System.currentTimeMillis()
+                    "createdAt" to now
                 )
             ).await()
 
@@ -118,6 +122,10 @@ object GroupCall {
                 return@withContext Result.failure(Exception("مش قادر أحوّلها لمكالمة جماعية"))
             }
             val callId = newId()
+            // القناة لازم تكون قناة المكالمة الشغالة نفسها، مش قناة أي حد تاني
+            if (!CallSeats.promotionChannelOk(me, peerUid, channel)) {
+                return@withContext Result.failure(Exception("مش قادر أحوّلها لمكالمة جماعية"))
+            }
             FirebaseFirestore.getInstance().collection("calls").document(callId).set(
                 mapOf(
                     "channel" to channel,
@@ -125,6 +133,9 @@ object GroupCall {
                     "fromName" to myName,
                     "video" to video,
                     "members" to listOf(me, peerUid),
+                    // الاتنين كانوا في المكالمة فعلاً، فمفيش حجز محتاج وقت
+                    "admitted" to listOf(me, peerUid),
+                    "seatExpires" to emptyMap<String, Long>(),
                     "status" to "connected",
                     "createdAt" to System.currentTimeMillis()
                 )
@@ -161,10 +172,23 @@ object GroupCall {
                 val snap = t.get(docRef)
                 val members = (snap.get("members") as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
                 val fresh = wanted.filter { it !in members }
-                val room = (MAX_PARTICIPANTS - members.size).coerceAtLeast(0)
-                if (room == 0) wasFull = true
+                if (fresh.isNotEmpty() && !CallSeats.canReserve(members.size, 1)) wasFull = true
+                val room = (CallSeats.MAX - members.size).coerceAtLeast(0)
                 added = fresh.take(room)
-                if (added.isNotEmpty()) t.update(docRef, "members", members + added)
+                if (added.isNotEmpty()) {
+                    val now = System.currentTimeMillis()
+                    val until = (snap.get("seatExpires") as? Map<*, *>)
+                        ?.mapNotNull { (k, v) -> (k as? String)?.let { key -> key to ((v as? Number)?.toLong() ?: 0L) } }
+                        ?.toMap() ?: emptyMap()
+                    t.update(
+                        docRef,
+                        mapOf(
+                            "members" to members + added,
+                            // كل دعوة جديدة ليها وقت، وبعديه المقعد يتفرغ لو محدش دخل
+                            "seatExpires" to (until + added.associateWith { now + CallSeats.RESERVE_MS })
+                        )
+                    )
+                }
                 added
             }.await()
             if (added.isEmpty()) {
@@ -186,6 +210,66 @@ object GroupCall {
     }
 
     /**
+     * الدخول: المدعو بيثبت مقعده قبل ما يطلب توكن. بعد كده المقعد ده ما يتفرغش أبدًا،
+     * فلو صاحب المكالمة حاول يفرغه في نفس اللحظة، واحد بس من الاتنين هينجح.
+     */
+    suspend fun admit(context: Context, callId: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val me = FirebaseAuth.getInstance().currentUser?.uid ?: return@withContext false
+            val docRef = FirebaseFirestore.getInstance().collection("calls").document(callId)
+            var ok = false
+            FirebaseFirestore.getInstance().runTransaction { t ->
+                val snap = t.get(docRef)
+                val members = (snap.get("members") as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
+                val rawAdmitted = snap.get("admitted") as? List<*>
+                val fieldMissing = !snap.contains("admitted")
+                val admitted = CallSeats.admittedSet(rawAdmitted?.mapNotNull { it as? String }, members, fieldMissing)
+                val until = (snap.get("seatExpires") as? Map<*, *>)
+                    ?.mapNotNull { (k, v) -> (k as? String)?.let { key -> key to ((v as? Number)?.toLong() ?: 0L) } }
+                    ?.toMap() ?: emptyMap()
+                ok = CallSeats.canAdmit(
+                    isMember = me in members,
+                    alreadyAdmitted = me in admitted,
+                    reservedUntil = until[me],
+                    now = System.currentTimeMillis()
+                )
+                if (ok && !fieldMissing) t.update(docRef, "admitted", admitted.toList() + me)
+                ok
+            }.await()
+            ok
+        } catch (e: Exception) {
+            Log.e(TAG, "admit failed: ${e.message}")
+            false
+        }
+    }
+
+    /** الخروج: الوحيد اللي بيشيل المقعد المدخل هو صاحبه لما يمشي */
+    suspend fun markLeft(callId: String) {
+        if (callId.isBlank()) return
+        try {
+            val me = FirebaseAuth.getInstance().currentUser?.uid ?: return
+            val docRef = FirebaseFirestore.getInstance().collection("calls").document(callId)
+            FirebaseFirestore.getInstance().runTransaction { t ->
+                val snap = t.get(docRef)
+                val members = (snap.get("members") as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
+                val admitted = (snap.get("admitted") as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
+                if (me in members) {
+                    t.update(
+                        docRef,
+                        mapOf(
+                            "members" to members.filter { it != me },
+                            "admitted" to admitted.filter { it != me }
+                        )
+                    )
+                }
+                true
+            }.await()
+        } catch (e: Exception) {
+            Log.w(TAG, "markLeft failed: ${e.message}")
+        }
+    }
+
+    /**
      * تفريغ أماكن الدعوات اللي محدش رد عليها أو اللي اترفضت أو كانت مشغولة.
      * القواعد بتسمح بالشيل لصاحب المكالمة بس، وده اللي بيتنادى من عنده.
      * اللي اتشال ومحاولش يدخل بعد كده مش هيلاقي توكن (الـWorker بيرفض غير الأعضاء).
@@ -198,9 +282,27 @@ object GroupCall {
             db.runTransaction { t ->
                 val snap = t.get(docRef)
                 val members = (snap.get("members") as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
-                val keep = members.filter { it !in uids }
-                if (keep.size != members.size) t.update(docRef, "members", keep)
-                keep
+                val rawAdmitted = snap.get("admitted") as? List<*>
+                val admitted = CallSeats.admittedSet(
+                    rawAdmitted?.mapNotNull { it as? String },
+                    members,
+                    fieldMissing = !snap.contains("admitted")
+                )
+                val until = (snap.get("seatExpires") as? Map<*, *>)
+                    ?.mapNotNull { (k, v) -> (k as? String)?.let { key -> key to ((v as? Number)?.toLong() ?: 0L) } }
+                    ?.toMap() ?: emptyMap()
+                // اللي دخل ما بيتشالش أبدًا، حتى لو وقته خلص
+                val drop = CallSeats.releasable(members, admitted, uids, until, System.currentTimeMillis())
+                if (drop.isNotEmpty()) {
+                    t.update(
+                        docRef,
+                        mapOf(
+                            "members" to members.filter { it !in drop },
+                            "seatExpires" to until.filterKeys { it !in drop }
+                        )
+                    )
+                }
+                drop
             }.await()
             Result.success(Unit)
         } catch (e: Exception) {

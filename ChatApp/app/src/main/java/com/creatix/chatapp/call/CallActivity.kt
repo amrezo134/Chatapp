@@ -136,9 +136,7 @@ class CallActivity : ComponentActivity() {
                 }.collectAsState(initial = emptyList())
                 var showPicker by remember { mutableStateOf(false) }
                 // الإضافة شغالة في الفردية والجماعية: الفردية بتتحول جماعية على نفس القناة
-                val inCallCount = if (state.group) state.participants.size + 1 else 2
-                val canAdd = state.phase == CallManager.Phase.CONNECTED &&
-                    inCallCount < com.creatix.chatapp.call.GroupCall.MAX_PARTICIPANTS
+                val canAdd = CallManager.canAddParticipant(state)
                 if (showPicker) {
                     val inCall = state.participants.keys + myUid
                     val candidates = friends.filter { it.uid !in inCall }
@@ -325,7 +323,7 @@ internal fun CallScreen(
             val list = listOf(meTile) + state.participants.values.toList()
             val cols = if (list.size <= 2) 1 else 2
             Column(
-                modifier = Modifier.fillMaxSize().padding(top = 44.dp, bottom = 130.dp, start = 8.dp, end = 8.dp),
+                modifier = Modifier.fillMaxSize().padding(top = 44.dp, bottom = 168.dp, start = 8.dp, end = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 list.chunked(cols).forEach { rowItems ->

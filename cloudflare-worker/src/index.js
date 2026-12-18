@@ -758,10 +758,8 @@ export default {
             const mem = ((cj.fields && cj.fields.members && cj.fields.members.arrayValue && cj.fields.members.arrayValue.values) || []).map((v) => v.stringValue);
             // اللي محجوز بالفعل في المستند لازم الرنة توصله (التطبيق بيحجز الأول وبعدين يرن)،
             // واللي مش محجوز بيتحسبله مكان فاضي بس.
-            const reserved = targets.filter((m) => mem.includes(m));
-            const extra = targets.filter((m) => !mem.includes(m));
-            const room = Math.max(0, 6 - mem.length);
-            const allowed = reserved.concat(extra.slice(0, room));
+            // بنرن على المحجوزين بس: مفيش رنة لحد مش في members، عشان مفيش مقعد من غير حجز
+            const allowed = targets.filter((m) => mem.includes(m));
             if (!allowed.length) {
               return new Response(JSON.stringify({ error: "call full", members: mem.length }), {
                 status: 409,

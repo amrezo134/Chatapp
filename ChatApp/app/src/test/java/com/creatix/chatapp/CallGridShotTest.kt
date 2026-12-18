@@ -8,8 +8,8 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * شاشة المكالمة الجماعية: شكل الشبكة مع ٢ و٥ و٦ مشاركين،
- * وشكل زرار "ضيف شخص" وسط الأزرار. الغرض إننا نتأكد إن ٦ بيتظبطوا على الشاشة.
+ * شاشة المكالمة الجماعية: صورة بفيها مكان (الزرار ظاهر) وصورة كاملة (الزرار مخفي)،
+ * عشان نتأكد إن السقف ٦ بيتطبق في الشكل نفسه، وإن الأزرار ما بتلمسش آخر مربع.
  */
 class CallGridShotTest {
 
@@ -20,16 +20,13 @@ class CallGridShotTest {
     )
 
     @Test
-    fun twoPeople() = shot("call-grid-2", 2)
+    fun roomForOneMore() = shot("call-grid-room", 4)
 
     @Test
-    fun fivePeople() = shot("call-grid-5", 5)
+    fun callIsFull() = shot("call-grid-full", 5)
 
-    @Test
-    fun sixPeople() = shot("call-grid-6", 6)
-
-    private fun shot(name: String, people: Int) {
-        val participants = (1 until people).associate { i ->
+    private fun shot(name: String, others: Int) {
+        val participants = (1..others).associate { i ->
             "u$i" to CallManager.Participant(uid = "u$i", name = "عضو $i", muted = i == 2)
         }
         val state = CallManager.CallState(
@@ -43,6 +40,8 @@ class CallGridShotTest {
             participants = participants,
             startedAt = System.currentTimeMillis() - 90_000
         )
+        // نفس القرار اللي الشاشة بتاخده، مش قرار مكتوب في الاختبار
+        val canAdd = CallManager.canAddParticipant(state)
         paparazzi.snapshot(name = name) {
             ChatAppTheme(darkTheme = true) {
                 com.creatix.chatapp.call.CallScreen(
@@ -51,7 +50,7 @@ class CallGridShotTest {
                     onDecline = {},
                     onToggleVideo = {},
                     onEnd = {},
-                    onAddParticipant = {}
+                    onAddParticipant = if (canAdd) ({}) else null
                 )
             }
         }

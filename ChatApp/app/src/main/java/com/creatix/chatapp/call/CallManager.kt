@@ -261,6 +261,16 @@ object CallManager {
         _state.update { it.copy(phase = Phase.CONNECTING) }
         scope.launch {
             try {
+                // المكالمة الجماعية: بنثبت المقعد الأول، وبعد كده نطلب التوكن.
+                // لو الدعوة انتهت أو المقعد اتفرغ، مش بنكمل ومفيش دخول.
+                if (st.group && st.callId.isNotBlank()) {
+                    val admitted = com.creatix.chatapp.call.GroupCall.admit(context, st.callId)
+                    if (!admitted) {
+                        _state.update { it.copy(message = "الدعوة دي انتهت", phase = Phase.ENDED) }
+                        endInternal(sendPush = false)
+                        return@launch
+                    }
+                }
                 val creds = fetchToken(context, st.peerUid, st.channel, st.callId)
                 joinChannel(context, creds, st.video)
             } catch (e: Exception) {
@@ -283,6 +293,10 @@ object CallManager {
 
     /** أي طرف بيقفل المكالمة */
     fun hangup(context: Context) {
+        val stNow = _state.value
+        if (stNow.group && stNow.callId.isNotBlank()) {
+            scope.launch { com.creatix.chatapp.call.GroupCall.markLeft(stNow.callId) }
+        }
         val st = _state.value
         if (st.peerUid.isNotBlank()) {
             scope.launch {
@@ -505,6 +519,13 @@ object CallManager {
         startRingTimeout()
     }
 
+    /** هل ينفع نضيف حد دلوقتي؟ مكان واحد بيقرر، والشاشة والاختبارات بيقروا منه */
+    fun canAddParticipant(state: CallState): Boolean {
+        if (state.phase != Phase.CONNECTED) return false
+        val inCall = if (state.group) state.participants.size + 1 else 2
+        return inCall < com.creatix.chatapp.call.CallSeats.MAX
+    }
+
     /**
      * مكالمة فردية + شخص تالت: بنحوّلها لمكالمة جماعية على نفس القناة،
      * وبنبلّغ الطرف التاني عشان يتحول معانا، وبعدها الإضافة بتشتغل عادي.
@@ -590,9 +611,9 @@ object CallManager {
             onResult("الناس دي معاك في المكالمة")
             return
         }
-        val room = com.creatix.chatapp.call.GroupCall.MAX_PARTICIPANTS - (st.participants.size + 1)
+        val room = com.creatix.chatapp.call.CallSeats.MAX - (st.participants.size + 1)
         if (room <= 0) {
-            onResult("المكالمة كاملة (${com.creatix.chatapp.call.GroupCall.MAX_PARTICIPANTS})")
+            onResult("المكالمة كاملة (${com.creatix.chatapp.call.CallSeats.MAX})")
             return
         }
         appContext = context.applicationContext

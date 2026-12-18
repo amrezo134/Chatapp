@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.creatix.chatapp.data.backup.DriveBackupManager
 import com.creatix.chatapp.repository.ChatRepository
+import com.creatix.chatapp.ui.components.AppCard
 import com.creatix.chatapp.ui.theme.ChatAppBrandGradient
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.common.api.ApiException
@@ -256,6 +257,7 @@ fun ProfileScreen(
                                 "look" -> androidx.compose.ui.res.stringResource(com.creatix.chatapp.R.string.settings_appearance)
                                 "storage" -> "المساحة والتخزين"
                                 "security" -> "الأمان"
+                                "about" -> "عن التطبيق"
                                 else -> "سجل المكالمات"
                             },
                             fontWeight = FontWeight.Bold,
@@ -272,8 +274,11 @@ fun ProfileScreen(
                                 Spacer(Modifier.height(10.dp))
                                 LoginGuardCard()
                                 Spacer(Modifier.height(10.dp))
+                                MailAppCard()
+                                Spacer(Modifier.height(10.dp))
                                 E2eeCard()
                             }
+                            "about" -> AboutCard()
                             else -> CallLogCard()
                         }
                         Spacer(Modifier.height(28.dp))
@@ -281,7 +286,7 @@ fun ProfileScreen(
                 }
             }
 
-            Card(modifier = Modifier.fillMaxWidth()) {
+            AppCard(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -439,7 +444,7 @@ private fun PrivacyCard(myUid: String) {
             Switch(colors = chatSwitchColors(), checked = checked, onCheckedChange = onChange)
         }
     }
-    Card(modifier = Modifier.fillMaxWidth()) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text("الخصوصية", fontWeight = FontWeight.SemiBold)
             row("إخفاء متصل الآن", hideOnline) { hideOnline = it; save("hideOnline", it) }
@@ -516,7 +521,7 @@ private fun CallRingtoneCard() {
     val ringCtx = androidx.compose.ui.platform.LocalContext.current
     var showRingtones by remember { mutableStateOf(false) }
     var ringLabel by remember { mutableStateOf(com.creatix.chatapp.call.CallRingtoneStore.label(ringCtx)) }
-    Card(modifier = Modifier.fillMaxWidth()) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text("نغمة المكالمات", fontWeight = FontWeight.SemiBold)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -567,7 +572,7 @@ internal fun NotificationsCard() {
     var msgOn by remember { mutableStateOf(com.creatix.chatapp.util.NotifPrefs.messagesOn(ctx)) }
     var grpOn by remember { mutableStateOf(com.creatix.chatapp.util.NotifPrefs.groupsOn(ctx)) }
     var hide by remember { mutableStateOf(com.creatix.chatapp.util.NotifPrefs.hideContent(ctx)) }
-    Card(modifier = Modifier.fillMaxWidth()) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text("الإشعارات (على الجهاز ده)", fontWeight = FontWeight.SemiBold)
             NotificationSwitchRows(
@@ -588,13 +593,65 @@ internal fun NotificationsCard() {
     }
 }
 
+/** تطبيق البريد: بيخص كود الدخول، فمكانه قسم الأمان جنب حارس الدخول. */
+@Composable
+internal fun MailAppCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // حالة تطبيق البريد بتتحدّث كل مرة الشاشة ترجع للمقدمة (مثلاً بعد ما ينزّله من المتصفح)
+    var mailInstalled by remember { mutableStateOf(com.creatix.chatapp.util.MailApp.isInstalled(ctx)) }
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                mailInstalled = com.creatix.chatapp.util.MailApp.isInstalled(ctx)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    AppCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            com.creatix.chatapp.ui.components.MailAppSettingRow(
+                installed = mailInstalled,
+                onOpen = { com.creatix.chatapp.util.MailApp.open(ctx) },
+                onDownload = { com.creatix.chatapp.util.MailApp.openDownloadPage(ctx) }
+            )
+        }
+    }
+}
+
+/** عن التطبيق: الإصدار والدعوة وسياسة الخصوصية. قسم لوحده، مش جوه المظهر. */
+@Composable
+internal fun AboutCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    AppCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Spacer(Modifier.height(8.dp))
+            Text("عن التطبيق", fontWeight = FontWeight.SemiBold)
+            val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }
+            Text(ctx.getString(com.creatix.chatapp.R.string.app_version, ver), style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = {
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(android.content.Intent.EXTRA_TEXT, ctx.getString(com.creatix.chatapp.R.string.invite_friend_text, "https://github.com/amrezo134/chatapp-downloads/releases/latest"))
+                }
+                ctx.startActivity(android.content.Intent.createChooser(send, "ادعُ صديق").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }) { Text("ادعُ صديق") }
+            TextButton(onClick = {
+                ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse("https://creatix-chat.pages.dev/privacy")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }) { Text("سياسة الخصوصية") }
+        }
+    }
+}
+
 /** الشكل: زي النظام / فاتح / داكن. ده قسم المظهر. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AppearanceCard() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val mode = com.creatix.chatapp.util.ThemePrefs.mode
-    Card(modifier = Modifier.fillMaxWidth()) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text(
                 androidx.compose.ui.res.stringResource(com.creatix.chatapp.R.string.settings_appearance),
@@ -626,19 +683,7 @@ private fun LookCard() {
     Spacer(Modifier.height(10.dp))
     val fs = com.creatix.chatapp.util.LookPrefs.fontScale
     val wp = com.creatix.chatapp.util.LookPrefs.wallpaper
-    // حالة تطبيق البريد بتتحدّث كل مرة الشاشة ترجع للمقدمة (مثلاً بعد ما ينزّله من المتصفح)
-    var mailInstalled by remember { mutableStateOf(com.creatix.chatapp.util.MailApp.isInstalled(ctx)) }
-    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                mailInstalled = com.creatix.chatapp.util.MailApp.isInstalled(ctx)
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-    Card(modifier = Modifier.fillMaxWidth()) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text("حجم الخط", fontWeight = FontWeight.SemiBold)
             FlowRow {
@@ -677,28 +722,6 @@ private fun LookCard() {
                 onToggleSplit = { com.creatix.chatapp.util.LookPrefs.setSplitView(ctx, it) },
                 onOrientation = { com.creatix.chatapp.util.LookPrefs.setSplitOrientation(ctx, it) }
             )
-            Spacer(Modifier.height(10.dp))
-            // تطبيق البريد: حالته الحية وزرار يفتحه أو ينزّله
-            com.creatix.chatapp.ui.components.MailAppSettingRow(
-                installed = mailInstalled,
-                onOpen = { com.creatix.chatapp.util.MailApp.open(ctx) },
-                onDownload = { com.creatix.chatapp.util.MailApp.openDownloadPage(ctx) }
-            )
-            Spacer(Modifier.height(8.dp))
-            Text("عن التطبيق", fontWeight = FontWeight.SemiBold)
-            val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }
-            Text(ctx.getString(com.creatix.chatapp.R.string.app_version, ver), style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = {
-                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(android.content.Intent.EXTRA_TEXT, ctx.getString(com.creatix.chatapp.R.string.invite_friend_text, "https://github.com/amrezo134/chatapp-downloads/releases/latest"))
-                }
-                ctx.startActivity(android.content.Intent.createChooser(send, "ادعُ صديق").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-            }) { Text("ادعُ صديق") }
-            TextButton(onClick = {
-                ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
-                    android.net.Uri.parse("https://creatix-chat.pages.dev/privacy")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-            }) { Text("سياسة الخصوصية") }
         }
     }
 }
@@ -708,7 +731,7 @@ private fun CallLogCard() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var open by remember { mutableStateOf(false) }
     var version by remember { mutableStateOf(0) }
-    Card(modifier = Modifier.fillMaxWidth()) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text("سجل المكالمات", fontWeight = FontWeight.SemiBold)
             TextButton(onClick = { open = true }) { Text("افتح السجل") }
@@ -762,6 +785,8 @@ internal fun ProfileAccountRows(themeLabel: String, onRow: (String) -> Unit) {
             ProfileRow(com.creatix.chatapp.R.drawable.ic_app_shield, "الأمان") { onRow("security") }
             ProfileDivider()
             ProfileRow(com.creatix.chatapp.R.drawable.ic_app_phone, "سجل المكالمات") { onRow("calls") }
+            ProfileDivider()
+            ProfileRow(com.creatix.chatapp.R.drawable.ic_app_info, "عن التطبيق") { onRow("about") }
         }
     }
 }

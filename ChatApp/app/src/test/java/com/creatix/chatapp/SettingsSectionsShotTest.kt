@@ -11,7 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.creatix.chatapp.ui.screens.AppearanceCard
-import com.creatix.chatapp.ui.screens.NotificationsCard
+import com.creatix.chatapp.ui.screens.NotificationSwitchRows
 import com.creatix.chatapp.ui.screens.ProfileAccountRows
 import com.creatix.chatapp.ui.theme.ChatAppTheme
 import org.junit.Rule
@@ -36,10 +36,10 @@ class SettingsSectionsShotTest {
     fun appearanceDark() = shot("settings-appearance-dark", true) { AppearanceCard() }
 
     @Test
-    fun notificationsLight() = shot("settings-notifications-light", false) { NotificationsCard() }
+    fun notificationsLight() = shot("settings-notifications-light", false) { Switches() }
 
     @Test
-    fun notificationsDark() = shot("settings-notifications-dark", true) { NotificationsCard() }
+    fun notificationsDark() = shot("settings-notifications-dark", true) { Switches() }
 
     @Test
     fun accountRowsLight() = shot("settings-account-rows-light", false) {
@@ -49,6 +49,15 @@ class SettingsSectionsShotTest {
     @Test
     fun accountRowsDark() = shot("settings-account-rows-dark", true) {
         ProfileAccountRows(themeLabel = "داكن", onRow = {})
+    }
+
+    @Composable
+    private fun Switches() {
+        NotificationSwitchRows(
+            msgOn = true, onMsg = {},
+            grpOn = true, onGrp = {},
+            hide = false, onHide = {}
+        )
     }
 
     private fun shot(name: String, dark: Boolean, content: @Composable () -> Unit) {

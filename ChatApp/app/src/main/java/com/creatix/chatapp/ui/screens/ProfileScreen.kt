@@ -485,6 +485,30 @@ private fun PrivacyCard(myUid: String) {
     }
 }
 
+/** مفاتيح الإشعارات لوحدها، بقيم جاهزة، عشان تترسم وتتشاف من غير جهاز. */
+@Composable
+internal fun NotificationSwitchRows(
+    msgOn: Boolean,
+    onMsg: (Boolean) -> Unit,
+    grpOn: Boolean,
+    onGrp: (Boolean) -> Unit,
+    hide: Boolean,
+    onHide: (Boolean) -> Unit
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text("إشعارات الرسايل", modifier = Modifier.weight(1f))
+        Switch(colors = chatSwitchColors(), checked = msgOn, onCheckedChange = onMsg)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text("إشعارات الجروبات", modifier = Modifier.weight(1f))
+        Switch(colors = chatSwitchColors(), checked = grpOn, onCheckedChange = onGrp)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text("إخفاء نص الرسالة في الإشعار", modifier = Modifier.weight(1f))
+        Switch(colors = chatSwitchColors(), checked = hide, onCheckedChange = onHide)
+    }
+}
+
 /** نغمة رنين المكالمات: إعداد صوت للإشعارات، مكانه قسم الإشعارات مش الخصوصية. */
 @Composable
 private fun CallRingtoneCard() {
@@ -546,18 +570,11 @@ internal fun NotificationsCard() {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text("الإشعارات (على الجهاز ده)", fontWeight = FontWeight.SemiBold)
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("إشعارات الرسايل", modifier = Modifier.weight(1f))
-                Switch(colors = chatSwitchColors(), checked = msgOn, onCheckedChange = { msgOn = it; com.creatix.chatapp.util.NotifPrefs.set(ctx, "messages", it) })
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("إشعارات الجروبات", modifier = Modifier.weight(1f))
-                Switch(colors = chatSwitchColors(), checked = grpOn, onCheckedChange = { grpOn = it; com.creatix.chatapp.util.NotifPrefs.set(ctx, "groups", it) })
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("إخفاء نص الرسالة في الإشعار", modifier = Modifier.weight(1f))
-                Switch(colors = chatSwitchColors(), checked = hide, onCheckedChange = { hide = it; com.creatix.chatapp.util.NotifPrefs.set(ctx, "hide", it) })
-            }
+            NotificationSwitchRows(
+                msgOn = msgOn, onMsg = { msgOn = it; com.creatix.chatapp.util.NotifPrefs.set(ctx, "messages", it) },
+                grpOn = grpOn, onGrp = { grpOn = it; com.creatix.chatapp.util.NotifPrefs.set(ctx, "groups", it) },
+                hide = hide, onHide = { hide = it; com.creatix.chatapp.util.NotifPrefs.set(ctx, "hide", it) }
+            )
             Spacer(Modifier.height(10.dp))
             // إذن إشعار المكالمات بملء الشاشة: ده إعداد إشعارات، مكانه هنا مش في المظهر
             com.creatix.chatapp.ui.components.FullScreenCallSettingRow(

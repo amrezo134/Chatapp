@@ -91,9 +91,17 @@ val ChatAppBrandGradient
 val ChatAppSentBubbleGradient
     @Composable get() = Brush.linearGradient(listOf(bubbleSent, bubbleSent))
 
-/** لون فقاعة الرسالة المستقبَلة حسب الوضع (فاتح/داكن) */
+/** لون فقاعة الرسالة المستقبَلة حسب الوضع (فاتح/داكن) واختيار اللون */
 val ColorScheme.bubbleReceived: Color
-    @Composable get() = if (appIsDark()) ReceivedBubbleDark else ReceivedBubbleLight
+    @Composable get() {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        com.creatix.chatapp.util.BubblePrefs.load(ctx)
+        return receivedBubbleColor(com.creatix.chatapp.util.BubblePrefs.color, appIsDark())
+    }
+
+/** نص الفقاعة الجاية (أبيض) والوقت والعلامات بنفس اللون بشفافية أقل */
+val ColorScheme.onReceivedBubble: Color
+    @Composable get() = OnReceivedBubble
 
 /**
  * لون فقاعة الرسايل الصادرة حسب اختيار المستخدم في المظهر.
@@ -112,6 +120,14 @@ fun onSentBubbleColor(option: Int, dark: Boolean): Color = when (option) {
     2 -> if (dark) OnSentBlueDark else OnSentBlueLight
     3 -> if (dark) OnSentGreenDark else OnSentGreenLight
     else -> if (dark) OnSentBubbleDark else OnSentBubbleLight
+}
+
+/** فقاعة الرسايل الجاية: أغمق من الصادرة بنفس اللون، في الوضعين */
+fun receivedBubbleColor(option: Int, dark: Boolean): Color = when (option) {
+    1 -> if (dark) ReceivedPinkDark else ReceivedPinkLight
+    2 -> if (dark) ReceivedBlueDark else ReceivedBlueLight
+    3 -> if (dark) ReceivedGreenDark else ReceivedGreenLight
+    else -> if (dark) ReceivedNeutralDark else ReceivedNeutralLight
 }
 
 /** خلفية فقاعة رسالتي */

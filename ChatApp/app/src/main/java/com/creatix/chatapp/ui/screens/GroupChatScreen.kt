@@ -61,6 +61,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.creatix.chatapp.ui.theme.onReceivedBubble
 import com.creatix.chatapp.ui.theme.onSentBubble
 import com.creatix.chatapp.ui.theme.bubbleReceived
 
@@ -751,8 +752,8 @@ private fun GroupMessageBubble(
     // نفس معاملة الشات الفردي: في الوضع الغامق فقاعة الطرف التاني سودا بنص أبيض
     val darkTheme = androidx.compose.foundation.isSystemInDarkTheme()
     val incomingBubble = MaterialTheme.colorScheme.bubbleReceived
-    val incomingText = MaterialTheme.colorScheme.onSurface
-    val incomingSub = MaterialTheme.colorScheme.onSurfaceVariant
+    val incomingText = MaterialTheme.colorScheme.onReceivedBubble
+    val incomingSub = MaterialTheme.colorScheme.onReceivedBubble.copy(alpha = 0.8f)
     // أقصى عرض نسبة من الشاشة مش رقم ثابت، عشان مفيش فقاعة تخرج بره الشاشة
     val maxBubbleWidth = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.80f)
         .coerceIn(180f, 320f).dp

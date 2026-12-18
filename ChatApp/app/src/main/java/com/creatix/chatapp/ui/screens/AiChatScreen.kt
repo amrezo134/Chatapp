@@ -64,6 +64,7 @@ import java.util.Locale
 import com.creatix.chatapp.ui.theme.ChatAppBrandGradient
 import com.creatix.chatapp.ui.theme.ChatAppSentBubbleGradient
 import com.creatix.chatapp.ui.theme.bubbleReceived
+import com.creatix.chatapp.ui.theme.onReceivedBubble
 import com.creatix.chatapp.ui.theme.onSentBubble
 import com.creatix.chatapp.viewmodel.AiChatViewModel
 import kotlinx.coroutines.launch
@@ -492,7 +493,7 @@ private fun AiMessageBubble(
                     ) {
                         val tc = if (isFromUser) MaterialTheme.colorScheme.onSentBubble
                             else if (isError) MaterialTheme.colorScheme.onErrorContainer
-                            else MaterialTheme.colorScheme.onSurface
+                            else MaterialTheme.colorScheme.onReceivedBubble
                         Column {
                             if (quoted != null) {
                                 Row(

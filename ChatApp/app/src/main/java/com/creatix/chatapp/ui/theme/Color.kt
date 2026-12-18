@@ -64,6 +64,18 @@ val BrandTertiary = AccentGreenSoft
 val GradientStart = AccentGreenDark
 val GradientMid = AccentGreen
 val GradientEnd = AccentGreen
+// فقاعة الرسايل الجاية: أغمق من فقاعتي أنا، بنص أبيض، زي اللي المستخدم طلبه
+val ReceivedNeutralLight = Color(0xFF44505C)
+val ReceivedPinkLight = Color(0xFFA62E5A)
+val ReceivedBlueLight = Color(0xFF2A4C77)
+val ReceivedGreenLight = Color(0xFF2A6644)
+val ReceivedNeutralDark = Color(0xFF22303D)
+val ReceivedPinkDark = Color(0xFF582037)
+val ReceivedBlueDark = Color(0xFF1E3550)
+val ReceivedGreenDark = Color(0xFF193A26)
+/** نص الفقاعة الجاية: أبيض في الوضعين */
+val OnReceivedBubble = Color(0xFFFFFFFF)
+
 // ألوان فقاعة الرسايل الصادرة اللي المستخدم بيختارها (الرسايل الجاية محايدة زي ما هي)
 val SentPinkLight = Color(0xFFF9D2E1)
 val OnSentPinkLight = Color(0xFF3D1024)

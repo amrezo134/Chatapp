@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
+import com.creatix.chatapp.ui.theme.onReceivedBubble
 import com.creatix.chatapp.ui.theme.onSentBubble
 
 data class LinkInfo(val url: String, val title: String, val desc: String, val image: String)
@@ -75,7 +76,7 @@ fun LinkPreviewCard(text: String, isMine: Boolean) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Column(
         Modifier.padding(top = 4.dp).clip(RoundedCornerShape(10.dp))
-            .background(if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant)
+            .background(if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.15f) else MaterialTheme.colorScheme.onReceivedBubble.copy(alpha = 0.15f))
             .clickable { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(i.url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
     ) {
         if (i.image.isNotBlank()) AsyncImage(model = i.image, contentDescription = null, contentScale = ContentScale.Crop,

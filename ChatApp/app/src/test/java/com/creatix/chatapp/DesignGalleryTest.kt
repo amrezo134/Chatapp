@@ -39,6 +39,7 @@ import com.creatix.chatapp.ui.theme.ChatAppSentBubbleGradient
 import com.creatix.chatapp.ui.theme.ChatAppTheme
 import com.creatix.chatapp.ui.theme.OnAccent
 import com.creatix.chatapp.ui.theme.bubbleReceived
+import com.creatix.chatapp.ui.theme.onReceivedBubble
 import com.creatix.chatapp.ui.theme.onSentBubble
 import org.junit.Rule
 import org.junit.Test
@@ -202,9 +203,9 @@ class DesignGalleryTest {
     @Composable
     private fun BubbleSample(label: String, mine: Boolean, quoted: Boolean) {
         val bg = if (mine) ChatAppSentBubbleGradient else SolidColor(MaterialTheme.colorScheme.bubbleReceived)
-        val ink = if (mine) MaterialTheme.colorScheme.onSentBubble else MaterialTheme.colorScheme.onSurface
+        val ink = if (mine) MaterialTheme.colorScheme.onSentBubble else MaterialTheme.colorScheme.onReceivedBubble
         val sub = if (mine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.8f)
-        else MaterialTheme.colorScheme.onSurfaceVariant
+        else MaterialTheme.colorScheme.onReceivedBubble.copy(alpha = 0.8f)
         val shape = if (mine) RoundedCornerShape(16.dp, 16.dp, 16.dp, 6.dp)
         else RoundedCornerShape(16.dp, 16.dp, 6.dp, 16.dp)
         Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {

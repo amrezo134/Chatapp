@@ -94,6 +94,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Calendar
 import kotlin.math.roundToInt
+import com.creatix.chatapp.ui.theme.onReceivedBubble
 import com.creatix.chatapp.ui.theme.onSentBubble
 import com.creatix.chatapp.ui.theme.bubbleReceived
 
@@ -1291,8 +1292,8 @@ private fun MessageBubble(
     // لون فقاعة الطرف التاني: أبيض في الفاتح، وأسود بنص أبيض في الغامق (زي ما اتطلب)
     val darkTheme = androidx.compose.foundation.isSystemInDarkTheme()
     val incomingBubble = MaterialTheme.colorScheme.bubbleReceived
-    val incomingText = MaterialTheme.colorScheme.onSurface
-    val incomingSub = MaterialTheme.colorScheme.onSurfaceVariant
+    val incomingText = MaterialTheme.colorScheme.onReceivedBubble
+    val incomingSub = MaterialTheme.colorScheme.onReceivedBubble.copy(alpha = 0.8f)
     // أقصى عرض للفقاعة نسبة من عرض الشاشة، مش رقم ثابت، عشان ماتخرجش بره الشاشة على أي موبايل
     val maxBubbleWidth = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.80f)
         .coerceIn(180f, 320f).dp

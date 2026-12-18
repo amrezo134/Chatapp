@@ -1,5 +1,5 @@
 import { buildRtcToken } from "./agora.js";
-import { agoraSeedFor, applyLeave, assignSeatUid, banSecondsFor, canFreeFor, closingOf, mapOf, newSeatNonce, planLeave, rosterOf, seatStamp, seatUidsOf, tokenDecision, usesSeatUid } from "./callseats.js";
+import { agoraSeedFor, applyLeave, assignSeatUid, banSecondsFor, canFreeFor, closingOf, mapOf, membersOf, newSeatNonce, planLeave, rosterOf, seatStamp, seatUidsOf, tokenDecision, usesSeatUid } from "./callseats.js";
 import { handleSticker } from "./sticker.js";
 
 // ---------------- عدّاد الأعضاء (meta/stats) بيتحسب من السيرفر نفسه ----------------
@@ -868,6 +868,69 @@ export default {
       return new Response(JSON.stringify({ ok: results.some((x) => x.ok), results }), {
         headers: { ...cors, "Content-Type": "application/json" },
       });
+    }
+
+    // كشف مقاعد المكالمة: POST /call/seats {"callId":"..."}
+    // بيرجع رقم أجورا لكل عضو، عشان التطبيق يحدّث الأسماء والكتم لما حد جديد يدخل
+    // أو حد قديم يترجع للمكالمة، مش بس وقت الدخول الأول.
+    if (url.pathname === "/call/seats" && request.method === "POST") {
+      const auth = request.headers.get("Authorization") || "";
+      const idToken = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+      if (!idToken) {
+        return new Response(JSON.stringify({ error: "unauthorized" }), {
+          status: 401, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      const projectId = env.FIREBASE_PROJECT_ID || "chatapp-dc50b";
+      let me;
+      try {
+        me = (await verifyFirebaseToken(idToken, projectId)).sub;
+      } catch (e) {
+        return new Response(JSON.stringify({ error: "unauthorized" }), {
+          status: 401, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return new Response(JSON.stringify({ error: "JSON غير صالح" }), {
+          status: 400, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      const seatsCallId = String((body && body.callId) || "").trim();
+      if (!seatsCallId) {
+        return new Response(JSON.stringify({ error: "callId required" }), {
+          status: 400, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      const rawSaS = env.FCM_SA_JSON ? env.FCM_SA_JSON.trim() : "";
+      if (!rawSaS) return new Response(JSON.stringify({ error: "push not configured" }), { status: 503, headers: { ...cors, "Content-Type": "application/json" } });
+      let saS;
+      try {
+        saS = JSON.parse(rawSaS.startsWith("{") ? rawSaS : new TextDecoder().decode(Uint8Array.from(atob(rawSaS), (c) => c.charCodeAt(0))));
+      } catch (e) {
+        return new Response(JSON.stringify({ error: "sa parse" }), { status: 500, headers: { ...cors, "Content-Type": "application/json" } });
+      }
+      try {
+        const dsTokenS = await googleAccessToken(saS, "https://www.googleapis.com/auth/datastore");
+        const rr = await fetch(`https://firestore.googleapis.com/v1/projects/${saS.project_id}/databases/(default)/documents/calls/${encodeURIComponent(seatsCallId)}`, {
+          headers: { "Authorization": `Bearer ${dsTokenS}` },
+        });
+        if (!rr.ok) {
+          return new Response(JSON.stringify({ error: "call not found" }), { status: 404, headers: { ...cors, "Content-Type": "application/json" } });
+        }
+        const docS = await rr.json();
+        if (!membersOf(docS).includes(me)) {
+          return new Response(JSON.stringify({ error: "not a member" }), { status: 403, headers: { ...cors, "Content-Type": "application/json" } });
+        }
+        const seats = await Promise.all(rosterOf(docS).map(async (r) => ({ uid: r.uid, agora: await agoraUid(r.seed) })));
+        return new Response(JSON.stringify({ seats }), {
+          headers: { ...cors, "Content-Type": "application/json" },
+        });
+      } catch (e) {
+        return new Response(JSON.stringify({ error: String(e).slice(0, 150) }), { status: 502, headers: { ...cors, "Content-Type": "application/json" } });
+      }
     }
 
     // خروج آمن من مكالمة جماعية: POST /call/leave  {"callId":"..."}

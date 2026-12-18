@@ -248,6 +248,44 @@ object GroupCall {
     }
 
     /**
+     * كشف مقاعد المكالمة: رقم أجورا لكل عضو، عشان التطبيق يسمّي ويكتم الصح
+     * لما حد جديد يدخل أو حد يترجع للمكالمة بعد ما دخلها الأول.
+     */
+    suspend fun fetchSeats(callId: String): Result<Map<Int, String>> = withContext(Dispatchers.IO) {
+        if (callId.isBlank()) return@withContext Result.success(emptyMap())
+        try {
+            val idToken = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token.orEmpty()
+            val conn = (URL("${AppConfig.WORKER_BASE_URL}/call/seats").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                connectTimeout = 15_000
+                readTimeout = 15_000
+                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                setRequestProperty("Authorization", "Bearer $idToken")
+            }
+            conn.outputStream.use { it.write(JSONObject().put("callId", callId).toString().toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+            conn.disconnect()
+            if (code !in 200..299) return@withContext Result.failure(Exception("seats $code"))
+            val out = mutableMapOf<Int, String>()
+            JSONObject(text).optJSONArray("seats")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val account = o.optString("uid")
+                    val agora = o.optInt("agora", 0)
+                    if (account.isNotBlank() && agora != 0) out[agora] = account
+                }
+            }
+            Result.success(out)
+        } catch (e: Exception) {
+            Log.w(TAG, "fetchSeats failed: ${e.message}")
+            Result.failure(e)
+        }
+    }
+
+    /**
      * الخروج من مكالمة جماعية: الطلب بيروح للـWorker، اللي بيشيل إذن أجورا بتاع
      * اللي خارج الأول (لحد ما أطول توكن ممكن يكون معاه يخلص)، وبعد كده بس بيفرّغ
      * مقعده. لو الإذن ما اتشالشش، المقعد بيفضل محجوز والمكالمة تكمل زي ما هي.

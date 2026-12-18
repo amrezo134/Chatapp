@@ -133,6 +133,8 @@ object CallManager {
                 )).copy(agoraUid = uid)
                 invitedAt.remove(account)
                 invitedAt.remove(uid.toString())
+                // رقم مش معروف: بنجيب الكشف من جديد عشان الاسم والكتم يظبطوا
+                if (!seatByAgora.containsKey(uid)) scope.launch { refreshSeats() }
                 st.copy(
                     phase = Phase.CONNECTED,
                     startedAt = if (st.startedAt > 0) st.startedAt else System.currentTimeMillis(),
@@ -537,6 +539,33 @@ object CallManager {
         startRingTimeout()
     }
 
+    /**
+     * تحديث كشف المقاعد من الـWorker: بيتنادى لما حد جديد يدخل القناة،
+     * أو بعد إضافة أشخاص، أو بعد تحويل مكالمة فردية لجماعية.
+     * مش لقطة وقت الدخول بس: أي عضو جديد بياخد اسمه ومفتاح كتمه الصح.
+     */
+    private fun refreshSeats() {
+        val st = _state.value
+        if (!st.group || st.callId.isBlank()) return
+        val callId = st.callId
+        scope.launch {
+            com.creatix.chatapp.call.GroupCall.fetchSeats(callId).onSuccess { seats ->
+                if (seats.isEmpty() || _state.value.callId != callId) return@onSuccess
+                seatByAgora.putAll(seats)
+                _state.update { s ->
+                    val keys = s.participants.mapValues { (_, p) -> p.agoraUid }
+                    val mapped = com.creatix.chatapp.call.CallSeats.rekey(keys, seatByAgora)
+                    val out = mutableMapOf<String, Participant>()
+                    for ((key, p) in s.participants) {
+                        val account = mapped[key] ?: key
+                        out[account] = p.copy(uid = account)
+                    }
+                    s.copy(participants = out)
+                }
+            }
+        }
+    }
+
     /** هل ينفع نضيف حد دلوقتي؟ مكان واحد بيقرر، والشاشة والاختبارات بيقروا منه */
     fun canAddParticipant(state: CallState): Boolean {
         if (state.phase != Phase.CONNECTED) return false
@@ -572,6 +601,7 @@ object CallManager {
                         participants = s.participants + (s.peerUid to Participant(uid = s.peerUid, name = s.peerName))
                     )
                 }
+                refreshSeats()
                 sendToPeer(
                     context,
                     st.peerUid,
@@ -601,6 +631,8 @@ object CallManager {
                     mapOf(s.peerUid to Participant(uid = s.peerUid, name = s.peerName)) else s.participants
             )
         }
+        // المكالمة بقت جماعية: بنجيب كشف المقاعد عشان أي حد جديد يبقى باسمه
+        refreshSeats()
     }
 
     /**
@@ -652,6 +684,7 @@ object CallManager {
                     names[u]?.let { knownNames[u] = it }
                 }
                 startInviteCleanup()
+                refreshSeats()
                 onResult(
                     when {
                         added.size == 1 -> "اتبعتت الدعوة، مستنيين يقبل"

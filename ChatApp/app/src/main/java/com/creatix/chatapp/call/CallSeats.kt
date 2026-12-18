@@ -72,4 +72,14 @@ object CallSeats {
      */
     fun participantUid(agoraUid: Int, seats: Map<Int, String>): String =
         seats[agoraUid] ?: agoraUid.toString()
+
+    /**
+     * إعادة ترتيب المشاركين على حساباتهم بعد ما يوصل كشف المقاعد.
+     * المدخل: مفتاح المشارك ← رقم أجورا بتاعه. المخرج: مفتاح المشارك ← حسابه.
+     * أي رقم مش في الكشف بيفضل زي ما هو (مكالمة فردية أو مكالمة قديمة).
+     */
+    fun rekey(agoraByKey: Map<String, Int>, seats: Map<Int, String>): Map<String, String> =
+        agoraByKey.entries.associate { (key, agora) ->
+            key to (if (agora != 0) participantUid(agora, seats) else key)
+        }
 }

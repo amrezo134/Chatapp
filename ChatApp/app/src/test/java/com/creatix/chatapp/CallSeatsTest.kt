@@ -150,4 +150,16 @@ class CallSeatsTest {
         assertEquals("99", CallSeats.participantUid(99, seats))
         assertEquals("99", CallSeats.participantUid(99, emptyMap()))
     }
+
+    @Test
+    fun aRosterRefreshMovesParticipantsOntoTheirAccounts() {
+        // قبل التحديث: واحد مسجل برقم أجورا (دخل القناة قبل ما نعرف صاحبه)، وواحد بحسابه
+        val before = mapOf("12345" to 12345, "acc-a" to 11)
+        val seats = mapOf(12345 to "acc-b", 11 to "acc-a")
+        assertEquals(mapOf("12345" to "acc-b", "acc-a" to "acc-a"), CallSeats.rekey(before, seats))
+        // كشف فاضي (مكالمة فردية): محدش بيتحرك من مكانه
+        assertEquals(mapOf("12345" to "12345"), CallSeats.rekey(mapOf("12345" to 12345), emptyMap()))
+        // مشارك لسه من غير رقم أجورا بيفضل على مفتاحه
+        assertEquals(mapOf("acc-a" to "acc-a"), CallSeats.rekey(mapOf("acc-a" to 0), seats))
+    }
 }

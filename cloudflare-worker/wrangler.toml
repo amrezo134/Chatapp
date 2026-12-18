@@ -19,3 +19,18 @@ REQUIRE_FILE_AUTH = "1"
 
 [triggers]
 crons = ["0 * * * *"]
+
+# بيئة تجريبية منفصلة: Worker تاني باسم chatapp-upload-api-staging.
+# مالهاش cron، وسراياها لوحدها (بتتضاف على الـWorker التجريبي بس، مش على الإنتاج).
+# النشر:  npx wrangler deploy --env staging
+[env.staging]
+name = "chatapp-upload-api-staging"
+
+[env.staging.vars]
+FIREBASE_PROJECT_ID = "chatapp-dc50b"
+AGORA_APP_ID = "bcb596a776aa4806b861be52bab5416d"
+REQUIRE_FILE_AUTH = "1"
+
+[[env.staging.r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "chatapp-media"

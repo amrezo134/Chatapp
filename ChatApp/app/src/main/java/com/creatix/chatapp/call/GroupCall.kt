@@ -180,10 +180,14 @@ object GroupCall {
                     val until = (snap.get("seatExpires") as? Map<*, *>)
                         ?.mapNotNull { (k, v) -> (k as? String)?.let { key -> key to ((v as? Number)?.toLong() ?: 0L) } }
                         ?.toMap() ?: emptyMap()
+                    // بنكتب admitted صريح (نفس القايمة الحالية) عشان المستندات القديمة
+                    // اللي مفيهاش الحقل تتحول للشكل الجديد من غير ما حد يدخل بالغلط
+                    val admittedNow = (snap.get("admitted") as? List<*>)?.mapNotNull { it as? String } ?: members
                     t.update(
                         docRef,
                         mapOf(
                             "members" to members + added,
+                            "admitted" to admittedNow,
                             // كل دعوة جديدة ليها وقت، وبعديه المقعد يتفرغ لو محدش دخل
                             "seatExpires" to (until + added.associateWith { now + CallSeats.RESERVE_MS })
                         )

@@ -12,10 +12,12 @@ object CallAuth {
         val admitted: List<String>,
         val channel: String,
         val from: String,
-        val seatExpires: Map<String, Long>
+        val seatExpires: Map<String, Long>,
+        /** المستندات القديمة اللي اتكتبت بالنسخة المنشورة مفيهاش حقل admitted خالص */
+        val admittedPresent: Boolean = true
     ) {
-        /** التوافق مع مستند قديم من غير حقل admitted */
-        fun admittedOrAll(): List<String> = if (admitted.isEmpty() && members.isNotEmpty()) members else admitted
+        /** في المستند القديم كل الأعضاء بيتعاملوا كمدخلين */
+        fun admittedOrAll(): List<String> = if (admittedPresent) admitted else members
     }
 
     enum class Action { ADD, ADMIT_SELF, RELEASE, LEAVE, OTHER }

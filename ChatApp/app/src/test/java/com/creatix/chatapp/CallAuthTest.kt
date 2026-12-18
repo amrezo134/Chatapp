@@ -104,9 +104,11 @@ class CallAuthTest {
             admitted = emptyList(),
             channel = "call_g_1",
             from = "me",
-            seatExpires = emptyMap()
+            seatExpires = emptyMap(),
+            admittedPresent = false
         )
-        val added = legacy.copy(members = listOf("me", "a", "b"))
+        // أول تعديل من النسخة الجديدة بيكتب admitted صريح = الأعضاء الحاليين
+        val added = legacy.copy(members = listOf("me", "a", "b"), admitted = listOf("me", "a"))
         assertTrue("الإضافة على مستند قديم مسموحة", CallAuth.canUpdate("me", legacy, added, now))
         val released = legacy.copy(members = listOf("me"))
         assertFalse("مقعد قديم ما يتفرغش", CallAuth.canUpdate("me", legacy, released, now))

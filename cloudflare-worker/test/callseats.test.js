@@ -99,3 +99,52 @@ test("a legacy document without admitted still issues tokens for its members", (
   assert.equal(tokenDecision(legacy, "me").ok, true);
   assert.equal(tokenDecision(legacy, "x").ok, false);
 });
+
+import {
+  agoraSeedFor, assignSeatUid, canFreeFor, newSeatNonce, seatStamp, usesSeatUid,
+} from "../src/callseats.js";
+
+function callDoc(members, admitted, channel, extra = {}) {
+  const arr = (l) => ({ arrayValue: { values: l.map((v) => ({ stringValue: v })) } });
+  const map = (o) => ({ mapValue: { fields: Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "number" ? { integerValue: String(v) } : { stringValue: v }])) } });
+  return { fields: { channel: { stringValue: channel }, members: arr(members), admitted: arr(admitted), ...extra } };
+}
+
+test("group calls use a per-seat id, one-to-one and promoted calls keep the account id", () => {
+  assert.equal(usesSeatUid("call_g_abc"), true);
+  assert.equal(usesSeatUid("call_u1_u2"), false);
+  const group = callDoc(["me", "a"], ["me", "a"], "call_g_abc", { seatUid: { mapValue: { fields: { a: { stringValue: "k1" } } } } });
+  assert.equal(agoraSeedFor(group, "a"), "a:k1");
+  // مستند جماعي لسه من غير رقم مقعد: بنطلع رقم الحساب زي ما كانت التوكنات بتتطلع
+  const bare = callDoc(["me", "a"], ["me", "a"], "call_g_abc");
+  assert.equal(agoraSeedFor(bare, "a"), "a");
+  // مكالمة فردية اتحولت لجماعية: التوكنات اللي معاهم بالرقم القديم، فالحجب لازم يبقى عليه
+  const promoted = callDoc(["me", "a"], ["me", "a"], "call_u1_u2", { seatUid: { mapValue: { fields: { a: { stringValue: "k9" } } } } });
+  assert.equal(agoraSeedFor(promoted, "a"), "a");
+  assert.equal(seatStamp(promoted, "a"), "");
+});
+
+test("a retry cannot free a newer seat", () => {
+  // وقت القفل كان المقعد رقمه k1
+  const atClose = callDoc(["me", "a"], ["me", "a"], "call_g_x", { seatUid: { mapValue: { fields: { a: { stringValue: "k1" } } } } });
+  const stamp = seatStamp(atClose, "a");
+  assert.equal(canFreeFor(atClose, "a", stamp), true);
+  // حد تاني خد المقعد، أو نفس الشخص رجع بمقعد جديد رقمه k2
+  const newer = callDoc(["me", "a"], ["me", "a"], "call_g_x", { seatUid: { mapValue: { fields: { a: { stringValue: "k2" } } } } });
+  assert.equal(canFreeFor(newer, "a", stamp), false);
+  // المقعد اتحرر خلاص وبقى فاضي
+  const gone = callDoc(["me"], ["me"], "call_g_x");
+  assert.equal(canFreeFor(gone, "a", stamp), false);
+});
+
+test("a seat number is written once and a new seat gets a new one", () => {
+  const doc0 = callDoc(["me", "a"], ["me", "a"], "call_g_x");
+  const withOne = assignSeatUid(doc0, "a", "k1");
+  assert.deepEqual(withOne.seatUid, { a: "k1" });
+  // الكتابة التانية ما بتغيرش الرقم (أول كاتب بيكسب)
+  assert.deepEqual(assignSeatUid({ fields: { ...doc0.fields, seatUid: { mapValue: { fields: { a: { stringValue: "k1" } } } } } }, "a", "k2").seatUid, { a: "k1" });
+  // بعد التحرير الرقم بيتشال، فالمقعد الجديد بياخد رقم جديد
+  const freed = freeSeat(callDoc(["me", "a"], ["me", "a"], "call_g_x", { seatUid: { mapValue: { fields: { a: { stringValue: "k1" } } } } }), "a");
+  assert.deepEqual(freed.seatUid, {});
+  assert.ok(newSeatNonce(() => 0.5).length >= 1);
+});

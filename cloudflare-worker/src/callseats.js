@@ -147,3 +147,48 @@ export function freeSeat(doc, uid) {
     closing: drop(closingOf(doc)),
   };
 }
+
+// ---------------- رقم المقعد، وبصمة المقعد ----------------
+// كل مقعد بياخد رقمه الخاص، فمقعد جديد لنفس الحساب بيبقى برقم أجورا جديد،
+// والحجب على الرقم القديم ما بيمنعش صاحبه لو اتعزم تاني في نفس المكالمة.
+
+/** القنوات اللي بتستخدم رقم مقعد: المكالمات الجماعية بس.
+ *  المكالمة الفردية (وقناة اتحولت لجماعية) بتفضل على رقم الحساب زي ما كانت،
+ *  لأن التوكنات اللي معاهم اتطلعت بالرقم ده قبل ما مستند المكالمة يتعمل. */
+export function usesSeatUid(channel) {
+  return String(channel || "").startsWith("call_g_");
+}
+
+/**
+ * بصمة المقعد: رقمه لو القناة بتستخدم أرقام مقاعد، وفاضية لو لأ.
+ * البصمة دي هي اللي بتتحفظ وقت القفل، والتحرير بيحصل بس لو البصمة لسه زي ما هي —
+ * يعني مفيش محاولة قديمة تقدر تفرّغ مقعد جديد أو ترجّع مقعد قديم.
+ */
+export function seatStamp(doc, uid) {
+  const channel = channelOf(doc);
+  if (!usesSeatUid(channel)) return "";
+  return seatUidsOf(doc)[uid] || "";
+}
+
+/** رقم أجورا اللي لازم يتشال لصاحب المقعد ده (نفس اللي اتطلع له فعلاً) */
+export function agoraSeedFor(doc, uid) {
+  return usesSeatUid(channelOf(doc)) ? seatKey(uid, seatUidsOf(doc)) : uid;
+}
+
+/** هل ينفع نحرر المقعد دلوقتي؟ لازم البصمة تكون زي اللي اتقفلت */
+export function canFreeFor(doc, uid, stamp) {
+  const current = seatStamp(doc, uid);
+  return current === stamp;
+}
+
+/** المستند بعد ما نديله رقم مقعد جديد (بيتكتب مرة واحدة وقت أول توكن) */
+export function assignSeatUid(doc, uid, nonce) {
+  const seatUid = { ...seatUidsOf(doc) };
+  if (!seatUid[uid]) seatUid[uid] = String(nonce);
+  return { seatUid };
+}
+
+/** رقم مقعد عشوائي قصير */
+export function newSeatNonce(rand = Math.random) {
+  return Math.floor(rand() * 2176782336).toString(36);
+}

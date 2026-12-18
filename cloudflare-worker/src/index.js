@@ -1,5 +1,5 @@
 import { buildRtcToken } from "./agora.js";
-import { applyLeave, banSecondsFor, closeSeat, closingOf, planLeave, seatKey, seatUidsOf, tokenDecision } from "./callseats.js";
+import { agoraSeedFor, applyLeave, assignSeatUid, banSecondsFor, canFreeFor, closingOf, mapOf, newSeatNonce, planLeave, seatStamp, seatUidsOf, tokenDecision, usesSeatUid } from "./callseats.js";
 import { handleSticker } from "./sticker.js";
 
 // ---------------- عدّاد الأعضاء (meta/stats) بيتحسب من السيرفر نفسه ----------------
@@ -437,6 +437,68 @@ async function handlePush(request, env, cors) {
   });
 }
 
+// ---------------- كتابة آمنة في Firestore بشرط عدم التغيير ----------------
+// بنستخدم documents:commit مع currentDocument.updateTime، فأي كتابة مبنية على
+// قراءة قديمة بترفض. ده اللي بيمنع محاولة خروج متأخرة إنها تفرّغ مقعد جديد.
+function fsValue(v) {
+  if (typeof v === "string") return { stringValue: v };
+  if (typeof v === "number") return { integerValue: String(v) };
+  if (typeof v === "boolean") return { booleanValue: v };
+  return null;
+}
+
+function fsFields(obj) {
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (Array.isArray(v)) {
+      out[k] = { arrayValue: { values: v.map((x) => ({ stringValue: String(x) })) } };
+    } else if (v && typeof v === "object") {
+      out[k] = { mapValue: { fields: fsFields(v) } };
+    } else {
+      out[k] = fsValue(v);
+    }
+  }
+  return out;
+}
+
+/** كتابة بحقل واحد أو أكثر، بشرط إن المستند ما اتغيرش من وقت القراءة */
+async function fsCommit(dsToken, projectId, docName, fields, fieldPaths, updateTime) {
+  const body = {
+    writes: [{
+      update: { name: docName, fields: fsFields(fields) },
+      updateMask: { fieldPaths },
+      ...(updateTime ? { currentDocument: { updateTime } } : {}),
+    }],
+  };
+  const res = await fetch(`https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:commit`, {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${dsToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (res.ok) return { ok: true, status: res.status };
+  const text = await res.text().catch(() => "");
+  return { ok: false, status: res.status, detail: text.slice(0, 200) };
+}
+
+/** شيل إذن أجورا لرقم معين في قناة معينة (banning rule) */
+async function banAgoraJoin(env, channel, uid, seconds) {
+  if (!env.AGORA_CUSTOMER_ID || !env.AGORA_CUSTOMER_SECRET) return { ok: false, reason: "agora rest not configured" };
+  try {
+    const basic = btoa(`${env.AGORA_CUSTOMER_ID}:${env.AGORA_CUSTOMER_SECRET}`);
+    const res = await fetch("https://api.agora.io/dev/v1/kicking-rule", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json", "Authorization": `Basic ${basic}` },
+      body: JSON.stringify({ appid: env.AGORA_APP_ID, cname: channel, uid, time_in_seconds: seconds, privileges: ["join_channel"] }),
+    });
+    const body = await res.json().catch(() => ({}));
+    const ok = res.ok && body.status === "success";
+    if (!ok) console.log("agora ban failed", JSON.stringify({ status: res.status, detail: JSON.stringify(body).slice(0, 160) }));
+    return { ok, reason: ok ? "" : `agora ${res.status}` };
+  } catch (e) {
+    return { ok: false, reason: String(e).slice(0, 120) };
+  }
+}
+
 export default {
   // كل نص ساعة (Cron Trigger مجاني) بنحدّث عدد الأعضاء
   async scheduled(event, env, ctx) {
@@ -809,9 +871,9 @@ export default {
     }
 
     // خروج آمن من مكالمة جماعية: POST /call/leave  {"callId":"..."}
-    // الخطوات بالترتيب: نتأكد إن الطالب عضو، نشيل إذن أجورا بتاعه (banning rule على القناة والـuid)
-    // لحد ما أطول توكن ممكن يكون معاه يخلص، وبعد كده بس بنفرّغ مقعده في المستند.
-    // لو الإذن ما اتشالشش، المقعد بيفضل محجوز (فشل آمن) وما بنكتبش أي حاجة.
+    // الترتيب: نقفل المقعد (مفيش توكن جديد يتطلع له) → نشيل رقم أجورا اللي اتطلع
+    // فعلًا للمقعد ده → نحرر المقعد. كل كتابة بشرط updateTime، فأي محاولة قديمة
+    // ما تقدرش تفرّغ مقعد جديد ولا ترجّع مقعد قديم.
     if (url.pathname === "/call/leave" && request.method === "POST") {
       const auth = request.headers.get("Authorization") || "";
       const idToken = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
@@ -843,128 +905,87 @@ export default {
           status: 400, headers: { ...cors, "Content-Type": "application/json" },
         });
       }
-      const rawSa3 = env.FCM_SA_JSON ? env.FCM_SA_JSON.trim() : "";
-      if (!rawSa3) return new Response(JSON.stringify({ error: "push not configured" }), { status: 503, headers: { ...cors, "Content-Type": "application/json" } });
-      let sa3;
+      const rawSa = env.FCM_SA_JSON ? env.FCM_SA_JSON.trim() : "";
+      if (!rawSa) return new Response(JSON.stringify({ error: "push not configured" }), { status: 503, headers: { ...cors, "Content-Type": "application/json" } });
+      let sa;
       try {
-        sa3 = JSON.parse(rawSa3.startsWith("{") ? rawSa3 : new TextDecoder().decode(Uint8Array.from(atob(rawSa3), (c) => c.charCodeAt(0))));
+        sa = JSON.parse(rawSa.startsWith("{") ? rawSa : new TextDecoder().decode(Uint8Array.from(atob(rawSa), (c) => c.charCodeAt(0))));
       } catch (e) {
         return new Response(JSON.stringify({ error: "sa parse" }), { status: 500, headers: { ...cors, "Content-Type": "application/json" } });
       }
-      const dsToken = await googleAccessToken(sa3, "https://www.googleapis.com/auth/datastore");
-      const docUrl = `https://firestore.googleapis.com/v1/projects/${sa3.project_id}/databases/(default)/documents/calls/${encodeURIComponent(callId)}`;
-      let doc = null;
-      try {
+      const dsToken = await googleAccessToken(sa, "https://www.googleapis.com/auth/datastore");
+      const docName = `projects/${sa.project_id}/databases/(default)/documents/calls/${callId}`;
+      const docUrl = `https://firestore.googleapis.com/v1/${docName}`;
+      const readDoc = async () => {
         const rr = await fetch(docUrl, { headers: { "Authorization": `Bearer ${dsToken}` } });
-        if (rr.ok) doc = await rr.json();
-      } catch (e) { doc = null; }
-      if (!doc || !doc.fields) {
-        return new Response(JSON.stringify({ error: "call not found" }), { status: 404, headers: { ...cors, "Content-Type": "application/json" } });
-      }
-      const plan = planLeave(doc, me);
-      if (!plan.isMember) {
-        // مش عضو: مفيش مقعد يتفرغ، وده مش خطأ من ناحية المستخدم
-        return new Response(JSON.stringify({ ok: true, freed: false, reason: "not a member" }), {
-          headers: { ...cors, "Content-Type": "application/json" },
-        });
-      }
-      // 1) نقفل المقعد الأول: من اللحظة دي مفيش توكن جديد لصاحبه، والمقعد لسه محجوز
-      let banOk = false;
-      if (plan.needsBan) {
-        try {
-          const closingFields = {};
-          for (const [k, v] of Object.entries(closeSeat(doc, me, Date.now()).closing)) {
-            closingFields[k] = { stringValue: String(v) };
+        return rr.ok ? rr.json() : null;
+      };
+
+      let lastReason = "";
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const doc = await readDoc();
+        if (!doc || !doc.fields) {
+          return new Response(JSON.stringify({ error: "call not found" }), { status: 404, headers: { ...cors, "Content-Type": "application/json" } });
+        }
+        const plan = planLeave(doc, me);
+        if (!plan.isMember) {
+          return new Response(JSON.stringify({ ok: true, freed: false, reason: "not a member" }), {
+            headers: { ...cors, "Content-Type": "application/json" },
+          });
+        }
+        // البصمة: رقم المقعد اللي بيتقفل، وبها بنعرف إن اللي بنحرره هو نفسه
+        const stamp = seatStamp(doc, me);
+        const seed = agoraSeedFor(doc, me);
+        const channel = plan.channel;
+        if (plan.needsBan) {
+          const closing = { ...closingOf(doc), [me]: stamp || "legacy" };
+          const closed = await fsCommit(dsToken, sa.project_id, docName, { closing }, ["closing"], doc.updateTime);
+          if (!closed.ok) {
+            lastReason = "close " + closed.status;
+            continue;
           }
-          const closeRes = await fetch(`${docUrl}?updateMask.fieldPaths=closing`, {
-            method: "PATCH",
-            headers: { "Authorization": `Bearer ${dsToken}`, "Content-Type": "application/json" },
-            body: JSON.stringify({ fields: { closing: { mapValue: { fields: closingFields } } } }),
-          });
-          if (!closeRes.ok) throw new Error("close " + closeRes.status);
-        } catch (e) {
-          // لو القفل ما اتكتبش، ما بنكملش: المقعد يفضل زي ما هو
-          return new Response(JSON.stringify({ error: "could not close seat", freed: false }), {
-            status: 502, headers: { ...cors, "Content-Type": "application/json" },
+          const uidG = await agoraUid(seed);
+          const banned = await banAgoraJoin(env, channel, uidG, banSecondsFor(21600));
+          if (!banned.ok) {
+            // المقعد بيفضل مقفول ومحجوز: مكالمة أصغر، ومش سابع أبدًا
+            return new Response(JSON.stringify({ error: "could not revoke seat", reason: banned.reason, freed: false }), {
+              status: 502, headers: { ...cors, "Content-Type": "application/json" },
+            });
+          }
+        }
+        const fresh = await readDoc();
+        if (!fresh || !fresh.fields) {
+          return new Response(JSON.stringify({ error: "call not found" }), { status: 404, headers: { ...cors, "Content-Type": "application/json" } });
+        }
+        if (!canFreeFor(fresh, me, stamp)) {
+          // المقعد اتغير (اتحرر واتاخد تاني): المحاولة دي ما بتلمسش حاجة
+          return new Response(JSON.stringify({ ok: true, freed: false, reason: "seat changed" }), {
+            headers: { ...cors, "Content-Type": "application/json" },
           });
         }
-        if (!env.AGORA_CUSTOMER_ID || !env.AGORA_CUSTOMER_SECRET) {
-          // من غير بيانات حساب أجورا ما نقدرش نشيل الإذن، فالمقعد بيفضل محجوز
-          return new Response(JSON.stringify({ error: "agora rest not configured", freed: false }), {
-            status: 503, headers: { ...cors, "Content-Type": "application/json" },
+        const out = applyLeave(fresh, me, plan.needsBan);
+        if (!out.freed) {
+          return new Response(JSON.stringify({ error: out.reason || "not freed", freed: false }), {
+            status: 409, headers: { ...cors, "Content-Type": "application/json" },
           });
         }
-        const uidG = await agoraUid(me);
-        const seconds = banSecondsFor(21600);
-        try {
-          const basic = btoa(`${env.AGORA_CUSTOMER_ID}:${env.AGORA_CUSTOMER_SECRET}`);
-          const br = await fetch("https://api.agora.io/dev/v1/kicking-rule", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "Accept": "application/json",
-              "Authorization": `Basic ${basic}`,
-            },
-            body: JSON.stringify({
-              appid: env.AGORA_APP_ID,
-              cname: plan.channel,
-              uid: uidG,
-              time_in_seconds: seconds,
-              privileges: ["join_channel"],
-            }),
-          });
-          const bj = await br.json().catch(() => ({}));
-          banOk = br.ok && bj.status === "success";
-          if (!banOk) console.log("agora ban failed", JSON.stringify({ status: br.status, detail: JSON.stringify(bj).slice(0, 200) }));
-        } catch (e) {
-          banOk = false;
-          console.log("agora ban error", String(e).slice(0, 200));
-        }
-        if (!banOk) {
-          return new Response(JSON.stringify({ error: "could not revoke seat", freed: false }), {
-            status: 502, headers: { ...cors, "Content-Type": "application/json" },
+        const drop = (o) => { const c = { ...o }; delete c[me]; return c; };
+        const freed = await fsCommit(dsToken, sa.project_id, docName, {
+          members: out.doc.members,
+          admitted: out.doc.admitted,
+          seatExpires: drop(mapOf(fresh, "seatExpires")),
+          seatUid: drop(mapOf(fresh, "seatUid")),
+          closing: drop(mapOf(fresh, "closing")),
+        }, ["members", "admitted", "seatExpires", "seatUid", "closing"], fresh.updateTime);
+        if (freed.ok) {
+          return new Response(JSON.stringify({ ok: true, freed: true }), {
+            headers: { ...cors, "Content-Type": "application/json" },
           });
         }
+        lastReason = "free " + freed.status;
       }
-      const out = applyLeave(doc, me, banOk);
-      if (!out.freed) {
-        return new Response(JSON.stringify({ error: out.reason || "not freed", freed: false }), {
-          status: 409, headers: { ...cors, "Content-Type": "application/json" },
-        });
-      }
-      const arr = (list) => ({ arrayValue: { values: list.map((v) => ({ stringValue: v })) } });
-      // بنشيل وقت المقعد بتاع اللي خارج بس، ونسيب مواعيد الدعوات التانية زي ما هي
-      const oldExpires = (doc.fields.seatExpires && doc.fields.seatExpires.mapValue && doc.fields.seatExpires.mapValue.fields) || {};
-      const keptExpires = {};
-      for (const [k, v] of Object.entries(oldExpires)) {
-        if (k !== me) keptExpires[k] = v;
-      }
-      const keptSeatUids = {};
-      for (const [k, v] of Object.entries(seatUidsOf(doc))) if (k !== me) keptSeatUids[k] = { stringValue: String(v) };
-      const keptClosing = {};
-      for (const [k, v] of Object.entries(closingOf(doc))) if (k !== me) keptClosing[k] = { stringValue: String(v) };
-      const patch = await fetch(`${docUrl}?updateMask.fieldPaths=members&updateMask.fieldPaths=admitted&updateMask.fieldPaths=seatExpires&updateMask.fieldPaths=seatUid&updateMask.fieldPaths=closing`, {
-        method: "PATCH",
-        headers: { "Authorization": `Bearer ${dsToken}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fields: {
-            members: arr(out.doc.members),
-            admitted: arr(out.doc.admitted),
-            seatExpires: { mapValue: { fields: keptExpires } },
-            seatUid: { mapValue: { fields: keptSeatUids } },
-            closing: { mapValue: { fields: keptClosing } },
-          },
-        }),
-      });
-      if (!patch.ok) {
-        const detail = await patch.text().catch(() => "");
-        console.log("call leave patch failed", JSON.stringify({ status: patch.status, detail: detail.slice(0, 200) }));
-        return new Response(JSON.stringify({ error: "seat release write failed", freed: false }), {
-          status: 502, headers: { ...cors, "Content-Type": "application/json" },
-        });
-      }
-      return new Response(JSON.stringify({ ok: true, freed: true }), {
-        headers: { ...cors, "Content-Type": "application/json" },
+      return new Response(JSON.stringify({ error: lastReason || "busy", freed: false }), {
+        status: 502, headers: { ...cors, "Content-Type": "application/json" },
       });
     }
 
@@ -1038,8 +1059,19 @@ export default {
           return new Response(JSON.stringify({ error: verdict.reason }), { status: 403, headers: { ...cors, "Content-Type": "application/json" } });
         }
         try {
-          // رقم المقعد: الحساب + رقم مقعده، فالمقعد الجديد بياخد رقم جديد مش محجوب
-          const uidG = await agoraUid(seatKey(me, seatUidsOf(doc)));
+          // رقم المقعد: بيتكتب مرة واحدة لأول توكن، والمقعد الجديد بياخد رقم جديد
+          let docNow = doc;
+          const docNameT = `projects/${sa2.project_id}/databases/(default)/documents/calls/${groupCallId}`;
+          const docUrlT = `https://firestore.googleapis.com/v1/${docNameT}`;
+          if (usesSeatUid(channelDoc) && !seatUidsOf(docNow)[me]) {
+            for (let a = 0; a < 3; a++) {
+              const res = await fsCommit(dsToken, sa2.project_id, docNameT, assignSeatUid(docNow, me, newSeatNonce()), ["seatUid"], docNow.updateTime);
+              const rr2 = await fetch(docUrlT, { headers: { "Authorization": `Bearer ${dsToken}` } });
+              if (rr2.ok) docNow = await rr2.json();
+              if (res.ok) break;
+            }
+          }
+          const uidG = await agoraUid(agoraSeedFor(docNow, me));
           const tokenG = await buildRtcToken(env.AGORA_APP_ID, env.AGORA_APP_CERTIFICATE, channelDoc, uidG, 21600);
           return new Response(JSON.stringify({ appId: env.AGORA_APP_ID, channel: channelDoc, uid: uidG, token: tokenG, expiresIn: 21600 }), {
             headers: { ...cors, "Content-Type": "application/json" },

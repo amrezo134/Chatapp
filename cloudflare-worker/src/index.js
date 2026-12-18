@@ -869,6 +869,14 @@ export default {
         if (!members.includes(me) || !channelDoc) {
           return new Response(JSON.stringify({ error: "not a member" }), { status: 403, headers: { ...cors, "Content-Type": "application/json" } });
         }
+        // التوكن بيتطلع بعد ما المقعد يبقى "مدخل" مش بمجرد الحجز.
+        // المستندات القديمة اللي مفيهاش حقل admitted بتتعامل زي الأول (كل الأعضاء مدخلين).
+        if (doc.fields.admitted) {
+          const admitted = ((doc.fields.admitted.arrayValue && doc.fields.admitted.arrayValue.values) || []).map((v) => v.stringValue);
+          if (!admitted.includes(me)) {
+            return new Response(JSON.stringify({ error: "seat not admitted" }), { status: 403, headers: { ...cors, "Content-Type": "application/json" } });
+          }
+        }
         try {
           const uidG = await agoraUid(me);
           const tokenG = await buildRtcToken(env.AGORA_APP_ID, env.AGORA_APP_CERTIFICATE, channelDoc, uidG, 21600);

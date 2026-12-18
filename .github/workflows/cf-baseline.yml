@@ -1,6 +1,8 @@
 name: cf-baseline
 on:
-  workflow_dispatch:
+  push:
+    paths:
+      - ".github/cf-baseline-trigger"
 jobs:
   baseline:
     runs-on: ubuntu-latest

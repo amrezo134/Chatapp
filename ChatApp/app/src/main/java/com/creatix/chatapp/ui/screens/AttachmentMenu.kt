@@ -84,36 +84,38 @@ fun AttachmentMenu(
 /** جسم قائمة الإرفاق لوحده، عشان يترسم ويتشاف من غير شيت. */
 @Composable
 internal fun AttachmentMenuContent(onSelect: (AttachmentType) -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-    ) {
-        Text(
-            "إرفاق",
-            style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            "اختار نوع اللي عايز تبعته",
-            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(3),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        items(attachmentItems) { item ->
-            AttachmentButton(item = item, onClick = { onSelect(item.type) })
+    Column(Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+        ) {
+            Text(
+                "إرفاق",
+                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "اختار نوع اللي عايز تبعته",
+                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(3),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            items(attachmentItems) { item ->
+                AttachmentButton(item = item, onClick = { onSelect(item.type) })
+            }
+        }
+        Spacer(modifier = Modifier.height(28.dp))
     }
-    Spacer(modifier = Modifier.height(28.dp))
 }
 
 @Composable

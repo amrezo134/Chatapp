@@ -139,4 +139,15 @@ class CallSeatsTest {
         assertTrue(CallSeats.releasable(members, admitted, members, mapOf("a" to 0L), now = 10L).isEmpty())
         assertFalse("المكالمة كاملة، فمفيش مكان لحد جديد", CallSeats.canReserve(members.size, 1))
     }
+
+    @Test
+    fun theParticipantIsNamedByTheAccountBehindTheAgoraId() {
+        // كشف المقاعد: رقم أجورا ← حساب Firebase
+        val seats = mapOf(11 to "acc-a", 22 to "acc-b")
+        assertEquals("acc-a", CallSeats.participantUid(11, seats))
+        assertEquals("acc-b", CallSeats.participantUid(22, seats))
+        // رقم مش في الكشف (مكالمة فردية أو مكالمة قديمة): بنرجع الرقم زي الأول
+        assertEquals("99", CallSeats.participantUid(99, seats))
+        assertEquals("99", CallSeats.participantUid(99, emptyMap()))
+    }
 }

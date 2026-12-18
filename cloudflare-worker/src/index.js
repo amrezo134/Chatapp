@@ -1,5 +1,5 @@
 import { buildRtcToken } from "./agora.js";
-import { agoraSeedFor, applyLeave, assignSeatUid, banSecondsFor, canFreeFor, closingOf, mapOf, newSeatNonce, planLeave, seatStamp, seatUidsOf, tokenDecision, usesSeatUid } from "./callseats.js";
+import { agoraSeedFor, applyLeave, assignSeatUid, banSecondsFor, canFreeFor, closingOf, mapOf, newSeatNonce, planLeave, rosterOf, seatStamp, seatUidsOf, tokenDecision, usesSeatUid } from "./callseats.js";
 import { handleSticker } from "./sticker.js";
 
 // ---------------- عدّاد الأعضاء (meta/stats) بيتحسب من السيرفر نفسه ----------------
@@ -1073,7 +1073,9 @@ export default {
           }
           const uidG = await agoraUid(agoraSeedFor(docNow, me));
           const tokenG = await buildRtcToken(env.AGORA_APP_ID, env.AGORA_APP_CERTIFICATE, channelDoc, uidG, 21600);
-          return new Response(JSON.stringify({ appId: env.AGORA_APP_ID, channel: channelDoc, uid: uidG, token: tokenG, expiresIn: 21600 }), {
+          // كشف المقاعد: رقم أجورا لكل حساب، عشان التطبيق يعرف مين دخل ويسميه ويكتمه
+          const seats = await Promise.all(rosterOf(docNow).map(async (r) => ({ uid: r.uid, agora: await agoraUid(r.seed) })));
+          return new Response(JSON.stringify({ appId: env.AGORA_APP_ID, channel: channelDoc, uid: uidG, token: tokenG, expiresIn: 21600, seats }), {
             headers: { ...cors, "Content-Type": "application/json" },
           });
         } catch (e) {

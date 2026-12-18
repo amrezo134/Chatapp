@@ -224,3 +224,11 @@ test("a failed ban leaves the seat closed and taken", () => {
   assert.equal(closingOf(doc).a, "k1", "والمقعد اتقفل");
   assert.equal(tokenDecision(doc, "a").ok, false, "فمفيش توكن جديد لصاحبه");
 });
+
+test("the roster names every seat by the id it will actually use", async () => {
+  const { rosterOf } = await import("../src/callseats.js");
+  const group = callDoc(["me", "a"], ["me", "a"], "call_g_x", { seatUid: { mapValue: { fields: { a: { stringValue: "k1" } } } } });
+  assert.deepEqual(rosterOf(group), [{ uid: "me", seed: "me" }, { uid: "a", seed: "a:k1" }]);
+  const promoted = callDoc(["me", "a"], ["me", "a"], "call_u1_u2", { seatUid: { mapValue: { fields: { a: { stringValue: "k9" } } } } });
+  assert.deepEqual(rosterOf(promoted), [{ uid: "me", seed: "me" }, { uid: "a", seed: "a" }]);
+});

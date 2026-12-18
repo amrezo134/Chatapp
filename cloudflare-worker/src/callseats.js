@@ -192,3 +192,12 @@ export function assignSeatUid(doc, uid, nonce) {
 export function newSeatNonce(rand = Math.random) {
   return Math.floor(rand() * 2176782336).toString(36);
 }
+
+/**
+ * كشف المقاعد: مين في المكالمة ورقم أجورا بتاع كل واحد.
+ * التطبيق بيستخدمه عشان يعرف مين اللي دخل القناة (رقم أجورا) ويحط اسمه
+ * ويقدر يكتمه. من غيره الأسماء بتبقى مجهولة لأن رقم أجورا مش رقم الحساب.
+ */
+export function rosterOf(doc) {
+  return listOf(doc, "members").map((uid) => ({ uid, seed: agoraSeedFor(doc, uid) }));
+}

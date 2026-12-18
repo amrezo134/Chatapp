@@ -64,4 +64,12 @@ object CallSeats {
      */
     fun admittedSet(raw: List<String>?, members: List<String>, fieldMissing: Boolean): Set<String> =
         if (fieldMissing) members.toSet() else (raw ?: emptyList()).toSet()
+
+    /**
+     * مين صاحب الرقم اللي دخل القناة: رقم أجورا بيتحول لحساب Firebase عن طريق
+     * كشف المقاعد اللي راجع مع التوكن. لو الرقم مش في الكشف (مكالمة فردية قديمة)
+     * بنستخدم الرقم نفسه زي الأول.
+     */
+    fun participantUid(agoraUid: Int, seats: Map<Int, String>): String =
+        seats[agoraUid] ?: agoraUid.toString()
 }

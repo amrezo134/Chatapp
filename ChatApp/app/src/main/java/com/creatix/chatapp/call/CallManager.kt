@@ -49,7 +49,14 @@ object CallManager {
     enum class Phase { IDLE, RINGING, CONNECTING, CONNECTED, ENDED }
 
     /** مشارك في مكالمة جماعية */
-    data class Participant(val uid: String, val name: String, val muted: Boolean = false, val videoOn: Boolean = false)
+    data class Participant(
+        val uid: String,
+        val name: String,
+        val muted: Boolean = false,
+        val videoOn: Boolean = false,
+        /** رقم أجورا بتاع المشارك ده، وهو اللي بيتكتم بيه */
+        val agoraUid: Int = 0
+    )
 
     data class CallState(
         val phase: Phase = Phase.IDLE,
@@ -95,6 +102,8 @@ object CallManager {
     private var localView: SurfaceView? = null
     private var remoteView: SurfaceView? = null
     private var remoteUid = 0
+    /** رقم أجورا ← حساب Firebase للمكالمة الحالية، عشان الأسماء والكتم يبقوا على الشخص الصح */
+    private val seatByAgora = java.util.concurrent.ConcurrentHashMap<Int, String>()
 
     // الدعوات اللي اتبعتت ومستنيين رد: وقت الإرسال والاسم، عشان نفضّي المكان لو محدش رد
     private val invitedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
@@ -114,9 +123,15 @@ object CallManager {
             remoteUid = uid
             ringTimeout?.cancel()
             _state.update { st ->
+                // مين صاحب الرقم ده: بنحوله لحساب Firebase من كشف المقاعد
+                val account = com.creatix.chatapp.call.CallSeats.participantUid(uid, seatByAgora)
                 val p = st.participants.toMutableMap()
-                p[uid.toString()] = p[uid.toString()]
-                    ?: Participant(uid = uid.toString(), name = knownNames[uid.toString()].orEmpty().ifBlank { "مشارك" })
+                val existing = p[account]
+                p[account] = (existing ?: Participant(
+                    uid = account,
+                    name = knownNames[account].orEmpty().ifBlank { knownNames[uid.toString()].orEmpty().ifBlank { "مشارك" } }
+                )).copy(agoraUid = uid)
+                invitedAt.remove(account)
                 invitedAt.remove(uid.toString())
                 st.copy(
                     phase = Phase.CONNECTED,
@@ -132,7 +147,8 @@ object CallManager {
             remoteViews.remove(uid)
             val st = _state.value
             if (st.group) {
-                _state.update { s2 -> s2.copy(participants = s2.participants - uid.toString()) }
+                val account = com.creatix.chatapp.call.CallSeats.participantUid(uid, seatByAgora)
+                _state.update { s2 -> s2.copy(participants = s2.participants - account - uid.toString()) }
                 return
             }
             if (uid != remoteUid) return
@@ -146,9 +162,10 @@ object CallManager {
                 state == Constants.REMOTE_VIDEO_STATE_DECODING ||
                 state == Constants.REMOTE_VIDEO_STATE_FROZEN
             _state.update { st ->
-                val existing = st.participants[uid.toString()] ?: return@update st
+                val account = com.creatix.chatapp.call.CallSeats.participantUid(uid, seatByAgora)
+                val existing = st.participants[account] ?: st.participants[uid.toString()] ?: return@update st
                 val p = st.participants.toMutableMap()
-                p[uid.toString()] = existing.copy(videoOn = on)
+                p[existing.uid] = existing.copy(videoOn = on)
                 st.copy(participants = p, remoteVideoOn = if (on) true else st.remoteVideoOn)
             }
             if (on) remoteViews[uid]?.let { bindRemoteVideoFor(uid, it) }
@@ -440,7 +457,7 @@ object CallManager {
     /** كتم/فك كتم مشارك معين في مكالمة جماعية */
     fun muteParticipant(uid: String, muted: Boolean) {
         val e = engine ?: return
-        val id = uid.toIntOrNull() ?: return
+        val id = _state.value.participants[uid]?.agoraUid?.takeIf { it != 0 } ?: uid.toIntOrNull() ?: return
         try {
             e.muteRemoteAudioStream(id, muted)
         } catch (ex: Exception) {
@@ -709,6 +726,8 @@ object CallManager {
             autoSubscribeAudio = true
             autoSubscribeVideo = subscribeVideo
         }
+        seatByAgora.clear()
+        seatByAgora.putAll(creds.seats)
         val joinResult = e.joinChannel(creds.token, creds.channel, creds.uid, options)
         if (joinResult != 0) {
             Log.e(TAG, "joinChannel returned $joinResult")
@@ -859,7 +878,9 @@ object CallManager {
         val appId: String,
         val channel: String,
         val uid: Int,
-        val token: String
+        val token: String,
+        /** رقم أجورا ← حساب Firebase، من كشف المقاعد اللي بييجي مع التوكن */
+        val seats: Map<Int, String> = emptyMap()
     )
 
     /** توكن المكالمة من الـ Worker (Bearer = توكن الدخول بتاع Firebase) */
@@ -893,11 +914,21 @@ object CallManager {
 
         val j = JSONObject(text)
         val serverChannel = j.optString("channel")
+        val seats = mutableMapOf<Int, String>()
+        j.optJSONArray("seats")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val account = o.optString("uid")
+                val agora = o.optInt("agora", 0)
+                if (account.isNotBlank() && agora != 0) seats[agora] = account
+            }
+        }
         CallCredentials(
             appId = j.getString("appId"),
             channel = if (channel.isNotBlank()) channel else serverChannel,
             uid = j.getInt("uid"),
-            token = j.getString("token")
+            token = j.getString("token"),
+            seats = seats
         )
     }
 }

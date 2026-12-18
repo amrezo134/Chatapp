@@ -671,57 +671,57 @@ internal fun AppearanceCard() {
                     )
                 }
             }
-        }
-    }
-        Spacer(Modifier.height(14.dp))
-        Text(
-            "لون فقاعة الرسايل اللي بتبعتها",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(6.dp))
-        val bubbleDark = com.creatix.chatapp.ui.theme.appIsDark()
-        val bubbleNow = com.creatix.chatapp.util.BubblePrefs.color
-        FlowRow {
-            listOf(0 to "الافتراضي", 1 to "بمبي", 2 to "أزرق", 3 to "أخضر").forEach { (v, label) ->
-                val picked = bubbleNow == v
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(end = 14.dp, bottom = 4.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(com.creatix.chatapp.ui.theme.sentBubbleColor(v, bubbleDark))
-                            .border(
-                                width = if (picked) 2.dp else 1.dp,
-                                color = if (picked) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-                                shape = CircleShape
-                            )
-                            .clickable { com.creatix.chatapp.util.BubblePrefs.set(ctx, v) },
-                        contentAlignment = Alignment.Center
+
+            Spacer(Modifier.height(14.dp))
+            Text(
+                "لون فقاعة الرسايل اللي بتبعتها",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(6.dp))
+            val bubbleDark = com.creatix.chatapp.ui.theme.appIsDark()
+            val bubbleNow = com.creatix.chatapp.util.BubblePrefs.color
+            FlowRow {
+                listOf(0 to "الافتراضي", 1 to "بمبي", 2 to "أزرق", 3 to "أخضر").forEach { (v, label) ->
+                    val picked = bubbleNow == v
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(end = 14.dp, bottom = 4.dp)
                     ) {
-                        if (picked) {
-                            Icon(
-                                painter = androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_check),
-                                contentDescription = null,
-                                tint = com.creatix.chatapp.ui.theme.onSentBubbleColor(v, bubbleDark),
-                                modifier = Modifier.size(16.dp)
-                            )
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(com.creatix.chatapp.ui.theme.sentBubbleColor(v, bubbleDark))
+                                .border(
+                                    width = if (picked) 2.dp else 1.dp,
+                                    color = if (picked) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                                    shape = CircleShape
+                                )
+                                .clickable { com.creatix.chatapp.util.BubblePrefs.set(ctx, v) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (picked) {
+                                Icon(
+                                    painter = androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_check),
+                                    contentDescription = null,
+                                    tint = com.creatix.chatapp.ui.theme.onSentBubbleColor(v, bubbleDark),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            label,
+                            fontSize = 11.sp,
+                            color = if (picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        label,
-                        fontSize = 11.sp,
-                        color = if (picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
         }
-
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

@@ -6,7 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -31,7 +31,7 @@ class ShareSendTest {
 
         val job = ShareSend.launch(
             scope = appScope,
-            work = { delay(60); sent.set(true) },
+            work = { yield(); sent.set(true) },
             clear = { }
         )
         // المستخدم اختار الشات فالقايمة اتقفلت وسكوبها اتلغى

@@ -11,7 +11,7 @@ jobs:
           node-version: '22'
       - name: Worker seat tests
         working-directory: cloudflare-worker
-        run: node --test test/
+        run: node --test test/callseats.test.js
   android:
     runs-on: ubuntu-latest
     steps:

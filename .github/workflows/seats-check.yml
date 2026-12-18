@@ -18,7 +18,7 @@ jobs:
         run: echo "$GOOGLE_SERVICES_JSON" | base64 -d > ChatApp/app/google-services.json
       - name: Seat rules tests
         working-directory: ChatApp
-        run: gradle :app:testDebugUnitTest --tests '*CallSeatsTest*' --tests '*CallAuthTest*' --no-daemon --console=plain
+        run: gradle :app:testDebugUnitTest --tests '*CallSeatsTest*' --tests '*CallAuthTest*' --no-daemon --console=plain -Pandroid.enableJetifier=false
       - name: Render call grid
         working-directory: ChatApp
         run: gradle :app:recordPaparazziDebug --no-daemon --console=plain --stacktrace -Pandroid.enableJetifier=false

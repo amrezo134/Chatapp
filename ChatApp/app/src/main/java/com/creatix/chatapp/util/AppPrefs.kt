@@ -33,6 +33,26 @@ object NotifPrefs {
     fun set(c: Context, key: String, v: Boolean) { p(c).edit().putBoolean(key, v).apply() }
 }
 
+/**
+ * لون فقاعة الرسايل الصادرة: 0 = الافتراضي، 1 = بمبي، 2 = أزرق، 3 = أخضر.
+ * الرسايل الجاية بتفضل محايدة زي واتساب، عشان كلام الطرف التاني يفضل مقروء في الوضعين.
+ */
+object BubblePrefs {
+    private var loaded = false
+    var color by mutableIntStateOf(0); private set
+    private fun p(c: Context) = c.applicationContext.getSharedPreferences("bubble_prefs", Context.MODE_PRIVATE)
+    fun load(c: Context) {
+        if (loaded) return
+        color = p(c).getInt("color", 0)
+        loaded = true
+    }
+    fun set(c: Context, v: Int) {
+        color = v
+        loaded = true
+        p(c).edit().putInt("color", v).apply()
+    }
+}
+
 /** شاشة "الجديد": علم واحد على الجهاز، بتظهر مرة واحدة بس ومش لكل إصدار */
 object WhatsNewStore {
     private fun p(c: Context) = c.applicationContext.getSharedPreferences("whats_new_prefs", Context.MODE_PRIVATE)

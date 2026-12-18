@@ -64,6 +64,7 @@ import java.util.Locale
 import com.creatix.chatapp.ui.theme.ChatAppBrandGradient
 import com.creatix.chatapp.ui.theme.ChatAppSentBubbleGradient
 import com.creatix.chatapp.ui.theme.bubbleReceived
+import com.creatix.chatapp.ui.theme.onSentBubble
 import com.creatix.chatapp.viewmodel.AiChatViewModel
 import kotlinx.coroutines.launch
 
@@ -480,10 +481,7 @@ private fun AiMessageBubble(
                                 )
                             )
                             .then(
-                                if (isFromUser) Modifier.background(
-                                    if (androidx.compose.foundation.isSystemInDarkTheme()) com.creatix.chatapp.ui.theme.bubbleSent
-                                    else com.creatix.chatapp.ui.theme.bubbleSent
-                                )
+                                if (isFromUser) Modifier.background(com.creatix.chatapp.ui.theme.bubbleSent)
                                 else Modifier.background(
                                     if (isError) MaterialTheme.colorScheme.errorContainer
                                     else MaterialTheme.colorScheme.bubbleReceived
@@ -492,7 +490,7 @@ private fun AiMessageBubble(
                             .combinedClickable(onClick = {}, onLongClick = { menuOpen = true })
                             .padding(horizontal = 14.dp, vertical = 10.dp)
                     ) {
-                        val tc = if (isFromUser) com.creatix.chatapp.ui.theme.OnAccent
+                        val tc = if (isFromUser) MaterialTheme.colorScheme.onSentBubble
                             else if (isError) MaterialTheme.colorScheme.onErrorContainer
                             else MaterialTheme.colorScheme.onSurface
                         Column {

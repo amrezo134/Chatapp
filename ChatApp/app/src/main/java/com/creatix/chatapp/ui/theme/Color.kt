@@ -64,5 +64,19 @@ val BrandTertiary = AccentGreenSoft
 val GradientStart = AccentGreenDark
 val GradientMid = AccentGreen
 val GradientEnd = AccentGreen
+// ألوان فقاعة الرسايل الصادرة اللي المستخدم بيختارها (الرسايل الجاية محايدة زي ما هي)
+val SentPinkLight = Color(0xFFF9D2E1)
+val OnSentPinkLight = Color(0xFF3D1024)
+val SentPinkDark = Color(0xFF6B2B43)
+val OnSentPinkDark = Color(0xFFFCE3EE)
+val SentBlueLight = Color(0xFFD2E3F9)
+val OnSentBlueLight = Color(0xFF0E2237)
+val SentBlueDark = Color(0xFF25405E)
+val OnSentBlueDark = Color(0xFFE3EEFB)
+val SentGreenLight = Color(0xFFD2EEDA)
+val OnSentGreenLight = Color(0xFF0D3218)
+val SentGreenDark = Color(0xFF1F462E)
+val OnSentGreenDark = Color(0xFFE2F6E8)
+
 val BubbleSentGradientStart = SentBubbleLight
 val BubbleSentGradientEnd = SentBubbleLight

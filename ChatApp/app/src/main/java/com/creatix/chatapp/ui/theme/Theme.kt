@@ -95,13 +95,40 @@ val ChatAppSentBubbleGradient
 val ColorScheme.bubbleReceived: Color
     @Composable get() = if (appIsDark()) ReceivedBubbleDark else ReceivedBubbleLight
 
+/**
+ * لون فقاعة الرسايل الصادرة حسب اختيار المستخدم في المظهر.
+ * 0 = الافتراضي، 1 = بمبي، 2 = أزرق، 3 = أخضر. الرسايل الجاية مش بتتأثر.
+ */
+fun sentBubbleColor(option: Int, dark: Boolean): Color = when (option) {
+    1 -> if (dark) SentPinkDark else SentPinkLight
+    2 -> if (dark) SentBlueDark else SentBlueLight
+    3 -> if (dark) SentGreenDark else SentGreenLight
+    else -> if (dark) SentBubbleDark else SentBubbleLight
+}
+
+/** لون النص والوقت والعلامات جوه فقاعة رسالتي، لازم يبان على كل لون */
+fun onSentBubbleColor(option: Int, dark: Boolean): Color = when (option) {
+    1 -> if (dark) OnSentPinkDark else OnSentPinkLight
+    2 -> if (dark) OnSentBlueDark else OnSentBlueLight
+    3 -> if (dark) OnSentGreenDark else OnSentGreenLight
+    else -> if (dark) OnSentBubbleDark else OnSentBubbleLight
+}
+
 /** خلفية فقاعة رسالتي */
 val bubbleSent: Color
-    @Composable get() = if (appIsDark()) SentBubbleDark else SentBubbleLight
+    @Composable get() {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        com.creatix.chatapp.util.BubblePrefs.load(ctx)
+        return sentBubbleColor(com.creatix.chatapp.util.BubblePrefs.color, appIsDark())
+    }
 
 /** النص والأيقونات جوه فقاعة رسالتي */
 val ColorScheme.onSentBubble: Color
-    @Composable get() = if (appIsDark()) OnSentBubbleDark else OnSentBubbleLight
+    @Composable get() {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        com.creatix.chatapp.util.BubblePrefs.load(ctx)
+        return onSentBubbleColor(com.creatix.chatapp.util.BubblePrefs.color, appIsDark())
+    }
 
 /**
  * الوضع اللي الثيم اترسم بيه فعلًا. بيتحط من ChatAppTheme، وبالتالي أي توكن (لون فقاعة،

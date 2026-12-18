@@ -915,6 +915,12 @@ export default {
         });
       }
       const arr = (list) => ({ arrayValue: { values: list.map((v) => ({ stringValue: v })) } });
+      // بنشيل وقت المقعد بتاع اللي خارج بس، ونسيب مواعيد الدعوات التانية زي ما هي
+      const oldExpires = (doc.fields.seatExpires && doc.fields.seatExpires.mapValue && doc.fields.seatExpires.mapValue.fields) || {};
+      const keptExpires = {};
+      for (const [k, v] of Object.entries(oldExpires)) {
+        if (k !== me) keptExpires[k] = v;
+      }
       const patch = await fetch(`${docUrl}?updateMask.fieldPaths=members&updateMask.fieldPaths=admitted&updateMask.fieldPaths=seatExpires`, {
         method: "PATCH",
         headers: { "Authorization": `Bearer ${dsToken}`, "Content-Type": "application/json" },
@@ -922,7 +928,7 @@ export default {
           fields: {
             members: arr(out.doc.members),
             admitted: arr(out.doc.admitted),
-            seatExpires: { mapValue: { fields: {} } },
+            seatExpires: { mapValue: { fields: keptExpires } },
           },
         }),
       });

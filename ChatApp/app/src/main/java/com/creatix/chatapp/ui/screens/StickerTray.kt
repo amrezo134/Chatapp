@@ -78,108 +78,129 @@ fun StickerTray(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.75f)
-                .padding(10.dp),
-            shape = RoundedCornerShape(20.dp)
-        ) {
-            Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "الملصقات",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TipIconButton(com.creatix.chatapp.R.drawable.ic_app_close, "قفل", onClose)
-                }
-                Text(
-                    "دوس على ملصق يتبعت · ضغطة طويلة للمفضلة أو المسح · المفضلة ثم الأحدث استخدامًا فوق",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(10.dp))
+        StickerTrayContent(
+            stickers = ordered,
+            favs = favs,
+            onPick = { st ->
+                recents = (listOf(st.id) + recents.filter { it != st.id }).take(20)
+                sp.edit().putString("recents", recents.joinToString(",")).apply()
+                onPick(st)
+            },
+            onLongClick = { menuFor = it },
+            onOpenLibrary = { showLibrary = true },
+            onNew = onNew,
+            onClose = onClose
+        )
+    }
+}
 
-                if (stickers.isEmpty()) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().height(160.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            "لسه مفيش ملصقات. اعمل أول ملصق من زرار + تحت.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(5),
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        items(ordered, key = { it.id }) { st ->
-                            Box(
-                                modifier = Modifier
-                                    .aspectRatio(1f)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .combinedClickable(
-                                        onClick = {
-                                            recents = (listOf(st.id) + recents.filter { it != st.id }).take(20)
-                                            sp.edit().putString("recents", recents.joinToString(",")).apply()
-                                            onPick(st)
-                                        },
-                                        onLongClick = { menuFor = st }
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (st.isVideo) {
-                                    StickerVideoThumb(st, Modifier.fillMaxSize().padding(4.dp))
-                                } else {
-                                    AsyncImage(
-                                        model = if (st.url.isNotBlank()) st.url else java.io.File(st.localPath),
-                                        contentDescription = "ملصق",
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier.fillMaxSize().padding(3.dp)
-                                    )
-                                }
-                                if (st.id in favs) {
-                                    Icon(
-                                        painter = androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_star),
-                                        contentDescription = "مفضل",
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.align(Alignment.TopStart).padding(3.dp).size(13.dp)
-                                    )
-                                }
-                                if (st.hasSound) {
-                                    Icon(
-                                        painter = androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_volume),
-                                        contentDescription = "بصوت",
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.align(Alignment.BottomEnd).padding(3.dp).size(13.dp)
-                                    )
-                                }
+/** جسم صندوق الملصقات لوحده، عشان يترسم ويتشاف من غير نافذة. */
+@Composable
+internal fun StickerTrayContent(
+    stickers: List<Sticker>,
+    favs: Set<String>,
+    onPick: (Sticker) -> Unit,
+    onLongClick: (Sticker) -> Unit,
+    onOpenLibrary: () -> Unit,
+    onNew: () -> Unit,
+    onClose: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .fillMaxHeight(0.75f)
+            .padding(10.dp),
+        shape = RoundedCornerShape(20.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "الملصقات",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                TipIconButton(com.creatix.chatapp.R.drawable.ic_app_close, "قفل", onClose)
+            }
+            Text(
+                "دوس على ملصق يتبعت · ضغطة طويلة للمفضلة أو المسح · المفضلة ثم الأحدث استخدامًا فوق",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(10.dp))
+
+            if (stickers.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(160.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "لسه مفيش ملصقات. اعمل أول ملصق من زرار + تحت.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(5),
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(stickers, key = { it.id }) { st ->
+                        Box(
+                            modifier = Modifier
+                                .aspectRatio(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .combinedClickable(
+                                    onClick = { onPick(st) },
+                                    onLongClick = { onLongClick(st) }
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (st.isVideo) {
+                                StickerVideoThumb(st, Modifier.fillMaxSize().padding(4.dp))
+                            } else {
+                                AsyncImage(
+                                    model = if (st.url.isNotBlank()) st.url else java.io.File(st.localPath),
+                                    contentDescription = "ملصق",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize().padding(3.dp)
+                                )
+                            }
+                            if (st.id in favs) {
+                                Icon(
+                                    painter = androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_star),
+                                    contentDescription = "مفضل",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.align(Alignment.TopStart).padding(3.dp).size(13.dp)
+                                )
+                            }
+                            if (st.hasSound) {
+                                Icon(
+                                    painter = androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_volume),
+                                    contentDescription = "بصوت",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.align(Alignment.BottomEnd).padding(3.dp).size(13.dp)
+                                )
                             }
                         }
                     }
                 }
+            }
 
-                Spacer(Modifier.height(10.dp))
-                OutlinedButton(onClick = { showLibrary = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("المكتبة العامة (بحث)")
-                }
-                Spacer(Modifier.height(6.dp))
-                Button(onClick = onNew, modifier = Modifier.fillMaxWidth()) {
-                    Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_plus), contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("ملصق جديد (صورة أو فيديو قصير)")
-                }
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(onClick = onOpenLibrary, modifier = Modifier.fillMaxWidth()) {
+                Text("المكتبة العامة (بحث)")
+            }
+            Spacer(Modifier.height(6.dp))
+            Button(onClick = onNew, modifier = Modifier.fillMaxWidth()) {
+                Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_plus), contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("ملصق جديد (صورة أو فيديو قصير)")
             }
         }
-    }
 }
 
 /** غلاف بسيط لملصق في فقاعة الشات. */

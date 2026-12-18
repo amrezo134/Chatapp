@@ -66,6 +66,40 @@ fun PeoplePickerSheet(
     onClose: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = sheetState) {
+        PeoplePickerContent(
+            title = title,
+            people = people,
+            groups = groups,
+            header = header,
+            searchable = searchable,
+            multiSelect = multiSelect,
+            confirmLabel = confirmLabel,
+            preselect = preselect,
+            extraTop = extraTop,
+            onPickPerson = onPickPerson,
+            onPickGroup = onPickGroup,
+            onConfirm = onConfirm
+        )
+    }
+}
+
+/** جسم القايمة لوحده، عشان يترسم ويتشاف من غير شيت. */
+@Composable
+internal fun PeoplePickerContent(
+    title: String,
+    people: List<ChatUser>,
+    groups: List<ChatGroup> = emptyList(),
+    header: String = "",
+    searchable: Boolean = false,
+    multiSelect: Boolean = false,
+    confirmLabel: String = "تم",
+    preselect: Set<String> = emptySet(),
+    extraTop: (@Composable () -> Unit)? = null,
+    onPickPerson: (ChatUser) -> Unit = {},
+    onPickGroup: (ChatGroup) -> Unit = {},
+    onConfirm: (List<String>) -> Unit = {}
+) {
     var query by remember { mutableStateOf("") }
     val selected = remember { mutableStateOf(preselect) }
 
@@ -78,89 +112,87 @@ fun PeoplePickerSheet(
         if (query.isBlank()) groups else groups.filter { it.name.contains(query, true) }
     }
 
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = sheetState) {
-        Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            title,
+            fontWeight = FontWeight.Bold,
+            fontSize = 20.sp,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+        )
+        if (header.isNotBlank()) {
             Text(
-                title,
-                fontWeight = FontWeight.Bold,
-                fontSize = 20.sp,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+                header,
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)
             )
-            if (header.isNotBlank()) {
-                Text(
-                    header,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)
-                )
-            }
-            if (searchable) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text("دور بالاسم أو اليوزرنيم...") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                )
-            }
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
-                extraTop?.let { item { it() } }
-                if (filteredGroups.isNotEmpty()) {
-                    item { PickerSectionTitle("الجروبات") }
-                    items(filteredGroups, key = { "g" + it.id }) { g ->
-                        PickerRow(
-                            name = g.name.ifBlank { "جروب" },
-                            sub = "${g.memberIds.size} عضو",
-                            photoUrl = g.photoUrl,
-                            isGroup = true,
-                            selected = multiSelect && selected.value.contains(g.id),
-                            multi = multiSelect,
-                            onClick = {
-                                if (multiSelect) {
-                                    selected.value = if (selected.value.contains(g.id)) selected.value - g.id else selected.value + g.id
-                                } else onPickGroup(g)
-                            }
-                        )
-                    }
-                }
-                if (filteredPeople.isNotEmpty()) {
-                    item { PickerSectionTitle("الأشخاص") }
-                    items(filteredPeople, key = { "p" + it.uid }) { u ->
-                        PickerRow(
-                            name = u.displayName.ifBlank { u.email },
-                            sub = if (u.username.isNotBlank()) "@${u.username}" else u.email,
-                            photoUrl = u.photoUrl,
-                            isGroup = false,
-                            selected = multiSelect && selected.value.contains(u.uid),
-                            multi = multiSelect,
-                            onClick = {
-                                if (multiSelect) {
-                                    selected.value = if (selected.value.contains(u.uid)) selected.value - u.uid else selected.value + u.uid
-                                } else onPickPerson(u)
-                            }
-                        )
-                    }
-                }
-                if (filteredPeople.isEmpty() && filteredGroups.isEmpty()) {
-                    item {
-                        Text(
-                            "مفيش نتايج",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 13.sp,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)
-                        )
-                    }
-                }
-                item { Spacer(Modifier.height(10.dp)) }
-            }
-            if (multiSelect) {
-                Button(
-                    onClick = { onConfirm(selected.value.toList()) },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                ) { Text("$confirmLabel (${selected.value.size})") }
-            }
-            Spacer(Modifier.height(12.dp))
         }
+        if (searchable) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text("دور بالاسم أو اليوزرنيم...") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+        }
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
+            extraTop?.let { item { it() } }
+            if (filteredGroups.isNotEmpty()) {
+                item { PickerSectionTitle("الجروبات") }
+                items(filteredGroups, key = { "g" + it.id }) { g ->
+                    PickerRow(
+                        name = g.name.ifBlank { "جروب" },
+                        sub = "${g.memberIds.size} عضو",
+                        photoUrl = g.photoUrl,
+                        isGroup = true,
+                        selected = multiSelect && selected.value.contains(g.id),
+                        multi = multiSelect,
+                        onClick = {
+                            if (multiSelect) {
+                                selected.value = if (selected.value.contains(g.id)) selected.value - g.id else selected.value + g.id
+                            } else onPickGroup(g)
+                        }
+                    )
+                }
+            }
+            if (filteredPeople.isNotEmpty()) {
+                item { PickerSectionTitle("الأشخاص") }
+                items(filteredPeople, key = { "p" + it.uid }) { u ->
+                    PickerRow(
+                        name = u.displayName.ifBlank { u.email },
+                        sub = if (u.username.isNotBlank()) "@${u.username}" else u.email,
+                        photoUrl = u.photoUrl,
+                        isGroup = false,
+                        selected = multiSelect && selected.value.contains(u.uid),
+                        multi = multiSelect,
+                        onClick = {
+                            if (multiSelect) {
+                                selected.value = if (selected.value.contains(u.uid)) selected.value - u.uid else selected.value + u.uid
+                            } else onPickPerson(u)
+                        }
+                    )
+                }
+            }
+            if (filteredPeople.isEmpty() && filteredGroups.isEmpty()) {
+                item {
+                    Text(
+                        "مفيش نتايج",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)
+                    )
+                }
+            }
+            item { Spacer(Modifier.height(10.dp)) }
+        }
+        if (multiSelect) {
+            Button(
+                onClick = { onConfirm(selected.value.toList()) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            ) { Text("$confirmLabel (${selected.value.size})") }
+        }
+        Spacer(Modifier.height(12.dp))
     }
 }
 

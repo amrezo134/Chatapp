@@ -77,42 +77,52 @@ fun CallsSheet(
     }
 
     ModalBottomSheet(onDismissRequest = onClose, sheetState = sheetState) {
-        Column(Modifier.fillMaxWidth()) {
-            Text(
-                "المكالمات",
-                fontWeight = FontWeight.Bold,
-                fontSize = 20.sp,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
-            )
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
-                item { SectionTitle("الأصحاب") }
-                if (friends.isEmpty()) {
-                    item { EmptyRow("مفيش أصحاب لسه. ضيف حد الأول.") }
-                }
-                items(friends, key = { it.uid }) { u ->
-                    CallPersonRow(
-                        name = u.displayName.ifBlank { u.email },
-                        sub = if (u.username.isNotBlank()) "@${u.username}" else u.email,
-                        photoUrl = u.photoUrl,
-                        onCall = { startCall(u, false) },
-                        onVideo = { startCall(u, true) }
+        CallsContent(friends = friends, recent = recent) { u, video -> startCall(u, video) }
+    }
+}
+
+/** جسم قايمة المكالمات لوحده، عشان يترسم ويتشاف من غير شيت. */
+@Composable
+internal fun CallsContent(
+    friends: List<ChatUser>,
+    recent: List<CallLog.Entry>,
+    onCall: (ChatUser, Boolean) -> Unit
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            "المكالمات",
+            fontWeight = FontWeight.Bold,
+            fontSize = 20.sp,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+        )
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
+            item { SectionTitle("الأصحاب") }
+            if (friends.isEmpty()) {
+                item { EmptyRow("مفيش أصحاب لسه. ضيف حد الأول.") }
+            }
+            items(friends, key = { it.uid }) { u ->
+                CallPersonRow(
+                    name = u.displayName.ifBlank { u.email },
+                    sub = if (u.username.isNotBlank()) "@${u.username}" else u.email,
+                    photoUrl = u.photoUrl,
+                    onCall = { onCall(u, false) },
+                    onVideo = { onCall(u, true) }
+                )
+            }
+            if (recent.isNotEmpty()) {
+                item { SectionTitle("آخر المكالمات") }
+                items(recent, key = { it.at.toString() + it.peerName }) { e ->
+                    val match = friends.firstOrNull {
+                        it.displayName.equals(e.peerName, true) || it.username.equals(e.peerName, true)
+                    }
+                    RecentCallRow(
+                        entry = e,
+                        canCallBack = match != null,
+                        onCallAgain = { match?.let { onCall(it, e.video) } }
                     )
                 }
-                if (recent.isNotEmpty()) {
-                    item { SectionTitle("آخر المكالمات") }
-                    items(recent, key = { it.at.toString() + it.peerName }) { e ->
-                        val match = friends.firstOrNull {
-                            it.displayName.equals(e.peerName, true) || it.username.equals(e.peerName, true)
-                        }
-                        RecentCallRow(
-                            entry = e,
-                            canCallBack = match != null,
-                            onCallAgain = { match?.let { startCall(it, e.video) } }
-                        )
-                    }
-                }
-                item { Spacer(Modifier.height(18.dp)) }
             }
+            item { Spacer(Modifier.height(18.dp)) }
         }
     }
 }

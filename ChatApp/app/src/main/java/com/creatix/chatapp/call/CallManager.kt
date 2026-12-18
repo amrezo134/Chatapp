@@ -122,6 +122,8 @@ object CallManager {
         override fun onUserJoined(uid: Int, elapsed: Int) {
             remoteUid = uid
             ringTimeout?.cancel()
+            // بنجهز التحديث بره بلوك الحالة: البلوك ممكن يتنفذ أكتر من مرة لو الحالة اتغيرت
+            var needSeats = false
             _state.update { st ->
                 // مين صاحب الرقم ده: بنحوله لحساب Firebase من كشف المقاعد
                 val account = com.creatix.chatapp.call.CallSeats.participantUid(uid, seatByAgora)
@@ -133,14 +135,15 @@ object CallManager {
                 )).copy(agoraUid = uid)
                 invitedAt.remove(account)
                 invitedAt.remove(uid.toString())
-                // رقم مش معروف: بنجيب الكشف من جديد عشان الاسم والكتم يظبطوا
-                if (!seatByAgora.containsKey(uid)) scope.launch { refreshSeats() }
+                // رقم مش معروف: محتاجين نجيب الكشف من جديد عشان الاسم والكتم يظبطوا
+                if (!seatByAgora.containsKey(uid)) needSeats = true
                 st.copy(
                     phase = Phase.CONNECTED,
                     startedAt = if (st.startedAt > 0) st.startedAt else System.currentTimeMillis(),
                     participants = p
                 )
             }
+            if (needSeats) refreshSeats()
             bindRemoteVideo()
             remoteViews[uid]?.let { bindRemoteVideoFor(uid, it) }
         }

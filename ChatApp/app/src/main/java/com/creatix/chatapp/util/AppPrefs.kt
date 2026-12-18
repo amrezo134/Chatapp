@@ -51,6 +51,11 @@ object BubblePrefs {
         loaded = true
         p(c).edit().putInt("color", v).apply()
     }
+    /** تغيير اللون في الذاكرة بس (للرندر والاختبارات)، من غير حفظ على الجهاز */
+    internal fun setInMemory(v: Int) {
+        color = v
+        loaded = true
+    }
 }
 
 /** شاشة "الجديد": علم واحد على الجهاز، بتظهر مرة واحدة بس ومش لكل إصدار */

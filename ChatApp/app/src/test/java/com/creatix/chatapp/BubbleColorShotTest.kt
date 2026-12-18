@@ -70,7 +70,7 @@ class BubbleColorShotTest {
     fun greenDark() = shot("bubble-green-dark", 3, true)
 
     private fun shot(name: String, option: Int, dark: Boolean) {
-        com.creatix.chatapp.util.BubblePrefs.set(paparazzi.context, option)
+        com.creatix.chatapp.util.BubblePrefs.setInMemory(option)
         paparazzi.snapshot(name = name) {
             ChatAppTheme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {

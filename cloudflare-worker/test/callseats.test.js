@@ -101,7 +101,8 @@ test("a legacy document without admitted still issues tokens for its members", (
 });
 
 import {
-  agoraSeedFor, assignSeatUid, canFreeFor, newSeatNonce, seatStamp, usesSeatUid,
+  agoraSeedFor, assignSeatUid, canFreeFor, newSeatNonce,
+  planLeave, seatStamp, usesSeatUid,
 } from "../src/callseats.js";
 
 function callDoc(members, admitted, channel, extra = {}) {
@@ -147,4 +148,79 @@ test("a seat number is written once and a new seat gets a new one", () => {
   const freed = freeSeat(callDoc(["me", "a"], ["me", "a"], "call_g_x", { seatUid: { mapValue: { fields: { a: { stringValue: "k1" } } } } }), "a");
   assert.deepEqual(freed.seatUid, {});
   assert.ok(newSeatNonce(() => 0.5).length >= 1);
+});
+
+// ---- محاكاة الترتيب اللي الـWorker بيمشيه: قفل ← شيل الإذن ← تحرير،
+// ---- بكتابة بشرط updateTime، عشان نتأكد إن التزامن والـretry آمنين.
+function fakeDb(doc) {
+  let version = 1;
+  return {
+    read: () => ({ doc, version }),
+    write(fields, expectVersion) {
+      if (expectVersion !== version) return false;
+      version += 1;
+      doc = { fields: { ...doc.fields } };
+      for (const [k, v] of Object.entries(fields)) {
+        if (Array.isArray(v)) doc.fields[k] = { arrayValue: { values: v.map((x) => ({ stringValue: x })) } };
+        else doc.fields[k] = { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([kk, vv]) => [kk, { stringValue: String(vv) }])) } };
+      }
+      return true;
+    },
+    get: () => doc,
+  };
+}
+
+function leaveFlow(db, uid, { ban = () => true, maxAttempts = 3 } = {}) {
+  for (let a = 0; a < maxAttempts; a++) {
+    const { doc, version } = db.read();
+    const plan = planLeave(doc, uid);
+    if (!plan.isMember) return "not a member";
+    const stamp = seatStamp(doc, uid);
+    if (plan.needsBan) {
+      if (!db.write({ closing: { ...closingOf(doc), [uid]: stamp || "legacy" } }, version)) continue;
+      if (!ban(agoraSeedFor(doc, uid))) return "ban failed";
+    }
+    const fresh = db.read();
+    if (!canFreeFor(fresh.doc, uid, stamp)) return "seat changed";
+    const out = applyLeave(fresh.doc, uid, plan.needsBan);
+    if (!out.freed) return "not freed";
+    const drop = (o) => { const c = { ...o }; delete c[uid]; return c; };
+    const ok = db.write({
+      members: out.doc.members,
+      admitted: out.doc.admitted,
+      seatExpires: drop(mapOf(fresh.doc, "seatExpires")),
+      seatUid: drop(mapOf(fresh.doc, "seatUid")),
+      closing: drop(mapOf(fresh.doc, "closing")),
+    }, fresh.version);
+    if (ok) return "freed";
+  }
+  return "busy";
+}
+
+test("two people leaving at the same moment both free their own seats", () => {
+  const db = fakeDb(callDoc(["me", "a", "b"], ["me", "a", "b"], "call_g_x"));
+  assert.equal(leaveFlow(db, "a"), "freed");
+  assert.equal(leaveFlow(db, "b"), "freed");
+  const members = db.get().fields.members.arrayValue.values.map((v) => v.stringValue);
+  assert.deepEqual(members, ["me"], "اللي خرجوا الاتنين اتشالوا، ومحدش رجع");
+});
+
+test("a late retry after a re-invite does not free the new seat", () => {
+  const db = fakeDb(callDoc(["me", "a"], ["me", "a"], "call_g_x", { seatUid: { mapValue: { fields: { a: { stringValue: "k1" } } } } }));
+  const { doc } = db.read();
+  const stamp = seatStamp(doc, "a");
+  assert.equal(leaveFlow(db, "a"), "freed");
+  db.write({ members: ["me", "a"], admitted: ["me", "a"], seatUid: { a: "k2" } }, db.read().version);
+  assert.equal(canFreeFor(db.get(), "a", stamp), false);
+  assert.equal(seatStamp(db.get(), "a"), "k2");
+});
+
+test("a failed ban leaves the seat closed and taken", () => {
+  const db = fakeDb(callDoc(["me", "a"], ["me", "a"], "call_g_x", { seatUid: { mapValue: { fields: { a: { stringValue: "k1" } } } } }));
+  assert.equal(leaveFlow(db, "a", { ban: () => false }), "ban failed");
+  const doc = db.get();
+  const members = doc.fields.members.arrayValue.values.map((v) => v.stringValue);
+  assert.deepEqual(members, ["me", "a"], "المقعد لسه محجوز");
+  assert.equal(closingOf(doc).a, "k1", "والمقعد اتقفل");
+  assert.equal(tokenDecision(doc, "a").ok, false, "فمفيش توكن جديد لصاحبه");
 });

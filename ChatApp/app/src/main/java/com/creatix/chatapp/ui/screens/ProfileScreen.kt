@@ -462,13 +462,39 @@ private fun PrivacyCard(myUid: String) {
         }
     }
 
+    if (showBlocked) {
+        AlertDialog(
+            onDismissRequest = { showBlocked = false },
+            title = { Text("المحظورين") },
+            text = {
+                Column {
+                    if (blocked.isEmpty()) Text("مفيش حد محظور")
+                    blocked.forEach { (uid, name) ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Text(name.ifBlank { "مستخدم محظور" }, modifier = Modifier.weight(1f))
+                            TextButton(onClick = {
+                                db.collection("users").document(myUid).collection("blocked").document(uid).delete()
+                                blocked = blocked.filter { it.first != uid }
+                            }) { Text("إلغاء الحظر") }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showBlocked = false }) { Text("إغلاق") } }
+        )
+    }
+}
+
+/** نغمة رنين المكالمات: إعداد صوت للإشعارات، مكانه قسم الإشعارات مش الخصوصية. */
+@Composable
+private fun CallRingtoneCard() {
     // نغمة رنين المكالمات: افتراضي نغمة النظام، والمستخدم يختار من نغمات التليفون
     val ringCtx = androidx.compose.ui.platform.LocalContext.current
     var showRingtones by remember { mutableStateOf(false) }
     var ringLabel by remember { mutableStateOf(com.creatix.chatapp.call.CallRingtoneStore.label(ringCtx)) }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text("المكالمات", fontWeight = FontWeight.SemiBold)
+            Text("نغمة المكالمات", fontWeight = FontWeight.SemiBold)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text("نغمة الرنين: $ringLabel", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = { showRingtones = true }) { Text("تغيير") }
@@ -508,27 +534,6 @@ private fun PrivacyCard(myUid: String) {
             dismissButton = { TextButton(onClick = { showRingtones = false }) { Text("إغلاق") } }
         )
     }
-    if (showBlocked) {
-        AlertDialog(
-            onDismissRequest = { showBlocked = false },
-            title = { Text("المحظورين") },
-            text = {
-                Column {
-                    if (blocked.isEmpty()) Text("مفيش حد محظور")
-                    blocked.forEach { (uid, name) ->
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            Text(name.ifBlank { "مستخدم محظور" }, modifier = Modifier.weight(1f))
-                            TextButton(onClick = {
-                                db.collection("users").document(myUid).collection("blocked").document(uid).delete()
-                                blocked = blocked.filter { it.first != uid }
-                            }) { Text("إلغاء الحظر") }
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showBlocked = false }) { Text("إغلاق") } }
-        )
-    }
 }
 
 /** إعدادات الإشعارات (على الجهاز ده). الشكل مش هنا، مكانه قسم المظهر. */
@@ -560,6 +565,8 @@ internal fun NotificationsCard() {
                 allowed = com.creatix.chatapp.ui.components.FullScreenIntentAccess.isAllowed(ctx),
                 onOpenSettings = { com.creatix.chatapp.ui.components.FullScreenIntentAccess.openSettings(ctx) }
             )
+            Spacer(Modifier.height(10.dp))
+            CallRingtoneCard()
         }
     }
 }

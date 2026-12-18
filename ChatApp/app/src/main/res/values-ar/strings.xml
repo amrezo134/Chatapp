@@ -50,4 +50,9 @@
         <item quantity="many">%1$d مكالمة فائتة</item>
         <item quantity="other">%1$d مكالمة فائتة</item>
     </plurals>
+    <!-- قسم المظهر في الإعدادات -->
+    <string name="settings_appearance">المظهر</string>
+    <string name="theme_follow_system">زي النظام</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">داكن (ليلي)</string>
 </resources>

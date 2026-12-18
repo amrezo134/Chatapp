@@ -253,7 +253,7 @@ fun ProfileScreen(
                             when (sheet) {
                                 "notif" -> "الإشعارات"
                                 "privacy" -> "الخصوصية"
-                                "look" -> "المظهر"
+                                "look" -> androidx.compose.ui.res.stringResource(com.creatix.chatapp.R.string.settings_appearance)
                                 "storage" -> "المساحة والتخزين"
                                 "security" -> "الأمان"
                                 else -> "سجل المكالمات"
@@ -263,7 +263,7 @@ fun ProfileScreen(
                             modifier = Modifier.padding(start = 6.dp, bottom = 10.dp)
                         )
                         when (sheet) {
-                            "notif" -> AppearanceNotifCard()
+                            "notif" -> NotificationsCard()
                             "privacy" -> PrivacyCard(myUid)
                             "look" -> LookCard()
                             "storage" -> StorageCard()
@@ -531,29 +531,15 @@ private fun PrivacyCard(myUid: String) {
     }
 }
 
-/** الوضع الليلي + إعدادات الإشعارات (على الجهاز ده) */
-@OptIn(ExperimentalLayoutApi::class)
+/** إعدادات الإشعارات (على الجهاز ده). الشكل مش هنا، مكانه قسم المظهر. */
 @Composable
-private fun AppearanceNotifCard() {
+internal fun NotificationsCard() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val mode = com.creatix.chatapp.util.ThemePrefs.mode
     var msgOn by remember { mutableStateOf(com.creatix.chatapp.util.NotifPrefs.messagesOn(ctx)) }
     var grpOn by remember { mutableStateOf(com.creatix.chatapp.util.NotifPrefs.groupsOn(ctx)) }
     var hide by remember { mutableStateOf(com.creatix.chatapp.util.NotifPrefs.hideContent(ctx)) }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text("الشكل", fontWeight = FontWeight.SemiBold)
-            FlowRow {
-                listOf(0 to "زي النظام", 1 to "فاتح", 2 to "داكن (ليلي)").forEach { (m, label) ->
-                    FilterChip(
-                        selected = mode == m,
-                        onClick = { com.creatix.chatapp.util.ThemePrefs.set(ctx, m) },
-                        label = { Text(label) },
-                        modifier = Modifier.padding(end = 6.dp)
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
             Text("الإشعارات (على الجهاز ده)", fontWeight = FontWeight.SemiBold)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text("إشعارات الرسايل", modifier = Modifier.weight(1f))
@@ -567,6 +553,43 @@ private fun AppearanceNotifCard() {
                 Text("إخفاء نص الرسالة في الإشعار", modifier = Modifier.weight(1f))
                 Switch(colors = chatSwitchColors(), checked = hide, onCheckedChange = { hide = it; com.creatix.chatapp.util.NotifPrefs.set(ctx, "hide", it) })
             }
+            Spacer(Modifier.height(10.dp))
+            // إذن إشعار المكالمات بملء الشاشة: ده إعداد إشعارات، مكانه هنا مش في المظهر
+            com.creatix.chatapp.ui.components.FullScreenCallSettingRow(
+                supported = com.creatix.chatapp.ui.components.FullScreenIntentAccess.isSupported(),
+                allowed = com.creatix.chatapp.ui.components.FullScreenIntentAccess.isAllowed(ctx),
+                onOpenSettings = { com.creatix.chatapp.ui.components.FullScreenIntentAccess.openSettings(ctx) }
+            )
+        }
+    }
+}
+
+/** الشكل: زي النظام / فاتح / داكن. ده قسم المظهر. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AppearanceCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val mode = com.creatix.chatapp.util.ThemePrefs.mode
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                androidx.compose.ui.res.stringResource(com.creatix.chatapp.R.string.settings_appearance),
+                fontWeight = FontWeight.SemiBold
+            )
+            FlowRow {
+                listOf(
+                    0 to androidx.compose.ui.res.stringResource(com.creatix.chatapp.R.string.theme_follow_system),
+                    1 to androidx.compose.ui.res.stringResource(com.creatix.chatapp.R.string.theme_light),
+                    2 to androidx.compose.ui.res.stringResource(com.creatix.chatapp.R.string.theme_dark)
+                ).forEach { (m, label) ->
+                    FilterChip(
+                        selected = mode == m,
+                        onClick = { com.creatix.chatapp.util.ThemePrefs.set(ctx, m) },
+                        label = { Text(label) },
+                        modifier = Modifier.padding(end = 6.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -575,6 +598,8 @@ private fun AppearanceNotifCard() {
 @Composable
 private fun LookCard() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    AppearanceCard()
+    Spacer(Modifier.height(10.dp))
     val fs = com.creatix.chatapp.util.LookPrefs.fontScale
     val wp = com.creatix.chatapp.util.LookPrefs.wallpaper
     // حالة تطبيق البريد بتتحدّث كل مرة الشاشة ترجع للمقدمة (مثلاً بعد ما ينزّله من المتصفح)
@@ -627,13 +652,6 @@ private fun LookCard() {
                 orientation = com.creatix.chatapp.util.LookPrefs.splitOrientation,
                 onToggleSplit = { com.creatix.chatapp.util.LookPrefs.setSplitView(ctx, it) },
                 onOrientation = { com.creatix.chatapp.util.LookPrefs.setSplitOrientation(ctx, it) }
-            )
-            Spacer(Modifier.height(10.dp))
-            // إذن إشعار المكالمات بملء الشاشة (أندرويد ١٤+)
-            com.creatix.chatapp.ui.components.FullScreenCallSettingRow(
-                supported = com.creatix.chatapp.ui.components.FullScreenIntentAccess.isSupported(),
-                allowed = com.creatix.chatapp.ui.components.FullScreenIntentAccess.isAllowed(ctx),
-                onOpenSettings = { com.creatix.chatapp.ui.components.FullScreenIntentAccess.openSettings(ctx) }
             )
             Spacer(Modifier.height(10.dp))
             // تطبيق البريد: حالته الحية وزرار يفتحه أو ينزّله
@@ -713,7 +731,7 @@ internal fun ProfileAccountRows(themeLabel: String, onRow: (String) -> Unit) {
             ProfileDivider()
             ProfileRow(com.creatix.chatapp.R.drawable.ic_app_lock, "الخصوصية") { onRow("privacy") }
             ProfileDivider()
-            ProfileRow(com.creatix.chatapp.R.drawable.ic_app_moon, "المظهر", themeLabel) { onRow("look") }
+            ProfileRow(com.creatix.chatapp.R.drawable.ic_app_moon, androidx.compose.ui.res.stringResource(com.creatix.chatapp.R.string.settings_appearance), themeLabel) { onRow("look") }
             ProfileDivider()
             ProfileRow(com.creatix.chatapp.R.drawable.ic_app_folder, "المساحة والتخزين") { onRow("storage") }
             ProfileDivider()

@@ -746,6 +746,28 @@ export default {
       catch (e) { return new Response(JSON.stringify({ error: "fcm auth failed" }), { status: 502, headers: { ...cors, "Content-Type": "application/json" } }); }
       try { storeToken = await googleAccessToken(sa, "https://www.googleapis.com/auth/datastore"); } catch (e) { storeToken = ""; }
 
+      // سقف المكالمة ٦: السقف الحقيقي في التطبيق جوه معاملة فايرستور، وده حزام تاني على السيرفر
+      // عشان محدش يقدر يرن على سابع حتى لو عدّل التطبيق.
+      if (storeToken) {
+        try {
+          const cr = await fetch(`https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents/calls/${encodeURIComponent(callId)}`, {
+            headers: { "Authorization": `Bearer ${storeToken}` },
+          });
+          if (cr.ok) {
+            const cj = await cr.json();
+            const mem = ((cj.fields && cj.fields.members && cj.fields.members.arrayValue && cj.fields.members.arrayValue.values) || []).map((v) => v.stringValue);
+            const room = Math.max(0, 6 - mem.length);
+            if (room === 0) {
+              return new Response(JSON.stringify({ error: "call full", members: mem.length }), {
+                status: 409,
+                headers: { ...cors, "Content-Type": "application/json" },
+              });
+            }
+            if (targets.length > room) targets.length = room;
+          }
+        } catch (e) { /* القراءة فشلت: السقف في التطبيق */ }
+      }
+
       const results = [];
       for (const m of targets) {
         let deviceToken = "";

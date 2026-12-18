@@ -128,8 +128,38 @@ class CallActivity : ComponentActivity() {
                         }
                     )
                 }
+                val myUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+                val myName = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.displayName.orEmpty()
+                val friends by remember(myUid) {
+                    if (myUid.isBlank()) kotlinx.coroutines.flow.flowOf(emptyList<com.creatix.chatapp.data.ChatUser>())
+                    else com.creatix.chatapp.repository.SocialRepository().observeFriends(myUid)
+                }.collectAsState(initial = emptyList())
+                var showPicker by remember { mutableStateOf(false) }
+                val canAdd = state.group && state.phase == CallManager.Phase.CONNECTED &&
+                    (state.participants.size + 1) < com.creatix.chatapp.call.GroupCall.MAX_PARTICIPANTS
+                if (showPicker) {
+                    val inCall = state.participants.keys + myUid
+                    val candidates = friends.filter { it.uid !in inCall }
+                    com.creatix.chatapp.ui.screens.PeoplePickerSheet(
+                        title = "ضيف للمكالمة",
+                        people = candidates,
+                        header = "المكالمة بتاخد ${com.creatix.chatapp.call.GroupCall.MAX_PARTICIPANTS} أشخاص بالكتير معاك",
+                        searchable = true,
+                        multiSelect = true,
+                        confirmLabel = "ضيف",
+                        onConfirm = { ids ->
+                            showPicker = false
+                            val names = candidates.filter { it.uid in ids }.associate { it.uid to (it.displayName.ifBlank { it.username.ifBlank { it.email } }) }
+                            CallManager.addParticipants(this@CallActivity, ids, names, myName) { msg ->
+                                android.widget.Toast.makeText(this@CallActivity, msg, android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        onClose = { showPicker = false }
+                    )
+                }
                 CallScreen(
                     state = state,
+                    onAddParticipant = if (canAdd) ({ showPicker = true }) else null,
                     onAccept = { requestPermissionsAndAccept(state.video) },
                     onDecline = {
                         CallManager.decline(this)
@@ -257,7 +287,8 @@ private fun CallScreen(
     onAccept: () -> Unit,
     onDecline: () -> Unit,
     onToggleVideo: () -> Unit,
-    onEnd: () -> Unit
+    onEnd: () -> Unit,
+    onAddParticipant: (() -> Unit)? = null
 ) {
     var elapsed by remember { mutableStateOf(0L) }
 
@@ -452,6 +483,15 @@ private fun CallScreen(
                             onClick = { CallManager.switchCamera() }
                         )
                     }
+                }
+                if (state.group && onAddParticipant != null) {
+                    CallButton(
+                        modifier = Modifier.weight(1f),
+                        icon = R.drawable.ic_app_user,
+                        label = "ضيف شخص",
+                        background = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.16f),
+                        onClick = onAddParticipant
+                    )
                 }
                 CallButton(
                     modifier = Modifier.weight(1f),

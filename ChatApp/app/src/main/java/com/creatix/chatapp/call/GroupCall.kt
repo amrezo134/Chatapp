@@ -23,7 +23,7 @@ import java.util.UUID
 object GroupCall {
 
     private const val TAG = "GroupCall"
-    const val MAX_PARTICIPANTS = 8
+    const val MAX_PARTICIPANTS = 6
 
     private fun newId(): String = "g" + UUID.randomUUID().toString().replace("-", "").take(20)
 
@@ -97,6 +97,55 @@ object GroupCall {
             ?.bufferedReader()?.use { it.readText() }.orEmpty()
         conn.disconnect()
         Log.d(TAG, "ring result $code ${text.take(200)}")
+    }
+
+    /**
+     * إضافة أعضاء لمكالمة شغالة. المعاملة هي اللي بتحمي السقف: لو اتنين ضافوا في نفس اللحظة،
+     * فايرستور بيسلسل المعاملات فمجموع الأعضاء ما يعديش ٦.
+     * اللي بيتضاف بيوصله رنة ولازم يقبل بنفسه، مفيش دخول تلقائي، ولو كان في مكالمة تانية بيترد عليه مشغول.
+     */
+    suspend fun addParticipants(
+        context: Context,
+        callId: String,
+        channel: String,
+        video: Boolean,
+        fromName: String,
+        uids: List<String>
+    ): Result<List<String>> = withContext(Dispatchers.IO) {
+        try {
+            val me = FirebaseAuth.getInstance().currentUser?.uid
+                ?: return@withContext Result.failure(Exception("مش مسجل دخول"))
+            val wanted = uids.filter { it.isNotBlank() && it != me }.distinct()
+            if (wanted.isEmpty()) return@withContext Result.failure(Exception("اختار حد الأول"))
+            val docRef = FirebaseFirestore.getInstance().collection("calls").document(callId)
+            var added: List<String> = emptyList()
+            var wasFull = false
+            FirebaseFirestore.getInstance().runTransaction { t ->
+                val snap = t.get(docRef)
+                val members = (snap.get("members") as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
+                val fresh = wanted.filter { it !in members }
+                val room = (MAX_PARTICIPANTS - members.size).coerceAtLeast(0)
+                if (room == 0) wasFull = true
+                added = fresh.take(room)
+                if (added.isNotEmpty()) t.update(docRef, "members", members + added)
+                added
+            }.await()
+            if (added.isEmpty()) {
+                return@withContext Result.failure(
+                    Exception(if (wasFull) "المكالمة كاملة ($MAX_PARTICIPANTS)" else "الناس دي معاك في المكالمة")
+                )
+            }
+            // رنة للمضافين بس، على نفس القناة الشغالة
+            try {
+                ring(context, callId, channel, video, fromName, added)
+            } catch (e: Exception) {
+                Log.w(TAG, "add ring failed: ${e.message}")
+            }
+            Result.success(added)
+        } catch (e: Exception) {
+            Log.e(TAG, "addParticipants failed: ${e.message}")
+            Result.failure(e)
+        }
     }
 
     /** إنهاء المكالمة في المستند عشان تختفي من أي قائمة (اختياري ومش مؤثر على الصوت) */

@@ -465,6 +465,12 @@ object CallManager {
         fromName: String,
         video: Boolean
     ) {
+        // لو فيه مكالمة شغالة أو بترن، ما بنلمسش حالتها: الرد مشغول ومفيش تحويل صامت
+        val phase = _state.value.phase
+        if (phase == Phase.RINGING || phase == Phase.CONNECTING || phase == Phase.CONNECTED) {
+            sendBusy(context, fromUid, channel)
+            return
+        }
         appContext = context.applicationContext
         _state.value = CallState(
             phase = Phase.RINGING,
@@ -479,6 +485,63 @@ object CallManager {
             participants = mapOf(fromUid to Participant(uid = fromUid, name = fromName))
         )
         startRingTimeout()
+    }
+
+    /**
+     * إضافة أشخاص لمكالمة جماعية شغالة، بحد أقصى ٦ معايا.
+     * اللي بيتضاف بيوصله رنة ولازم يقبل بنفسه: مفيش دخول تلقائي، ولو كان في مكالمة بيترد عليه مشغول.
+     */
+    fun addParticipants(
+        context: Context,
+        uids: List<String>,
+        names: Map<String, String> = emptyMap(),
+        myName: String = "",
+        onResult: (String) -> Unit
+    ) {
+        val st = _state.value
+        if (!st.group || st.callId.isBlank() || st.channel.isBlank()) {
+            onResult("إضافة أشخاص متاحة في المكالمة الجماعية بس")
+            return
+        }
+        if (st.phase != Phase.CONNECTED && st.phase != Phase.CONNECTING) {
+            onResult("المكالمة مش شغالة")
+            return
+        }
+        val already = st.participants.keys + myUid()
+        val fresh = uids.filter { it.isNotBlank() && it !in already }
+        if (fresh.isEmpty()) {
+            onResult("الناس دي معاك في المكالمة")
+            return
+        }
+        val room = com.creatix.chatapp.call.GroupCall.MAX_PARTICIPANTS - (st.participants.size + 1)
+        if (room <= 0) {
+            onResult("المكالمة كاملة (${com.creatix.chatapp.call.GroupCall.MAX_PARTICIPANTS})")
+            return
+        }
+        appContext = context.applicationContext
+        scope.launch {
+            val res = com.creatix.chatapp.call.GroupCall.addParticipants(
+                context = context,
+                callId = st.callId,
+                channel = st.channel,
+                video = st.video,
+                fromName = myName,
+                uids = fresh
+            )
+            res.onSuccess { added ->
+                _state.update { s ->
+                    val p = s.participants.toMutableMap()
+                    added.forEach { u -> p[u] = Participant(uid = u, name = names[u].orEmpty().ifBlank { "مشارك" }) }
+                    s.copy(participants = p)
+                }
+                onResult(
+                    when {
+                        added.size == 1 -> "اتبعتت الدعوة، مستنيين يقبل"
+                        else -> "اتبعتت ${added.size} دعوات، مستنيين يقبلوا"
+                    }
+                )
+            }.onFailure { onResult(it.message ?: "مقدرتش أضيف") }
+        }
     }
 
     fun detachViews() {

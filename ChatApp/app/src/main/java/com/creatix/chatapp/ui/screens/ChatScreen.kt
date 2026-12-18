@@ -1319,7 +1319,7 @@ private fun MessageBubble(
                 .background(
                     if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) androidx.compose.ui.graphics.SolidColor(Color.Transparent)
                     else if (isMine) androidx.compose.ui.graphics.SolidColor(
-                        MaterialTheme.colorScheme.surfaceVariant
+                        com.creatix.chatapp.ui.theme.bubbleSent
                     )
                     else androidx.compose.ui.graphics.SolidColor(incomingBubble)
                 )

@@ -95,6 +95,11 @@ object CallManager {
     private var localView: SurfaceView? = null
     private var remoteView: SurfaceView? = null
     private var remoteUid = 0
+
+    // الدعوات اللي اتبعتت ومستنيين رد: وقت الإرسال والاسم، عشان نفضّي المكان لو محدش رد
+    private val invitedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val knownNames = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private var inviteCleanup: kotlinx.coroutines.Job? = null
     /** مشهد كل مشارك على حدة (مكالمة جماعية) */
     private val remoteViews = mutableMapOf<Int, SurfaceView>()
     private var ringTimeout: Job? = null
@@ -110,7 +115,9 @@ object CallManager {
             ringTimeout?.cancel()
             _state.update { st ->
                 val p = st.participants.toMutableMap()
-                p[uid.toString()] = p[uid.toString()] ?: Participant(uid = uid.toString(), name = "مشارك")
+                p[uid.toString()] = p[uid.toString()]
+                    ?: Participant(uid = uid.toString(), name = knownNames[uid.toString()].orEmpty().ifBlank { "مشارك" })
+                invitedAt.remove(uid.toString())
                 st.copy(
                     phase = Phase.CONNECTED,
                     startedAt = if (st.startedAt > 0) st.startedAt else System.currentTimeMillis(),
@@ -269,7 +276,7 @@ object CallManager {
         declinedByMe = true
         val st = _state.value
         scope.launch {
-            sendToPeer(context, st.peerUid, mapOf("type" to CallPush.TYPE_DECLINE, "channel" to st.channel))
+            sendToPeer(context, st.peerUid, mapOf("type" to CallPush.TYPE_DECLINE, "channel" to st.channel, "from" to myUid()))
         }
         endInternal(sendPush = false)
     }
@@ -291,17 +298,26 @@ object CallManager {
     /** الطرف التاني مشغول في مكالمة: بلّغ المتصل إنه يوقف */
     fun sendBusy(context: Context, peerUid: String, channel: String) {
         scope.launch {
-            sendToPeer(context, peerUid, mapOf("type" to CallPush.TYPE_DECLINE, "channel" to channel))
+            sendToPeer(context, peerUid, mapOf("type" to CallPush.TYPE_DECLINE, "channel" to channel, "from" to myUid()))
         }
     }
 
     /** رسالة FCM جاية من الطرف التاني */
-    fun onPeerEvent(context: Context, type: String, channel: String) {
+    fun onPeerEvent(context: Context, type: String, channel: String, fromUid: String = "") {
         val st = _state.value
         if (st.phase == Phase.IDLE || st.phase == Phase.ENDED) return
         if (channel.isNotBlank() && st.channel.isNotBlank() && channel != st.channel) return
         when (type) {
             CallPush.TYPE_DECLINE -> {
+                // في مكالمة جماعية: اللي رفض أو كان مشغول بيتشال هو بس ويفضّي مكانه، والمكالمة تكمل
+                if (st.group && fromUid.isNotBlank() && fromUid != myUid()) {
+                    val wasInvited = invitedAt.remove(fromUid) != null
+                    _state.update { s -> s.copy(participants = s.participants - fromUid) }
+                    if (wasInvited || fromUid !in st.participants.keys) {
+                        scope.launch { com.creatix.chatapp.call.GroupCall.releaseMembers(st.callId, listOf(fromUid)) }
+                        return
+                    }
+                }
                 _state.update { it.copy(message = "الطرف التاني رفض المكالمة") }
                 endInternal(sendPush = false)
             }
@@ -443,6 +459,8 @@ object CallManager {
             speaker = video,
             participants = names.mapValues { (uid, n) -> Participant(uid = uid, name = n) }
         )
+        names.forEach { (uid, n) -> if (uid != myUid()) { knownNames[uid] = n; invitedAt[uid] = System.currentTimeMillis() } }
+        startInviteCleanup()
         scope.launch {
             try {
                 val creds = fetchToken(context, "", channel, callId)
@@ -488,6 +506,65 @@ object CallManager {
     }
 
     /**
+     * مكالمة فردية + شخص تالت: بنحوّلها لمكالمة جماعية على نفس القناة،
+     * وبنبلّغ الطرف التاني عشان يتحول معانا، وبعدها الإضافة بتشتغل عادي.
+     */
+    fun upgradeToGroup(context: Context, onReady: (String?) -> Unit) {
+        val st = _state.value
+        if (st.group) { onReady(null); return }
+        if (st.channel.isBlank() || st.peerUid.isBlank()) { onReady("مش قادر أضيف في المكالمة دي"); return }
+        if (st.phase != Phase.CONNECTED && st.phase != Phase.CONNECTING) { onReady("المكالمة مش شغالة"); return }
+        appContext = context.applicationContext
+        scope.launch {
+            val name = myName()
+            val res = com.creatix.chatapp.call.GroupCall.promoteToOne(
+                context = context,
+                channel = st.channel,
+                peerUid = st.peerUid,
+                peerName = st.peerName,
+                myName = name,
+                video = st.video
+            )
+            res.onSuccess { callId ->
+                _state.update { s ->
+                    s.copy(
+                        group = true,
+                        callId = callId,
+                        participants = s.participants + (s.peerUid to Participant(uid = s.peerUid, name = s.peerName))
+                    )
+                }
+                sendToPeer(
+                    context,
+                    st.peerUid,
+                    mapOf(
+                        "type" to "call_upgraded",
+                        "channel" to st.channel,
+                        "callId" to callId,
+                        "from" to myUid()
+                    )
+                )
+                onReady(null)
+            }.onFailure { onReady(it.message ?: "مقدرتش أحوّلها لمكالمة جماعية") }
+        }
+    }
+
+    /** الطرف التاني حوّل المكالمة لمكالمة جماعية: بنتحول معاه من غير ما نقطع المكالمة */
+    fun onCallUpgraded(context: Context, callId: String, channel: String) {
+        val st = _state.value
+        if (callId.isBlank() || channel.isBlank()) return
+        if (st.channel.isBlank() || st.channel != channel) return
+        if (st.phase != Phase.CONNECTED && st.phase != Phase.CONNECTING) return
+        _state.update { s ->
+            s.copy(
+                group = true,
+                callId = callId,
+                participants = if (s.participants.isEmpty() && s.peerUid.isNotBlank())
+                    mapOf(s.peerUid to Participant(uid = s.peerUid, name = s.peerName)) else s.participants
+            )
+        }
+    }
+
+    /**
      * إضافة أشخاص لمكالمة جماعية شغالة، بحد أقصى ٦ معايا.
      * اللي بيتضاف بيوصله رنة ولازم يقبل بنفسه: مفيش دخول تلقائي، ولو كان في مكالمة بيترد عليه مشغول.
      */
@@ -529,11 +606,13 @@ object CallManager {
                 uids = fresh
             )
             res.onSuccess { added ->
-                _state.update { s ->
-                    val p = s.participants.toMutableMap()
-                    added.forEach { u -> p[u] = Participant(uid = u, name = names[u].orEmpty().ifBlank { "مشارك" }) }
-                    s.copy(participants = p)
+                // المضاف مش "في المكالمة" غير لما يدخل فعلاً؛ لحد ساعتها بنحسبه دعوة مفتوحة
+                val now = System.currentTimeMillis()
+                added.forEach { u ->
+                    invitedAt[u] = now
+                    names[u]?.let { knownNames[u] = it }
                 }
+                startInviteCleanup()
                 onResult(
                     when {
                         added.size == 1 -> "اتبعتت الدعوة، مستنيين يقبل"
@@ -541,6 +620,29 @@ object CallManager {
                     }
                 )
             }.onFailure { onResult(it.message ?: "مقدرتش أضيف") }
+        }
+    }
+
+    /**
+     * الدعوات اللي محدش رد عليها في ٤٥ ثانية بتتفضّى من المستند، عشان المكان ما يبقاش محجوز على الفاضي.
+     * اللي بيتشال ومحاولش يدخل بعد كده مش هيلاقي توكن، فمفيش قبول متأخر.
+     */
+    private fun startInviteCleanup() {
+        if (inviteCleanup?.isActive == true) return
+        inviteCleanup = scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(10_000)
+                val st = _state.value
+                if (!st.group || (st.phase != Phase.CONNECTED && st.phase != Phase.CONNECTING && st.phase != Phase.RINGING)) break
+                val now = System.currentTimeMillis()
+                val expired = invitedAt.filter { (uid, at) ->
+                    now - at > 45_000 && uid !in st.participants.keys
+                }.keys.toList()
+                if (expired.isNotEmpty()) {
+                    expired.forEach { invitedAt.remove(it); knownNames.remove(it) }
+                    com.creatix.chatapp.call.GroupCall.releaseMembers(st.callId, expired)
+                }
+            }
         }
     }
 

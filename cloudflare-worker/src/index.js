@@ -756,14 +756,20 @@ export default {
           if (cr.ok) {
             const cj = await cr.json();
             const mem = ((cj.fields && cj.fields.members && cj.fields.members.arrayValue && cj.fields.members.arrayValue.values) || []).map((v) => v.stringValue);
+            // اللي محجوز بالفعل في المستند لازم الرنة توصله (التطبيق بيحجز الأول وبعدين يرن)،
+            // واللي مش محجوز بيتحسبله مكان فاضي بس.
+            const reserved = targets.filter((m) => mem.includes(m));
+            const extra = targets.filter((m) => !mem.includes(m));
             const room = Math.max(0, 6 - mem.length);
-            if (room === 0) {
+            const allowed = reserved.concat(extra.slice(0, room));
+            if (!allowed.length) {
               return new Response(JSON.stringify({ error: "call full", members: mem.length }), {
                 status: 409,
                 headers: { ...cors, "Content-Type": "application/json" },
               });
             }
-            if (targets.length > room) targets.length = room;
+            targets.length = 0;
+            targets.push(...allowed);
           }
         } catch (e) { /* القراءة فشلت: السقف في التطبيق */ }
       }

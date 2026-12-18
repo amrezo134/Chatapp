@@ -135,8 +135,10 @@ class CallActivity : ComponentActivity() {
                     else com.creatix.chatapp.repository.SocialRepository().observeFriends(myUid)
                 }.collectAsState(initial = emptyList())
                 var showPicker by remember { mutableStateOf(false) }
-                val canAdd = state.group && state.phase == CallManager.Phase.CONNECTED &&
-                    (state.participants.size + 1) < com.creatix.chatapp.call.GroupCall.MAX_PARTICIPANTS
+                // الإضافة شغالة في الفردية والجماعية: الفردية بتتحول جماعية على نفس القناة
+                val inCallCount = if (state.group) state.participants.size + 1 else 2
+                val canAdd = state.phase == CallManager.Phase.CONNECTED &&
+                    inCallCount < com.creatix.chatapp.call.GroupCall.MAX_PARTICIPANTS
                 if (showPicker) {
                     val inCall = state.participants.keys + myUid
                     val candidates = friends.filter { it.uid !in inCall }
@@ -159,7 +161,17 @@ class CallActivity : ComponentActivity() {
                 }
                 CallScreen(
                     state = state,
-                    onAddParticipant = if (canAdd) ({ showPicker = true }) else null,
+                    onAddParticipant = if (canAdd) ({
+                        if (state.group) {
+                            showPicker = true
+                        } else {
+                            // مكالمة فردية: بنحوّلها جماعية الأول، وبعدين نختار مين نضيف
+                            CallManager.upgradeToGroup(this@CallActivity) { err ->
+                                if (err == null) showPicker = true
+                                else android.widget.Toast.makeText(this@CallActivity, err, android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }) else null,
                     onAccept = { requestPermissionsAndAccept(state.video) },
                     onDecline = {
                         CallManager.decline(this)
@@ -282,7 +294,7 @@ class CallActivity : ComponentActivity() {
 }
 
 @Composable
-private fun CallScreen(
+internal fun CallScreen(
     state: CallManager.CallState,
     onAccept: () -> Unit,
     onDecline: () -> Unit,
@@ -484,7 +496,7 @@ private fun CallScreen(
                         )
                     }
                 }
-                if (state.group && onAddParticipant != null) {
+                if (onAddParticipant != null) {
                     CallButton(
                         modifier = Modifier.weight(1f),
                         icon = R.drawable.ic_app_user,

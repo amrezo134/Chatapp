@@ -315,8 +315,12 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
                 com.creatix.chatapp.call.CallManager.prepareIncomingGroup(applicationContext, callId, channel, fromUid, name, video)
                 com.creatix.chatapp.call.CallNotifications.showIncoming(applicationContext, channel, fromUid, name, video)
             }
+            "call_upgraded" -> {
+                // الطرف التاني حوّل المكالمة الفردية لمكالمة جماعية عشان يضيف حد
+                com.creatix.chatapp.call.CallManager.onCallUpgraded(applicationContext, data["callId"].orEmpty(), channel)
+            }
             else -> {
-                com.creatix.chatapp.call.CallManager.onPeerEvent(applicationContext, type, channel)
+                com.creatix.chatapp.call.CallManager.onPeerEvent(applicationContext, type, channel, data["from"].orEmpty())
                 com.creatix.chatapp.call.CallNotifications.cancel(applicationContext)
             }
         }

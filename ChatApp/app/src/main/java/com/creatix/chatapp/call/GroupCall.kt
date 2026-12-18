@@ -100,6 +100,43 @@ object GroupCall {
     }
 
     /**
+     * تحويل مكالمة فردية لمكالمة جماعية: بنعمل مستند للمكالمة على نفس القناة الشغالة
+     * بنفس الطرفين، وبعد كده نقدر نضيف تالت على نفس القناة من غير ما حد يعيد الدخول.
+     */
+    suspend fun promoteToOne(
+        context: Context,
+        channel: String,
+        peerUid: String,
+        peerName: String,
+        myName: String,
+        video: Boolean
+    ): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val me = FirebaseAuth.getInstance().currentUser?.uid
+                ?: return@withContext Result.failure(Exception("مش مسجل دخول"))
+            if (channel.isBlank() || peerUid.isBlank() || peerUid == me) {
+                return@withContext Result.failure(Exception("مش قادر أحوّلها لمكالمة جماعية"))
+            }
+            val callId = newId()
+            FirebaseFirestore.getInstance().collection("calls").document(callId).set(
+                mapOf(
+                    "channel" to channel,
+                    "from" to me,
+                    "fromName" to myName,
+                    "video" to video,
+                    "members" to listOf(me, peerUid),
+                    "status" to "connected",
+                    "createdAt" to System.currentTimeMillis()
+                )
+            ).await()
+            Result.success(callId)
+        } catch (e: Exception) {
+            Log.e(TAG, "promote failed: ${e.message}")
+            Result.failure(e)
+        }
+    }
+
+    /**
      * إضافة أعضاء لمكالمة شغالة. المعاملة هي اللي بتحمي السقف: لو اتنين ضافوا في نفس اللحظة،
      * فايرستور بيسلسل المعاملات فمجموع الأعضاء ما يعديش ٦.
      * اللي بيتضاف بيوصله رنة ولازم يقبل بنفسه، مفيش دخول تلقائي، ولو كان في مكالمة تانية بيترد عليه مشغول.
@@ -144,6 +181,30 @@ object GroupCall {
             Result.success(added)
         } catch (e: Exception) {
             Log.e(TAG, "addParticipants failed: ${e.message}")
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * تفريغ أماكن الدعوات اللي محدش رد عليها أو اللي اترفضت أو كانت مشغولة.
+     * القواعد بتسمح بالشيل لصاحب المكالمة بس، وده اللي بيتنادى من عنده.
+     * اللي اتشال ومحاولش يدخل بعد كده مش هيلاقي توكن (الـWorker بيرفض غير الأعضاء).
+     */
+    suspend fun releaseMembers(callId: String, uids: List<String>): Result<Unit> = withContext(Dispatchers.IO) {
+        if (callId.isBlank() || uids.isEmpty()) return@withContext Result.success(Unit)
+        try {
+            val db = FirebaseFirestore.getInstance()
+            val docRef = db.collection("calls").document(callId)
+            db.runTransaction { t ->
+                val snap = t.get(docRef)
+                val members = (snap.get("members") as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
+                val keep = members.filter { it !in uids }
+                if (keep.size != members.size) t.update(docRef, "members", keep)
+                keep
+            }.await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.w(TAG, "release failed: ${e.message}")
             Result.failure(e)
         }
     }

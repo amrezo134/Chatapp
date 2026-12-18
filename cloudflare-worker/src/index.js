@@ -1,5 +1,5 @@
 import { buildRtcToken } from "./agora.js";
-import { applyLeave, banSecondsFor, planLeave } from "./callseats.js";
+import { applyLeave, banSecondsFor, closeSeat, closingOf, planLeave, seatKey, seatUidsOf, tokenDecision } from "./callseats.js";
 import { handleSticker } from "./sticker.js";
 
 // ---------------- عدّاد الأعضاء (meta/stats) بيتحسب من السيرفر نفسه ----------------
@@ -868,8 +868,26 @@ export default {
           headers: { ...cors, "Content-Type": "application/json" },
         });
       }
+      // 1) نقفل المقعد الأول: من اللحظة دي مفيش توكن جديد لصاحبه، والمقعد لسه محجوز
       let banOk = false;
       if (plan.needsBan) {
+        try {
+          const closingFields = {};
+          for (const [k, v] of Object.entries(closeSeat(doc, me, Date.now()).closing)) {
+            closingFields[k] = { stringValue: String(v) };
+          }
+          const closeRes = await fetch(`${docUrl}?updateMask.fieldPaths=closing`, {
+            method: "PATCH",
+            headers: { "Authorization": `Bearer ${dsToken}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ fields: { closing: { mapValue: { fields: closingFields } } } }),
+          });
+          if (!closeRes.ok) throw new Error("close " + closeRes.status);
+        } catch (e) {
+          // لو القفل ما اتكتبش، ما بنكملش: المقعد يفضل زي ما هو
+          return new Response(JSON.stringify({ error: "could not close seat", freed: false }), {
+            status: 502, headers: { ...cors, "Content-Type": "application/json" },
+          });
+        }
         if (!env.AGORA_CUSTOMER_ID || !env.AGORA_CUSTOMER_SECRET) {
           // من غير بيانات حساب أجورا ما نقدرش نشيل الإذن، فالمقعد بيفضل محجوز
           return new Response(JSON.stringify({ error: "agora rest not configured", freed: false }), {
@@ -921,7 +939,11 @@ export default {
       for (const [k, v] of Object.entries(oldExpires)) {
         if (k !== me) keptExpires[k] = v;
       }
-      const patch = await fetch(`${docUrl}?updateMask.fieldPaths=members&updateMask.fieldPaths=admitted&updateMask.fieldPaths=seatExpires`, {
+      const keptSeatUids = {};
+      for (const [k, v] of Object.entries(seatUidsOf(doc))) if (k !== me) keptSeatUids[k] = { stringValue: String(v) };
+      const keptClosing = {};
+      for (const [k, v] of Object.entries(closingOf(doc))) if (k !== me) keptClosing[k] = { stringValue: String(v) };
+      const patch = await fetch(`${docUrl}?updateMask.fieldPaths=members&updateMask.fieldPaths=admitted&updateMask.fieldPaths=seatExpires&updateMask.fieldPaths=seatUid&updateMask.fieldPaths=closing`, {
         method: "PATCH",
         headers: { "Authorization": `Bearer ${dsToken}`, "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -929,6 +951,8 @@ export default {
             members: arr(out.doc.members),
             admitted: arr(out.doc.admitted),
             seatExpires: { mapValue: { fields: keptExpires } },
+            seatUid: { mapValue: { fields: keptSeatUids } },
+            closing: { mapValue: { fields: keptClosing } },
           },
         }),
       });
@@ -1008,14 +1032,14 @@ export default {
         }
         // التوكن بيتطلع بعد ما المقعد يبقى "مدخل" مش بمجرد الحجز.
         // المستندات القديمة اللي مفيهاش حقل admitted بتتعامل زي الأول (كل الأعضاء مدخلين).
-        if (doc.fields.admitted) {
-          const admitted = ((doc.fields.admitted.arrayValue && doc.fields.admitted.arrayValue.values) || []).map((v) => v.stringValue);
-          if (!admitted.includes(me)) {
-            return new Response(JSON.stringify({ error: "seat not admitted" }), { status: 403, headers: { ...cors, "Content-Type": "application/json" } });
-          }
+        // مقعد بيتقفل وقت الخروج ما بياخدش توكن جديد، لحد ما يتفرغ بأمان
+        const verdict = tokenDecision(doc, me);
+        if (!verdict.ok) {
+          return new Response(JSON.stringify({ error: verdict.reason }), { status: 403, headers: { ...cors, "Content-Type": "application/json" } });
         }
         try {
-          const uidG = await agoraUid(me);
+          // رقم المقعد: الحساب + رقم مقعده، فالمقعد الجديد بياخد رقم جديد مش محجوب
+          const uidG = await agoraUid(seatKey(me, seatUidsOf(doc)));
           const tokenG = await buildRtcToken(env.AGORA_APP_ID, env.AGORA_APP_CERTIFICATE, channelDoc, uidG, 21600);
           return new Response(JSON.stringify({ appId: env.AGORA_APP_ID, channel: channelDoc, uid: uidG, token: tokenG, expiresIn: 21600 }), {
             headers: { ...cors, "Content-Type": "application/json" },

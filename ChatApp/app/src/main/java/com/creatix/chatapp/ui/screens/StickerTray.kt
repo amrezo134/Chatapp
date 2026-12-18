@@ -95,6 +95,7 @@ fun StickerTray(
 }
 
 /** جسم صندوق الملصقات لوحده، عشان يترسم ويتشاف من غير نافذة. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun StickerTrayContent(
     stickers: List<Sticker>,

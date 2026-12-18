@@ -110,10 +110,7 @@ internal fun AttachmentMenuContent(onSelect: (AttachmentType) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         items(attachmentItems) { item ->
-            AttachmentButton(item = item, onClick = {
-                onSelect(item.type)
-                onDismiss()
-            })
+            AttachmentButton(item = item, onClick = { onSelect(item.type) })
         }
     }
     Spacer(modifier = Modifier.height(28.dp))

@@ -319,13 +319,15 @@ internal fun CallScreen(
         val showRemoteVideo = state.video && state.phase == CallManager.Phase.CONNECTED
 
         if (state.group && state.participants.isNotEmpty()) {
-            // مكالمة جماعية: شبكة مشاركين، كل واحد بمشهده واسمه وأيقونة الكتم
-            val cols = if (state.participants.size <= 2) 1 else 2
+            // مكالمة جماعية: شبكة مشاركين، كل واحد بمشهده واسمه وأيقونة الكتم، وأنا كمان فيها
+            // عشان ستة أشخاص يبقوا ستة مربعات على الشاشة
+            val meTile = CallManager.Participant(uid = "me", name = "أنت", muted = state.muted, videoOn = state.myVideoOn)
+            val list = listOf(meTile) + state.participants.values.toList()
+            val cols = if (list.size <= 2) 1 else 2
             Column(
                 modifier = Modifier.fillMaxSize().padding(top = 44.dp, bottom = 130.dp, start = 8.dp, end = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                val list = state.participants.values.toList()
                 list.chunked(cols).forEach { rowItems ->
                     Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         rowItems.forEach { p ->

@@ -134,8 +134,8 @@ class CallSeatsTest {
     fun aReconnectKeepsTheSeatWhileItIsStillTheirs() {
         // اللي دخل ولسه في المكالمة: مقعده ما بيتفرغش، فلو الشبكة قطعت ورجع
         // بيلاقي مكانه زي ما هو (نفس الحساب، نفس المقعد).
-        val members = listOf("me", "a", "b")
-        val admitted = setOf("me", "a", "b")
+        val members = listOf("me", "a", "b", "c", "d", "e")
+        val admitted = members.toSet()
         assertTrue(CallSeats.releasable(members, admitted, members, mapOf("a" to 0L), now = 10L).isEmpty())
         assertFalse("المكالمة كاملة، فمفيش مكان لحد جديد", CallSeats.canReserve(members.size, 1))
     }

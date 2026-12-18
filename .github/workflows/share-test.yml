@@ -1,5 +1,7 @@
 name: Share test (temp)
 on:
+  push:
+    branches: [ feature/room-cache ]
   workflow_dispatch:
 jobs:
   share:

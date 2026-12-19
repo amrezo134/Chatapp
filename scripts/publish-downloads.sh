@@ -21,8 +21,8 @@ want_tag="${2:-}"
 case "$kind" in
   android)      SRC="amrezo134/Chatapp";      PREFIX="Release_v";     DST_NEW="amrezo134/Rasl";      DST_OLD="amrezo134/chatapp-downloads" ;;
   desktop)      SRC="amrezo134/Chatapp";      PREFIX="Desktop_v";     DST_NEW="amrezo134/Rasl";      DST_OLD="amrezo134/chatapp-downloads" ;;
-  mail-android) SRC="amrezo134/Creatix-Mail"; PREFIX="MailRelease_v"; DST_NEW="amrezo134/Rasl_mail"; DST_OLD="amrezo134/creatix-mail-downloads" ;;
-  mail-desktop) SRC="amrezo134/Chatapp";      PREFIX="MailDesktop_v"; DST_NEW="amrezo134/Rasl_mail"; DST_OLD="amrezo134/creatix-mail-downloads" ;;
+  mail-android) SRC="amrezo134/Creatix-Mail"; PREFIX="MailRelease_v"; DST_NEW="amrezo134/Rasl-mail"; DST_OLD="amrezo134/creatix-mail-downloads" ;;
+  mail-desktop) SRC="amrezo134/Chatapp";      PREFIX="MailDesktop_v"; DST_NEW="amrezo134/Rasl-mail"; DST_OLD="amrezo134/creatix-mail-downloads" ;;
   *) echo "نوع غير معروف: $kind"; exit 2 ;;
 esac
 
@@ -90,6 +90,7 @@ alias_name() {
 
 echo "== تنزيل الملفات"
 : > "$work/pairs"
+: > "$work/aliases"
 while IFS=$'\t' read -r name url; do
   [ -n "$name" ] || continue
   pub="$(map_asset "$name")"
@@ -127,8 +128,9 @@ done < "$work/pairs"
 rid="$(curl -sS "${auth[@]}" "$API/repos/$DST/releases/tags/latest" | jq -r '.id // empty')"
 if [ -z "$rid" ]; then
   echo "== إنشاء release ثابت اسمه latest"
+  newrel="$(jq -nc --arg b "أحدث نسخة من $brand." '{tag_name:"latest",name:"أحدث نسخة",body:$b,draft:false,prerelease:false}')"
   rid="$(curl -sS -X POST "${auth[@]}" -H "Content-Type: application/json" "$API/repos/$DST/releases" \
-    -d '{"tag_name":"latest","name":"أحدث نسخة","body":"أحدث نسخة من $brand.","draft":false,"prerelease":false}' | jq -r '.id // empty')"
+    -d "$newrel" | jq -r '.id // empty')"
   [ -n "$rid" ] || { echo "فشل إنشاء الـ release"; exit 1; }
 fi
 
@@ -153,6 +155,7 @@ while read -r f; do
     [ -n "$old_alias" ] && curl -sS -o /dev/null -X DELETE "${auth[@]}" "$API/repos/$DST/releases/assets/$old_alias"
     curl -sS -X POST "${auth[@]}" -H "Content-Type: $ct" --data-binary "@$work/$f" \
       "$UPLOADS/repos/$DST/releases/$rid/assets?name=$alias" | jq -c '{name,size,state}'
+    printf '%s\n' "$alias" >> "$work/aliases"
   fi
 done < "$work/pairs"
 
@@ -198,6 +201,16 @@ mv="$(fetch_manifest mail-desktop.json version)"
 [ -n "$av" ] && body="$body"$'\n\n'"- أندرويد: $av"
 [ -n "$dv" ] && body="$body"$'\n'"- ويندوز: $dv"
 [ -n "$mv" ] && body="$body"$'\n'"- ويندوز بريد رَسْل: $mv"
+
+# روابط مباشرة للأسماء التجارية اللي اترفعت في التشغيلة دي
+if [ -s "$work/aliases" ]; then
+  links=""
+  while read -r a; do
+    [ -n "$a" ] || continue
+    links="${links:+$links · }[$a]($base/$a)"
+  done < "$work/aliases"
+  [ -n "$links" ] && body="$body"$'\n\n'"- تحميل: $links"
+fi
 curl -sS -o /dev/null -w "   body: %{http_code}\n" -X PATCH "${auth[@]}" -H "Content-Type: application/json" \
   "$API/repos/$DST/releases/$rid" -d "$(jq -nc --arg b "$body" '{body:$b}')"
 

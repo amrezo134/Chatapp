@@ -5,9 +5,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,11 +19,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.creatix.chatapp.repository.ChatRepository
 import com.google.firebase.firestore.FirebaseFirestore
@@ -29,22 +38,38 @@ import com.google.firebase.firestore.ListenerRegistration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
-data class StatusItem(val id: String, val uid: String, val name: String, val text: String, val imageUrl: String, val bg: Long, val at: Long)
+/** حالة واحدة: نص، صورة، أو فيديو (واحد بس منهم بيتعرض) وبتختفي بعد ٢٤ ساعة */
+data class StatusItem(
+    val id: String,
+    val uid: String,
+    val name: String,
+    val text: String,
+    val imageUrl: String,
+    val videoUrl: String,
+    val bg: Long,
+    val at: Long
+)
 
 private const val DAY_MS = 24L * 60 * 60 * 1000
 private val statusColors = listOf(0xFF1FA67A, 0xFF3E7BFA, 0xFFE5484D, 0xFF7F66FF, 0xFFFF9F5A, 0xFF333333)
 
-/** الحالات: نص أو صورة بتختفي بعد 24 ساعة. الأصحاب بس بيشوفوها (القواعد بتحمي القراءة). */
+/** الحالات: نص أو صورة أو فيديو بتختفي بعد 24 ساعة. الأصحاب بس بيشوفوها (القواعد بتحمي القراءة). */
 @Composable
 fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val ctx = LocalContext.current
     val db = remember { FirebaseFirestore.getInstance() }
     val byUser = remember { mutableStateMapOf<String, List<StatusItem>>() }
     val names = remember { mutableStateMapOf<String, String>() }
     var viewing by remember { mutableStateOf<List<StatusItem>?>(null) }
     var addText by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    // الصورة/الفيديو المختار بيتعدّل قبل النشر (نفس محرر الصور بتاع الشات)
+    var pendingImage by remember { mutableStateOf<ByteArray?>(null) }
+    var pendingVideo by remember { mutableStateOf<Uri?>(null) }
+    var captureFile by remember { mutableStateOf<File?>(null) }
     val scope = rememberCoroutineScope()
 
     DisposableEffect(myUid) {
@@ -56,8 +81,11 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
                 .addSnapshotListener { s, e ->
                     if (e != null || s == null) return@addSnapshotListener
                     val list = s.documents.map { d ->
-                        StatusItem(d.id, uid, d.getString("name") ?: "", d.getString("text") ?: "",
-                            d.getString("imageUrl") ?: "", d.getLong("bg") ?: 0xFF1FA67A, d.getLong("at") ?: 0L)
+                        StatusItem(
+                            d.id, uid, d.getString("name") ?: "", d.getString("text") ?: "",
+                            d.getString("imageUrl") ?: "", d.getString("videoUrl") ?: "",
+                            d.getLong("bg") ?: 0xFF1FA67A, d.getLong("at") ?: 0L
+                        )
                     }.sortedBy { it.at }
                     byUser[uid] = list
                     list.firstOrNull()?.let { names[uid] = it.name }
@@ -75,27 +103,79 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
         onDispose { fr.remove(); regs.values.forEach { it.remove() } }
     }
 
-    fun post(text: String, imageUrl: String, bg: Long) {
+    fun post(text: String, imageUrl: String, videoUrl: String, bg: Long) {
         db.collection("users").document(myUid).collection("statuses").add(
-            mapOf("name" to myName, "text" to text, "imageUrl" to imageUrl, "bg" to bg, "at" to System.currentTimeMillis())
+            mapOf(
+                "name" to myName, "text" to text, "imageUrl" to imageUrl,
+                "videoUrl" to videoUrl, "bg" to bg, "at" to System.currentTimeMillis()
+            )
         )
+    }
+
+    /**
+     * رفع مرفق الحالة. المرفقات بتتمسح من السيرفر بعد ٣٠ يوم زي أي ملف مرفوع (expire = true)،
+     * والحالة نفسها بتختفي بعد ٢٤ ساعة. الفيديو بيوصل هنا مضغوط وجاهز فمش بيتعاد ترميزه.
+     */
+    suspend fun upload(bytes: ByteArray, fileName: String, mime: String): String? = withContext(Dispatchers.IO) {
+        try {
+            ChatRepository().uploadFileToCloudflare(
+                ctx.applicationContext, bytes, fileName, mime, expire = true, precompressed = true
+            )
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun publishImage(bytes: ByteArray) {
+        busy = true
+        error = null
+        scope.launch {
+            val url = upload(bytes, "status.jpg", "image/jpeg")
+            busy = false
+            if (url == null) error = "فشل رفع الحالة" else post("", url, "", 0xFF000000)
+        }
+    }
+
+    fun publishVideo(bytes: ByteArray) {
+        busy = true
+        error = null
+        scope.launch {
+            val url = upload(bytes, "status_video.mp4", "video/mp4")
+            busy = false
+            if (url == null) error = "فشل رفع فيديو الحالة" else post("", "", url, 0xFF000000)
+        }
     }
 
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         uri ?: return@rememberLauncherForActivityResult
-        busy = true
         scope.launch {
-            try {
-                val bytes = withContext(Dispatchers.IO) { ctx.contentResolver.openInputStream(uri)?.readBytes() }
-                val mime = ctx.contentResolver.getType(uri) ?: "image/jpeg"
-                if (bytes != null) {
-                    val url = ChatRepository().uploadFileToCloudflare(ctx.applicationContext, bytes, "status.${mime.substringAfterLast('/')}", mime)
-                    post("", url, 0xFF000000)
-                }
-            } catch (e: Exception) {
-                android.widget.Toast.makeText(ctx, "فشل رفع الحالة", android.widget.Toast.LENGTH_SHORT).show()
+            val bytes = withContext(Dispatchers.IO) {
+                try { ctx.contentResolver.openInputStream(uri)?.readBytes() } catch (e: Exception) { null }
             }
-            busy = false
+            if (bytes != null) pendingImage = bytes else error = "مش قادر أقرا الصورة"
+        }
+    }
+
+    val pickVideo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        uri ?: return@rememberLauncherForActivityResult
+        pendingVideo = uri
+    }
+
+    val recordVideo = rememberLauncherForActivityResult(ActivityResultContracts.CaptureVideo()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        pendingVideo = uri
+    }
+
+    fun startRecording() {
+        try {
+            val f = File.createTempFile("status_rec_", ".mp4", ctx.cacheDir)
+            captureFile = f
+            val u = androidx.core.content.FileProvider.getUriForFile(
+                ctx, ctx.packageName + ".fileprovider", f
+            )
+            recordVideo.launch(u)
+        } catch (e: Exception) {
+            error = "مش قادر أفتح الكاميرا"
         }
     }
 
@@ -106,11 +186,23 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
                     Text("الحالات", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     TextButton(onClick = onClose) { Text("إغلاق") }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Button(onClick = { addText = true }, enabled = !busy) { Text("حالة نص") }
-                    Button(onClick = { pickImage.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !busy) { Text("حالة صورة") }
+                    Button(
+                        onClick = { pickImage.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        enabled = !busy
+                    ) { Text("حالة صورة") }
+                    Button(
+                        onClick = { pickVideo.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
+                        enabled = !busy
+                    ) { Text("حالة فيديو") }
+                    OutlinedButton(onClick = { startRecording() }, enabled = !busy) { Text("تصوير") }
                 }
                 if (busy) Text("برفع الحالة...", fontSize = 12.sp)
+                error?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
                 Spacer(Modifier.height(8.dp))
                 Text("الحالة بتختفي بعد 24 ساعة وأصحابك بس بيشوفوها.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
@@ -128,14 +220,46 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
                             }
                             Spacer(Modifier.width(12.dp))
                             Column {
-                                Text(if (uid == myUid) "حالتي" else (names[uid] ?: "صديق"))
-                                Text(android.text.format.DateFormat.format("hh:mm a", list.last().at).toString(), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(if (uid == myUid) "حالتي" else (names[uid] ?: "صديق"))
+                                    if (list.any { it.videoUrl.isNotBlank() }) {
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("▶", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                Text(
+                                    android.text.format.DateFormat.format("hh:mm a", list.last().at).toString(),
+                                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    // محرر الصور نفسه بتاع الشات جوه الحالة: قص/رسم/نص/ملصق قبل النشر
+    pendingImage?.let { bytes ->
+        ImageEditorDialog(
+            source = bytes,
+            onDone = { edited -> pendingImage = null; publishImage(edited) },
+            onSkip = { pendingImage = null; publishImage(bytes) },
+            onCancel = { pendingImage = null }
+        )
+    }
+
+    // محرر الفيديو: قص المدة + نص أو رسم بيتحرق على الفيديو كله
+    pendingVideo?.let { v ->
+        VideoStatusEditorDialog(
+            uri = v,
+            onDone = { out -> pendingVideo = null; captureFile?.let { try { it.delete() } catch (_: Exception) { } }; publishVideo(out) },
+            onCancel = {
+                pendingVideo = null
+                captureFile?.let { try { it.delete() } catch (_: Exception) { } }
+                captureFile = null
+            }
+        )
     }
 
     if (addText) {
@@ -155,7 +279,7 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
                     }
                 }
             },
-            confirmButton = { TextButton(enabled = t.isNotBlank(), onClick = { post(t.trim(), "", c); addText = false }) { Text("نشر") } },
+            confirmButton = { TextButton(enabled = t.isNotBlank(), onClick = { post(t.trim(), "", "", c); addText = false }) { Text("نشر") } },
             dismissButton = { TextButton(onClick = { addText = false }) { Text("إلغاء") } }
         )
     }
@@ -164,12 +288,21 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
         var idx by remember(list.firstOrNull()?.uid) { mutableStateOf(0) }
         val cur = list.getOrNull(idx)
         if (cur == null) { viewing = null } else Dialog(onDismissRequest = { viewing = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            val hasVideo = cur.videoUrl.isNotBlank()
+            fun next() { if (idx + 1 < list.size) idx++ else viewing = null }
             Box(
-                Modifier.fillMaxSize().background(if (cur.imageUrl.isBlank()) Color(cur.bg) else com.creatix.chatapp.ui.theme.ScrimBlack)
-                    .clickable { if (idx + 1 < list.size) idx++ else viewing = null },
+                Modifier.fillMaxSize()
+                    .background(if (cur.imageUrl.isBlank() && !hasVideo) Color(cur.bg) else com.creatix.chatapp.ui.theme.ScrimBlack)
+                    .clickable { next() },
                 contentAlignment = Alignment.Center
             ) {
-                if (cur.imageUrl.isNotBlank()) AsyncImage(model = cur.imageUrl, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                when {
+                    hasVideo -> StatusVideo(cur.videoUrl, onEnded = { next() })
+                    cur.imageUrl.isNotBlank() -> AsyncImage(
+                        model = cur.imageUrl, contentDescription = null,
+                        contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()
+                    )
+                }
                 if (cur.text.isNotBlank()) Text(cur.text, color = com.creatix.chatapp.ui.theme.OnDark, fontSize = 26.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(32.dp))
                 Column(Modifier.align(Alignment.TopStart).padding(16.dp)) {
                     Text("${idx + 1}/${list.size}  ${if (cur.uid == myUid) "حالتي" else cur.name}", color = com.creatix.chatapp.ui.theme.OnDark)
@@ -184,4 +317,43 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
             }
         }
     }
+}
+
+/**
+ * تشغيل فيديو الحالة: بيشتغل لوحده، وبيرجع [onEnded] لما يخلص عشان نروح للحالة اللي بعده.
+ * بيمر على نفس صلاحية الملفات (تسجيل الدخول) زي أي فيديو في الشات.
+ */
+@Composable
+private fun StatusVideo(url: String, onEnded: () -> Unit) {
+    val ctx = LocalContext.current
+    val player = remember(url) {
+        ExoPlayer.Builder(ctx)
+            .setMediaSourceFactory(com.creatix.chatapp.util.AuthToken.mediaSourceFactory(ctx))
+            .build().apply {
+                setMediaItem(MediaItem.fromUri(Uri.parse(url)))
+                playWhenReady = true
+                prepare()
+            }
+    }
+    DisposableEffect(player) {
+        val l = object : Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_ENDED) onEnded()
+            }
+        }
+        player.addListener(l)
+        onDispose { player.removeListener(l); player.release() }
+    }
+    AndroidView(
+        factory = { c ->
+            PlayerView(c).apply {
+                this.player = player
+                useController = false
+                isClickable = false
+                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+            }
+        },
+        modifier = Modifier.fillMaxSize()
+    )
 }

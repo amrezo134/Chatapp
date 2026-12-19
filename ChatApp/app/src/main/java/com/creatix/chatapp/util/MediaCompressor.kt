@@ -7,8 +7,13 @@ import android.net.Uri
 import android.os.Build
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.Size
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.Crop
+import androidx.media3.effect.BitmapOverlay
+import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.Effects
@@ -124,6 +129,81 @@ object MediaCompressor {
         }
     }
 
+    /**
+     * قص فيديو + حرق الرسم اللي المستخدم عمله (نص/خط) على الفيديو كله في نفس الترميز.
+     * [displayW]/[displayH] مقاس الفيديو زي ما بيتعرض على الشاشة (بعد اللف)، والرسم بيتنده بمقاس
+     * لوحة بنحسبها من كادر المُرمِّز نفسه (شوف [overlayPlan]) عشان يوصل في مكانه الصح.
+     * بيرجع بايتات الـ mp4 أو null لو فشل.
+     */
+    suspend fun trimVideoWithOverlay(
+        context: Context,
+        input: Uri,
+        startMs: Long,
+        endMs: Long,
+        displayW: Int,
+        displayH: Int,
+        draw: ((android.graphics.Canvas, Int, Int) -> Unit)?
+    ): ByteArray? {
+        var output: File? = null
+        return try {
+            output = File.createTempFile("video_edit_", ".mp4", context.cacheDir)
+            val overlay = draw?.let { CanvasOverlay(displayW, displayH, it) }
+            val ok = runTransformer(
+                context, input, output.absolutePath, true,
+                clipStartMs = startMs, clipEndMs = endMs,
+                maxHeight = VIDEO_MAX_HEIGHT, bitrate = VIDEO_BITRATE, overlay = overlay
+            )
+            if (!ok) return null
+            val r = output.readBytes()
+            if (r.isEmpty()) null else r
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        } finally {
+            try { output?.delete() } catch (_: Exception) {}
+        }
+    }
+
+    /**
+     * طبقة رسم ثابتة على الفيديو كله: بترسم مرة واحدة بمقاس الكادر اللي المُرمِّز بيشوفه،
+     * وبتلف لو الكادر اتجاهه متعاكس مع اتجاه العرض (فيديو طولي من الموبايل).
+     */
+    @androidx.annotation.OptIn(UnstableApi::class)
+    private class CanvasOverlay(
+        private val displayW: Int,
+        private val displayH: Int,
+        private val draw: (android.graphics.Canvas, Int, Int) -> Unit
+    ) : BitmapOverlay() {
+        private var frame: Size? = null
+        private var baked: Bitmap? = null
+
+        override fun configure(videoSize: Size) {
+            frame = videoSize
+            baked = null
+        }
+
+        override fun getBitmap(presentationTimeUs: Long): Bitmap {
+            baked?.let { return it }
+            val f = frame ?: Size(displayW, displayH)
+            val plan = overlayPlan(displayW, displayH, f.width, f.height)
+            val art = Bitmap.createBitmap(plan.artworkW, plan.artworkH, Bitmap.Config.ARGB_8888)
+            draw(android.graphics.Canvas(art), art.width, art.height)
+            val out = if (plan.rotateDeg == 0) art else {
+                val rotated = Bitmap.createBitmap(plan.canvasW, plan.canvasH, Bitmap.Config.ARGB_8888)
+                val m = android.graphics.Matrix()
+                m.postRotate(plan.rotateDeg.toFloat())
+                if (plan.rotateDeg < 0) m.postTranslate(0f, plan.artworkW.toFloat())
+                else m.postTranslate(plan.artworkH.toFloat(), 0f)
+                android.graphics.Canvas(rotated).drawBitmap(
+                    art, m, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+                )
+                rotated
+            }
+            baked = out
+            return out
+        }
+    }
+
     /** ترميز جديد للفيديو: H.264 بحد أقصى 720p وبيتريت أقل. بيرجع null لو فشل أو مفيش توفير */
     suspend fun transcodeVideoIfNeeded(
         context: Context, bytes: ByteArray, fileName: String, mimeType: String
@@ -172,7 +252,8 @@ object MediaCompressor {
         context: Context, input: Uri, outputPath: String, isVideo: Boolean,
         clipStartMs: Long = -1L, clipEndMs: Long = -1L,
         maxHeight: Int = VIDEO_MAX_HEIGHT, bitrate: Int = VIDEO_BITRATE,
-        cropRect: FloatArray? = null, removeAudio: Boolean = false
+        cropRect: FloatArray? = null, removeAudio: Boolean = false,
+        overlay: TextureOverlay? = null
     ): Boolean = withContext(Dispatchers.Main) {
         suspendCancellableCoroutine { cont ->
             val encoderFactory = DefaultEncoderFactory.Builder(context)
@@ -213,7 +294,8 @@ object MediaCompressor {
                             cropRect?.takeIf { it[2] - it[0] < 0.999f || it[3] - it[1] < 0.999f }?.let {
                                 Crop(-1f + 2f * it[0], -1f + 2f * it[2], 1f - 2f * it[3], 1f - 2f * it[1])
                             },
-                            Presentation.createForHeight(maxHeight)
+                            Presentation.createForHeight(maxHeight),
+                            overlay?.let { OverlayEffect(listOf(it)) }
                         )))
                         .build()
                     transformer.start(

@@ -130,7 +130,7 @@ private fun angleTo(item: Any, p: Offset, aspect: Float): Float {
 }
 
 /** مسافة اللمسة عن النص في إحداثياته بعد فك الدوران (0 = جواه) */
-private fun hitScore(t: EText, nx: Float, ny: Float, aspect: Float): Float {
+internal fun hitScore(t: EText, nx: Float, ny: Float, aspect: Float): Float {
     val dx = nx - t.x
     val dy = (ny - t.y) * aspect
     val a = Math.toRadians(-t.rot.toDouble())
@@ -156,9 +156,9 @@ private fun hitScoreSticker(st: ESticker, nx: Float, ny: Float, aspect: Float): 
     return ox * ox + oy * oy
 }
 
-private class EStroke(val color: Int, val width: Float) { val pts = mutableStateListOf<Offset>() }
+internal class EStroke(val color: Int, val width: Float) { val pts = mutableStateListOf<Offset>() }
 
-private class EText(val text: String, color0: Int) {
+internal class EText(val text: String, color0: Int) {
     // لون النص بيتغير من شريط الألوان حتى بعد ما النص يتكتب
     var color by mutableStateOf(color0)
     var x by mutableStateOf(0.5f)
@@ -169,7 +169,7 @@ private class EText(val text: String, color0: Int) {
 }
 
 /** ملصق أو إيموجي محفوظ كصورة جوه الصورة نفسها (بيتحرق عليها وقت الحفظ) */
-private class ESticker(val bmp: Bitmap) {
+internal class ESticker(val bmp: Bitmap) {
     var x by mutableStateOf(0.5f)
     var y by mutableStateOf(0.5f)
     var scale by mutableStateOf(0.3f) // نسبة من عرض الصورة
@@ -179,7 +179,7 @@ private class ESticker(val bmp: Bitmap) {
 private val EDIT_EMOJIS = listOf("😀","😂","😍","😎","👍","❤️","🔥","🎉","🙏","✨","😢","💔")
 
 /** سهم مرسوم على الصورة: من نقطة لنقطة، وبيتحرق على الصورة وقت الحفظ */
-private class EArrow(val color: Int, val width: Float) {
+internal class EArrow(val color: Int, val width: Float) {
     var x1 by mutableStateOf(0.5f)
     var y1 by mutableStateOf(0.5f)
     var x2 by mutableStateOf(0.5f)
@@ -204,17 +204,17 @@ private fun adjustMatrix(bright: Float, contrast: Float): android.graphics.Color
 }
 
 /** إعدادات القلم اللي بتفضل محفوظة طول الجلسة (سُمك الخط واللون) */
-private object EditToolState {
+internal object EditToolState {
     var thick by mutableStateOf(0.012f)
     var color by mutableStateOf(0xFFE53935.toInt())
 }
 
-private val PALETTE = listOf(
+internal val PALETTE = listOf(
     0xFFFFFFFF.toInt(), 0xFF000000.toInt(), 0xFFE53935.toInt(), 0xFFFFB300.toInt(),
     0xFF43A047.toInt(), 0xFF1E88E5.toInt(), 0xFF8E24AA.toInt()
 )
 
-private fun drawOverlays(
+internal fun drawOverlays(
     c: android.graphics.Canvas, w: Int, h: Int,
     strokes: List<EStroke>, texts: List<EText>, stickers: List<ESticker> = emptyList(),
     arrows: List<EArrow> = emptyList()

@@ -19,20 +19,38 @@ kind="${1:?usage: publish-downloads.sh <android|desktop|mail-android|mail-deskto
 want_tag="${2:-}"
 
 case "$kind" in
-  android)      SRC="amrezo134/Chatapp";      PREFIX="Release_v";     DST="amrezo134/chatapp-downloads" ;;
-  desktop)      SRC="amrezo134/Chatapp";      PREFIX="Desktop_v";     DST="amrezo134/chatapp-downloads" ;;
-  mail-android) SRC="amrezo134/Creatix-Mail"; PREFIX="MailRelease_v"; DST="amrezo134/creatix-mail-downloads" ;;
-  mail-desktop) SRC="amrezo134/Chatapp";      PREFIX="MailDesktop_v"; DST="amrezo134/creatix-mail-downloads" ;;
+  android)      SRC="amrezo134/Chatapp";      PREFIX="Release_v";     DST_NEW="amrezo134/Rasl";      DST_OLD="amrezo134/chatapp-downloads" ;;
+  desktop)      SRC="amrezo134/Chatapp";      PREFIX="Desktop_v";     DST_NEW="amrezo134/Rasl";      DST_OLD="amrezo134/chatapp-downloads" ;;
+  mail-android) SRC="amrezo134/Creatix-Mail"; PREFIX="MailRelease_v"; DST_NEW="amrezo134/Rasl-mail"; DST_OLD="amrezo134/creatix-mail-downloads" ;;
+  mail-desktop) SRC="amrezo134/Chatapp";      PREFIX="MailDesktop_v"; DST_NEW="amrezo134/Rasl-mail"; DST_OLD="amrezo134/creatix-mail-downloads" ;;
   *) echo "نوع غير معروف: $kind"; exit 2 ;;
 esac
 
 auth=(-H "Authorization: token $GH_TOKEN" -H "Accept: application/vnd.github+json")
 
-priv="$(curl -sS "${auth[@]}" "$API/repos/$DST" | jq -r 'if has("private") then (.private|tostring) else "missing" end')"
+# الريبو العام: بنجرّب الاسم الجديد الأول وبعدين القديم، فالاسكربت يشتغل قبل تغيير الاسم وبعده
+pick_dst() {
+  local code
+  code="$(curl -sSL -o /dev/null -w '%{http_code}' "${auth[@]}" "$API/repos/$1")"
+  [ "$code" = "200" ] && { echo "$1"; return 0; }
+  return 1
+}
+if pick_dst "$DST_NEW" >/dev/null; then DST="$DST_NEW"; elif pick_dst "$DST_OLD" >/dev/null; then DST="$DST_OLD"; else
+  echo "مفيش ريبو عام باسم $DST_NEW ولا $DST_OLD"; exit 1
+fi
+echo "== الريبو العام: $DST"
+
+priv="$(curl -sSL "${auth[@]}" "$API/repos/$DST" | jq -r 'if has("private") then (.private|tostring) else "missing" end')"
 [ "$priv" = "false" ] || { echo "الريبو العام $DST مش موجود أو مش عام ($priv)"; exit 1; }
 
+# علامة تجارية حسب النوع، بتُستخدم في وصف الإصدار
+case "$kind" in
+  android|desktop) brand="رَسْل" ;;
+  *) brand="بريد رَسْل" ;;
+esac
+
 echo "== أحدث نسخة من $SRC"
-rels="$(curl -sS "${auth[@]}" "$API/repos/$SRC/releases?per_page=100")"
+rels="$(curl -sSL "${auth[@]}" "$API/repos/$SRC/releases?per_page=100")"
 if [ -n "$want_tag" ]; then tag="$want_tag"; else
   tag="$(echo "$rels" | jq -r --arg p "$PREFIX" '[.[] | select((.draft|not) and (.tag_name|startswith($p)))][0].tag_name // empty')"
 fi
@@ -56,8 +74,23 @@ map_asset() {
   esac
 }
 
+# الاسم التجاري اللي الناس بتشوفه، جنب الاسم القديم اللي التحديث بيعتمد عليه.
+# القديم ما بيتشالش ولا بيتغير، عشان أي نسخة مثبتة أو رابط قديم يفضل شغال.
+alias_name() {
+  case "$1" in
+    Chatapp.apk) echo "Rasl.apk" ;;
+    CreatixMail.apk) echo "Rasl-Mail.apk" ;;
+    Chatapp-Desktop-Setup.exe) echo "Rasl-Setup.exe" ;;
+    Chatapp-Desktop-Portable.zip) echo "Rasl-Portable.zip" ;;
+    CreatixMail-Desktop-Setup.exe) echo "Rasl-Mail-Setup.exe" ;;
+    CreatixMail-Desktop-Portable.zip) echo "Rasl-Mail-Portable.zip" ;;
+    *) echo "" ;;
+  esac
+}
+
 echo "== تنزيل الملفات"
 : > "$work/pairs"
+: > "$work/aliases"
 while IFS=$'\t' read -r name url; do
   [ -n "$name" ] || continue
   pub="$(map_asset "$name")"
@@ -95,8 +128,9 @@ done < "$work/pairs"
 rid="$(curl -sS "${auth[@]}" "$API/repos/$DST/releases/tags/latest" | jq -r '.id // empty')"
 if [ -z "$rid" ]; then
   echo "== إنشاء release ثابت اسمه latest"
+  newrel="$(jq -nc --arg b "أحدث نسخة من $brand." '{tag_name:"latest",name:"أحدث نسخة",body:$b,draft:false,prerelease:false}')"
   rid="$(curl -sS -X POST "${auth[@]}" -H "Content-Type: application/json" "$API/repos/$DST/releases" \
-    -d '{"tag_name":"latest","name":"أحدث نسخة","body":"أحدث نسخة من تطبيقات Chatapp.","draft":false,"prerelease":false}' | jq -r '.id // empty')"
+    -d "$newrel" | jq -r '.id // empty')"
   [ -n "$rid" ] || { echo "فشل إنشاء الـ release"; exit 1; }
 fi
 
@@ -114,12 +148,21 @@ while read -r f; do
   esac
   curl -sS -X POST "${auth[@]}" -H "Content-Type: $ct" --data-binary "@$work/$f" \
     "$UPLOADS/repos/$DST/releases/$rid/assets?name=$f" | jq -c '{name,size,state}'
+  # نسخة بالاسم التجاري، نفس البايتات بالظبط، والاسم القديم بيفضل مكانه
+  alias="$(alias_name "$f")"
+  if [ -n "$alias" ]; then
+    old_alias="$(echo "$existing" | jq -r --arg n "$alias" '.[] | select(.name==$n) | .id')"
+    [ -n "$old_alias" ] && curl -sS -o /dev/null -X DELETE "${auth[@]}" "$API/repos/$DST/releases/assets/$old_alias"
+    curl -sS -X POST "${auth[@]}" -H "Content-Type: $ct" --data-binary "@$work/$f" \
+      "$UPLOADS/repos/$DST/releases/$rid/assets?name=$alias" | jq -c '{name,size,state}'
+    printf '%s\n' "$alias" >> "$work/aliases"
+  fi
 done < "$work/pairs"
 
 # المانيفستات: latest.json للأندرويد بيشاور على ملف الأبك الثابت
 base="https://github.com/$DST/releases/download/latest"
 if [ -f "$work/latest.json" ]; then
-  echo "== تصحيح apkUrl"
+  echo "== تصحيح apkUrl (بيفضل على الاسم القديم عن قصد: تحديث الموبايل بيعتمد عليه)"
   apk_pub="Chatapp.apk"; [ "$kind" = "mail-android" ] && apk_pub="CreatixMail.apk"
   jq --arg u "$base/$apk_pub" '.apkUrl = $u' "$work/latest.json" > "$work/latest.tmp"
   old="$(curl -sS "${auth[@]}" "$API/repos/$DST/releases/$rid/assets?per_page=100" | jq -r '.[] | select(.name=="latest.json") | .id')"
@@ -143,7 +186,7 @@ fi
 
 # تحديث وصف الـ release بآخر الأرقام
 echo "== تحديث الوصف"
-body="أحدث نسخة من تطبيقات Chatapp. الملفات بتتبدّل هنا أول ما تنزل نسخة جديدة."
+body="أحدث نسخة من $brand. الملفات بتتبدّل هنا أول ما تنزل نسخة جديدة."
 fetch_manifest() {
   local name="$1" field="$2"
   local aid
@@ -157,7 +200,17 @@ dv="$(fetch_manifest desktop.json version)"
 mv="$(fetch_manifest mail-desktop.json version)"
 [ -n "$av" ] && body="$body"$'\n\n'"- أندرويد: $av"
 [ -n "$dv" ] && body="$body"$'\n'"- ويندوز: $dv"
-[ -n "$mv" ] && body="$body"$'\n'"- ويندوز Creatix Mail: $mv"
+[ -n "$mv" ] && body="$body"$'\n'"- ويندوز بريد رَسْل: $mv"
+
+# روابط مباشرة للأسماء التجارية اللي اترفعت في التشغيلة دي
+if [ -s "$work/aliases" ]; then
+  links=""
+  while read -r a; do
+    [ -n "$a" ] || continue
+    links="${links:+$links · }[$a]($base/$a)"
+  done < "$work/aliases"
+  [ -n "$links" ] && body="$body"$'\n\n'"- تحميل: $links"
+fi
 curl -sS -o /dev/null -w "   body: %{http_code}\n" -X PATCH "${auth[@]}" -H "Content-Type: application/json" \
   "$API/repos/$DST/releases/$rid" -d "$(jq -nc --arg b "$body" '{body:$b}')"
 

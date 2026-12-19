@@ -19,20 +19,20 @@ kind="${1:?usage: publish-downloads.sh <android|desktop|mail-android|mail-deskto
 want_tag="${2:-}"
 
 case "$kind" in
-  android)      SRC="amrezo134/Chatapp";      PREFIX="Release_v";     DST="amrezo134/chatapp-downloads" ;;
-  desktop)      SRC="amrezo134/Chatapp";      PREFIX="Desktop_v";     DST="amrezo134/chatapp-downloads" ;;
-  mail-android) SRC="amrezo134/Creatix-Mail"; PREFIX="MailRelease_v"; DST="amrezo134/creatix-mail-downloads" ;;
-  mail-desktop) SRC="amrezo134/Chatapp";      PREFIX="MailDesktop_v"; DST="amrezo134/creatix-mail-downloads" ;;
+  android)      SRC="amrezo134/Chatapp";      PREFIX="Release_v";     DST="amrezo134/rasl" ;;
+  desktop)      SRC="amrezo134/Chatapp";      PREFIX="Desktop_v";     DST="amrezo134/rasl" ;;
+  mail-android) SRC="amrezo134/Creatix-Mail"; PREFIX="MailRelease_v"; DST="amrezo134/rasl_mail" ;;
+  mail-desktop) SRC="amrezo134/Chatapp";      PREFIX="MailDesktop_v"; DST="amrezo134/rasl_mail" ;;
   *) echo "نوع غير معروف: $kind"; exit 2 ;;
 esac
 
 auth=(-H "Authorization: token $GH_TOKEN" -H "Accept: application/vnd.github+json")
 
-priv="$(curl -sS "${auth[@]}" "$API/repos/$DST" | jq -r 'if has("private") then (.private|tostring) else "missing" end')"
+priv="$(curl -sSL "${auth[@]}" "$API/repos/$DST" | jq -r 'if has("private") then (.private|tostring) else "missing" end')"
 [ "$priv" = "false" ] || { echo "الريبو العام $DST مش موجود أو مش عام ($priv)"; exit 1; }
 
 echo "== أحدث نسخة من $SRC"
-rels="$(curl -sS "${auth[@]}" "$API/repos/$SRC/releases?per_page=100")"
+rels="$(curl -sSL "${auth[@]}" "$API/repos/$SRC/releases?per_page=100")"
 if [ -n "$want_tag" ]; then tag="$want_tag"; else
   tag="$(echo "$rels" | jq -r --arg p "$PREFIX" '[.[] | select((.draft|not) and (.tag_name|startswith($p)))][0].tag_name // empty')"
 fi
@@ -92,7 +92,7 @@ while read -r f; do
 done < "$work/pairs"
 
 # الـ release الثابت في الريبو العام
-rid="$(curl -sS "${auth[@]}" "$API/repos/$DST/releases/tags/latest" | jq -r '.id // empty')"
+rid="$(curl -sSL "${auth[@]}" "$API/repos/$DST/releases/tags/latest" | jq -r '.id // empty')"
 if [ -z "$rid" ]; then
   echo "== إنشاء release ثابت اسمه latest"
   rid="$(curl -sS -X POST "${auth[@]}" -H "Content-Type: application/json" "$API/repos/$DST/releases" \
@@ -101,7 +101,7 @@ if [ -z "$rid" ]; then
 fi
 
 echo "== تبديل الملفات في release latest"
-existing="$(curl -sS "${auth[@]}" "$API/repos/$DST/releases/$rid/assets?per_page=100")"
+existing="$(curl -sSL "${auth[@]}" "$API/repos/$DST/releases/$rid/assets?per_page=100")"
 while read -r f; do
   old="$(echo "$existing" | jq -r --arg n "$f" '.[] | select(.name==$n) | .id')"
   if [ -n "$old" ]; then

@@ -14,7 +14,7 @@ object MailApp {
     const val PACKAGE = "com.creatix.chatmail"
 
     /** صفحة آخر نسخة من تطبيق البريد (بتفتح في المتصفح، مش تنزيل صامت) */
-    const val DOWNLOAD_URL = "https://github.com/amrezo134/Rasl_mail/releases/latest"
+    const val DOWNLOAD_URL = "https://github.com/amrezo134/Rasl-mail/releases/latest"
 
     private const val TAG = "MailApp"
 

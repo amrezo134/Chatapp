@@ -219,7 +219,7 @@ async function fetchReleaseFrom(RELEASE_REPO, env, now) {
 // بتوكن بيتقرا من سيرفر الـ Worker بس (env.GITHUB_TOKEN)، ومبيوصلش لأي تطبيق.
 const DESKTOP_APPS = {
   "desktop": { repos: ["amrezo134/Rasl", "amrezo134/Chatapp"], file: "desktop.json", prefix: "Desktop_v" },
-  "mail-desktop": { repos: ["amrezo134/Rasl_mail", "amrezo134/Chatapp"], file: "mail-desktop.json", prefix: "MailDesktop_v" },
+  "mail-desktop": { repos: ["amrezo134/Rasl-mail", "amrezo134/Chatapp"], file: "mail-desktop.json", prefix: "MailDesktop_v" },
 };
 const PRIVATE_REPO = "amrezo134/Chatapp";
 const desktopCache = new Map();

@@ -4,7 +4,7 @@ import android.net.Uri
 import android.os.Looper
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
@@ -55,15 +55,15 @@ object AuthToken {
     fun headersFor(url: String): Map<String, String> =
         if (isWorkerFile(url)) current()?.let { mapOf("Authorization" to "Bearer $it") } ?: emptyMap() else emptyMap()
 
-    /**
-     * مصدر وسائط لـ ExoPlayer: ملفات الـ Worker بتتفتح من نقل صارم من غير redirect ومعاه التوكن،
-     * وأي رابط تاني بيمشي على النقل العادي من غير أي توكن (شوف [RoutedMediaDataSource]).
-     */
+    /** مصدر وسائط لـ ExoPlayer بيحط التوكن على طلبات الـ Worker */
     @androidx.annotation.OptIn(UnstableApi::class)
     fun mediaSourceFactory(context: android.content.Context): DefaultMediaSourceFactory {
-        val factory = object : DataSource.Factory {
-            override fun createDataSource(): DataSource = RoutedMediaDataSource(context)
+        val resolving = ResolvingDataSource.Factory(DefaultDataSource.Factory(context.applicationContext)) { spec ->
+            if (isWorkerFile(spec.uri)) {
+                val t = current()
+                if (t != null) spec.withAdditionalHeaders(mapOf("Authorization" to "Bearer $t")) else spec
+            } else spec
         }
-        return DefaultMediaSourceFactory(context.applicationContext).setDataSourceFactory(factory)
+        return DefaultMediaSourceFactory(context.applicationContext).setDataSourceFactory(resolving)
     }
 }

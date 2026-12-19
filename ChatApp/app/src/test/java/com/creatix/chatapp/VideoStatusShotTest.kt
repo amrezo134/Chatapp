@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.creatix.chatapp.ui.screens.EMode
+import com.creatix.chatapp.ui.screens.StatusEntryRow
 import com.creatix.chatapp.ui.screens.VideoEditorChrome
 import com.creatix.chatapp.ui.theme.ChatAppTheme
 import com.creatix.chatapp.ui.theme.OnDark
@@ -44,6 +45,21 @@ class VideoStatusShotTest {
         deviceConfig = DeviceConfig.PIXEL_5.copy(locale = "ar-rEG"),
         showSystemUi = false
     )
+
+    @Test
+    fun statusEntryButtons() = paparazzi.snapshot(name = "status-entry") {
+        ChatAppTheme(darkTheme = false) {
+            Surface(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().padding(16.dp)) {
+                    Text("الحالات", fontSize = 22.sp)
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(10.dp))
+                    StatusEntryRow(enabled = true, onText = {}, onImage = {}, onVideo = {}, onRecord = {})
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(10.dp))
+                    Text("الحالة بتختفي بعد 24 ساعة وأصحابك بس بيشوفوها.", fontSize = 12.sp)
+                }
+            }
+        }
+    }
 
     @Test
     fun videoEditorDrawMode() = shot("video-editor-draw")

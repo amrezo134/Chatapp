@@ -7,6 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -219,21 +221,13 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
                     Text("الحالات", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     TextButton(onClick = onClose) { Text("إغلاق") }
                 }
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(onClick = { addText = true }, enabled = !busy) { Text("حالة نص") }
-                    Button(
-                        onClick = { pickImage.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                        enabled = !busy
-                    ) { Text("حالة صورة") }
-                    Button(
-                        onClick = { pickVideo.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
-                        enabled = !busy
-                    ) { Text("حالة فيديو") }
-                    OutlinedButton(onClick = { startRecording() }, enabled = !busy) { Text("تصوير") }
-                }
+                StatusEntryRow(
+                    enabled = !busy,
+                    onText = { addText = true },
+                    onImage = { pickImage.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onVideo = { pickVideo.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
+                    onRecord = { startRecording() }
+                )
                 if (busy) Text("برفع الحالة...", fontSize = 12.sp)
                 error?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
                 Spacer(Modifier.height(8.dp))
@@ -356,6 +350,31 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
                 ) { Text("حذف الحالة", color = com.creatix.chatapp.ui.theme.OnDark) }
             }
         }
+    }
+}
+
+/**
+ * أزرار إنشاء الحالة: نص، صورة (بيفتح محرر الصور)، فيديو (بيفتح محرر الفيديو)، وتصوير.
+ * FlowRow عشان الأربعة يفضلوا ظاهرين بالكامل حتى على أضيق شاشة.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun StatusEntryRow(
+    enabled: Boolean,
+    onText: () -> Unit,
+    onImage: () -> Unit,
+    onVideo: () -> Unit,
+    onRecord: () -> Unit
+) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Button(onClick = onText, enabled = enabled) { Text("حالة نص") }
+        Button(onClick = onImage, enabled = enabled) { Text("حالة صورة") }
+        Button(onClick = onVideo, enabled = enabled) { Text("حالة فيديو") }
+        OutlinedButton(onClick = onRecord, enabled = enabled) { Text("تصوير") }
     }
 }
 

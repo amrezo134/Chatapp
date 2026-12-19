@@ -37,13 +37,7 @@ object AuthToken {
         } catch (e: Exception) { null }
     }
 
-    /**
-     * هل الطلب ده لملف على الـ Worker بتاعنا؟ بيتأكد من الهوست بالظبط (مش أي حاجة بتنتهي بـ workers.dev)
-     * ومن مسار /file/، لأن التوكن بيتحط على الطلبات دي بس. أي رابط تاني (حتى لو شكله شبهنا) مبياخدش توكن.
-     */
-    fun isWorkerFile(host: String?, path: String?) = host != null && path != null &&
-        host.equals(com.creatix.chatapp.config.AppConfig.WORKER_HOST, ignoreCase = true) &&
-        path.startsWith("/file/")
+    fun isWorkerFile(host: String?, path: String?) = host != null && host.endsWith("workers.dev") && path != null && path.startsWith("/file/")
     fun isWorkerFile(uri: Uri) = isWorkerFile(uri.host, uri.path)
     fun isWorkerFile(url: String) = try { isWorkerFile(Uri.parse(url)) } catch (e: Exception) { false }
 

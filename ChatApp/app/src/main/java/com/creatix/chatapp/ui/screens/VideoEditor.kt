@@ -133,9 +133,10 @@ fun VideoStatusEditorDialog(
             val s = startMs
             val e = if (endMs > startMs) endMs else i.durationMs
             val hasArt = strokes.isNotEmpty() || texts.isNotEmpty()
-            val draw: ((android.graphics.Canvas, Int, Int) -> Unit)? = if (!hasArt) null else { c, w, h ->
+            val art: (android.graphics.Canvas, Int, Int) -> Unit = { c, w, h ->
                 drawOverlays(c, w, h, strokes.toList(), texts.toList())
             }
+            val draw: ((android.graphics.Canvas, Int, Int) -> Unit)? = if (hasArt) art else null
             val out = MediaCompressor.trimVideoWithOverlay(
                 context, uri, s, e, i.displayW, i.displayH, draw
             )

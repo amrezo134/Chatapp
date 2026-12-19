@@ -295,7 +295,7 @@ object MediaCompressor {
                                 Crop(-1f + 2f * it[0], -1f + 2f * it[2], 1f - 2f * it[3], 1f - 2f * it[1])
                             },
                             Presentation.createForHeight(maxHeight),
-                            overlay?.let { OverlayEffect(listOf(it)) }
+                            overlay?.let { OverlayEffect(com.google.common.collect.ImmutableList.of<TextureOverlay>(it)) }
                         )))
                         .build()
                     transformer.start(

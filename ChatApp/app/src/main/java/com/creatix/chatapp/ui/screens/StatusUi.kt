@@ -70,6 +70,7 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
     var pendingImage by remember { mutableStateOf<ByteArray?>(null) }
     var pendingVideo by remember { mutableStateOf<Uri?>(null) }
     var captureFile by remember { mutableStateOf<File?>(null) }
+    var captureUri by remember { mutableStateOf<Uri?>(null) }
     val scope = rememberCoroutineScope()
 
     DisposableEffect(myUid) {
@@ -161,19 +162,24 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
         pendingVideo = uri
     }
 
-    val recordVideo = rememberLauncherForActivityResult(ActivityResultContracts.CaptureVideo()) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        pendingVideo = uri
+    // الكاميرا بترجّع نجاح/فشل بس، والملف اللي بنمرره هو اللي بيتكتب فيه
+    val recordVideo = rememberLauncherForActivityResult(ActivityResultContracts.CaptureVideo()) { ok: Boolean ->
+        val u = captureUri
+        if (ok && u != null) pendingVideo = u else {
+            captureFile?.let { try { it.delete() } catch (_: Exception) { } }
+            captureFile = null
+            captureUri = null
+        }
     }
 
     fun startRecording() {
         try {
             val f = File.createTempFile("status_rec_", ".mp4", ctx.cacheDir)
             captureFile = f
-            val u = androidx.core.content.FileProvider.getUriForFile(
+            captureUri = androidx.core.content.FileProvider.getUriForFile(
                 ctx, ctx.packageName + ".fileprovider", f
             )
-            recordVideo.launch(u)
+            recordVideo.launch(captureUri!!)
         } catch (e: Exception) {
             error = "مش قادر أفتح الكاميرا"
         }
@@ -253,11 +259,18 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
     pendingVideo?.let { v ->
         VideoStatusEditorDialog(
             uri = v,
-            onDone = { out -> pendingVideo = null; captureFile?.let { try { it.delete() } catch (_: Exception) { } }; publishVideo(out) },
+            onDone = { out ->
+                pendingVideo = null
+                captureFile?.let { try { it.delete() } catch (_: Exception) { } }
+                captureFile = null
+                captureUri = null
+                publishVideo(out)
+            },
             onCancel = {
                 pendingVideo = null
                 captureFile?.let { try { it.delete() } catch (_: Exception) { } }
                 captureFile = null
+                captureUri = null
             }
         )
     }

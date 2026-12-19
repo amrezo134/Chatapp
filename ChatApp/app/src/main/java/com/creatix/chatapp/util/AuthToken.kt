@@ -3,8 +3,6 @@ package com.creatix.chatapp.util
 import android.net.Uri
 import android.os.Looper
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
@@ -37,22 +35,30 @@ object AuthToken {
         } catch (e: Exception) { null }
     }
 
-    fun isWorkerFile(host: String?, path: String?) = host != null && host.endsWith("workers.dev") && path != null && path.startsWith("/file/")
-    fun isWorkerFile(uri: Uri) = isWorkerFile(uri.host, uri.path)
+    /**
+     * هل ده ملف على الـ Worker بتاعنا بالظبط؟ البروتوكول https، والهوست بالظبط بتاعنا (مش أي حاجة
+     * بتنتهي بـ workers.dev)، والمنفذ الافتراضي (443 أو مش مذكور)، والمسار /file/.
+     * التوكن بيتحط على الطلبات دي بس، فأي رابط جاي من بيانات (زي videoUrl) على أوريجين تاني مبياخدش توكن.
+     */
+    fun isApprovedMediaUrl(scheme: String?, host: String?, port: Int, path: String?): Boolean =
+        scheme != null && scheme.equals("https", ignoreCase = true) &&
+            host != null && host.equals(com.creatix.chatapp.config.AppConfig.WORKER_HOST, ignoreCase = true) &&
+            (port == -1 || port == 443) &&
+            path != null && path.startsWith("/file/")
+
+    fun isWorkerFile(host: String?, path: String?) = isApprovedMediaUrl("https", host, 443, path)
+    fun isWorkerFile(uri: Uri) = isApprovedMediaUrl(uri.scheme, uri.host, uri.port, uri.path)
     fun isWorkerFile(url: String) = try { isWorkerFile(Uri.parse(url)) } catch (e: Exception) { false }
 
     fun headersFor(url: String): Map<String, String> =
         if (isWorkerFile(url)) current()?.let { mapOf("Authorization" to "Bearer $it") } ?: emptyMap() else emptyMap()
 
-    /** مصدر وسائط لـ ExoPlayer بيحط التوكن على طلبات الـ Worker */
+    /**
+     * مصدر وسائط لـ ExoPlayer: ملفات الـ Worker بتتفتح على OkHttp (مكتبة Media3 الرسمية) من غير redirect
+     * ومعاها التوكن، وأي رابط تاني بيفضل على النقل العادي من غير أي توكن (شوف [RoutingMediaDataSource]).
+     */
     @androidx.annotation.OptIn(UnstableApi::class)
-    fun mediaSourceFactory(context: android.content.Context): DefaultMediaSourceFactory {
-        val resolving = ResolvingDataSource.Factory(DefaultDataSource.Factory(context.applicationContext)) { spec ->
-            if (isWorkerFile(spec.uri)) {
-                val t = current()
-                if (t != null) spec.withAdditionalHeaders(mapOf("Authorization" to "Bearer $t")) else spec
-            } else spec
-        }
-        return DefaultMediaSourceFactory(context.applicationContext).setDataSourceFactory(resolving)
-    }
+    fun mediaSourceFactory(context: android.content.Context): DefaultMediaSourceFactory =
+        DefaultMediaSourceFactory(context.applicationContext)
+            .setDataSourceFactory(AuthorizedMediaSources.factory(context))
 }

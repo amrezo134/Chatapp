@@ -31,8 +31,8 @@ android {
         applicationId = "com.creatix.chatapp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 81
-        versionName = "2.80"
+        versionCode = 82
+        versionName = "2.81"
 
         ndk {
             // مكتبة المكالمات بتيجي لكل المعالجات؛ بنسيب ARM بس (تليفونات حقيقية)
@@ -119,6 +119,8 @@ dependencies {
     // Media3 (لتشغيل الفيديو جوه التطبيق)
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     implementation("androidx.media3:media3-ui:1.4.1")
+    // Media3 OkHttp: نقل ملفات الـ Worker الموثوقة (نفس إصدار Media3 ونفس OkHttp اللي في المشروع)
+    implementation("androidx.media3:media3-datasource-okhttp:1.4.1")
     // Media3 Transformer (ضغط الفيديو والصوت على الجهاز قبل الرفع)
     implementation("androidx.media3:media3-transformer:1.4.1")
     implementation("androidx.media3:media3-effect:1.4.1")

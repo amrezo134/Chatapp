@@ -39,7 +39,7 @@ internal fun authorizedMediaClientBuilder(base: OkHttpClient.Builder = OkHttpCli
 @androidx.annotation.OptIn(UnstableApi::class)
 internal class RoutingMediaDataSource(context: android.content.Context) : DataSource {
 
-    private val plain: DataSource = DefaultDataSource(context.applicationContext)
+    private val plain: DataSource = DefaultDataSource.Factory(context.applicationContext).createDataSource()
     private val authorized: DataSource = OkHttpDataSource.Factory(
         authorizedMediaClientBuilder().build()
     ).createDataSource()

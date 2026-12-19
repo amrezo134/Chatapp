@@ -51,10 +51,12 @@ class OverlayGeometryTest {
     }
 
     @Test
-    fun missingFrameSizeFallsBackToSomethingUsable() {
+    fun missingFrameSizeFallsBackToTheDisplaySizeWithoutRotating() {
         val p = overlayPlan(displayW = 1080, displayH = 1920, frameW = 0, frameH = 0)
-        assertEquals(1, p.canvasW)
-        assertEquals(1, p.canvasH)
+        assertEquals(1080, p.canvasW)
+        assertEquals(1920, p.canvasH)
+        assertEquals(1080, p.artworkW)
+        assertEquals(1920, p.artworkH)
         assertEquals(0, p.rotateDeg)
     }
 }

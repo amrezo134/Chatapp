@@ -24,10 +24,12 @@ data class OverlayPlan(
 const val OVERLAY_ROTATION_DEG = -90
 
 fun overlayPlan(displayW: Int, displayH: Int, frameW: Int, frameH: Int): OverlayPlan {
-    val fw = if (frameW > 0) frameW else 1
-    val fh = if (frameH > 0) frameH else 1
     val dw = if (displayW > 0) displayW else 1
     val dh = if (displayH > 0) displayH else 1
+    // من غير مقاس كادر (مفيش معلومات من المُرمِّز): بنفترض إن الكادر زي العرض، فمفيش لف
+    val hasFrame = frameW > 0 && frameH > 0
+    val fw = if (hasFrame) frameW else dw
+    val fh = if (hasFrame) frameH else dh
     val framePortrait = fh > fw
     val displayPortrait = dh > dw
     return if (framePortrait == displayPortrait) {

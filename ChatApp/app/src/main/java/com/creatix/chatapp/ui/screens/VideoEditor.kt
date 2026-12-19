@@ -293,6 +293,11 @@ internal fun VideoEditorChrome(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(clipLabel, color = OnDarkMuted, fontSize = 11.sp)
+            Spacer(Modifier.weight(1f))
+            Text(
+                "أقص مدة ${videoTime(STATUS_VIDEO_MAX_MS)}",
+                color = OnDarkMuted, fontSize = 10.sp, maxLines = 1
+            )
         }
         trimBar()
         if (mode == EMode.DRAW) {
@@ -344,13 +349,8 @@ internal fun VideoEditorChrome(
         ) {
             EditorToolTile(com.creatix.chatapp.R.drawable.ic_app_brush, "رسم", mode == EMode.DRAW, onDraw)
             EditorToolTile(com.creatix.chatapp.R.drawable.ic_app_text, "نص", mode == EMode.TEXT, onText)
-            EditorToolTile(com.creatix.chatapp.R.drawable.ic_app_close, "مسح", false, onClear)
+            EditorToolTile(com.creatix.chatapp.R.drawable.ic_app_trash, "مسح", false, onClear)
         }
-        Text(
-            "الرسم والنص بيقعدوا ظاهرين طول الفيديو. أطول مدة ${videoTime(STATUS_VIDEO_MAX_MS)}.",
-            color = OnDarkMuted, fontSize = 10.sp,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp)
-        )
     }
 }
 

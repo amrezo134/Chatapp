@@ -202,15 +202,15 @@ mv="$(fetch_manifest mail-desktop.json version)"
 [ -n "$dv" ] && body="$body"$'\n'"- ويندوز: $dv"
 [ -n "$mv" ] && body="$body"$'\n'"- ويندوز بريد رَسْل: $mv"
 
-# روابط مباشرة للأسماء التجارية اللي اترفعت في التشغيلة دي
-if [ -s "$work/aliases" ]; then
-  links=""
-  while read -r a; do
-    [ -n "$a" ] || continue
-    links="${links:+$links · }[$a]($base/$a)"
-  done < "$work/aliases"
-  [ -n "$links" ] && body="$body"$'\n\n'"- تحميل: $links"
-fi
+# روابط مباشرة لكل الأسماء التجارية الموجودة في الإصدار (مش بس اللي اترفعت في التشغيلة دي)
+branded="Rasl.apk Rasl-Setup.exe Rasl-Portable.zip Rasl-Mail.apk Rasl-Mail-Setup.exe Rasl-Mail-Portable.zip"
+present="$(curl -sS "${auth[@]}" "$API/repos/$DST/releases/$rid/assets?per_page=100" | jq -r '.name')"
+links=""
+for a in $branded; do
+  echo "$present" | grep -qx "$a" || continue
+  links="${links:+$links · }[$a]($base/$a)"
+done
+[ -n "$links" ] && body="$body"$'\n\n'"- تحميل: $links"
 curl -sS -o /dev/null -w "   body: %{http_code}\n" -X PATCH "${auth[@]}" -H "Content-Type: application/json" \
   "$API/repos/$DST/releases/$rid" -d "$(jq -nc --arg b "$body" '{body:$b}')"
 

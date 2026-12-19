@@ -32,9 +32,9 @@ jobs:
         working-directory: ChatApp
         run: gradle :app:compileDebugKotlin --no-daemon --console=plain -Pandroid.enableJetifier=false
 
-      - name: Overlay geometry test
+      - name: Overlay geometry and media origin tests
         working-directory: ChatApp
-        run: gradle :app:testDebugUnitTest --tests '*OverlayGeometryTest*' --no-daemon --console=plain -Pandroid.enableJetifier=false
+        run: gradle :app:testDebugUnitTest --tests '*OverlayGeometryTest*' --tests '*MediaOriginPolicyTest*' --no-daemon --console=plain -Pandroid.enableJetifier=false
 
       - name: Render editor shots
         working-directory: ChatApp

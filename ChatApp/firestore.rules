@@ -77,8 +77,13 @@ service cloud.firestore {
       // الحالات (24 ساعة): صاحبها يكتب، وهو وأصحابه يقروا
       match /statuses/{statusId} {
         allow read: if request.auth != null && (request.auth.uid == userId || isFriend(userId));
+        // الفيديو (لو موجود) لازم يكون ملف على الـ Worker بتاعنا بالظبط: نفس مصدر الصور اللي بيتطلب
+        // معاه تسجيل دخول. القيد ده على videoUrl بس، وimageUrl وباقي الحقول زي ما هم.
         allow create: if request.auth != null && request.auth.uid == userId &&
-          request.resource.data.keys().hasOnly(['name', 'text', 'imageUrl', 'videoUrl', 'bg', 'at']);
+          request.resource.data.keys().hasOnly(['name', 'text', 'imageUrl', 'videoUrl', 'bg', 'at']) &&
+          (!request.resource.data.keys().hasAny(['videoUrl']) ||
+           request.resource.data.videoUrl == '' ||
+           request.resource.data.videoUrl.matches('https://chatapp-upload-api\\.amrezo134\\.workers\\.dev/file/[A-Za-z0-9._-]+'));
         allow delete: if request.auth != null && request.auth.uid == userId;
       }
 

@@ -137,13 +137,40 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
         }
     }
 
+    /**
+     * صورة غلاف من أول الفيديو: بتترفع مع الفيديو وبتتحط في imageUrl، عشان أي نسخة قديمة من التطبيق
+     * (اللي مبتعرفش videoUrl) تعرض صورة ثابتة بدل حالة فاضية.
+     */
+    fun posterJpeg(bytes: ByteArray): ByteArray? = try {
+        val f = File.createTempFile("status_poster_", ".mp4", ctx.cacheDir)
+        f.writeBytes(bytes)
+        val r = android.media.MediaMetadataRetriever()
+        r.setDataSource(f.absolutePath)
+        val fr = r.getFrameAtTime(0L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        r.release()
+        f.delete()
+        if (fr == null) null else {
+            val scaled = if (fr.width > 1280) android.graphics.Bitmap.createScaledBitmap(
+                fr, 1280, (fr.height * 1280 / fr.width).coerceAtLeast(1), true
+            ) else fr
+            val os = java.io.ByteArrayOutputStream()
+            scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, os)
+            os.toByteArray()
+        }
+    } catch (e: Exception) {
+        null
+    }
+
     fun publishVideo(bytes: ByteArray) {
         busy = true
         error = null
         scope.launch {
+            val poster = withContext(Dispatchers.IO) { posterJpeg(bytes) }
+            val posterUrl = poster?.let { upload(it, "status_poster.jpg", "image/jpeg") } ?: ""
             val url = upload(bytes, "status_video.mp4", "video/mp4")
             busy = false
-            if (url == null) error = "فشل رفع فيديو الحالة" else post("", "", url, 0xFF000000)
+            if (url == null) error = "فشل رفع فيديو الحالة. جرب فيديو أقصر."
+            else post("", posterUrl, url, 0xFF000000)
         }
     }
 

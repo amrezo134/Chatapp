@@ -56,8 +56,11 @@ data class VideoInfo(
     val frameH: Int
 )
 
-/** أطول مدة لحالة فيديو: ٦٠ ثانية بتحافظ على الفيديو تحت حد الرفع (٢٠ ميجا) بعد الترميز */
+/** أطول مدة لحالة فيديو (٦٠ ثانية): حد تجربة استخدام، مش تقدير للحجم */
 const val STATUS_VIDEO_MAX_MS = 60_000L
+
+/** نفس حد الرفع الفعلي على السيرفر (٢٠ ميجا) — بنقيس الملف الناتج نفسه مش بنقدّر من المدة */
+const val STATUS_MAX_BYTES = 20L * 1024 * 1024
 
 /** بيقرا مدة الفيديو ومقاسه، وبيحوّل للمقاس اللي بيتشاف لو الملف متسجل بلف (فيديو طولي من الموبايل) */
 fun readVideoInfo(context: android.content.Context, uri: Uri): VideoInfo? {
@@ -141,8 +144,15 @@ fun VideoStatusEditorDialog(
                 context, uri, s, e, i.displayW, i.displayH, draw
             )
             busy = false
-            if (out == null) error = "مش قادر أجهّز الفيديو. جرب فيديو أقصر."
-            else onDone(out)
+            if (out == null) {
+                error = "مش قادر أجهّز الفيديو. جرب فيديو أقصر."
+            } else if (out.size > STATUS_MAX_BYTES) {
+                // الحجم الفعلي للملف الناتج، مش تقدير
+                val mb = (out.size / (1024 * 1024)).coerceAtLeast(1)
+                error = "الفيديو الناتج $mb ميجا، والحد ٢٠ ميجا. قصه أقصر وجرب تاني."
+            } else {
+                onDone(out)
+            }
         }
     }
 

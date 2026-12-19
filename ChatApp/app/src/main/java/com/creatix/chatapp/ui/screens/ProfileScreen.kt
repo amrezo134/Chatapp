@@ -633,7 +633,7 @@ internal fun AboutCard() {
             TextButton(onClick = {
                 val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(android.content.Intent.EXTRA_TEXT, ctx.getString(com.creatix.chatapp.R.string.invite_friend_text, "https://github.com/amrezo134/rasl/releases/latest"))
+                    putExtra(android.content.Intent.EXTRA_TEXT, ctx.getString(com.creatix.chatapp.R.string.invite_friend_text, "https://github.com/amrezo134/Rasl/releases/latest"))
                 }
                 ctx.startActivity(android.content.Intent.createChooser(send, "ادعُ صديق").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             }) { Text("ادعُ صديق") }

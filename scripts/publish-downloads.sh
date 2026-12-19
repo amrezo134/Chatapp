@@ -19,10 +19,10 @@ kind="${1:?usage: publish-downloads.sh <android|desktop|mail-android|mail-deskto
 want_tag="${2:-}"
 
 case "$kind" in
-  android)      SRC="amrezo134/Chatapp";      PREFIX="Release_v";     DST="amrezo134/rasl" ;;
-  desktop)      SRC="amrezo134/Chatapp";      PREFIX="Desktop_v";     DST="amrezo134/rasl" ;;
-  mail-android) SRC="amrezo134/Creatix-Mail"; PREFIX="MailRelease_v"; DST="amrezo134/rasl_mail" ;;
-  mail-desktop) SRC="amrezo134/Chatapp";      PREFIX="MailDesktop_v"; DST="amrezo134/rasl_mail" ;;
+  android)      SRC="amrezo134/Chatapp";      PREFIX="Release_v";     DST="amrezo134/Rasl" ;;
+  desktop)      SRC="amrezo134/Chatapp";      PREFIX="Desktop_v";     DST="amrezo134/Rasl" ;;
+  mail-android) SRC="amrezo134/Creatix-Mail"; PREFIX="MailRelease_v"; DST="amrezo134/Rasl_mail" ;;
+  mail-desktop) SRC="amrezo134/Chatapp";      PREFIX="MailDesktop_v"; DST="amrezo134/Rasl_mail" ;;
   *) echo "نوع غير معروف: $kind"; exit 2 ;;
 esac
 

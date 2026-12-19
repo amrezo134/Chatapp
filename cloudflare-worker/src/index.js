@@ -148,7 +148,7 @@ async function refreshMemberCount(env) {
 // بنسأل GitHub عن آخر Release وبنكاش النتيجة ١٠ دقايق، عشان كل فتح تطبيق ميعملش طلب على GitHub
 // (الحد من غير توكن ٦٠ طلب في الساعة).
 // المصدر الأول ريبو التحميل العام اللي فيه الأبك بس (مفيش كود)، والتاني احتياطي لو الأول وقع.
-const RELEASE_REPOS = ["amrezo134/rasl", "amrezo134/Chatapp"];
+const RELEASE_REPOS = ["amrezo134/Rasl", "amrezo134/Chatapp"];
 let latestReleaseCache = { at: 0, data: null };
 
 async function fetchLatestRelease(env) {
@@ -218,8 +218,8 @@ async function fetchReleaseFrom(RELEASE_REPO, env, now) {
 // المصدر الأول: مانيفست صغير في الريبو العام (tag اسمه latest). الاحتياطي: الريبو الخاص
 // بتوكن بيتقرا من سيرفر الـ Worker بس (env.GITHUB_TOKEN)، ومبيوصلش لأي تطبيق.
 const DESKTOP_APPS = {
-  "desktop": { repos: ["amrezo134/rasl", "amrezo134/Chatapp"], file: "desktop.json", prefix: "Desktop_v" },
-  "mail-desktop": { repos: ["amrezo134/rasl_mail", "amrezo134/Chatapp"], file: "mail-desktop.json", prefix: "MailDesktop_v" },
+  "desktop": { repos: ["amrezo134/Rasl", "amrezo134/Chatapp"], file: "desktop.json", prefix: "Desktop_v" },
+  "mail-desktop": { repos: ["amrezo134/Rasl_mail", "amrezo134/Chatapp"], file: "mail-desktop.json", prefix: "MailDesktop_v" },
 };
 const PRIVATE_REPO = "amrezo134/Chatapp";
 const desktopCache = new Map();

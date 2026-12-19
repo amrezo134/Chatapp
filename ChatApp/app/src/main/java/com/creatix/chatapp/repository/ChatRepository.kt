@@ -200,7 +200,9 @@ class ChatRepository {
         fileName: String,
         mimeType: String,
         plan: com.creatix.chatapp.util.E2eeMedia.Plan? = null,
-        expire: Boolean = false
+        expire: Boolean = false,
+        // الملف جاي مضغوط من عندنا (مثال: فيديو الحالة بعد محرر الفيديو) فمش بيتعاد ترميزه
+        precompressed: Boolean = false
     ): String = withContext(Dispatchers.IO) {
         if (bytes.size > maxFileSizeBytes) {
             throw Exception("حجم الملف أكبر من 20 ميجا")
@@ -208,7 +210,8 @@ class ChatRepository {
 
         // ضغط المرفق قبل الرفع (صور/فيديو/صوت) — لو الضغط فشل أو ما وفّرش حاجة بنرفع الأصلي
         // الملصقات بتترفع زي ما هي (من غير تحويل): التحويل كان بيضيّع الشفافية وممكن يفشل على فيديو قصير
-        val compressed = if (fileName.startsWith("sticker")) null
+        val compressed = if (precompressed) null
+            else if (fileName.startsWith("sticker")) null
             else MediaCompressor.compressImageIfNeeded(bytes, fileName, mimeType, com.creatix.chatapp.util.LookPrefs.hdPhotos(context))
             ?: MediaCompressor.transcodeVideoIfNeeded(context, bytes, fileName, mimeType)
             ?: MediaCompressor.transcodeAudioIfNeeded(context, bytes, fileName, mimeType)

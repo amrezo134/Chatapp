@@ -33,11 +33,13 @@ class ChatApplication : Application(), ImageLoaderFactory {
         }
         // صور "مرة واحدة" (وأي ملف لما السيرفر يطلب تسجيل دخول) محتاجة توكن الدخول مع الطلب
         .okHttpClient {
-            okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+            // network interceptor (مش application interceptor): بيتنفّذ على كل قفزة شبكة،
+            // فلو حصل redirect لهوست تاني التوكن مبيتحطش عليه
+            okhttp3.OkHttpClient.Builder().addNetworkInterceptor { chain ->
                 val req = chain.request()
-                if (com.creatix.chatapp.util.AuthToken.isWorkerFile(req.url.host, req.url.encodedPath)) {
+                if (com.creatix.chatapp.util.AuthToken.isApprovedMediaUrl(req.url.scheme, req.url.host, req.url.port, req.url.encodedPath)) {
                     val tok = com.creatix.chatapp.util.AuthToken.current()
-                    if (tok != null) return@addInterceptor chain.proceed(req.newBuilder().header("Authorization", "Bearer $tok").build())
+                    if (tok != null) return@addNetworkInterceptor chain.proceed(req.newBuilder().header("Authorization", "Bearer $tok").build())
                 }
                 chain.proceed(req)
             }.build()

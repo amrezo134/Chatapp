@@ -37,8 +37,19 @@ object AuthToken {
         } catch (e: Exception) { null }
     }
 
-    fun isWorkerFile(host: String?, path: String?) = host != null && host.endsWith("workers.dev") && path != null && path.startsWith("/file/")
-    fun isWorkerFile(uri: Uri) = isWorkerFile(uri.host, uri.path)
+    /**
+     * هل ده ملف على الـ Worker بتاعنا بالظبط؟ البروتوكول https، والهوست بالظبط بتاعنا (مش أي حاجة
+     * بتنتهي بـ workers.dev)، والمنفذ الافتراضي (443 أو مش مذكور)، والمسار /file/.
+     * التوكن بيتحط على الطلبات دي بس، فأي رابط جاي من بيانات (زي videoUrl) على أوريجين تاني مبياخدش توكن.
+     */
+    fun isApprovedMediaUrl(scheme: String?, host: String?, port: Int, path: String?): Boolean =
+        scheme != null && scheme.equals("https", ignoreCase = true) &&
+            host != null && host.equals(com.creatix.chatapp.config.AppConfig.WORKER_HOST, ignoreCase = true) &&
+            (port == -1 || port == 443) &&
+            path != null && path.startsWith("/file/")
+
+    fun isWorkerFile(host: String?, path: String?) = isApprovedMediaUrl("https", host, 443, path)
+    fun isWorkerFile(uri: Uri) = isApprovedMediaUrl(uri.scheme, uri.host, uri.port, uri.path)
     fun isWorkerFile(url: String) = try { isWorkerFile(Uri.parse(url)) } catch (e: Exception) { false }
 
     fun headersFor(url: String): Map<String, String> =

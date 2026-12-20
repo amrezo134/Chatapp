@@ -147,12 +147,9 @@ object AiSpeech {
         // سقف بسيط: أطول رد بنقراه أول ١٢٠٠ حرف بس، عشان الرد الطويل مياكلش الحد اليومي كله
         val clean = text.trim()
         if (clean.isEmpty()) return "مفيش نص أقدر أقراه في الرسالة دي"
-        // رد أطول من اللي Groq بيقراه: صوت التليفون بيقراه كله من غير حدود ولا حساب
-        if (clean.length > 1200) {
-            _state.value = State(messageId = key, playing = true)
-            return deviceSpeak(context, clean, callAudio)
-        }
-        val parts = chunks(clean)
+        // سقف بسيط: أطول رد بنقراه أول ١٢٠٠ حرف بس، عشان الرد الطويل مياكلش الحد اليومي كله
+        // (قرار الردود الطويلة: صوت التليفون ولا Groq على أجزاء — مستني رد أمر)
+        val parts = chunks(clean.take(1200))
         if (parts.isEmpty()) return "مفيش نص أقدر أقراه في الرسالة دي"
         val files = ArrayList<File>()
         for ((i, part) in parts.withIndex()) {

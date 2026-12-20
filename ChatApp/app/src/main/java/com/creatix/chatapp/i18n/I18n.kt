@@ -53,6 +53,9 @@ object I18n {
             ?.let { if (it == EN) EN else AR }
             ?: AR
         loaded = true
+        // اختبارات الصور (Paparazzi) بتحدد اللغة من برة عشان نرسم الشاشات في الاتجاهين
+        val forced = System.getenv("RASL_SHOT_LANG") ?: System.getProperty("rasl.lang")
+        if (!forced.isNullOrBlank()) lang = if (forced == EN) EN else AR
         cachedContext = null
         cachedLang = null
     }

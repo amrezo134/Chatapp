@@ -477,9 +477,10 @@ function jr(obj, status, cors) {
   return new Response(JSON.stringify(obj), { status, headers: { ...cors, "Content-Type": "application/json" } });
 }
 
-async function saFromEnv(env) {
-  if (!env.FCM_SA_JSON) throw new Error("no service account");
-  const raw = env.FCM_SA_JSON.trim();
+async function saFromEnv(env, key) {
+  const v = env[key || "FCM_SA_JSON"];
+  if (!v) throw new Error("no service account");
+  const raw = v.trim();
   return JSON.parse(raw.startsWith("{") ? raw : new TextDecoder().decode(Uint8Array.from(atob(raw), (c) => c.charCodeAt(0))));
 }
 
@@ -495,23 +496,33 @@ async function handleRecover(request, env, cors) {
   if (recoverLimited(`em:${email}`, 5, 3600000)) return jr({ error: "too_many" }, 429, cors);
 
   try {
-    const sa = await saFromEnv(env);
+    const sa = await saFromEnv(env);                                   // Firebase Auth admin
+    const fsSa = await saFromEnv(env, "STATS_SA_JSON");                // Firestore (نفس اللي بيستخدمه stats)
     const token = await googleAccessToken(sa, "https://www.googleapis.com/auth/cloud-platform");
-    // الحد الدائم: 5 في الساعة للحساب و10 للـ IP، والعدّاد في Firestore عشان يعيش بين الـ isolates
+    const fsToken = await googleAccessToken(fsSa, "https://www.googleapis.com/auth/datastore");
+    // الحد الدائم: 5 في الساعة للحساب و10 للـ IP، والعدّاد في Firestore عشان يعيش بين الـ isolates.
+    // لو العدّاد نفسه وقع، بنرفض (fail closed) بدل ما نسيب الباب مفتوح.
     const bucket = Math.floor(Date.now() / 3600000);
-    if (!(await durableBump(sa, token, `em:${email}:${bucket}`, 5))) return jr({ error: "too_many" }, 429, cors);
-    if (!(await durableBump(sa, token, `ip:${ip}:${bucket}`, 10))) return jr({ error: "too_many" }, 429, cors);
+    let okEm = false, okIp = false;
+    try {
+      okEm = await durableBump(fsSa, fsToken, `em:${email}:${bucket}`, 5);
+      okIp = okEm ? await durableBump(fsSa, fsToken, `ip:${ip}:${bucket}`, 10) : true;
+    } catch (_) {
+      return jr({ error: "server" }, 500, cors);
+    }
+    if (!okEm || !okIp) return jr({ error: "too_many" }, 429, cors);
     const lr = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${sa.project_id}/accounts:lookup`, {
       method: "POST", headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ email: [email] }),
     });
+    if (!lr.ok) return jr({ error: "server" }, 500, cors);
     const lj = await lr.json();
     const uid = lj.users && lj.users[0] && lj.users[0].localId;
     if (!uid) return jr({ error: "bad_words" }, 401, cors);
-    const dr = await fetch(`https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents/users/${uid}?mask.fieldPaths=mailPrivEnc`, {
-      headers: { "Authorization": `Bearer ${token}` },
+    const dr = await fetch(`https://firestore.googleapis.com/v1/projects/${fsSa.project_id}/databases/(default)/documents/users/${uid}?mask.fieldPaths=mailPrivEnc`, {
+      headers: { "Authorization": `Bearer ${fsToken}` },
     });
-    if (!dr.ok) return jr({ error: "bad_words" }, 401, cors);
+    if (!dr.ok) return jr({ error: "server" }, 500, cors);
     const dj = await dr.json();
     const blob = dj.fields && dj.fields.mailPrivEnc && dj.fields.mailPrivEnc.stringValue;
     if (!blob) return jr({ error: "bad_words" }, 401, cors);

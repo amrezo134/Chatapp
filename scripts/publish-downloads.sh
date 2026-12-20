@@ -164,7 +164,13 @@ base="https://github.com/$DST/releases/download/latest"
 if [ -f "$work/latest.json" ]; then
   echo "== تصحيح apkUrl (بيفضل على الاسم القديم عن قصد: تحديث الموبايل بيعتمد عليه)"
   apk_pub="Chatapp.apk"; [ "$kind" = "mail-android" ] && apk_pub="CreatixMail.apk"
-  jq --arg u "$base/$apk_pub" '.apkUrl = $u' "$work/latest.json" > "$work/latest.tmp"
+  # الرابط اللي في المانيفست المنشور ما بيتغيرش أبدًا: بناخد القيمة الموجودة بالفعل زي ما هي.
+  # النسخة الجديدة بتوصل لأن الملف اللي الرابط بيشاور عليه هو اللي بيتبدّل، مش الرابط نفسه.
+  # القيمة الافتراضية بتتحسب بس لو مفيش مانيفست منشور قبل كده.
+  prev_url="$(curl -sSL "$base/latest.json" 2>/dev/null | jq -r '.apkUrl // empty' 2>/dev/null || true)"
+  apk_url="$prev_url"; [ -n "$apk_url" ] || apk_url="$base/$apk_pub"
+  echo "   apkUrl: $apk_url"
+  jq --arg u "$apk_url" '.apkUrl = $u' "$work/latest.json" > "$work/latest.tmp"
   old="$(curl -sS "${auth[@]}" "$API/repos/$DST/releases/$rid/assets?per_page=100" | jq -r '.[] | select(.name=="latest.json") | .id')"
   [ -n "$old" ] && curl -sS -o /dev/null -X DELETE "${auth[@]}" "$API/repos/$DST/releases/assets/$old"
   curl -sS -X POST "${auth[@]}" -H "Content-Type: application/json" --data-binary "@$work/latest.tmp" \

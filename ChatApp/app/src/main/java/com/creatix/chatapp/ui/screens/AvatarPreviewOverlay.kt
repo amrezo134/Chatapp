@@ -5,13 +5,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -25,11 +23,13 @@ import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.creatix.chatapp.R
 import com.creatix.chatapp.ui.AppLock
+import com.creatix.chatapp.ui.theme.AccentGreen
 
 /**
- * معاينة صورة البروفايل من قايمة الشات (زي واتساب): الخلفية معتّمة، الصورة في مربع في النص،
- * شريط فوقه اسم الشخص أو الجروب، وشريط تحت فيه الأزرار. لقطات الشاشة متقفولة وهي مفتوحة بس،
- * وبترجع لإعداد المستخدم أول ما تتقفل.
+ * معاينة صورة البروفايل من قايمة الشات (زي واتساب):
+ * الخلفية معتّمة غامق جدًا، الصورة مربع في نص الشاشة، شريط الاسم فوق خالص،
+ * وشريط الأزرار تحت الصورة بعرضها بالظبط والأيقونات بلون التطبيق الأخضر.
+ * لقطات الشاشة متقفولة وهي مفتوحة بس، وبترجع لإعداد المستخدم أول ما تتقفل.
  */
 @Composable
 fun AvatarPreviewOverlay(
@@ -55,19 +55,19 @@ fun AvatarPreviewOverlay(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.82f))
-                .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { onDismiss() },
-            contentAlignment = Alignment.Center
+                .background(Color.Black.copy(alpha = 0.93f))
+                .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { onDismiss() }
         ) {
             Column(
                 Modifier
-                    .fillMaxWidth()
+                    .fillMaxSize()
                     .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { }
             ) {
+                // شريط الاسم فوق خالص، والاسم على اليمين
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .background(Color.Black.copy(alpha = 0.55f))
+                        .background(Color.Black.copy(alpha = 0.75f))
                         .padding(horizontal = 18.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
@@ -81,46 +81,48 @@ fun AvatarPreviewOverlay(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Spacer(Modifier.height(26.dp))
-                Box(
-                    Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .size(280.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color.Black),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (photoUrl.isNotBlank()) {
-                        AsyncImage(
-                            model = photoUrl,
-                            contentDescription = name,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        Text(
-                            name.firstOrNull()?.toString() ?: "?",
-                            color = Color.White,
-                            fontSize = 92.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(0.44f)
+                                .aspectRatio(1f)
+                                .background(Color.Black),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (photoUrl.isNotBlank()) {
+                                AsyncImage(
+                                    model = photoUrl,
+                                    contentDescription = name,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Text(
+                                    name.firstOrNull()?.toString() ?: "?",
+                                    color = Color.White,
+                                    fontSize = 64.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                        // شريط الأزرار: بعرض الصورة بالظبط وتحتها على طول
+                        Row(
+                            Modifier
+                                .fillMaxWidth(0.44f)
+                                .background(Color(0xFF1E1E1E))
+                                .padding(vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            PreviewAction(R.drawable.ic_app_chat, "رسالة") { onDismiss(); onMessage() }
+                            if (!isGroup) {
+                                PreviewAction(R.drawable.ic_app_phone, "مكالمة") { onDismiss(); onVoiceCall() }
+                                PreviewAction(R.drawable.ic_app_video, "فيديو") { onDismiss(); onVideoCall() }
+                            }
+                            PreviewAction(R.drawable.ic_app_info, "معلومات") { onDismiss(); onInfo() }
+                        }
                     }
-                }
-                Spacer(Modifier.height(26.dp))
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(Color.Black.copy(alpha = 0.55f))
-                        .padding(vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    PreviewAction(R.drawable.ic_app_chat, "رسالة") { onDismiss(); onMessage() }
-                    if (!isGroup) {
-                        PreviewAction(R.drawable.ic_app_phone, "مكالمة") { onDismiss(); onVoiceCall() }
-                        PreviewAction(R.drawable.ic_app_video, "فيديو") { onDismiss(); onVideoCall() }
-                    }
-                    PreviewAction(R.drawable.ic_app_info, "معلومات") { onDismiss(); onInfo() }
                 }
             }
         }
@@ -129,14 +131,17 @@ fun AvatarPreviewOverlay(
 
 @Composable
 private fun PreviewAction(icon: Int, label: String, onClick: () -> Unit) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .clickable { onClick() }
-            .padding(horizontal = 10.dp)
+    Box(
+        Modifier
+            .size(46.dp)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
     ) {
-        Icon(painterResource(icon), contentDescription = label, tint = Color.White, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.height(6.dp))
-        Text(label, color = Color.White, fontSize = 11.sp)
+        Icon(
+            painterResource(icon),
+            contentDescription = label,
+            tint = AccentGreen,
+            modifier = Modifier.size(24.dp)
+        )
     }
 }

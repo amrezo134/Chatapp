@@ -32,6 +32,7 @@ import com.creatix.chatapp.viewmodel.ChatViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * شاشة أول مرة بعد إنشاء الحساب: الصورة والاسم والبايو، ومعاها "بعدين" اللي مش بتمنع أي حاجة.
@@ -254,7 +255,7 @@ fun FirstRunProfileScreen(
             if (busy) {
                 CircularProgressIndicator(modifier = Modifier.size(20.dp), color = com.creatix.chatapp.ui.theme.OnAccent, strokeWidth = 2.dp)
             } else {
-                Text("حفظ", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(I18n.s(R.string.save), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         Spacer(Modifier.height(24.dp))

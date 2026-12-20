@@ -28,6 +28,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * محرك المكالمات (صوت وفيديو) على Agora.
@@ -110,7 +112,7 @@ object CallManager {
             ringTimeout?.cancel()
             _state.update { st ->
                 val p = st.participants.toMutableMap()
-                p[uid.toString()] = p[uid.toString()] ?: Participant(uid = uid.toString(), name = "مشارك")
+                p[uid.toString()] = p[uid.toString()] ?: Participant(uid = uid.toString(), name = I18n.s(R.string.participant))
                 st.copy(
                     phase = Phase.CONNECTED,
                     startedAt = if (st.startedAt > 0) st.startedAt else System.currentTimeMillis(),
@@ -129,7 +131,7 @@ object CallManager {
                 return
             }
             if (uid != remoteUid) return
-            _state.update { it.copy(message = "الطرف التاني قفل المكالمة") }
+            _state.update { it.copy(message = I18n.s(R.string.other_side_ended_call)) }
             endInternal(sendPush = false)
         }
 
@@ -149,7 +151,7 @@ object CallManager {
 
         override fun onError(err: Int) {
             Log.e(TAG, "agora error $err")
-            _state.update { it.copy(message = "حصل خطأ في المكالمة ($err)") }
+            _state.update { it.copy(message = I18n.s(R.string.call_error, err)) }
             endInternal(sendPush = false)
         }
     }
@@ -191,7 +193,7 @@ object CallManager {
                 val ringToken = freshToken.ifBlank { peerToken }
                 if (ringToken.isBlank()) {
                     Log.e(TAG, "no fcmToken for peer")
-                    _state.update { it.copy(message = "الطرف التاني مش متاح للمكالمات دلوقتي (لازم يفتح التطبيق مرة)", phase = Phase.ENDED) }
+                    _state.update { it.copy(message = I18n.s(R.string.other_side_cant_take_calls_right_now_they), phase = Phase.ENDED) }
                     endInternal(sendPush = false)
                     return@launch
                 }
@@ -302,11 +304,11 @@ object CallManager {
         if (channel.isNotBlank() && st.channel.isNotBlank() && channel != st.channel) return
         when (type) {
             CallPush.TYPE_DECLINE -> {
-                _state.update { it.copy(message = "الطرف التاني رفض المكالمة") }
+                _state.update { it.copy(message = I18n.s(R.string.other_side_declined_call)) }
                 endInternal(sendPush = false)
             }
             CallPush.TYPE_END, CallPush.TYPE_CANCEL -> {
-                _state.update { it.copy(message = "المكالمة انتهت") }
+                _state.update { it.copy(message = I18n.s(R.string.call_ended_2)) }
                 endInternal(sendPush = false)
             }
         }
@@ -370,7 +372,7 @@ object CallManager {
             e.setEnableSpeakerphone(true)
         } catch (ex: Exception) {
             Log.w(TAG, "enableMyVideo failed: ${ex.message}")
-            _state.update { it.copy(message = "مش قادر أشغّل الكاميرا") }
+            _state.update { it.copy(message = I18n.s(R.string.cant_turn_camera)) }
         }
     }
 
@@ -555,7 +557,7 @@ object CallManager {
                     endInternal(sendPush = false)
                 } else {
                     sendToPeer(appContext ?: return@launch, st.peerUid, mapOf("type" to CallPush.TYPE_CANCEL, "channel" to st.channel))
-                    _state.update { it.copy(message = "مفيش رد") }
+                    _state.update { it.copy(message = I18n.s(R.string.no_answer)) }
                     endInternal(sendPush = false)
                 }
             }
@@ -652,20 +654,20 @@ object CallManager {
 
     private fun friendlyError(e: Exception): String = when (e) {
         is CallTokenError -> when (e.httpCode) {
-            401, 403 -> "مش قادر أتحقق من حسابك، جرّب تقفل التطبيق وتفتحه"
-            500 -> "المكالمات لسه مش متظبطة على السيرفر"
-            else -> "خدمة المكالمات مش متاحة دلوقتي، جرب تاني"
+            401, 403 -> I18n.s(R.string.cant_verify_account_close_app_open_again)
+            500 -> I18n.s(R.string.calls_arent_set_up_server_yet)
+            else -> I18n.s(R.string.call_service_unavailable_right_now_try)
         }
         is CallRingError -> when (e.httpCode) {
-            404, 410 -> "الطرف التاني مش متاح للمكالمات دلوقتي (لازم يفتح التطبيق مرة)" +
-                if (e.detail.isBlank()) "" else " (سبب: " + e.detail + ")"
-            429 -> "بعّتت إشعارات كتير، استنى شوية وجرب تاني"
-            401, 403 -> "مش قادر أتحقق من حسابك، جرّب تقفل التطبيق وتفتحه"
-            else -> "مش عارف أوصل للطرف التاني، جرب تاني"
+            404, 410 -> I18n.s(R.string.other_side_cant_take_calls_right_now_they) +
+                if (e.detail.isBlank()) "" else I18n.s(R.string.reason) + e.detail + ")"
+            429 -> I18n.s(R.string.sent_too_many_notifications_wait_bit_try)
+            401, 403 -> I18n.s(R.string.cant_verify_account_close_app_open_again)
+            else -> I18n.s(R.string.cant_reach_other_side_try_again)
         }
-        is CallJoinError -> "مش قدرنا ندخل المكالمة، جرب تاني"
-        is PushHttpException -> "مش عارف أوصل للطرف التاني، جرب تاني"
-        else -> "حصلت مشكلة في المكالمة، جرب تاني"
+        is CallJoinError -> I18n.s(R.string.couldnt_join_call_try_again)
+        is PushHttpException -> I18n.s(R.string.cant_reach_other_side_try_again)
+        else -> I18n.s(R.string.something_went_wrong_in_call_try_again)
     }
 
     private data class CallCredentials(
@@ -683,9 +685,9 @@ object CallManager {
         callId: String = ""
     ): CallCredentials = withContext(Dispatchers.IO) {
         val user = FirebaseAuth.getInstance().currentUser
-            ?: throw IllegalStateException("مش مسجل دخول")
+            ?: throw IllegalStateException(I18n.s(R.string.not_signed_in))
         val idToken = user.getIdToken(false).await().token
-            ?: throw IllegalStateException("توكن الدخول مش متاح")
+            ?: throw IllegalStateException(I18n.s(R.string.sign_in_token_isnt_available))
 
         val conn = (URL("${AppConfig.WORKER_BASE_URL}/call/token").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"

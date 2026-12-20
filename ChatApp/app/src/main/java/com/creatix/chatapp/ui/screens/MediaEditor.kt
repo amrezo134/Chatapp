@@ -52,6 +52,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
+import com.creatix.chatapp.i18n.I18n
 
 /** مرفق منتظر التعديل قبل الإرسال (صورة أو فيديو). */
 class PendingEdit(val bytes: ByteArray, val name: String, val mime: String, val type: String)
@@ -805,7 +806,7 @@ internal fun ImageEditorDialog(
                 if (mode == EMode.CROP) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { applyCrop() }) { Text("تطبيق القص") }
-                        TextButton(onClick = { crop = floatArrayOf(0f, 0f, 1f, 1f); mode = EMode.NONE }) { Text("إلغاء", color = com.creatix.chatapp.ui.theme.OnDark) }
+                        TextButton(onClick = { crop = floatArrayOf(0f, 0f, 1f, 1f); mode = EMode.NONE }) { Text(I18n.s(R.string.cancel), color = com.creatix.chatapp.ui.theme.OnDark) }
                     }
                 }
 
@@ -868,7 +869,7 @@ internal fun ImageEditorDialog(
                     IconButton(onClick = { showStickerPicker = true }) {
                         Icon(
                             painter = painterResource(R.drawable.ic_app_plus),
-                            contentDescription = "ملصق",
+                            contentDescription = I18n.s(R.string.sticker),
                             tint = com.creatix.chatapp.ui.theme.OnDark,
                             modifier = Modifier.size(22.dp)
                         )
@@ -919,7 +920,7 @@ internal fun ImageEditorDialog(
                         } else {
                             Icon(
                                 painter = painterResource(R.drawable.ic_app_send),
-                                contentDescription = "إرسال",
+                                contentDescription = I18n.s(R.string.send),
                                 tint = com.creatix.chatapp.ui.theme.OnAccent,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -952,9 +953,9 @@ internal fun ImageEditorDialog(
                     if (value.isNotBlank()) texts.add(EText(value.trim(), color))
                     askText = false
                     mode = EMode.TEXT
-                }) { Text("إضافة") }
+                }) { Text(I18n.s(R.string.add)) }
             },
-            dismissButton = { TextButton(onClick = { askText = false }) { Text("إلغاء") } }
+            dismissButton = { TextButton(onClick = { askText = false }) { Text(I18n.s(R.string.cancel)) } }
         )
     }
 }
@@ -1056,7 +1057,7 @@ private fun VideoTrimDialog(source: ByteArray, onDone: (ByteArray) -> Unit, onSk
                 }
                 Spacer(Modifier.weight(1f))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    TextButton(enabled = !busy, onClick = onCancel) { Text("إلغاء", color = com.creatix.chatapp.ui.theme.OnDark) }
+                    TextButton(enabled = !busy, onClick = onCancel) { Text(I18n.s(R.string.cancel), color = com.creatix.chatapp.ui.theme.OnDark) }
                     TextButton(enabled = !busy, onClick = onSkip) { Text("إرسال كله", color = com.creatix.chatapp.ui.theme.OnDark) }
                     Button(
                         enabled = !busy && tmp != null,
@@ -1216,7 +1217,7 @@ internal fun EditorToolStrip(
         EditorToolTile(R.drawable.ic_app_brush, "رسم", mode == EMode.DRAW, onDraw)
         EditorToolTile(R.drawable.ic_app_text, "نص", mode == EMode.TEXT, onText)
         EditorToolTile(R.drawable.ic_app_arrow, "سهم", mode == EMode.ARROW, onArrow)
-        EditorToolTile(R.drawable.ic_app_emoji, "ملصق", false, onSticker)
+        EditorToolTile(R.drawable.ic_app_emoji, I18n.s(R.string.sticker), false, onSticker)
     }
 }
 
@@ -1278,7 +1279,7 @@ internal fun AdjustPanel(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onApply) { Text("تطبيق") }
-            TextButton(onClick = onCancel) { Text("إلغاء", color = com.creatix.chatapp.ui.theme.OnDark) }
+            TextButton(onClick = onCancel) { Text(I18n.s(R.string.cancel), color = com.creatix.chatapp.ui.theme.OnDark) }
         }
     }
 }

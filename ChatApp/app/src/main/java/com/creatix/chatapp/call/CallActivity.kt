@@ -61,6 +61,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.creatix.chatapp.ui.theme.ChatAppTheme
 import kotlinx.coroutines.delay
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * شاشة المكالمة: واردة أو صادرة، صوت أو فيديو.
@@ -113,18 +114,18 @@ class CallActivity : ComponentActivity() {
                 if (askVideoConsent) {
                     AlertDialog(
                         onDismissRequest = { askVideoConsent = false },
-                        title = { Text("تشغيل الكاميرا؟") },
+                        title = { Text(I18n.s(R.string.turn_camera)) },
                         text = {
-                            Text("لو وافقت، كل اللي في المكالمة هيشوفوك بالكاميرا. تقدر تقفلها في أي وقت من زرار الكاميرا.")
+                            Text(I18n.s(R.string.if_agree_everyone_in_call_will_see_camera))
                         },
                         confirmButton = {
                             TextButton(onClick = {
                                 askVideoConsent = false
                                 requestCameraThenEnable()
-                            }) { Text("أيوة، شغّلها") }
+                            }) { Text(I18n.s(R.string.yes_turn)) }
                         },
                         dismissButton = {
-                            TextButton(onClick = { askVideoConsent = false }) { Text("لأ") }
+                            TextButton(onClick = { askVideoConsent = false }) { Text(I18n.s(R.string.no)) }
                         }
                     )
                 }
@@ -313,7 +314,7 @@ private fun CallScreen(
                                     painter = androidx.compose.ui.res.painterResource(
                                         if (p.muted) R.drawable.ic_app_mute else R.drawable.ic_app_mic
                                     ),
-                                    contentDescription = if (p.muted) "مكتوم" else "صوته شغال",
+                                    contentDescription = if (p.muted) I18n.s(R.string.muted) else I18n.s(R.string.talking),
                                     tint = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.7f),
                                     modifier = Modifier
                                         .align(Alignment.BottomEnd)
@@ -359,7 +360,7 @@ private fun CallScreen(
                 }
                 Spacer(Modifier.height(18.dp))
                 Text(
-                    state.peerName.ifBlank { "مكالمة" },
+                    state.peerName.ifBlank { I18n.s(R.string.call) },
                     color = com.creatix.chatapp.ui.theme.OnDark,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.SemiBold
@@ -408,14 +409,14 @@ private fun CallScreen(
                 CallButton(
                     modifier = Modifier.weight(1f),
                     icon = R.drawable.ic_app_phone,
-                    label = "رد",
+                    label = I18n.s(R.string.answer),
                     background = com.creatix.chatapp.ui.theme.AccentGreen,
                     onClick = onAccept
                 )
                 CallButton(
                     modifier = Modifier.weight(1f),
                     icon = R.drawable.ic_app_phone,
-                    label = "رفض",
+                    label = I18n.s(R.string.decline),
                     background = com.creatix.chatapp.ui.theme.ErrorRed,
                     onClick = onDecline
                 )
@@ -423,14 +424,14 @@ private fun CallScreen(
                 CallButton(
                     modifier = Modifier.weight(1f),
                     icon = if (state.muted) R.drawable.ic_app_mute else R.drawable.ic_app_mic,
-                    label = if (state.muted) "إلغاء الكتم" else "كتم",
+                    label = if (state.muted) I18n.s(R.string.unmute) else I18n.s(R.string.mute),
                     background = if (state.muted) com.creatix.chatapp.ui.theme.CallSurface else com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.16f),
                     onClick = { CallManager.toggleMute() }
                 )
                 CallButton(
                     modifier = Modifier.weight(1f),
                     icon = R.drawable.ic_app_volume,
-                    label = "السماعة",
+                    label = I18n.s(R.string.speaker_2),
                     background = if (state.speaker) com.creatix.chatapp.ui.theme.AccentGreen else com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.16f),
                     onClick = { CallManager.toggleSpeaker() }
                 )
@@ -439,7 +440,7 @@ private fun CallScreen(
                     CallButton(
                         modifier = Modifier.weight(1f),
                         icon = R.drawable.ic_app_video,
-                        label = "الكاميرا",
+                        label = I18n.s(R.string.camera),
                         background = if (camOn) com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.16f) else com.creatix.chatapp.ui.theme.CallSurface,
                         onClick = onToggleVideo
                     )
@@ -447,7 +448,7 @@ private fun CallScreen(
                         CallButton(
                             modifier = Modifier.weight(1f),
                             icon = R.drawable.ic_app_switchcam,
-                            label = "تبديل",
+                            label = I18n.s(R.string.flip),
                             background = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.16f),
                             onClick = { CallManager.switchCamera() }
                         )
@@ -456,7 +457,7 @@ private fun CallScreen(
                 CallButton(
                     modifier = Modifier.weight(1f),
                     icon = R.drawable.ic_app_phone,
-                    label = "إنهاء",
+                    label = I18n.s(R.string.end),
                     background = com.creatix.chatapp.ui.theme.OnDark,
                     tint = com.creatix.chatapp.ui.theme.CallBackground,
                     onClick = onEnd
@@ -495,14 +496,14 @@ private fun CallButton(
 
 private fun statusText(state: CallManager.CallState, elapsed: Long): String = when (state.phase) {
     CallManager.Phase.RINGING ->
-        if (state.group) (if (state.incoming) "مكالمة جماعية واردة" else "بترن على الجروب...")
-        else if (state.incoming) (if (state.video) "مكالمة فيديو واردة" else "مكالمة صوتية واردة") else "بيتصل..."
-    CallManager.Phase.CONNECTING -> "جاري الاتصال..."
+        if (state.group) (if (state.incoming) I18n.s(R.string.incoming_group_call) else I18n.s(R.string.calling_group))
+        else if (state.incoming) (if (state.video) I18n.s(R.string.incoming_video_call) else I18n.s(R.string.incoming_voice_call)) else I18n.s(R.string.calling)
+    CallManager.Phase.CONNECTING -> I18n.s(R.string.connecting)
     CallManager.Phase.CONNECTED -> {
         val m = elapsed / 60
         val s = elapsed % 60
         String.format("%02d:%02d", m, s)
     }
-    CallManager.Phase.ENDED -> state.message.ifBlank { "انتهت المكالمة" }
+    CallManager.Phase.ENDED -> state.message.ifBlank { I18n.s(R.string.call_ended) }
     else -> ""
 }

@@ -29,6 +29,8 @@ import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.creatix.chatapp.data.Sticker
 import androidx.compose.ui.graphics.asImageBitmap
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * صندوق الملصقات: بيظهر فوق الكيبورد، فيه ملصقات المستخدم + زرار ملصق جديد.
@@ -61,11 +63,11 @@ fun StickerTray(
                     TextButton(onClick = {
                         favs = if (st.id in favs) favs - st.id else favs + st.id
                         sp.edit().putStringSet("favs", favs).apply(); menuFor = null
-                    }) { Text(if (st.id in favs) "شيل من المفضلة" else " ضيف للمفضلة") }
+                    }) { Text(if (st.id in favs) I18n.s(R.string.remove_favorites) else " ضيف للمفضلة") }
                     TextButton(onClick = { menuFor = null; onDelete(st) }) { Text("مسح الملصق", color = MaterialTheme.colorScheme.error) }
                 }
             },
-            confirmButton = { TextButton(onClick = { menuFor = null }) { Text("إغلاق") } }
+            confirmButton = { TextButton(onClick = { menuFor = null }) { Text(I18n.s(R.string.close)) } }
         )
     }
     if (showLibrary) {
@@ -165,7 +167,7 @@ internal fun StickerTrayContent(
                             } else {
                                 AsyncImage(
                                     model = if (st.url.isNotBlank()) st.url else java.io.File(st.localPath),
-                                    contentDescription = "ملصق",
+                                    contentDescription = I18n.s(R.string.sticker),
                                     contentScale = ContentScale.Fit,
                                     modifier = Modifier.fillMaxSize().padding(3.dp)
                                 )
@@ -210,7 +212,7 @@ internal fun StickerTrayContent(
 fun StickerBubbleImage(url: String, modifier: Modifier = Modifier) {
     AsyncImage(
         model = url,
-        contentDescription = "ملصق",
+        contentDescription = I18n.s(R.string.sticker),
         contentScale = ContentScale.Fit,
         modifier = modifier.size(140.dp)
     )

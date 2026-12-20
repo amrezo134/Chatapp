@@ -18,6 +18,8 @@ import coil.compose.AsyncImage
 import com.creatix.chatapp.repository.FriendRequest
 import com.creatix.chatapp.repository.SocialRepository
 import com.creatix.chatapp.viewmodel.SocialViewModel
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /** بانر للي لسه معندوش يوزرنيم (زي بانر النسخ الاحتياطي): يقرا بس لحد ما يعمل واحد */
 @Composable
@@ -59,7 +61,7 @@ fun CreateUsernameDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
             }
         },
         confirmButton = { TextButton(enabled = valid, onClick = { onConfirm(value) }) { Text("حجز") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(I18n.s(R.string.cancel)) } }
     )
 }
 
@@ -78,7 +80,7 @@ fun AddFriendDialog(vm: SocialViewModel, onDismiss: () -> Unit) {
                     singleLine = true, placeholder = { Text("اليوزرنيم بالظبط") }
                 )
                 Spacer(Modifier.height(8.dp))
-                Button(enabled = value.isNotBlank(), onClick = { vm.search(value) }) { Text("بحث") }
+                Button(enabled = value.isNotBlank(), onClick = { vm.search(value) }) { Text(I18n.s(R.string.search)) }
                 result?.let { r ->
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -93,7 +95,7 @@ fun AddFriendDialog(vm: SocialViewModel, onDismiss: () -> Unit) {
                         }
                         val self = r.uid == com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
                         if (self) Text("ده حسابك أنت", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                        Button(enabled = !self, onClick = { vm.sendRequest(context, r.uid) }) { Text("إضافة") }
+                        Button(enabled = !self, onClick = { vm.sendRequest(context, r.uid) }) { Text(I18n.s(R.string.add)) }
                     }
                 }
             }
@@ -111,10 +113,10 @@ fun RequestRow(req: FriendRequest, onAccept: () -> Unit, onDecline: () -> Unit) 
         } else Box(Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(req.fromName.ifBlank { "مستخدم" }, fontWeight = FontWeight.Bold)
+            Text(req.fromName.ifBlank { I18n.s(R.string.user) }, fontWeight = FontWeight.Bold)
             Text("@${req.fromUsername} عايز يضيفك", style = MaterialTheme.typography.bodySmall)
         }
-        TextButton(onClick = onDecline) { Text("رفض") }
+        TextButton(onClick = onDecline) { Text(I18n.s(R.string.decline)) }
         Button(onClick = onAccept) { Text("قبول") }
     }
 }

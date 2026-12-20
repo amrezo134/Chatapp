@@ -40,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.creatix.chatapp.ui.theme.onSentBubble
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * شريط علوي واحد لكل الفيوورز: قفل على الشمال، اسم الملف في النص، والشغلات على اليمين.
@@ -59,7 +60,7 @@ private fun ViewerTopBar(
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ViewerCircleButton(R.drawable.ic_app_close, "إغلاق", onClose)
+        ViewerCircleButton(R.drawable.ic_app_close, I18n.s(R.string.close), onClose)
         Spacer(Modifier.width(12.dp))
         Text(
             text = title,
@@ -212,7 +213,7 @@ fun VideoPlayerDialog(url: String, onDismiss: () -> Unit) {
 @Composable
 fun DocumentViewerDialog(url: String, fileName: String, onDismiss: () -> Unit) {
     val download = rememberFileDownloader()
-    val name = fileName.ifBlank { "مستند" }
+    val name = fileName.ifBlank { I18n.s(R.string.document) }
     Dialog(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -254,7 +255,7 @@ fun DocumentViewerDialog(url: String, fileName: String, onDismiss: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = onDismiss) {
-                    Text("إلغاء", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(I18n.s(R.string.cancel), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Button(
                     onClick = { download(url, fileName.ifBlank { "document" }); onDismiss() },

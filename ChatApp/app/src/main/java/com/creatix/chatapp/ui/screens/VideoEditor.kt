@@ -48,6 +48,8 @@ import com.creatix.chatapp.util.MediaCompressor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /** بيانات الفيديو اللي المحرر محتاجها: المدة، ومقاس العرض زي ما بيتشاف على الشاشة، وكادر الترميز */
 data class VideoInfo(
@@ -164,7 +166,7 @@ fun VideoStatusEditorDialog(
                 Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
                     Text("مش قادر أفتح الفيديو ده.", color = OnDark, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(16.dp))
-                    Button(onClick = onCancel) { Text("رجوع") }
+                    Button(onClick = onCancel) { Text(I18n.s(R.string.back)) }
                 }
             }
         }
@@ -250,7 +252,7 @@ fun VideoStatusEditorDialog(
                     mode = EMode.TEXT
                 }) { Text("تمام") }
             },
-            dismissButton = { TextButton(onClick = { askText = false }) { Text("إلغاء") } }
+            dismissButton = { TextButton(onClick = { askText = false }) { Text(I18n.s(R.string.cancel)) } }
         )
     }
 }

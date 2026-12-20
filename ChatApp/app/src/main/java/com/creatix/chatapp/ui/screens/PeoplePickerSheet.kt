@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.creatix.chatapp.data.ChatGroup
 import com.creatix.chatapp.data.ChatUser
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * قايمة اختيار أشخاص/جروبات موحّدة: بوتوم شيت كامل، كل صف بصورة (أو حرف) + اسم + يوزرنيم.
@@ -139,11 +141,11 @@ internal fun PeoplePickerContent(
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
             extraTop?.let { item { it() } }
             if (filteredGroups.isNotEmpty()) {
-                item { PickerSectionTitle("الجروبات") }
+                item { PickerSectionTitle(I18n.s(R.string.groups)) }
                 items(filteredGroups, key = { "g" + it.id }) { g ->
                     PickerRow(
-                        name = g.name.ifBlank { "جروب" },
-                        sub = "${g.memberIds.size} عضو",
+                        name = g.name.ifBlank { I18n.s(R.string.group) },
+                        sub = I18n.s(R.string.members_2, g.memberIds.size),
                         photoUrl = g.photoUrl,
                         isGroup = true,
                         selected = multiSelect && selected.value.contains(g.id),
@@ -249,7 +251,7 @@ fun PickerRow(
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(name.ifBlank { "مستخدم" }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name.ifBlank { I18n.s(R.string.user) }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (sub.isNotBlank()) {
                 Text(
                     sub,

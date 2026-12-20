@@ -18,6 +18,8 @@ import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import com.creatix.chatapp.ui.theme.chatSwitchColors
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 private fun newCode(): String {
     val chars = "abcdefghijkmnpqrstuvwxyz23456789"
@@ -56,7 +58,7 @@ fun GroupInviteCard(group: ChatGroup, myUid: String = "") {
     var requests by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     DisposableEffect(group.id) {
         val reg = ref.collection("joinRequests").addSnapshotListener { s, _ ->
-            requests = s?.documents?.map { it.id to (it.getString("name") ?: "مستخدم") } ?: emptyList()
+            requests = s?.documents?.map { it.id to (it.getString("name") ?: I18n.s(R.string.user)) } ?: emptyList()
         }
         onDispose { reg.remove() }
     }
@@ -78,7 +80,7 @@ fun GroupInviteCard(group: ChatGroup, myUid: String = "") {
                     }) { Text("مشاركة") }
                     TextButton(onClick = { showQr = true }) { Text("QR") }
                     TextButton(onClick = { inviteRef.set(mapOf("code" to newCode())) }) { Text("كود جديد") }
-                    TextButton(onClick = { inviteRef.set(mapOf("code" to "")) }) { Text("إيقاف", color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { inviteRef.set(mapOf("code" to "")) }) { Text(I18n.s(R.string.off_2), color = MaterialTheme.colorScheme.error) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("موافقة المشرف على الانضمام", modifier = Modifier.weight(1f))
@@ -99,7 +101,7 @@ fun GroupInviteCard(group: ChatGroup, myUid: String = "") {
                                 )
                             ).addOnSuccessListener { ref.collection("joinRequests").document(uid).delete() }
                         }) { Text("قبول") }
-                        TextButton(onClick = { ref.collection("joinRequests").document(uid).delete() }) { Text("رفض") }
+                        TextButton(onClick = { ref.collection("joinRequests").document(uid).delete() }) { Text(I18n.s(R.string.decline)) }
                     }
                 }
             }
@@ -110,7 +112,7 @@ fun GroupInviteCard(group: ChatGroup, myUid: String = "") {
             onDismissRequest = { showQr = false },
             title = { Text("QR الدعوة") },
             text = { Image(bitmap = remember(full) { qrBitmap(full).asImageBitmap() }, contentDescription = "QR", modifier = Modifier.size(240.dp)) },
-            confirmButton = { TextButton(onClick = { showQr = false }) { Text("إغلاق") } }
+            confirmButton = { TextButton(onClick = { showQr = false }) { Text(I18n.s(R.string.close)) } }
         )
     }
 }
@@ -151,6 +153,6 @@ fun JoinByCodeDialog(myUid: String, myName: String, onDismiss: () -> Unit) {
                 }
             }) { Text("انضم") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(I18n.s(R.string.close)) } }
     )
 }

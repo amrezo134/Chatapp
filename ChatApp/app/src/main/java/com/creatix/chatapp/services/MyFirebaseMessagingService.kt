@@ -21,6 +21,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import java.util.concurrent.ConcurrentHashMap
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * الخدمة دي بتشتغل لوحدها حتى لو التطبيق مقفول تمامًا،
@@ -186,7 +187,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
 
         val title = message.notification?.title
             ?: message.data["title"]
-            ?: "رسالة جديدة"
+            ?: I18n.s(R.string.new_message)
         val body = message.notification?.body
             ?: message.data["body"]
             ?: ""
@@ -217,11 +218,11 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         // قفل التطبيق شغال = مفيش نص ولا ميديا في الإشعار: اسم اللي بعت بس + إن فيه رسالة
         val lockOn = com.creatix.chatapp.ui.AppLock.isEnabled(applicationContext)
         var notifKind = NotifType.TEXT
-        val shownBody = if (lockOn || com.creatix.chatapp.util.NotifPrefs.hideContent(applicationContext)) "رسالة جديدة" else {
-            val generic = body.isBlank() || body == "رسالة جديدة"
+        val shownBody = if (lockOn || com.creatix.chatapp.util.NotifPrefs.hideContent(applicationContext)) I18n.s(R.string.new_message) else {
+            val generic = body.isBlank() || body == I18n.s(R.string.new_message)
             val local = if (generic) fetchPreview(senderUid, groupKey, fromUid) else null
             if (local != null) notifKind = local.kind
-            local?.text ?: com.creatix.chatapp.util.E2eeGroup.decryptForTopic(groupKey.orEmpty(), com.creatix.chatapp.util.E2ee.decryptIfNeeded(body)).ifBlank { "رسالة جديدة" }
+            local?.text ?: com.creatix.chatapp.util.E2eeGroup.decryptForTopic(groupKey.orEmpty(), com.creatix.chatapp.util.E2ee.decryptIfNeeded(body)).ifBlank { I18n.s(R.string.new_message) }
         }
 
         try {
@@ -262,15 +263,15 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
                 return Preview(dec.take(200), NotifType.TEXT)
             }
             when (doc.getString("fileType").orEmpty()) {
-                "image" -> Preview("صورة", NotifType.IMAGE)
-                "video" -> Preview("فيديو", NotifType.VIDEO)
-                "audio" -> Preview("رسالة صوتية", NotifType.VOICE)
-                "document" -> Preview("مستند", NotifType.DOCUMENT)
-                "sticker" -> Preview("ملصق", NotifType.STICKER)
-                "contact" -> Preview("جهة اتصال", NotifType.CONTACT)
-                "poll" -> Preview("استطلاع", NotifType.TEXT)
-                "event" -> Preview("مناسبة", NotifType.TEXT)
-                else -> if (doc.getString("fileUrl").orEmpty().isNotBlank()) Preview("مرفق", NotifType.DOCUMENT) else Preview(null, NotifType.TEXT)
+                "image" -> Preview(I18n.s(R.string.photo), NotifType.IMAGE)
+                "video" -> Preview(I18n.s(R.string.video), NotifType.VIDEO)
+                "audio" -> Preview(I18n.s(R.string.voice_message), NotifType.VOICE)
+                "document" -> Preview(I18n.s(R.string.document), NotifType.DOCUMENT)
+                "sticker" -> Preview(I18n.s(R.string.sticker), NotifType.STICKER)
+                "contact" -> Preview(I18n.s(R.string.contact), NotifType.CONTACT)
+                "poll" -> Preview(I18n.s(R.string.poll), NotifType.TEXT)
+                "event" -> Preview(I18n.s(R.string.event), NotifType.TEXT)
+                else -> if (doc.getString("fileUrl").orEmpty().isNotBlank()) Preview(I18n.s(R.string.attachment), NotifType.DOCUMENT) else Preview(null, NotifType.TEXT)
             }
         } catch (e: Exception) {
             Preview(null, NotifType.TEXT)
@@ -362,7 +363,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         // بنستخدم MessagingStyle عشان نعرض كل الرسائل اللي لسه ماتفتحتش من نفس الشخص
         // في إشعار واحد بس (زي الوتس بالظبط)
         val sender = Person.Builder().setName(title).build()
-        val me = Person.Builder().setName("أنا").build()
+        val me = Person.Builder().setName(I18n.s(R.string.me)).build()
         val messagingStyle = NotificationCompat.MessagingStyle(me)
             .setConversationTitle(if (messages.size > 1) title else null)
 
@@ -382,9 +383,9 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
                 PendingIntent.FLAG_UPDATE_CURRENT or
                     (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
             )
-            val remote = androidx.core.app.RemoteInput.Builder("reply_text").setLabel("اكتب ردك").build()
+            val remote = androidx.core.app.RemoteInput.Builder("reply_text").setLabel(I18n.s(R.string.write_reply)).build()
             replyBuilder.addAction(
-                NotificationCompat.Action.Builder(R.drawable.ic_rasl_notification, "رد", replyPi)
+                NotificationCompat.Action.Builder(R.drawable.ic_rasl_notification, I18n.s(R.string.answer), replyPi)
                     .addRemoteInput(remote).setAllowGeneratedReplies(false).build()
             )
         }

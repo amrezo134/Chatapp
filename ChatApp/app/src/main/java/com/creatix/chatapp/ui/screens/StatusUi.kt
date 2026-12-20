@@ -41,6 +41,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /** حالة واحدة: نص، صورة، أو فيديو (واحد بس منهم بيتعرض) وبتختفي بعد ٢٤ ساعة */
 data class StatusItem(
@@ -218,8 +220,8 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("الحالات", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    TextButton(onClick = onClose) { Text("إغلاق") }
+                    Text(I18n.s(R.string.statuses), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onClose) { Text(I18n.s(R.string.close)) }
                 }
                 StatusEntryRow(
                     enabled = !busy,
@@ -314,7 +316,7 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
                 }
             },
             confirmButton = { TextButton(enabled = t.isNotBlank(), onClick = { post(t.trim(), "", "", c); addText = false }) { Text("نشر") } },
-            dismissButton = { TextButton(onClick = { addText = false }) { Text("إلغاء") } }
+            dismissButton = { TextButton(onClick = { addText = false }) { Text(I18n.s(R.string.cancel)) } }
         )
     }
 

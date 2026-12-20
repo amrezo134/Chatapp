@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 class ChatViewModel(
     private val repository: ChatRepository = ChatRepository(),
@@ -50,7 +52,7 @@ class ChatViewModel(
         }
     }
 
-    private val _myDisplayName = MutableStateFlow("أنا")
+    private val _myDisplayName = MutableStateFlow(I18n.s(R.string.me))
     val myDisplayName: StateFlow<String> = _myDisplayName
 
     fun loadMyDisplayName(uid: String) {

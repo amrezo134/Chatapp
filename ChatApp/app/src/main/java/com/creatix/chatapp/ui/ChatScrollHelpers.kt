@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * بيفتح الشات على آخر رسالة (من غير أنيميشن)، وبعد كده لو وصلت رسالة جديدة وانت قريب من الآخر بينزل معاها.
@@ -62,7 +63,7 @@ fun ScrollToBottomButton(listState: LazyListState, modifier: Modifier = Modifier
             },
             modifier = modifier.padding(12.dp)
         ) {
-            Icon(painterResource(R.drawable.ic_app_fwd), contentDescription = "انزل لآخر رسالة")
+            Icon(painterResource(R.drawable.ic_app_fwd), contentDescription = I18n.s(R.string.jump_latest_message))
         }
     }
 }

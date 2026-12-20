@@ -6,6 +6,8 @@ import com.creatix.chatapp.data.ChatUser
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 class AuthRepository {
 
@@ -38,7 +40,7 @@ class AuthRepository {
     ): Result<Unit> {
         return try {
             val result = auth.createUserWithEmailAndPassword(email, password).await()
-            val uid = result.user?.uid ?: throw Exception("فشل إنشاء الحساب")
+            val uid = result.user?.uid ?: throw Exception(I18n.s(R.string.couldnt_create_account))
 
             val newUser = ChatUser(
                 uid = uid,
@@ -90,8 +92,8 @@ class AuthRepository {
      * اليوزرنيم بيفضل محجوز. الرسايل المحفوظة على التليفون بتتمسح.
      */
     suspend fun deleteAccount(password: String): Result<Unit> {
-        val user = auth.currentUser ?: return Result.failure(Exception("مش مسجل دخول"))
-        val email = user.email ?: return Result.failure(Exception("مفيش إيميل للحساب"))
+        val user = auth.currentUser ?: return Result.failure(Exception(I18n.s(R.string.not_signed_in)))
+        val email = user.email ?: return Result.failure(Exception(I18n.s(R.string.account_has_no_email)))
         return try {
             user.reauthenticate(com.google.firebase.auth.EmailAuthProvider.getCredential(email, password)).await()
             val uid = user.uid
@@ -110,9 +112,9 @@ class AuthRepository {
             com.creatix.chatapp.data.local.ChatDatabase.clearAsync()
             Result.success(Unit)
         } catch (e: com.google.firebase.auth.FirebaseAuthInvalidCredentialsException) {
-            Result.failure(Exception("الباسورد غلط"))
+            Result.failure(Exception(I18n.s(R.string.wrong_password)))
         } catch (e: Exception) {
-            Result.failure(Exception("ما قدرناش نحذف الحساب: ${friendlyError(e, "جرب تاني")}"))
+            Result.failure(Exception(I18n.s(R.string.couldnt_delete_account, friendlyError(e, I18n.s(R.string.try_again_2)))))
         }
     }
 

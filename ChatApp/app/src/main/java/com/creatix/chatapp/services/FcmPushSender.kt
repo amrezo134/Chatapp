@@ -9,6 +9,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * بيبعت إشعارات Push عن طريق الـ Worker بتاعنا (مفتاح FCM بقى سر على السيرفر، مش جوه التطبيق).
@@ -20,7 +22,7 @@ class PushHttpException(val code: Int, val detail: String = "") : Exception("pus
 
 object FcmPushSender {
 
-    private const val GENERIC_BODY = "رسالة جديدة"
+    private const val GENERIC_BODY = I18n.s(R.string.new_message)
 
     private suspend fun post(kind: String, target: String, data: Map<String, String>) = withContext(Dispatchers.IO) {
         val idToken = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token.orEmpty()

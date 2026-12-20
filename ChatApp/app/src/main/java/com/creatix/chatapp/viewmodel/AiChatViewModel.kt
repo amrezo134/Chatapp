@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 class AiChatViewModel : ViewModel() {
 
@@ -113,7 +115,7 @@ class AiChatViewModel : ViewModel() {
         viewModelScope.launch {
             d.upsertConversation(
                 AiConversationEntity(
-                    id = cid, ownerUid = uid, title = "مكالمة صوت مع المساعد",
+                    id = cid, ownerUid = uid, title = I18n.s(R.string.voice_call_assistant),
                     titleGenerated = true, createdAt = now, updatedAt = now
                 )
             )

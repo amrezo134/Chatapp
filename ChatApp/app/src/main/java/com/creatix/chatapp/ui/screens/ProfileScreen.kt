@@ -47,6 +47,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.creatix.chatapp.ui.theme.chatSwitchColors
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * صفحة "الملف الشخصي": بتتفتح من زرار التلات نقط في قائمة المحادثات.
@@ -88,7 +90,7 @@ fun ProfileScreen(
 
     val displayName = myProfile?.displayName?.ifBlank { null }
         ?: authViewModel.currentDisplayName?.ifBlank { null }
-        ?: "أنا"
+        ?: I18n.s(R.string.me)
     val photoUrl = myProfile?.photoUrl.orEmpty()
 
     Scaffold(
@@ -100,7 +102,7 @@ fun ProfileScreen(
                     navigationIcon = {
                         com.creatix.chatapp.ui.components.TipIconButton(
                             com.creatix.chatapp.R.drawable.ic_app_back,
-                            "رجوع",
+                            I18n.s(R.string.back),
                             onBack,
                             tint = MaterialTheme.colorScheme.onSurface
                         )
@@ -373,7 +375,7 @@ fun ProfileScreen(
                             Spacer(Modifier.height(8.dp))
                             OutlinedTextField(
                                 value = delPassword, onValueChange = { delPassword = it },
-                                label = { Text("الباسورد") }, singleLine = true,
+                                label = { Text(I18n.s(R.string.password)) }, singleLine = true,
                                 visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
                             )
                             delError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -388,7 +390,7 @@ fun ProfileScreen(
                             }
                         }) { Text("احذف", color = MaterialTheme.colorScheme.error) }
                     },
-                    dismissButton = { TextButton(enabled = !delBusy, onClick = { showDelete = false }) { Text("إلغاء") } }
+                    dismissButton = { TextButton(enabled = !delBusy, onClick = { showDelete = false }) { Text(I18n.s(R.string.cancel)) } }
                 )
             }
             TextButton(onClick = { delPassword = ""; delError = null; showDelete = true }, modifier = Modifier.fillMaxWidth()) {
@@ -488,7 +490,7 @@ private fun PrivacyCard(myUid: String) {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showBlocked = false }) { Text("إغلاق") } }
+            confirmButton = { TextButton(onClick = { showBlocked = false }) { Text(I18n.s(R.string.close)) } }
         )
     }
 }
@@ -563,7 +565,7 @@ private fun CallRingtoneCard() {
                     showRingtones = false
                 }) { Text("الرنة الافتراضية") }
             },
-            dismissButton = { TextButton(onClick = { showRingtones = false }) { Text("إغلاق") } }
+            dismissButton = { TextButton(onClick = { showRingtones = false }) { Text(I18n.s(R.string.close)) } }
         )
     }
 }
@@ -780,13 +782,13 @@ private fun LookCard() {
         Column(Modifier.padding(16.dp)) {
             Text("حجم الخط", fontWeight = FontWeight.SemiBold)
             FlowRow {
-                listOf(0.85f to "صغير", 1f to "عادي", 1.15f to "كبير", 1.3f to "كبير جدًا").forEach { (v, label) ->
+                listOf(0.85f to "صغير", 1f to I18n.s(R.string.normal), 1.15f to "كبير", 1.3f to "كبير جدًا").forEach { (v, label) ->
                     FilterChip(selected = fs == v, onClick = { com.creatix.chatapp.util.LookPrefs.setFont(ctx, v) },
                         label = { Text(label) }, modifier = Modifier.padding(end = 6.dp))
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text("خلفية الشات", fontWeight = FontWeight.SemiBold)
+            Text(I18n.s(R.string.chat_background), fontWeight = FontWeight.SemiBold)
             FlowRow {
                 listOf(0 to "نمط", 1 to "أخضر", 2 to "أزرق", 3 to "وردي", 4 to "رملي", 5 to "سادة").forEach { (v, label) ->
                     FilterChip(selected = wp == v, onClick = { com.creatix.chatapp.util.LookPrefs.setWallpaper(ctx, v) },
@@ -841,12 +843,12 @@ private fun CallLogCard() {
                     items(items.size) { i ->
                         val e = items[i]
                         val arrow = if (e.incoming) "" else ""
-                        val kind = if (e.video) "فيديو" else "صوت"
+                        val kind = if (e.video) I18n.s(R.string.video) else I18n.s(R.string.voice)
                         val res = when (e.outcome) {
                             "done" -> "${e.durationSec / 60}:${"%02d".format(e.durationSec % 60)}"
                             "missed" -> "فاتتك"
                             "declined" -> "رفضتها"
-                            else -> "مفيش رد"
+                            else -> I18n.s(R.string.no_answer)
                         }
                         Column(Modifier.padding(vertical = 6.dp)) {
                             Text("$arrow ${e.peerName.ifBlank { "؟" }} ($kind) - $res",
@@ -856,7 +858,7 @@ private fun CallLogCard() {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { open = false }) { Text("إغلاق") } },
+            confirmButton = { TextButton(onClick = { open = false }) { Text(I18n.s(R.string.close)) } },
             dismissButton = { TextButton(onClick = { com.creatix.chatapp.call.CallLog.clear(ctx); version++ }) { Text("مسح السجل") } }
         )
     }

@@ -12,6 +12,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.text.Normalizer
 import java.util.concurrent.TimeUnit
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /** ملصق في المكتبة العامة. الكلمات (tags) عملها Groq مرة واحدة وقت النشر. */
 data class LibrarySticker(
@@ -41,11 +43,11 @@ object StickerLibrary {
 
     private suspend fun token(): String =
         FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
-            ?: throw Exception("لازم تسجل دخول الأول")
+            ?: throw Exception(I18n.s(R.string.sign_in_first))
 
     private fun errorOf(raw: String, code: Int): Exception {
         val msg = try { JSONObject(raw).optString("error") } catch (_: Exception) { "" }
-        return Exception(msg.ifBlank { "حصل خطأ ($code)، جرب تاني" })
+        return Exception(msg.ifBlank { I18n.s(R.string.something_went_wrong_try_again_3, code) })
     }
 
     private suspend fun call(req: Request.Builder): String = withContext(Dispatchers.IO) {

@@ -24,6 +24,8 @@ import com.creatix.chatapp.util.Wallpapers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * اختيار خلفية الشات: صورة من معرض المستخدم، أو الرجوع للنمط الافتراضي.
@@ -58,7 +60,7 @@ fun WallpaperPickerDialog(chatKey: String?, onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (chatKey == null) "خلفية الشات لكل المحادثات" else "خلفية الشات") },
+        title = { Text(if (chatKey == null) "خلفية الشات لكل المحادثات" else I18n.s(R.string.chat_background)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
@@ -87,6 +89,6 @@ fun WallpaperPickerDialog(chatKey: String?, onDismiss: () -> Unit) {
                 Text(if (busy) "بيحفظ..." else "صورة من المعرض")
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(I18n.s(R.string.close)) } }
     )
 }

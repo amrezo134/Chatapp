@@ -64,6 +64,7 @@ import java.io.File
 import com.creatix.chatapp.ui.theme.onReceivedBubble
 import com.creatix.chatapp.ui.theme.onSentBubble
 import com.creatix.chatapp.ui.theme.bubbleReceived
+import com.creatix.chatapp.i18n.I18n
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -144,7 +145,7 @@ fun GroupChatScreen(
                     bytes, fileName, mimeType, fileType
                 )
             } catch (e: Exception) {
-                uploadError = friendlyError(e, "فشل تجهيز الملف")
+                uploadError = friendlyError(e, I18n.s(R.string.couldnt_prepare_file))
             } finally {
                 uploadingCount--
             }
@@ -162,7 +163,7 @@ fun GroupChatScreen(
 
     suspend fun readAndUploadDocument(uri: Uri) {
         val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.readBytes() }
-        if (bytes == null) { uploadError = "تعذر قراءة أحد الملفات"; return }
+        if (bytes == null) { uploadError = I18n.s(R.string.couldnt_read_one_files); return }
         var name = "document"
         context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
             val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
@@ -181,7 +182,7 @@ fun GroupChatScreen(
 
     suspend fun readAndUploadMedia(uri: Uri) {
         val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.readBytes() }
-        if (bytes == null) { uploadError = "تعذر قراءة أحد الملفات"; return }
+        if (bytes == null) { uploadError = I18n.s(R.string.couldnt_read_one_files); return }
         val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
         val kind = if (mime.startsWith("video")) "video" else "image"
         uploadAndSend(bytes, "$kind.${mime.substringAfterLast('/')}", mime, kind)
@@ -215,7 +216,7 @@ fun GroupChatScreen(
             .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
             .putExtra(android.provider.MediaStore.EXTRA_DURATION_LIMIT, 60)
             .addFlags(android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION or android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        try { vnLauncher.launch(i) } catch (e: Exception) { uploadError = "تعذر فتح الكاميرا" }
+        try { vnLauncher.launch(i) } catch (e: Exception) { uploadError = I18n.s(R.string.couldnt_open_camera) }
     }
     val vnPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) startVideoNote() }
 
@@ -280,7 +281,7 @@ fun GroupChatScreen(
                 TopAppBar(
                     title = {
                         Column {
-                            Text("الجروب العام", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                            Text(I18n.s(R.string.global_group_2), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                             // عدد أعضاء الجروب العام بيظهر لصاحب التطبيق بس
                             // (نفس المصدر الوحيد اللي بيحدد الأدمن: SocialRepository.ADMIN_EMAIL)
                             if (isAdmin) memberCount?.let {
@@ -303,10 +304,10 @@ fun GroupChatScreen(
                         val isMuted = muteKey in com.creatix.chatapp.util.MuteStore.muted
                         com.creatix.chatapp.ui.components.TipIconButton(
                             if (isMuted) com.creatix.chatapp.R.drawable.ic_app_bell_off else com.creatix.chatapp.R.drawable.ic_app_bell,
-                            if (isMuted) "اتفعلت الإشعارات" else "اكتم الجروب",
+                            if (isMuted) I18n.s(R.string.notifications) else "اكتم الجروب",
                             {
                                 com.creatix.chatapp.util.MuteStore.setMuted(muteCtx, muteKey, !isMuted)
-                                android.widget.Toast.makeText(muteCtx, if (!isMuted) "اتكتم الجروب" else "اتفعلت الإشعارات", android.widget.Toast.LENGTH_SHORT).show()
+                                android.widget.Toast.makeText(muteCtx, if (!isMuted) "اتكتم الجروب" else I18n.s(R.string.notifications), android.widget.Toast.LENGTH_SHORT).show()
                             },
                             tint = MaterialTheme.colorScheme.onSurface
                         )
@@ -314,7 +315,7 @@ fun GroupChatScreen(
                     navigationIcon = {
                         com.creatix.chatapp.ui.components.TipIconButton(
                             com.creatix.chatapp.R.drawable.ic_app_back,
-                            "رجوع",
+                            I18n.s(R.string.back),
                             onBack
                         )
                     }
@@ -333,7 +334,7 @@ fun GroupChatScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("تعديل الرسالة", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                            Text(I18n.s(R.string.edit_message), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                             Text(
                                 currentEdit.text,
                                 fontSize = 12.sp,
@@ -342,7 +343,7 @@ fun GroupChatScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        TipIconButton(R.drawable.ic_app_close, "إلغاء التعديل", { editingMessage = null; text = "" }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TipIconButton(R.drawable.ic_app_close, I18n.s(R.string.cancel_edit), { editingMessage = null; text = "" }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 if (uploadingCount > 0) {
@@ -356,7 +357,7 @@ fun GroupChatScreen(
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "جاري رفع $uploadingCount ${if (uploadingCount == 1) "ملف" else "ملفات"}...",
+                            text = I18n.s(R.string.uploading, uploadingCount, if (uploadingCount == 1) I18n.s(R.string.file) else I18n.s(R.string.files)),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -369,8 +370,8 @@ fun GroupChatScreen(
                         .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TipIconButton(R.drawable.ic_app_emoji, "ملصقات", { showStickerTray = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TipIconButton(R.drawable.ic_app_attach, "إرفاق", { showAttachmentMenu = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TipIconButton(R.drawable.ic_app_emoji, I18n.s(R.string.stickers), { showStickerTray = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TipIconButton(R.drawable.ic_app_attach, I18n.s(R.string.attach), { showAttachmentMenu = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (isRecordingAudio) {
                         Row(
                             modifier = Modifier
@@ -382,7 +383,7 @@ fun GroupChatScreen(
                         ) {
                             Icon(painterResource(R.drawable.ic_app_mic), contentDescription = null, tint = MaterialTheme.colorScheme.error)
                             Spacer(Modifier.width(8.dp))
-                            Text("بيسجّل صوت...", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(I18n.s(R.string.recording_voice), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
                         Column(modifier = Modifier.weight(1f)) {
@@ -426,7 +427,7 @@ fun GroupChatScreen(
                                 .clip(CircleShape)
                                 .background(ChatAppSentBubbleGradient)
                         ) {
-                            Icon(painterResource(R.drawable.ic_app_stop), contentDescription = "إيقاف وإرسال", tint = MaterialTheme.colorScheme.onSentBubble)
+                            Icon(painterResource(R.drawable.ic_app_stop), contentDescription = I18n.s(R.string.stop_send), tint = MaterialTheme.colorScheme.onSentBubble)
                         }
                     } else if (!canSend) {
                         // زرار الميكروفون لما مفيش نص متكتوب
@@ -458,7 +459,7 @@ fun GroupChatScreen(
                                     listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
                                 ))
                         ) {
-                            Icon(painterResource(R.drawable.ic_app_mic), contentDescription = "تسجيل صوت", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(painterResource(R.drawable.ic_app_mic), contentDescription = I18n.s(R.string.record_voice), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
                         IconButton(
@@ -486,7 +487,7 @@ fun GroupChatScreen(
                                 )
                         ) {
                             Icon(painterResource(R.drawable.ic_app_send),
-                                contentDescription = "إرسال",
+                                contentDescription = I18n.s(R.string.send),
                                 tint = if (canSend) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -514,7 +515,7 @@ fun GroupChatScreen(
                         Text((p["senderName"] as? String).orEmpty(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         Text((p["text"] as? String).orEmpty(), maxLines = 2, style = MaterialTheme.typography.bodySmall)
                     }
-                    if (isAdmin) TextButton(onClick = { socialVm.unpin() }) { Text("إلغاء") }
+                    if (isAdmin) TextButton(onClick = { socialVm.unpin() }) { Text(I18n.s(R.string.cancel)) }
                 }
             }
             LazyColumn(
@@ -663,8 +664,8 @@ fun GroupChatScreen(
     if (currentUploadError != null) {
         AlertDialog(
             onDismissRequest = { uploadError = null },
-            confirmButton = { TextButton(onClick = { uploadError = null }) { Text("حسنًا") } },
-            title = { Text("حصل خطأ") },
+            confirmButton = { TextButton(onClick = { uploadError = null }) { Text(I18n.s(R.string.ok)) } },
+            title = { Text(I18n.s(R.string.something_went_wrong)) },
             text = { Text(currentUploadError) }
         )
     }
@@ -697,7 +698,7 @@ fun GroupChatScreen(
                     )
                     } catch (e: Throwable) {
                         if (e is kotlinx.coroutines.CancellationException) throw e
-                        uploadError = friendlyError(e, "فشل إرسال الملصق")
+                        uploadError = friendlyError(e, I18n.s(R.string.couldnt_send_sticker))
                     }
                 }
             },
@@ -778,7 +779,7 @@ private fun GroupMessageBubble(
     ) {
         if (isStarredMsg) Icon(
             painter = androidx.compose.ui.res.painterResource(R.drawable.ic_app_star),
-            contentDescription = "مفضلة",
+            contentDescription = I18n.s(R.string.favorite),
             modifier = Modifier.size(11.dp).padding(horizontal = 1.dp),
             tint = if (isMine) MaterialTheme.colorScheme.onSentBubble else MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -836,7 +837,7 @@ private fun GroupMessageBubble(
             }
             if (message.deleted) {
                 Text(
-                    text = " تم حذف هذه الرسالة",
+                    text = I18n.s(R.string.message_was_deleted),
                     fontStyle = FontStyle.Italic,
                     fontSize = 13.sp,
                     color = if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.8f) else incomingSub
@@ -854,7 +855,7 @@ private fun GroupMessageBubble(
                 }
                 if (message.forwarded) {
                     Text(
-                        text = " تم التوجيه",
+                        text = I18n.s(R.string.forwarded),
                         fontSize = 11.sp,
                         fontStyle = FontStyle.Italic,
                         color = if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.8f) else incomingSub
@@ -884,7 +885,7 @@ private fun GroupMessageBubble(
                         }
                         "video" -> {
                             Text(
-                                text = " ${message.fileName.ifBlank { "فيديو" }} (اضغط للتشغيل)",
+                                text = I18n.s(R.string.tap_play, message.fileName.ifBlank { I18n.s(R.string.video) }),
                                 color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
                             )
                         }
@@ -893,7 +894,7 @@ private fun GroupMessageBubble(
                         }
                         "document" -> {
                             Text(
-                                text = " ${message.fileName.ifBlank { "مستند" }} (اضغط للفتح)",
+                                text = I18n.s(R.string.tap_open, message.fileName.ifBlank { I18n.s(R.string.document) }),
                                 color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
                             )
                         }
@@ -914,7 +915,7 @@ private fun GroupMessageBubble(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (message.edited) {
-                        Text("معدّلة", fontSize = 10.sp, fontStyle = FontStyle.Italic, color = infoColor)
+                        Text(I18n.s(R.string.edited), fontSize = 10.sp, fontStyle = FontStyle.Italic, color = infoColor)
                         Spacer(Modifier.width(4.dp))
                     }
                     Text(clockText(message.timestamp), fontSize = 10.sp, color = infoColor)

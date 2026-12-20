@@ -37,6 +37,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.creatix.chatapp.data.ChatGroup
 import com.creatix.chatapp.data.ChatUser
+import com.creatix.chatapp.i18n.I18n
 
 /** الإيموجيهات السريعة اللي بتظهر لما تعمل ضغطة طويلة على أي رسالة */
 val QUICK_REACTION_EMOJIS = listOf("👍", "❤️", "😂", "😮", "😢", "🙏")
@@ -75,7 +76,7 @@ fun MessageActionsMenu(
             onDismissRequest = { translation = null },
             title = { Text("الترجمة") },
             text = { Text(translation ?: "") },
-            confirmButton = { TextButton(onClick = { translation = null }) { Text("إغلاق") } }
+            confirmButton = { TextButton(onClick = { translation = null }) { Text(I18n.s(R.string.close)) } }
         )
     }
     var showInfo by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -84,7 +85,7 @@ fun MessageActionsMenu(
             onDismissRequest = { showInfo = false },
             title = { Text("معلومات الرسالة") },
             text = { Text(infoText) },
-            confirmButton = { TextButton(onClick = { showInfo = false }) { Text("إغلاق") } }
+            confirmButton = { TextButton(onClick = { showInfo = false }) { Text(I18n.s(R.string.close)) } }
         )
     }
     val menuCtx = androidx.compose.ui.platform.LocalContext.current
@@ -132,7 +133,7 @@ fun MessageActionsMenu(
         }
         if (onReply != null) {
             DropdownMenuItem(
-                text = { Text("رد") },
+                text = { Text(I18n.s(R.string.answer)) },
                 onClick = {
                     onDismiss()
                     onReply()
@@ -140,7 +141,7 @@ fun MessageActionsMenu(
             )
         }
         DropdownMenuItem(
-            text = { Text("نسخ") },
+            text = { Text(I18n.s(R.string.copy)) },
             onClick = {
                 onDismiss()
                 onCopy()
@@ -188,7 +189,7 @@ fun MessageActionsMenu(
                 onClick = { onDismiss(); tools.onPinMessage?.invoke(messageId) }
             )
             if (infoText != null) DropdownMenuItem(
-                text = { Text("معلومات") },
+                text = { Text(I18n.s(R.string.info)) },
                 onClick = { onDismiss(); showInfo = true }
             )
             DropdownMenuItem(
@@ -207,7 +208,7 @@ fun MessageActionsMenu(
                 onClick = {
                     onDismiss()
                     com.google.firebase.firestore.FirebaseFirestore.getInstance().collection("reports").add(
-                        mapOf("reporter" to me, "target" to senderId, "reason" to "رسالة", "messageId" to tools.key(messageId),
+                        mapOf("reporter" to me, "target" to senderId, "reason" to I18n.s(R.string.message), "messageId" to tools.key(messageId),
                             "at" to System.currentTimeMillis())
                     ).addOnSuccessListener {
                         android.widget.Toast.makeText(menuCtx, "تم إرسال البلاغ للأدمن", android.widget.Toast.LENGTH_SHORT).show()
@@ -226,7 +227,7 @@ fun MessageActionsMenu(
         }
         if (canDelete) {
             DropdownMenuItem(
-                text = { Text("حذف", color = MaterialTheme.colorScheme.error) },
+                text = { Text(I18n.s(R.string.delete), color = MaterialTheme.colorScheme.error) },
                 onClick = {
                     onDismiss()
                     onDelete()
@@ -255,7 +256,7 @@ fun ForwardDialog(
         searchable = true,
         extraTop = {
             PickerRow(
-                name = "الجروب العام",
+                name = I18n.s(R.string.global_group_2),
                 sub = "كل مستخدمي التطبيق",
                 photoUrl = "",
                 isGroup = true,
@@ -356,7 +357,7 @@ fun FullEmojiPickerDialog(
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp
                     )
-                    TipIconButton(R.drawable.ic_app_close, "إغلاق", onDismiss)
+                    TipIconButton(R.drawable.ic_app_close, I18n.s(R.string.close), onDismiss)
                 }
 
                 OutlinedTextField(
@@ -444,10 +445,10 @@ fun DeleteMessageConfirmDialog(
             TextButton(onClick = {
                 onDismiss()
                 onConfirm()
-            }) { Text("حذف", color = MaterialTheme.colorScheme.error) }
+            }) { Text(I18n.s(R.string.delete), color = MaterialTheme.colorScheme.error) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("إلغاء") }
+            TextButton(onClick = onDismiss) { Text(I18n.s(R.string.cancel)) }
         }
     )
 }

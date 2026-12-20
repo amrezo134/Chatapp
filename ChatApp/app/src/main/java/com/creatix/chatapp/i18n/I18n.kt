@@ -7,6 +7,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import java.util.Locale
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * لغة التطبيق: عربي (الافتراضي) أو إنجليزي، والمستخدم بيختارها من الإعدادات.
@@ -101,7 +103,7 @@ object I18n {
     fun context(): Context = contextFor(current())
 
     private fun contextFor(code: String): Context {
-        val b = base ?: throw IllegalStateException("I18n.init لازم يتنفذ الأول")
+        val b = base ?: throw IllegalStateException(I18n.s(R.string.i18n_init_must_run_first))
         val cached = cachedContext
         if (cached != null && cachedLang == code) return cached
         val cfg = Configuration(b.resources.configuration)

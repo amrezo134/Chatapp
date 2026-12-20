@@ -50,6 +50,7 @@ import com.creatix.chatapp.viewmodel.ChatViewModel
 import com.creatix.chatapp.ui.theme.AccentGreen
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.sp
+import com.creatix.chatapp.i18n.I18n
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -141,7 +142,7 @@ fun ChatListScreen(
     }
     fun toggleChatLock(key: String) {
         if (!com.creatix.chatapp.ui.AppLock.isEnabled(gateCtx)) {
-            android.widget.Toast.makeText(gateCtx, "فعّل قفل التطبيق الأول من البروفايل", android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(gateCtx, I18n.s(R.string.turn_app_lock_first_profile), android.widget.Toast.LENGTH_LONG).show()
         } else com.creatix.chatapp.util.ChatFlags.locked.set(gateCtx, key, key !in com.creatix.chatapp.util.ChatFlags.locked.keys)
     }
     if (gateKey != null) com.creatix.chatapp.ui.ChatLockDialog(
@@ -164,12 +165,12 @@ fun ChatListScreen(
     if (showNewChatSheet) {
         androidx.compose.material3.ModalBottomSheet(onDismissRequest = { showNewChatSheet = false }) {
             Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
-                Text("محادثة جديدة", fontWeight = FontWeight.Bold, fontSize = 17.sp,
+                Text(I18n.s(R.string.new_chat), fontWeight = FontWeight.Bold, fontSize = 17.sp,
                     modifier = Modifier.padding(start = 20.dp, top = 4.dp, bottom = 8.dp))
-                SheetMenuItem(R.drawable.ic_app_sparkle, "المساعد الذكي") { showNewChatSheet = false; onOpenAiChat() }
-                SheetMenuItem(R.drawable.ic_app_user, "الجروب العام") { showNewChatSheet = false; onOpenGroupChat() }
-                SheetMenuItem(R.drawable.ic_app_plus, "جروب جديد") { showNewChatSheet = false; onOpenCreateGroup() }
-                SheetMenuItem(R.drawable.ic_app_chat, "إضافة صاحب") { showNewChatSheet = false; showAddFriend = true }
+                SheetMenuItem(R.drawable.ic_app_sparkle, I18n.s(R.string.assistant)) { showNewChatSheet = false; onOpenAiChat() }
+                SheetMenuItem(R.drawable.ic_app_user, I18n.s(R.string.global_group_2)) { showNewChatSheet = false; onOpenGroupChat() }
+                SheetMenuItem(R.drawable.ic_app_plus, I18n.s(R.string.new_group)) { showNewChatSheet = false; onOpenCreateGroup() }
+                SheetMenuItem(R.drawable.ic_app_chat, I18n.s(R.string.add_friend)) { showNewChatSheet = false; showAddFriend = true }
             }
         }
     }
@@ -177,15 +178,15 @@ fun ChatListScreen(
     if (showFilterSheet) {
         androidx.compose.material3.ModalBottomSheet(onDismissRequest = { showFilterSheet = false }) {
             Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
-                Text("المزيد", fontWeight = FontWeight.Bold, fontSize = 17.sp,
+                Text(I18n.s(R.string.more), fontWeight = FontWeight.Bold, fontSize = 17.sp,
                     modifier = Modifier.padding(start = 20.dp, top = 4.dp, bottom = 8.dp))
-                SheetMenuItem(R.drawable.ic_app_phone, "المكالمات") { showFilterSheet = false; showCallsSheet = true }
-                SheetMenuItem(R.drawable.ic_app_chat, "إضافة صاحب") { showFilterSheet = false; showAddFriend = true }
-                SheetMenuItem(R.drawable.ic_app_camera, "الحالات") { showFilterSheet = false; showStatus = true }
-                SheetMenuItem(R.drawable.ic_app_grid, "انضم بكود") { showFilterSheet = false; showJoin = true }
-                SheetMenuItem(R.drawable.ic_app_user, "الملف الشخصي") { showFilterSheet = false; onOpenProfile() }
+                SheetMenuItem(R.drawable.ic_app_phone, I18n.s(R.string.calls)) { showFilterSheet = false; showCallsSheet = true }
+                SheetMenuItem(R.drawable.ic_app_chat, I18n.s(R.string.add_friend)) { showFilterSheet = false; showAddFriend = true }
+                SheetMenuItem(R.drawable.ic_app_camera, I18n.s(R.string.statuses)) { showFilterSheet = false; showStatus = true }
+                SheetMenuItem(R.drawable.ic_app_grid, I18n.s(R.string.join_code)) { showFilterSheet = false; showJoin = true }
+                SheetMenuItem(R.drawable.ic_app_user, I18n.s(R.string.profile)) { showFilterSheet = false; onOpenProfile() }
                 HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                val filterOptions = listOf("all" to "الكل", "unread" to "غير المقروء", "fav" to "المفضلة", "groups" to "الجروبات") +
+                val filterOptions = listOf("all" to I18n.s(R.string.all), "unread" to I18n.s(R.string.unread), "fav" to I18n.s(R.string.favorites), "groups" to I18n.s(R.string.groups)) +
                     com.creatix.chatapp.util.ChatFlags.listNames().map { "list:$it" to it }
                 filterOptions.forEach { (k, label) ->
                     Row(
@@ -265,56 +266,56 @@ fun ChatListScreen(
             text = {
                 Column {
                     TextButton(onClick = { toggleChatLock(key); blockTarget = null }) {
-                        Text(if (key in com.creatix.chatapp.util.ChatFlags.locked.keys) " فك قفل الشات" else " قفل الشات")
+                        Text(if (key in com.creatix.chatapp.util.ChatFlags.locked.keys) I18n.s(R.string.unlock_chat) else I18n.s(R.string.lock_chat))
                     }
                     TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.pinned.set(appCtx, key, !isPinned); blockTarget = null }) {
-                        Text(if (isPinned) "شيل التثبيت" else "ثبّت فوق")
+                        Text(if (isPinned) I18n.s(R.string.unpin) else I18n.s(R.string.pin_top))
                     }
                     TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.favorites.set(appCtx, key, key !in favKeys); blockTarget = null }) {
-                        Text(if (key in favKeys) "شيل من المفضلة" else " أضف للمفضلة")
+                        Text(if (key in favKeys) I18n.s(R.string.remove_favorites) else I18n.s(R.string.add_favorites))
                     }
                     TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.unreadMarks.set(appCtx, key, key !in markKeys); blockTarget = null }) {
-                        Text(if (key in markKeys) "شيل علامة غير مقروء" else "علّم كغير مقروء")
+                        Text(if (key in markKeys) I18n.s(R.string.mark_read) else I18n.s(R.string.mark_unread))
                     }
-                    TextButton(onClick = { listPickTarget = key; blockTarget = null }) { Text("أضف لقائمة...") }
+                    TextButton(onClick = { listPickTarget = key; blockTarget = null }) { Text(I18n.s(R.string.add_list)) }
                     TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.archived.set(appCtx, key, !isArchived); blockTarget = null }) {
-                        Text(if (isArchived) "رجّع من الأرشيف" else "أرشف المحادثة")
+                        Text(if (isArchived) I18n.s(R.string.back_archive) else I18n.s(R.string.archive_chat))
                     }
                     TextButton(onClick = { com.creatix.chatapp.util.MuteStore.setMuted(appCtx, key, !isMuted); blockTarget = null }) {
-                        Text(if (isMuted) "إلغاء الكتم" else "كتم الإشعارات")
+                        Text(if (isMuted) I18n.s(R.string.unmute) else I18n.s(R.string.mute_notifications))
                     }
                     TextButton(onClick = {
                         val cur = com.creatix.chatapp.util.ChatSoundStore.get(appCtx, key)
                         com.creatix.chatapp.util.ChatSoundStore.set(appCtx, key, (cur + 1) % 4)
                         blockTarget = null
                     }) {
-                        Text(" صوت الإشعار: ${com.creatix.chatapp.util.ChatSoundStore.label(com.creatix.chatapp.util.ChatSoundStore.get(appCtx, key))} (اضغط للتغيير)")
+                        Text(I18n.s(R.string.notification_sound_tap_change, com.creatix.chatapp.util.ChatSoundStore.label(com.creatix.chatapp.util.ChatSoundStore.get(appCtx, key))))
                     }
                     TextButton(onClick = { reportTarget = t; blockTarget = null }) {
-                        Text("إبلاغ عن المستخدم", color = MaterialTheme.colorScheme.error)
+                        Text(I18n.s(R.string.report_user), color = MaterialTheme.colorScheme.error)
                     }
                     TextButton(onClick = { myUidNow?.let { socialVm.block(it, t.uid, t.displayName) }; blockTarget = null }) {
-                        Text("حظر (هيتشال من أصحابك)", color = MaterialTheme.colorScheme.error)
+                        Text(I18n.s(R.string.block_removed_friends), color = MaterialTheme.colorScheme.error)
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { blockTarget = null }) { Text("إغلاق") } }
+            confirmButton = { TextButton(onClick = { blockTarget = null }) { Text(I18n.s(R.string.close)) } }
         )
     }
     reportTarget?.let { t ->
-        val reasons = listOf("رسائل مزعجة (سبام)", "إساءة أو تهديد", "انتحال شخصية", "محتوى غير لائق", "سبب تاني")
+        val reasons = listOf(I18n.s(R.string.spam), I18n.s(R.string.abuse_threats), I18n.s(R.string.impersonation), I18n.s(R.string.inappropriate_content), I18n.s(R.string.another_reason))
         AlertDialog(
             onDismissRequest = { reportTarget = null },
-            title = { Text("إبلاغ عن ${t.displayName}") },
+            title = { Text(I18n.s(R.string.report, t.displayName)) },
             text = {
                 Column {
-                    Text("اختار السبب. البلاغ بيوصل للأدمن بس، والشخص مش هيعرف.")
+                    Text(I18n.s(R.string.pick_reason_reports_go_admin_only_person))
                     reasons.forEach { r ->
                         TextButton(onClick = { myUidNow?.let { socialVm.report(it, t.uid, r) }; reportTarget = null }) { Text(r) }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { reportTarget = null }) { Text("إلغاء") } }
+            confirmButton = { TextButton(onClick = { reportTarget = null }) { Text(I18n.s(R.string.cancel)) } }
         )
     }
     groupMuteTarget?.let { g ->
@@ -328,45 +329,45 @@ fun ChatListScreen(
             text = {
                 Column {
                     TextButton(onClick = { toggleChatLock(key); groupMuteTarget = null }) {
-                        Text(if (key in com.creatix.chatapp.util.ChatFlags.locked.keys) " فك قفل الشات" else " قفل الشات")
+                        Text(if (key in com.creatix.chatapp.util.ChatFlags.locked.keys) I18n.s(R.string.unlock_chat) else I18n.s(R.string.lock_chat))
                     }
                     TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.pinned.set(appCtx, key, !isPinned); groupMuteTarget = null }) {
-                        Text(if (isPinned) "شيل التثبيت" else "ثبّت فوق")
+                        Text(if (isPinned) I18n.s(R.string.unpin) else I18n.s(R.string.pin_top))
                     }
                     TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.favorites.set(appCtx, key, key !in favKeys); groupMuteTarget = null }) {
-                        Text(if (key in favKeys) "شيل من المفضلة" else " أضف للمفضلة")
+                        Text(if (key in favKeys) I18n.s(R.string.remove_favorites) else I18n.s(R.string.add_favorites))
                     }
                     TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.unreadMarks.set(appCtx, key, key !in markKeys); groupMuteTarget = null }) {
-                        Text(if (key in markKeys) "شيل علامة غير مقروء" else "علّم كغير مقروء")
+                        Text(if (key in markKeys) I18n.s(R.string.mark_read) else I18n.s(R.string.mark_unread))
                     }
-                    TextButton(onClick = { listPickTarget = key; groupMuteTarget = null }) { Text("أضف لقائمة...") }
+                    TextButton(onClick = { listPickTarget = key; groupMuteTarget = null }) { Text(I18n.s(R.string.add_list)) }
                     TextButton(onClick = { com.creatix.chatapp.util.ChatFlags.archived.set(appCtx, key, !isArchived); groupMuteTarget = null }) {
-                        Text(if (isArchived) "رجّع من الأرشيف" else "أرشف الجروب")
+                        Text(if (isArchived) I18n.s(R.string.back_archive) else I18n.s(R.string.archive_group))
                     }
                     TextButton(onClick = { com.creatix.chatapp.util.MuteStore.setMuted(appCtx, key, !isMuted); groupMuteTarget = null }) {
-                        Text(if (isMuted) "إلغاء الكتم" else "كتم الإشعارات")
+                        Text(if (isMuted) I18n.s(R.string.unmute) else I18n.s(R.string.mute_notifications))
                     }
                     if (!g.isOwner(myUidNow ?: "")) {
                         TextButton(onClick = { leaveTarget = g; groupMuteTarget = null }) {
-                            Text("اخرج من الجروب", color = MaterialTheme.colorScheme.error)
+                            Text(I18n.s(R.string.leave_group), color = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { groupMuteTarget = null }) { Text("إغلاق") } }
+            confirmButton = { TextButton(onClick = { groupMuteTarget = null }) { Text(I18n.s(R.string.close)) } }
         )
     }
     leaveTarget?.let { g ->
         AlertDialog(
             onDismissRequest = { leaveTarget = null },
-            title = { Text("الخروج من ${g.name}؟") },
-            text = { Text("مش هتشوف رسايل الجروب تاني إلا لو حد من المشرفين ضافك من جديد.") },
+            title = { Text(I18n.s(R.string.leave, g.name)) },
+            text = { Text(I18n.s(R.string.wont_see_groups_messages_again_unless)) },
             confirmButton = {
                 TextButton(onClick = { myUidNow?.let { chatViewModel.leaveGroup(g.id, it) }; leaveTarget = null }) {
-                    Text("اخرج", color = MaterialTheme.colorScheme.error)
+                    Text(I18n.s(R.string.leave_2), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { leaveTarget = null }) { Text("إلغاء") } }
+            dismissButton = { TextButton(onClick = { leaveTarget = null }) { Text(I18n.s(R.string.cancel)) } }
         )
     }
 
@@ -375,7 +376,7 @@ fun ChatListScreen(
         val names = com.creatix.chatapp.util.ChatFlags.listNames()
         AlertDialog(
             onDismissRequest = { listPickTarget = null },
-            title = { Text("القوايم") },
+            title = { Text(I18n.s(R.string.lists)) },
             text = {
                 Column {
                     names.forEach { n ->
@@ -384,15 +385,15 @@ fun ChatListScreen(
                             Text((if (inIt) " " else "") + n)
                         }
                     }
-                    OutlinedTextField(value = newName, onValueChange = { newName = it.take(20) }, label = { Text("قايمة جديدة") }, singleLine = true)
+                    OutlinedTextField(value = newName, onValueChange = { newName = it.take(20) }, label = { Text(I18n.s(R.string.new_list)) }, singleLine = true)
                 }
             },
             confirmButton = {
                 TextButton(enabled = newName.isNotBlank(), onClick = {
                     com.creatix.chatapp.util.ChatFlags.lists.set(appCtx, "${newName.trim()}\u0001$tk", true); listPickTarget = null
-                }) { Text("أنشئ وضيف") }
+                }) { Text(I18n.s(R.string.create_add)) }
             },
-            dismissButton = { TextButton(onClick = { listPickTarget = null }) { Text("إغلاق") } }
+            dismissButton = { TextButton(onClick = { listPickTarget = null }) { Text(I18n.s(R.string.close)) } }
         )
     }
 
@@ -420,7 +421,7 @@ fun ChatListScreen(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_app_plus),
-                            contentDescription = "محادثة جديدة",
+                            contentDescription = I18n.s(R.string.new_chat),
                             tint = MaterialTheme.colorScheme.surface,
                             modifier = Modifier.size(22.dp)
                         )
@@ -436,14 +437,14 @@ fun ChatListScreen(
                         contentAlignment = Alignment.CenterStart
                     ) {
                         Text(
-                            "اكتب رسالة...",
+                            I18n.s(R.string.type_message),
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = 16.dp)
                         )
                     }
                     Spacer(Modifier.width(10.dp))
-                    TipIconButton(R.drawable.ic_app_camera, "الحالات", { showStatus = true }, tint = MaterialTheme.colorScheme.onSurface)
+                    TipIconButton(R.drawable.ic_app_camera, I18n.s(R.string.statuses), { showStatus = true }, tint = MaterialTheme.colorScheme.onSurface)
                 }
             }
         },
@@ -456,7 +457,7 @@ fun ChatListScreen(
                 TopAppBar(
                     title = {
                         Text(
-                            "الشات",
+                            I18n.s(R.string.chats),
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.Bold,
                             fontSize = 26.sp
@@ -464,9 +465,9 @@ fun ChatListScreen(
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     actions = {
-                        TipIconButton(R.drawable.ic_app_search, "بحث", { searchFocus.requestFocus() }, tint = MaterialTheme.colorScheme.onSurface)
-                        TipIconButton(R.drawable.ic_app_plus, "محادثة جديدة", onOpenCreateGroup, tint = MaterialTheme.colorScheme.onSurface)
-                        TipIconButton(R.drawable.ic_app_more, "المزيد", { showFilterSheet = true }, tint = MaterialTheme.colorScheme.onSurface)
+                        TipIconButton(R.drawable.ic_app_search, I18n.s(R.string.search), { searchFocus.requestFocus() }, tint = MaterialTheme.colorScheme.onSurface)
+                        TipIconButton(R.drawable.ic_app_plus, I18n.s(R.string.new_chat), onOpenCreateGroup, tint = MaterialTheme.colorScheme.onSurface)
+                        TipIconButton(R.drawable.ic_app_more, I18n.s(R.string.more), { showFilterSheet = true }, tint = MaterialTheme.colorScheme.onSurface)
                     }
                 )
             }
@@ -476,11 +477,11 @@ fun ChatListScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { chatViewModel.onSearchQueryChange(it) },
-                placeholder = { Text("دوّر على أي محادثة", fontSize = 14.sp) },
+                placeholder = { Text(I18n.s(R.string.search_any_chat), fontSize = 14.sp) },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_app_search), contentDescription = null, modifier = Modifier.size(19.dp)) },
                 trailingIcon = {
                     if (searchQuery.isNotBlank()) {
-                        TipIconButton(R.drawable.ic_app_close, "مسح البحث", { chatViewModel.onSearchQueryChange("") })
+                        TipIconButton(R.drawable.ic_app_close, I18n.s(R.string.clear_search), { chatViewModel.onSearchQueryChange("") })
                     }
                 },
                 singleLine = true,
@@ -503,7 +504,7 @@ fun ChatListScreen(
                     item { UsernameBanner(onClick = { showUsernameDialog = true }) }
                 }
                 if (requests.isNotEmpty() && searchQuery.isBlank()) {
-                    item { SectionLabel("طلبات صداقة (${requests.size})") }
+                    item { SectionLabel(I18n.s(R.string.friend_requests, requests.size)) }
                     items(requests, key = { "req_${it.id}" }) { req ->
                         RequestRow(
                             req = req,
@@ -559,7 +560,7 @@ fun ChatListScreen(
                 if (archivedCount > 0 && searchQuery.isBlank()) {
                     item {
                         TextButton(onClick = { showArchived = !showArchived }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (showArchived) "رجوع للمحادثات" else "المؤرشفة ($archivedCount)")
+                            Text(if (showArchived) I18n.s(R.string.back_chats) else I18n.s(R.string.archived, archivedCount))
                         }
                     }
                 }
@@ -599,7 +600,7 @@ fun ChatListScreen(
                                 )
                                 Spacer(Modifier.height(12.dp))
                                 Text(
-                                    if (searchQuery.isBlank()) "لسه معندكش أصحاب. اضغط على أيقونة الإضافة وابحث بيوزرنيم صاحبك" else "مفيش نتايج بالاسم ده",
+                                    if (searchQuery.isBlank()) I18n.s(R.string.no_friends_yet_tap_add_icon_search_friends) else I18n.s(R.string.no_results_name),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.bodyMedium,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -748,7 +749,7 @@ private fun UserRow(
                     Spacer(Modifier.width(5.dp))
                     Icon(
                         painter = painterResource(R.drawable.ic_app_pin),
-                        contentDescription = "مثبت",
+                        contentDescription = I18n.s(R.string.pinned),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(13.dp)
                     )
@@ -757,7 +758,7 @@ private fun UserRow(
                     Spacer(Modifier.width(5.dp))
                     Icon(
                         painter = painterResource(R.drawable.ic_app_bell_off),
-                        contentDescription = "مكتوم",
+                        contentDescription = I18n.s(R.string.muted),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(13.dp)
                     )
@@ -766,7 +767,7 @@ private fun UserRow(
             Spacer(Modifier.height(3.dp))
             if (isTyping) {
                 Text(
-                    "بيكتب الآن...",
+                    I18n.s(R.string.typing),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Medium
@@ -774,7 +775,7 @@ private fun UserRow(
             } else {
                 val preview = chatPreviewText(last)
                 Text(
-                    preview ?: if (user.bio.isNotBlank()) user.bio else (if (isOnline) "متصل الآن" else "غير متصل"),
+                    preview ?: if (user.bio.isNotBlank()) user.bio else (if (isOnline) I18n.s(R.string.online) else I18n.s(R.string.offline)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -856,16 +857,16 @@ private fun CustomGroupRow(group: ChatGroup, last: com.creatix.chatapp.data.loca
                 )
                 if (pinned) {
                     Spacer(Modifier.width(5.dp))
-                    Icon(painterResource(R.drawable.ic_app_pin), contentDescription = "مثبت", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(13.dp))
+                    Icon(painterResource(R.drawable.ic_app_pin), contentDescription = I18n.s(R.string.pinned), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(13.dp))
                 }
                 if (muted) {
                     Spacer(Modifier.width(5.dp))
-                    Icon(painterResource(R.drawable.ic_app_bell_off), contentDescription = "مكتوم", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(13.dp))
+                    Icon(painterResource(R.drawable.ic_app_bell_off), contentDescription = I18n.s(R.string.muted), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(13.dp))
                 }
             }
             Spacer(Modifier.height(3.dp))
             Text(
-                chatPreviewText(last) ?: group.lastMessage.ifBlank { "مفيش رسائل لسه" },
+                chatPreviewText(last) ?: group.lastMessage.ifBlank { I18n.s(R.string.no_messages_yet) },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -901,14 +902,14 @@ private fun chatPreviewText(last: com.creatix.chatapp.data.local.LastMessageRow?
     if (last == null) return null
     if (last.text.isNotBlank()) return last.text.take(80)
     return when (last.fileType) {
-        "image" -> "صورة"
-        "video" -> "فيديو"
-        "audio" -> "رسالة صوتية"
-        "document" -> "مستند"
-        "sticker" -> "ملصق"
-        "contact" -> "جهة اتصال"
-        "poll" -> "استطلاع"
-        "event" -> "مناسبة"
+        "image" -> I18n.s(R.string.photo)
+        "video" -> I18n.s(R.string.video)
+        "audio" -> I18n.s(R.string.voice_message)
+        "document" -> I18n.s(R.string.document)
+        "sticker" -> I18n.s(R.string.sticker)
+        "contact" -> I18n.s(R.string.contact)
+        "poll" -> I18n.s(R.string.poll)
+        "event" -> I18n.s(R.string.event)
         else -> null
     }
 }
@@ -924,6 +925,6 @@ internal fun chatTimeLabel(ts: Long): String {
     val y = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, -1) }
     if (y.get(java.util.Calendar.YEAR) == then.get(java.util.Calendar.YEAR) &&
         y.get(java.util.Calendar.DAY_OF_YEAR) == then.get(java.util.Calendar.DAY_OF_YEAR)
-    ) return "أمس"
+    ) return I18n.s(R.string.yesterday)
     return "%02d/%02d".format(then.get(java.util.Calendar.DAY_OF_MONTH), then.get(java.util.Calendar.MONTH) + 1)
 }

@@ -33,6 +33,7 @@ import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * المكتبة العامة: بحث بكلمة (عربي أو إنجليزي). ضغطة = يتبعت. ضغطة طويلة = إبلاغ (أو حذف لو ملصقك).
@@ -100,7 +101,7 @@ fun StickerLibraryDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    TipIconButton(R.drawable.ic_app_close, "إغلاق", onClose)
+                    TipIconButton(R.drawable.ic_app_close, I18n.s(R.string.close), onClose)
                 }
 
                 Spacer(Modifier.height(12.dp))
@@ -269,7 +270,7 @@ fun StickerLibraryDialog(
                         }
                     }
                 }
-                StickerMenuRow(R.drawable.ic_app_close, "إلغاء") { menuFor = null }
+                StickerMenuRow(R.drawable.ic_app_close, I18n.s(R.string.cancel)) { menuFor = null }
             }
         }
     }

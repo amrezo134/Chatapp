@@ -32,6 +32,7 @@ import com.creatix.chatapp.viewmodel.ChatViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * شاشة عرض صورة البروفايل بالحجم الكامل - نفس فكرة واتساب:
@@ -171,9 +172,9 @@ fun ProfilePhotoScreen(
                 TextButton(onClick = {
                     chatViewModel?.updateMyBio(myUid!!, bio)
                     showBioEditor = false
-                }) { Text("حفظ") }
+                }) { Text(I18n.s(R.string.save)) }
             },
-            dismissButton = { TextButton(onClick = { showBioEditor = false }) { Text("إلغاء") } }
+            dismissButton = { TextButton(onClick = { showBioEditor = false }) { Text(I18n.s(R.string.cancel)) } }
         )
     }
 }

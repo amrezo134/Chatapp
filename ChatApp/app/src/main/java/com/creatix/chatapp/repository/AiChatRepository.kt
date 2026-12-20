@@ -19,6 +19,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * مساعد ذكي: الأساسي عن طريق الـ Cloudflare Worker (Groq بس، مجاني
@@ -99,9 +101,9 @@ object AiChatRepository {
     private const val CACHE_TTL_MS = 5 * 60 * 1000L // 5 دقايق
 
     private const val GENERIC_FALLBACK =
-        "مفهمتش قصدك بالظبط ممكن توضحلي أكتر؟"
+        I18n.s(R.string.i_didnt_get_can_explain_bit_more)
     private const val NOT_READY_FALLBACK =
-        "البوت لسه بيتحضّر، جرّب تاني بعد شوية "
+        I18n.s(R.string.bot_still_getting_ready_try_again_in)
 
     /** لسه متاحة لو عايز تجبر تحديث فوري (مثلاً بعد إضافة سؤال وانت في وضع الاختبار). */
     fun invalidateCache() {

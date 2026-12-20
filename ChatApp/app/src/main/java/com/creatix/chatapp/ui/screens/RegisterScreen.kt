@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import com.creatix.chatapp.ui.theme.AccentGreen
 import com.creatix.chatapp.viewmodel.AuthViewModel
 import com.creatix.chatapp.viewmodel.ChatViewModel
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * الحسابات الجديدة بتتعمل من رَسْل بريد بس، فالشاشة دي بتشرح الطريق وتفتح التطبيق.
@@ -46,7 +47,7 @@ fun RegisterScreen(
     ) {
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TipIconButton(R.drawable.ic_app_back, "رجوع", onGoToLogin)
+            TipIconButton(R.drawable.ic_app_back, I18n.s(R.string.back), onGoToLogin)
             Spacer(Modifier.width(6.dp))
             Text(
                 "حساب جديد",

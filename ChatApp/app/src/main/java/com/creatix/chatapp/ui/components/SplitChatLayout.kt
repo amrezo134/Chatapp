@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.creatix.chatapp.R
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * الشاشة المقسومة (زي واتساب): القايمة في ناحية والمحادثة في الناحية التانية،
@@ -66,7 +67,7 @@ fun SplitChatEmptyPane(modifier: Modifier = Modifier) {
             modifier = Modifier.size(56.dp)
         )
         Text(
-            "اختار محادثة من القايمة",
+            I18n.s(R.string.pick_chat_list),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,

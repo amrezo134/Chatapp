@@ -29,6 +29,7 @@ import com.creatix.chatapp.ui.components.TipIconButton
 import com.creatix.chatapp.R
 import com.creatix.chatapp.ui.theme.chatSwitchColors
 import com.creatix.chatapp.viewmodel.ChatViewModel
+import com.creatix.chatapp.i18n.I18n
 
 /** أذونات المجموعة (زي واتساب): كل إذن بيتحفظ في الجروب والسيرفر بيفرضه، مش بس الشاشة. */
 private enum class GroupPerm(val field: String, val title: String, val icon: ImageVector, val header: String) {
@@ -69,7 +70,7 @@ fun GroupPermissionsScreen(
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                     navigationIcon = {
-                        TipIconButton(R.drawable.ic_app_back, "رجوع", { editing = null }, tint = MaterialTheme.colorScheme.onBackground)
+                        TipIconButton(R.drawable.ic_app_back, I18n.s(R.string.back), { editing = null }, tint = MaterialTheme.colorScheme.onBackground)
                     },
                     title = { Text(target.title, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground) }
                 )
@@ -100,9 +101,9 @@ fun GroupPermissionsScreen(
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 navigationIcon = {
-                    TipIconButton(R.drawable.ic_app_back, "رجوع", onBack, tint = MaterialTheme.colorScheme.onBackground)
+                    TipIconButton(R.drawable.ic_app_back, I18n.s(R.string.back), onBack, tint = MaterialTheme.colorScheme.onBackground)
                 },
-                title = { Text("أدونات المجموعة", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground) }
+                title = { Text(I18n.s(R.string.group_permissions), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground) }
             )
         }
     ) { pad ->
@@ -128,7 +129,7 @@ fun GroupPermissionsScreen(
                 Column(Modifier.weight(1f)) {
                     Text("يتطلب موافقة المشرف", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
                     Text(
-                        if (group.joinApproval) "يعمل" else "متوقف",
+                        if (group.joinApproval) I18n.s(R.string.on) else I18n.s(R.string.off_3),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

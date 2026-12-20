@@ -23,6 +23,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.security.MessageDigest
 import com.creatix.chatapp.ui.theme.chatSwitchColors
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /** قفل التطبيق: كود (PIN) وبصمة اختيارية. الكود متخزن كـ hash بس على التليفون. */
 object AppLock {
@@ -163,9 +165,9 @@ object AppLock {
     fun waitText(ms: Long): String {
         val s = (ms + 999) / 1000
         return when {
-            s < 60 -> "$s ثانية"
-            s < 3600 -> "${(s + 59) / 60} دقيقة"
-            else -> "${(s + 3599) / 3600} ساعة"
+            s < 60 -> I18n.s(R.string.seconds, s)
+            s < 3600 -> I18n.s(R.string.minutes, (s + 59) / 60)
+            else -> I18n.s(R.string.hours, (s + 3599) / 3600)
         }
     }
 
@@ -206,7 +208,7 @@ fun AppLockOverlay(activity: FragmentActivity) {
                 }
             })
         val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("افتح Chatapp").setNegativeButtonText("استخدم الكود")
+            .setTitle(I18n.s(R.string.open_chatapp)).setNegativeButtonText(I18n.s(R.string.use_code))
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK).build()
         prompt.authenticate(info)
     }
@@ -216,19 +218,19 @@ fun AppLockOverlay(activity: FragmentActivity) {
         Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(painter = androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_lock), contentDescription = null, modifier = Modifier.size(44.dp), tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(12.dp))
-            Text("التطبيق مقفول", style = MaterialTheme.typography.titleLarge)
+            Text(I18n.s(R.string.app_locked), style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(16.dp))
             OutlinedTextField(
                 value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(8); wrong = false },
-                label = { Text("الكود") }, singleLine = true, isError = wrong || waitMs > 0,
+                label = { Text(I18n.s(R.string.code)) }, singleLine = true, isError = wrong || waitMs > 0,
                 enabled = waitMs == 0L,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
             )
             if (waitMs > 0) {
-                Text("استنى ${AppLock.waitText(waitMs)} قبل ما تجرب تاني", color = MaterialTheme.colorScheme.error)
+                Text(I18n.s(R.string.wait_before_trying_again, AppLock.waitText(waitMs)), color = MaterialTheme.colorScheme.error)
             } else if (wrong) {
-                Text("الكود غلط", color = MaterialTheme.colorScheme.error)
+                Text(I18n.s(R.string.wrong_code), color = MaterialTheme.colorScheme.error)
             }
             Spacer(Modifier.height(12.dp))
             Button(
@@ -243,9 +245,9 @@ fun AppLockOverlay(activity: FragmentActivity) {
                         waitMs = r.waitMs
                     }
                 }
-            ) { Text("فتح") }
-            if (bio) TextButton(onClick = { showBio() }) { Text("استخدم البصمة") }
-            TextButton(onClick = { recoveryOpen = true }) { Text("نسيت الكود؟") }
+            ) { Text(I18n.s(R.string.open)) }
+            if (bio) TextButton(onClick = { showBio() }) { Text(I18n.s(R.string.use_fingerprint)) }
+            TextButton(onClick = { recoveryOpen = true }) { Text(I18n.s(R.string.forgot_code)) }
             if (recoveryOpen) LockRecoveryDialog(
                 onDismiss = { recoveryOpen = false },
                 onRecovered = { recoveryOpen = false; waitMs = 0 }
@@ -272,20 +274,20 @@ fun ChatLockDialog(onDismiss: () -> Unit, onUnlocked: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(" الشات مقفول") },
+        title = { Text(I18n.s(R.string.chat_locked)) },
         text = {
             Column {
                 OutlinedTextField(
                     value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(8); wrong = false },
-                    label = { Text("الكود") }, singleLine = true, isError = wrong || waitMs > 0,
+                    label = { Text(I18n.s(R.string.code)) }, singleLine = true, isError = wrong || waitMs > 0,
                     enabled = waitMs == 0L,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
                 )
                 if (waitMs > 0) {
-                    Text("استنى ${AppLock.waitText(waitMs)} قبل ما تجرب تاني", color = MaterialTheme.colorScheme.error)
+                    Text(I18n.s(R.string.wait_before_trying_again, AppLock.waitText(waitMs)), color = MaterialTheme.colorScheme.error)
                 } else if (wrong) {
-                    Text("الكود غلط", color = MaterialTheme.colorScheme.error)
+                    Text(I18n.s(R.string.wrong_code), color = MaterialTheme.colorScheme.error)
                 }
             }
         },
@@ -296,9 +298,9 @@ fun ChatLockDialog(onDismiss: () -> Unit, onUnlocked: () -> Unit) {
                     val r = AppLock.checkThrottled(ctx, pin)
                     if (r.ok) onUnlocked() else { wrong = true; pin = ""; waitMs = r.waitMs }
                 }
-            ) { Text("فتح") }
+            ) { Text(I18n.s(R.string.open)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(I18n.s(R.string.cancel)) } }
     )
 }
 
@@ -324,9 +326,9 @@ fun AppLockCard() {
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text("قفل التطبيق", style = MaterialTheme.typography.titleMedium)
+            Text(I18n.s(R.string.app_lock), style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("اقفل التطبيق بكود", modifier = Modifier.weight(1f))
+                Text(I18n.s(R.string.lock_app_code), modifier = Modifier.weight(1f))
                 Switch(colors = chatSwitchColors(), checked = enabled, onCheckedChange = { on ->
                     if (on) {
                         pin = ""; setting = true
@@ -337,29 +339,29 @@ fun AppLockCard() {
                 })
             }
             if (enabled && AppLock.bioAvailable(ctx)) Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("افتح بالبصمة", modifier = Modifier.weight(1f))
+                Text(I18n.s(R.string.unlock_fingerprint), modifier = Modifier.weight(1f))
                 Switch(colors = chatSwitchColors(), checked = bio, onCheckedChange = { bio = it; AppLock.setBio(ctx, it) })
             }
             if (enabled) {
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("الاسترجاع", modifier = Modifier.weight(1f))
+                    Text(I18n.s(R.string.recovery), modifier = Modifier.weight(1f))
                     Text(
-                        if (savedConfirmed) "بكلمات بريد رَسْل" else "مش متأكد منها",
+                        if (savedConfirmed) I18n.s(R.string.rasl_mail_words) else I18n.s(R.string.not_confirmed),
                         fontSize = 12.sp,
                         color = if (savedConfirmed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                     )
                 }
                 Spacer(Modifier.height(12.dp))
-                Text("امسح الرسايل والأصدقاء بعد محاولات غلط", style = MaterialTheme.typography.titleSmall)
+                Text(I18n.s(R.string.wipe_messages_friends_after_wrong_attempts), style = MaterialTheme.typography.titleSmall)
                 Text(
-                    if (wipeAfter == 0) "مقفول دلوقتي. لو شغّلته، الرسايل والأصدقاء بيتمسحوا بعد عدد المحاولات اللي تختاره — مش هينفع ترجع في القرار ده."
-                    else "بعد $wipeAfter محاولة غلط ورا بعض، الرسايل والأصدقاء بيتمسحوا نهائيًا. الحساب بيفضل موجود. مش هينفع ترجع في القرار ده.",
+                    if (wipeAfter == 0) I18n.s(R.string.off_now_if_turn_messages_friends_wiped)
+                    else I18n.s(R.string.after_wrong_attempts_in_row_messages, wipeAfter),
                     fontSize = 12.sp,
                     color = if (wipeAfter == 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
                 )
                 if (!savedConfirmed) Text(
-                    "لازم تتأكد من كلمات الاسترجاع الأول قبل ما تشغّل المسح.",
+                    I18n.s(R.string.confirm_recovery_words_before_turning_wipe),
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.error
                 )
                 Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
@@ -371,12 +373,12 @@ fun AppLockCard() {
                                 if (n == 0) { wipeAfter = 0; AppLock.setWipeAfter(ctx, 0) }
                                 else confirmWipe = n
                             },
-                            label = { Text(if (n == 0) "مقفول" else "$n") }
+                            label = { Text(if (n == 0) I18n.s(R.string.off) else "$n") }
                         )
                     }
                 }
                 Text(
-                    "بيتقفل لو التطبيق فضل في الخلفية أكتر من 20 ثانية. الاسترجاع بكلمات الاسترجاع بتاعتك (12 كلمة)؛ من غير الكود أو الكلمات مفيش طريقة تانية تدخل بيها التطبيق.",
+                    I18n.s(R.string.locks_when_app_stays_in_background_more),
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -384,7 +386,7 @@ fun AppLockCard() {
     }
     if (setting) AlertDialog(
         onDismissRequest = { setting = false },
-        title = { Text("اختار كود (4 أرقام أو أكتر)") },
+        title = { Text(I18n.s(R.string.choose_code_4_digits_more)) },
         text = {
             OutlinedTextField(value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(8) }, singleLine = true,
                 visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
@@ -395,28 +397,28 @@ fun AppLockCard() {
                 setting = false
                 phraseInput = ""; phraseErr = null; phraseOpen = true
                 scope.launch { mailPhraseAvailable = MailPhrase.available(uid) }
-            }) { Text("التالي") }
+            }) { Text(I18n.s(R.string.next)) }
         },
-        dismissButton = { TextButton(onClick = { setting = false }) { Text("إلغاء") } }
+        dismissButton = { TextButton(onClick = { setting = false }) { Text(I18n.s(R.string.cancel)) } }
     )
     // التحقق من كلمات الاسترجاع: هي نفس كلمات بريد رَسْل، مش كلمات جديدة
     if (phraseOpen) AlertDialog(
         onDismissRequest = { phraseOpen = false },
-        title = { Text("كلمات الاسترجاع") },
+        title = { Text(I18n.s(R.string.recovery_words)) },
         text = {
             Column {
                 Text(
-                    "اكتب كلمات الاسترجاع بتاعتك (12 كلمة) من بريد رَسْل. بنتأكد إنها صح قبل ما نفعّل القفل، عشان تقدر ترجع لو نسيت الكود.",
+                    I18n.s(R.string.type_12_recovery_words_rasl_mail_we_check),
                     fontSize = 13.sp
                 )
                 if (!mailPhraseAvailable) Text(
-                    "الحساب ده لسه ماعملش كلمات استرجاع. اعملها من بريد رَسْل الأول، وبعدين ارجع هنا.",
+                    I18n.s(R.string.account_has_no_recovery_words_yet_create),
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.error
                 )
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
                     value = phraseInput, onValueChange = { phraseInput = it; phraseErr = null },
-                    label = { Text("12 كلمة") }, singleLine = true, isError = phraseErr != null,
+                    label = { Text(I18n.s(R.string.12_words)) }, singleLine = true, isError = phraseErr != null,
                     enabled = !phraseBusy && mailPhraseAvailable
                 )
                 phraseErr?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
@@ -439,23 +441,23 @@ fun AppLockCard() {
                             phraseInput = ""
                             pendingPin = ""
                         } else {
-                            phraseErr = "الكلمات غلط"
+                            phraseErr = I18n.s(R.string.wrong_words)
                             phraseInput = ""
                         }
                     }
                 }
-            ) { Text(if (phraseBusy) "بنتأكد..." else "تحقق") }
+            ) { Text(if (phraseBusy) I18n.s(R.string.checking) else I18n.s(R.string.verify)) }
         },
-        dismissButton = { TextButton(onClick = { phraseOpen = false; pendingPin = "" }) { Text("إلغاء") } }
+        dismissButton = { TextButton(onClick = { phraseOpen = false; pendingPin = "" }) { Text(I18n.s(R.string.cancel)) } }
     )
     if (confirmWipe > 0) AlertDialog(
         onDismissRequest = { confirmWipe = 0 },
-        title = { Text("تمسح الرسايل والأصدقاء بعد $confirmWipe محاولة غلط؟") },
-        text = { Text("لو الكود اتكتب غلط $confirmWipe مرة ورا بعض، الرسايل والأصدقاء بيتمسحوا نهائيًا. الحساب بيفضل موجود وتقدر تدخل بكلمات الاسترجاع. اختار ده بس لو متأكد.") },
+        title = { Text(I18n.s(R.string.wipe_messages_friends_after_wrong_attempts_2, confirmWipe)) },
+        text = { Text(I18n.s(R.string.if_code_entered_wrong_times_in_row, confirmWipe)) },
         confirmButton = {
-            TextButton(onClick = { AppLock.setWipeAfter(ctx, confirmWipe); wipeAfter = confirmWipe; confirmWipe = 0 }) { Text("شغّله") }
+            TextButton(onClick = { AppLock.setWipeAfter(ctx, confirmWipe); wipeAfter = confirmWipe; confirmWipe = 0 }) { Text(I18n.s(R.string.turn)) }
         },
-        dismissButton = { TextButton(onClick = { confirmWipe = 0 }) { Text("إلغاء") } }
+        dismissButton = { TextButton(onClick = { confirmWipe = 0 }) { Text(I18n.s(R.string.cancel)) } }
     )
 }
 
@@ -485,21 +487,21 @@ fun LockRecoveryDialog(onDismiss: () -> Unit, onRecovered: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("نسيت الكود؟") },
+        title = { Text(I18n.s(R.string.forgot_code)) },
         text = {
             Column {
                 Text(
-                    "اكتب كلمات الاسترجاع بتاعتك (12 كلمة) من بريد رَسْل. لو خيار المسح شغال، الرسايل والأصدقاء بيتمسحوا زي ما بيحصل لما محاولات الكود تخلص. وبعدها القفل بيتمسح وتدخل على طول.",
+                    I18n.s(R.string.type_12_recovery_words_rasl_mail_if_wipe),
                     fontSize = 13.sp
                 )
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
                     value = phrase, onValueChange = { phrase = it; err = null },
-                    label = { Text("12 كلمة") }, singleLine = true,
+                    label = { Text(I18n.s(R.string.12_words)) }, singleLine = true,
                     enabled = !busy && waitMs == 0L, isError = err != null
                 )
                 if (waitMs > 0) Text(
-                    "استنى ${AppLock.waitText(waitMs)} قبل ما تجرب تاني",
+                    I18n.s(R.string.wait_before_trying_again, AppLock.waitText(waitMs)),
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.error
                 )
                 err?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
@@ -514,7 +516,7 @@ fun LockRecoveryDialog(onDismiss: () -> Unit, onRecovered: () -> Unit) {
                         try {
                             val ok = uid.isNotEmpty() && MailPhrase.verify(uid, phrase)
                             if (!ok) {
-                                err = "الكلمات غلط"
+                                err = I18n.s(R.string.wrong_words)
                                 waitMs = AppLock.registerFailure(ctx)
                             } else {
                                 AppLock.resetFails(ctx)
@@ -524,14 +526,14 @@ fun LockRecoveryDialog(onDismiss: () -> Unit, onRecovered: () -> Unit) {
                                 onRecovered()
                             }
                         } catch (e: Exception) {
-                            err = e.message ?: "حصل خطأ، جرب تاني"
+                            err = e.message ?: I18n.s(R.string.something_went_wrong_try_again_2)
                         }
                         busy = false
                     }
                 }
-            ) { Text(if (busy) "بنتحقق..." else "افتح") }
+            ) { Text(if (busy) I18n.s(R.string.checking_2) else I18n.s(R.string.unlock)) }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("إلغاء") } }
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(I18n.s(R.string.cancel)) } }
     )
 }
 
@@ -553,27 +555,27 @@ fun AccountPasswordCard() {
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text("باسورد الحساب", style = MaterialTheme.typography.titleMedium)
+            Text(I18n.s(R.string.account_password), style = MaterialTheme.typography.titleMedium)
             Text(
-                "لو نسيت باسورد حسابك وإنت لسه داخل على التطبيق، تقدر تحط واحد جديد بكلمات بريد رَسْل.",
+                I18n.s(R.string.if_forgot_account_password_while_still),
                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = { phrase = ""; pw = ""; pw2 = ""; err = null; open = true }) { Text("تغيير الباسورد") }
+            OutlinedButton(onClick = { phrase = ""; pw = ""; pw2 = ""; err = null; open = true }) { Text(I18n.s(R.string.change_password)) }
         }
     }
     if (open) AlertDialog(
         onDismissRequest = { if (!busy) open = false },
-        title = { Text("باسورد جديد") },
+        title = { Text(I18n.s(R.string.new_password)) },
         text = {
             Column {
-                Text("اكتب كلمات الاسترجاع (12 كلمة) والباسورد الجديد.", fontSize = 13.sp)
+                Text(I18n.s(R.string.type_12_recovery_words_new_password), fontSize = 13.sp)
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = phrase, onValueChange = { phrase = it; err = null }, label = { Text("12 كلمة") }, singleLine = true, enabled = !busy)
+                OutlinedTextField(value = phrase, onValueChange = { phrase = it; err = null }, label = { Text(I18n.s(R.string.12_words)) }, singleLine = true, enabled = !busy)
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = pw, onValueChange = { pw = it; err = null }, label = { Text("الباسورد الجديد") }, singleLine = true, enabled = !busy, visualTransformation = PasswordVisualTransformation())
+                OutlinedTextField(value = pw, onValueChange = { pw = it; err = null }, label = { Text(I18n.s(R.string.new_password_2)) }, singleLine = true, enabled = !busy, visualTransformation = PasswordVisualTransformation())
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = pw2, onValueChange = { pw2 = it; err = null }, label = { Text("أكد الباسورد") }, singleLine = true, enabled = !busy, visualTransformation = PasswordVisualTransformation())
+                OutlinedTextField(value = pw2, onValueChange = { pw2 = it; err = null }, label = { Text(I18n.s(R.string.confirm_password)) }, singleLine = true, enabled = !busy, visualTransformation = PasswordVisualTransformation())
                 err?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
             }
         },
@@ -581,24 +583,24 @@ fun AccountPasswordCard() {
             TextButton(
                 enabled = !busy && phrase.isNotBlank() && pw.length >= 6,
                 onClick = {
-                    if (pw != pw2) { err = "الباسوردين مش متطابقين"; return@TextButton }
+                    if (pw != pw2) { err = I18n.s(R.string.passwords_dont_match); return@TextButton }
                     busy = true; err = null
                     scope.launch {
                         try {
-                            if (!MailPhrase.verify(uid, phrase)) err = "الكلمات غلط — الباسورد زي ما هو"
+                            if (!MailPhrase.verify(uid, phrase)) err = I18n.s(R.string.wrong_words_password_unchanged)
                             else {
                                 val user = FirebaseAuth.getInstance().currentUser
-                                if (user == null) err = "مش مسجل دخول"
+                                if (user == null) err = I18n.s(R.string.not_signed_in)
                                 else { user.updatePassword(pw).await(); open = false }
                             }
                         } catch (e: Exception) {
-                            err = e.message ?: "مقدرناش نغير الباسورد"
+                            err = e.message ?: I18n.s(R.string.couldnt_change_password)
                         }
                         busy = false
                     }
                 }
-            ) { Text(if (busy) "بنتحقق..." else "غيّر") }
+            ) { Text(if (busy) I18n.s(R.string.checking_2) else I18n.s(R.string.change)) }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = { open = false }) { Text("إلغاء") } }
+        dismissButton = { TextButton(enabled = !busy, onClick = { open = false }) { Text(I18n.s(R.string.cancel)) } }
     )
 }

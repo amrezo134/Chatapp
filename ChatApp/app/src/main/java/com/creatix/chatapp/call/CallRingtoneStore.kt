@@ -3,6 +3,8 @@ package com.creatix.chatapp.call
 import android.content.Context
 import android.media.RingtoneManager
 import android.net.Uri
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * نغمة رنين المكالمات الواردة: محفوظة على الجهاز (مفيش سيرفر ولا فلوس).
@@ -46,12 +48,12 @@ object CallRingtoneStore {
     fun label(c: Context): String = try {
         val u = uri(c)
         if (u.toString().startsWith("android.resource://")) {
-            "نغمة Chatapp"
+            I18n.s(R.string.chatapp_ringtone)
         } else {
-            RingtoneManager.getRingtone(c.applicationContext, u)?.getTitle(c.applicationContext) ?: "نغمة Chatapp"
+            RingtoneManager.getRingtone(c.applicationContext, u)?.getTitle(c.applicationContext) ?: I18n.s(R.string.chatapp_ringtone)
         }
     } catch (e: Exception) {
-        "نغمة Chatapp"
+        I18n.s(R.string.chatapp_ringtone)
     }
 
     /** كل نغمات الرنين الموجودة على التليفون (العنوان + اللينك) */
@@ -65,7 +67,7 @@ object CallRingtoneStore {
                 rm.getRingtone(i)?.getTitle(c.applicationContext)
             } catch (e: Exception) {
                 null
-            } ?: "نغمة"
+            } ?: I18n.s(R.string.ringtone)
             title to u
         }
     } catch (e: Exception) {

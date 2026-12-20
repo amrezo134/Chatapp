@@ -14,6 +14,8 @@ import com.creatix.chatapp.util.E2ee
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
 import com.creatix.chatapp.ui.theme.chatSwitchColors
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /** بطاقة التشفير التجريبي (E2EE) في الملف الشخصي */
 @Composable
@@ -70,7 +72,7 @@ fun E2eeCard() {
                     }
                 }) { Text("تأكيد") }
             },
-            dismissButton = { TextButton(onClick = { dialog = null }) { Text("إلغاء") } }
+            dismissButton = { TextButton(onClick = { dialog = null }) { Text(I18n.s(R.string.cancel)) } }
         )
     }
 }

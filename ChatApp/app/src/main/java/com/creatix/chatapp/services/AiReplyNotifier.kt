@@ -11,6 +11,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.creatix.chatapp.MainActivity
 import com.creatix.chatapp.R
 import com.creatix.chatapp.util.friendlyError
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * رد المساعد الذكي بيوصل كإشعار لما شاشة المساعد مش مفتوحة قدامه،
@@ -38,7 +39,7 @@ object AiReplyNotifier {
             val notification = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(NotifType.smallIcon(NotifType.TEXT))
                 .setColor(context.getColor(R.color.notification_color))
-                .setContentTitle("المساعد الذكي")
+                .setContentTitle(I18n.s(R.string.assistant))
                 .setContentText(body.take(160))
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body.take(600)))
                 .setAutoCancel(true)

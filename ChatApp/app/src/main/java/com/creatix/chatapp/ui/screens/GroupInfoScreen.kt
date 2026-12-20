@@ -50,6 +50,7 @@ import kotlinx.coroutines.withContext
 import com.creatix.chatapp.ui.theme.chatSwitchColors
 import com.creatix.chatapp.ui.theme.chatCheckboxColors
 import com.creatix.chatapp.ui.theme.AccentGreen
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * شاشة معلومات الجروب: صورة الجروب، بايوه، وقائمة الأعضاء.
@@ -88,7 +89,7 @@ fun GroupInfoScreen(
         (allUsers + listOfNotNull(myProfile)).associateBy { it.uid }
     }
     val memberUsers = remember(group.memberIds, userMap) {
-        group.memberIds.map { uid -> userMap[uid] ?: ChatUser(uid = uid, displayName = "مستخدم") }
+        group.memberIds.map { uid -> userMap[uid] ?: ChatUser(uid = uid, displayName = I18n.s(R.string.user)) }
     }
 
     var showPermissions by remember { mutableStateOf(false) }
@@ -130,7 +131,7 @@ fun GroupInfoScreen(
                     navigationIcon = {
                         com.creatix.chatapp.ui.components.TipIconButton(
                             com.creatix.chatapp.R.drawable.ic_app_back,
-                            "رجوع",
+                            I18n.s(R.string.back),
                             onBack
                         )
                     }
@@ -273,7 +274,7 @@ fun GroupInfoScreen(
                     )
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("أدونات المجموعة", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                        Text(I18n.s(R.string.group_permissions), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
                         Text(
                             "مين يقدر يضيف، يبعت، ويعدّل — زي واتساب",
                             fontSize = 12.sp,
@@ -289,7 +290,7 @@ fun GroupInfoScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        if (isOwner) "الأعضاء (${group.memberIds.size})" else "الأعضاء",
+                        if (isOwner) "الأعضاء (${group.memberIds.size})" else I18n.s(R.string.members_3),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f)
@@ -298,7 +299,7 @@ fun GroupInfoScreen(
                         TextButton(onClick = { showAddMembers = true }) {
                             Icon(painterResource(R.drawable.ic_app_user), contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("إضافة")
+                            Text(I18n.s(R.string.add))
                         }
                     }
                 }
@@ -352,8 +353,8 @@ fun GroupInfoScreen(
                                 OutlinedTextField(value = comText, onValueChange = { comText = it.take(30) }, singleLine = true)
                             }
                         },
-                        confirmButton = { TextButton(onClick = { chatViewModel.setGroupCommunity(group.id, comText); showCom = false }) { Text("حفظ") } },
-                        dismissButton = { TextButton(onClick = { showCom = false }) { Text("إلغاء") } }
+                        confirmButton = { TextButton(onClick = { chatViewModel.setGroupCommunity(group.id, comText); showCom = false }) { Text(I18n.s(R.string.save)) } },
+                        dismissButton = { TextButton(onClick = { showCom = false }) { Text(I18n.s(R.string.cancel)) } }
                     )
                 }
                 item {
@@ -391,7 +392,7 @@ fun GroupInfoScreen(
                     Text("شيله", color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { removeTarget = null }) { Text("إلغاء") } }
+            dismissButton = { TextButton(onClick = { removeTarget = null }) { Text(I18n.s(R.string.cancel)) } }
         )
     }
     tagTarget?.let { m ->
@@ -400,8 +401,8 @@ fun GroupInfoScreen(
             onDismissRequest = { tagTarget = null },
             title = { Text("وسم ${m.displayName.ifBlank { m.email }}") },
             text = { OutlinedTextField(value = tagText, onValueChange = { tagText = it.take(20) }, singleLine = true, label = { Text("مثلاً: المدير، صاحب الفكرة") }) },
-            confirmButton = { TextButton(onClick = { chatViewModel.setGroupMemberTag(group.id, m.uid, tagText); tagTarget = null }) { Text("حفظ") } },
-            dismissButton = { TextButton(onClick = { tagTarget = null }) { Text("إلغاء") } }
+            confirmButton = { TextButton(onClick = { chatViewModel.setGroupMemberTag(group.id, m.uid, tagText); tagTarget = null }) { Text(I18n.s(R.string.save)) } },
+            dismissButton = { TextButton(onClick = { tagTarget = null }) { Text(I18n.s(R.string.cancel)) } }
         )
     }
     if (showLeaveConfirm) {
@@ -411,10 +412,10 @@ fun GroupInfoScreen(
             text = { Text("مش هتشوف رسايله تاني إلا لو حد ضافك من جديد.") },
             confirmButton = {
                 TextButton(onClick = { showLeaveConfirm = false; chatViewModel.leaveGroup(group.id, myUid); onBack() }) {
-                    Text("اخرج", color = MaterialTheme.colorScheme.error)
+                    Text(I18n.s(R.string.leave_2), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { showLeaveConfirm = false }) { Text("إلغاء") } }
+            dismissButton = { TextButton(onClick = { showLeaveConfirm = false }) { Text(I18n.s(R.string.cancel)) } }
         )
     }
 
@@ -426,8 +427,8 @@ fun GroupInfoScreen(
             text = {
                 OutlinedTextField(value = nameText, onValueChange = { nameText = it.take(60) }, singleLine = true, label = { Text("الاسم") })
             },
-            confirmButton = { TextButton(onClick = { chatViewModel.renameGroup(group.id, nameText); showNameEditor = false }) { Text("حفظ") } },
-            dismissButton = { TextButton(onClick = { showNameEditor = false }) { Text("إلغاء") } }
+            confirmButton = { TextButton(onClick = { chatViewModel.renameGroup(group.id, nameText); showNameEditor = false }) { Text(I18n.s(R.string.save)) } },
+            dismissButton = { TextButton(onClick = { showNameEditor = false }) { Text(I18n.s(R.string.cancel)) } }
         )
     }
 
@@ -465,10 +466,10 @@ fun GroupInfoScreen(
                         showDeleteConfirm = false
                         chatViewModel.deleteGroup(group.id, onDeleted = onGroupDeleted)
                     }
-                ) { Text("حذف", color = MaterialTheme.colorScheme.error) }
+                ) { Text(I18n.s(R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) { Text("إلغاء") }
+                TextButton(onClick = { showDeleteConfirm = false }) { Text(I18n.s(R.string.cancel)) }
             }
         )
     }
@@ -477,8 +478,8 @@ fun GroupInfoScreen(
     if (currentError != null) {
         AlertDialog(
             onDismissRequest = { chatViewModel.clearGroupInfoError() },
-            confirmButton = { TextButton(onClick = { chatViewModel.clearGroupInfoError() }) { Text("حسنًا") } },
-            title = { Text("حصل خطأ") },
+            confirmButton = { TextButton(onClick = { chatViewModel.clearGroupInfoError() }) { Text(I18n.s(R.string.ok)) } },
+            title = { Text(I18n.s(R.string.something_went_wrong)) },
             text = { Text(currentError) }
         )
     }
@@ -582,8 +583,8 @@ private fun BioEditorDialog(initialBio: String, onDismiss: () -> Unit, onSave: (
                 modifier = Modifier.fillMaxWidth()
             )
         },
-        confirmButton = { TextButton(onClick = { onSave(bio) }) { Text("حفظ") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
+        confirmButton = { TextButton(onClick = { onSave(bio) }) { Text(I18n.s(R.string.save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(I18n.s(R.string.cancel)) } }
     )
 }
 
@@ -653,6 +654,6 @@ private fun AddGroupMembersDialog(
                 enabled = selectedIds.isNotEmpty()
             ) { Text("إضافة (${selectedIds.size})") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(I18n.s(R.string.cancel)) } }
     )
 }

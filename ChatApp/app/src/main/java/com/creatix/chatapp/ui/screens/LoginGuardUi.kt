@@ -16,6 +16,7 @@ import com.creatix.chatapp.util.LoginGuard
 import com.creatix.chatapp.util.MailApp
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
+import com.creatix.chatapp.i18n.I18n
 
 /** بطاقة "حماية الدخول بكود" في الملف الشخصي: الحماية إجبارية لكل الحسابات، مفيش مفتاح تشغيل/إيقاف. */
 @Composable
@@ -69,7 +70,7 @@ fun LoginCodeGate(onOk: () -> Unit, onSignedOut: (() -> Unit)? = null) {
             }
         } catch (e: Exception) {
             ask = true
-            error = "معرفتش أتحقق من الحماية: ${friendlyError(e, "جرب تاني")}"
+            error = "معرفتش أتحقق من الحماية: ${friendlyError(e, I18n.s(R.string.try_again_2))}"
         } finally { busy = false }
     }
     if (!ask) return
@@ -112,7 +113,7 @@ fun LoginCodeGate(onOk: () -> Unit, onSignedOut: (() -> Unit)? = null) {
                 OutlinedTextField(
                     value = input, onValueChange = { input = it.filter(Char::isDigit).take(6) },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    label = { Text("الكود") }
+                    label = { Text(I18n.s(R.string.code)) }
                 )
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 TextButton(enabled = !busy, onClick = { ask = false; attempt++ }) { Text("ابعت كود جديد") }
@@ -133,7 +134,7 @@ fun LoginCodeGate(onOk: () -> Unit, onSignedOut: (() -> Unit)? = null) {
             }) { Text("تأكيد") }
         },
         dismissButton = {
-            TextButton(onClick = { FirebaseAuth.getInstance().signOut(); ask = false; input = ""; error = null; onSignedOut?.invoke() }) { Text("إلغاء") }
+            TextButton(onClick = { FirebaseAuth.getInstance().signOut(); ask = false; input = ""; error = null; onSignedOut?.invoke() }) { Text(I18n.s(R.string.cancel)) }
         }
     )
 }

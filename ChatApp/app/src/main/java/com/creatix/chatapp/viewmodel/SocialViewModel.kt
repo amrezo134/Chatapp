@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /** حالة اليوزرنيم وطلبات الصداقة والتثبيت (الجروب العام) */
 class SocialViewModel : ViewModel() {
@@ -105,7 +107,7 @@ class SocialViewModel : ViewModel() {
 
     fun sendRequest(context: Context, toUid: String) {
         val me = _me.value ?: return
-        if (me.username.isBlank()) { _message.value = "اعمل يوزرنيم الأول"; return }
+        if (me.username.isBlank()) { _message.value = I18n.s(R.string.set_username_first); return }
         // حد أقصى 20 طلب في اليوم (من جهة التطبيق)
         val prefs = context.getSharedPreferences("friend_requests", Context.MODE_PRIVATE)
         val today = System.currentTimeMillis() / 86_400_000L
@@ -128,7 +130,7 @@ class SocialViewModel : ViewModel() {
         }
     }
     fun decline(req: FriendRequest) {
-        viewModelScope.launch { try { repo.declineRequest(req) } catch (e: Exception) { _message.value = "حصلت مشكلة، جرب تاني" } }
+        viewModelScope.launch { try { repo.declineRequest(req) } catch (e: Exception) { _message.value = I18n.s(R.string.something_went_wrong_try_again) } }
     }
     fun block(myUid: String, otherUid: String, name: String = "") {
         viewModelScope.launch {

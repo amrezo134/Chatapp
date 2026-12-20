@@ -41,6 +41,8 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import com.creatix.chatapp.ui.theme.chatSwitchColors
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * صانع الملصقات: من صورة (مع قص الخلفية) أو من فيديو قصير بصوت.
@@ -209,7 +211,7 @@ fun StickerMakerScreen(
                 }
                 onSaved(st)
             } catch (e: Exception) {
-                message = "ما قدرتش أحفظ الملصق: ${friendlyError(e, "جرب تاني")}"
+                message = "ما قدرتش أحفظ الملصق: ${friendlyError(e, I18n.s(R.string.try_again_2))}"
             } finally {
                 busy = false
             }
@@ -279,7 +281,7 @@ fun StickerMakerScreen(
                     .padding(16.dp)
                     .verticalScroll(rememberScrollState())
             ) {
-                Text("ملصق جديد", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(I18n.s(R.string.new_sticker), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "من صورة (تقدر تقص الخلفية) أو من أي فيديو: بتختار منه ١٠ ثواني بصوت.",
@@ -430,7 +432,7 @@ fun StickerMakerScreen(
                         onClick = { save() },
                         modifier = Modifier.weight(1f)
                     ) { Text("حفظ الملصق") }
-                    TextButton(enabled = !busy, onClick = onClose) { Text("إلغاء") }
+                    TextButton(enabled = !busy, onClick = onClose) { Text(I18n.s(R.string.cancel)) }
                 }
             }
         }

@@ -9,6 +9,8 @@ import com.creatix.chatapp.repository.PresenceRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 sealed class AuthState {
     object Idle : AuthState()
@@ -81,7 +83,7 @@ class AuthViewModel(
                 presenceRepository.goOffline()
                 _authState.value = AuthState.Idle
                 onDone(null)
-            } else onDone(r.exceptionOrNull()?.message ?: "حصل خطأ")
+            } else onDone(r.exceptionOrNull()?.message ?: I18n.s(R.string.something_went_wrong))
         }
     }
 

@@ -43,6 +43,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import com.creatix.chatapp.i18n.I18n
 
 class ChatRepository {
 
@@ -205,7 +206,7 @@ class ChatRepository {
         precompressed: Boolean = false
     ): String = withContext(Dispatchers.IO) {
         if (bytes.size > maxFileSizeBytes) {
-            throw Exception("حجم الملف أكبر من 20 ميجا")
+            throw Exception(I18n.s(R.string.file_bigger_than_20_mb))
         }
 
         // ضغط المرفق قبل الرفع (صور/فيديو/صوت) — لو الضغط فشل أو ما وفّرش حاجة بنرفع الأصلي
@@ -224,7 +225,7 @@ class ChatRepository {
 
         val encrypting = plan != null && !fileName.startsWith("sticker")
         val sendBytes = if (encrypting) plan!!.encrypt(finalBytes) else finalBytes
-        if (sendBytes.size > maxFileSizeBytes) throw Exception("حجم الملف أكبر من 20 ميجا")
+        if (sendBytes.size > maxFileSizeBytes) throw Exception(I18n.s(R.string.file_bigger_than_20_mb))
         val requestBody = sendBytes.toRequestBody((if (encrypting) "application/octet-stream" else finalMime).toMediaTypeOrNull())
         val request = Request.Builder()
             .url("$uploadApiBase/upload")
@@ -236,8 +237,8 @@ class ChatRepository {
             .build()
 
         httpClient.newCall(request).execute().use { response ->
-            if (response.code == 413) throw Exception("حجم الملف أكبر من 20 ميجا")
-            if (!response.isSuccessful) throw Exception("فشل الرفع: ${response.code}")
+            if (response.code == 413) throw Exception(I18n.s(R.string.file_bigger_than_20_mb))
+            if (!response.isSuccessful) throw Exception(I18n.s(R.string.upload_failed_2, response.code))
             val json = JSONObject(response.body!!.string())
             val u = json.getString("url")
             if (encrypting) {
@@ -269,7 +270,7 @@ class ChatRepository {
         fileType: String,
         durationMs: Long = 0L
     ) = withContext(Dispatchers.IO) {
-        if (bytes.size > maxFileSizeBytes) throw Exception("حجم الملف أكبر من 20 ميجا")
+        if (bytes.size > maxFileSizeBytes) throw Exception(I18n.s(R.string.file_bigger_than_20_mb))
         val app = context.applicationContext
         val id = when (kind) {
             "private" -> db.collection("chats").document(chatIdFor(senderId, receiverId)).collection("messages").document().id
@@ -403,9 +404,9 @@ class ChatRepository {
     suspend fun getCurrentUserName(uid: String): String {
         return try {
             db.collection("users").document(uid).get().await()
-                .getString("displayName")?.ifBlank { null } ?: "أنا"
+                .getString("displayName")?.ifBlank { null } ?: I18n.s(R.string.me)
         } catch (e: Exception) {
-            "أنا"
+            I18n.s(R.string.me)
             }
         }
 
@@ -514,7 +515,7 @@ class ChatRepository {
         } catch (e: Exception) { true } // لو مفيش نت، القواعد على السيرفر هي اللي بتحكم
         if (!has) {
             withContext(Dispatchers.Main) {
-                android.widget.Toast.makeText(context, "اعمل يوزرنيم الأول عشان تقدر تبعت رسايل", android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(context, I18n.s(R.string.set_username_first_so_can_send_messages), android.widget.Toast.LENGTH_LONG).show()
             }
         }
         return has
@@ -552,15 +553,15 @@ class ChatRepository {
             pollQuestion.isBlank() && eventTitle.isBlank() && contactName.isBlank())
             com.creatix.chatapp.util.E2ee.peerPub(context, receiverId) else null
         val previewText = when {
-            text.isNotBlank() -> if (encPeer != null) "رسالة مشفرة" else text
-            fileType == "image" -> "صورة"
-            fileType == "video" -> "فيديو"
-            fileType == "audio" -> "مقطع صوتي"
-            fileType == "document" -> "مستند"
-            fileType == "sticker" -> "ملصق"
-            contactName.isNotBlank() -> "جهة اتصال: $contactName"
-            pollQuestion.isNotBlank() -> "استطلاع رأي: $pollQuestion"
-            eventTitle.isNotBlank() -> "مناسبة: $eventTitle"
+            text.isNotBlank() -> if (encPeer != null) I18n.s(R.string.encrypted_message) else text
+            fileType == "image" -> I18n.s(R.string.photo)
+            fileType == "video" -> I18n.s(R.string.video)
+            fileType == "audio" -> I18n.s(R.string.voice_note)
+            fileType == "document" -> I18n.s(R.string.document)
+            fileType == "sticker" -> I18n.s(R.string.sticker)
+            contactName.isNotBlank() -> I18n.s(R.string.contact_2, contactName)
+            pollQuestion.isNotBlank() -> I18n.s(R.string.poll_2, pollQuestion)
+            eventTitle.isNotBlank() -> I18n.s(R.string.event_2, eventTitle)
             else -> text
         }
 
@@ -585,8 +586,8 @@ class ChatRepository {
             replyToText = replyTo?.let {
                 it.text.ifBlank {
                     when {
-                        it.fileType == "image" -> "صورة"
-                        it.fileType == "sticker" -> "ملصق"
+                        it.fileType == "image" -> I18n.s(R.string.photo)
+                        it.fileType == "sticker" -> I18n.s(R.string.sticker)
                         it.fileType.isNotBlank() -> it.fileName
                         else -> ""
                     }
@@ -601,7 +602,7 @@ class ChatRepository {
         val expiry = java.util.Date(System.currentTimeMillis() + 30L * 86400000L)
         val wireMessage = if (encPeer != null) message.copy(
             text = com.creatix.chatapp.util.E2ee.encrypt(context, encPeer, text),
-            replyToText = if (message.replyToText.isNotBlank()) "رسالة مشفرة" else "",
+            replyToText = if (message.replyToText.isNotBlank()) I18n.s(R.string.encrypted_message) else "",
             expireAt = expiry
         ) else message.copy(expireAt = expiry)
 
@@ -676,7 +677,7 @@ class ChatRepository {
     /** تنبيه لصاحب الرسالة إن حد تفاعل عليها (شات خاص) */
     suspend fun notifyReaction(context: Context, me: String, owner: String, emoji: String) {
         if (owner.isBlank() || owner == me) return
-        notifyReceiver(context, me, owner, "تفاعل $emoji على رسالتك")
+        notifyReceiver(context, me, owner, I18n.s(R.string.reacted_message, emoji))
     }
 
     /**
@@ -693,7 +694,7 @@ class ChatRepository {
             }
 
             val senderDoc = db.collection("users").document(senderId).get().await()
-            val senderName = senderDoc.getString("displayName")?.ifBlank { null } ?: "رسالة جديدة"
+            val senderName = senderDoc.getString("displayName")?.ifBlank { null } ?: I18n.s(R.string.new_message)
 
             val projectId = context.getString(R.string.project_id)
             FcmPushSender.sendNotification(
@@ -965,11 +966,11 @@ class ChatRepository {
         val groupRef = db.collection("groups").document(GLOBAL_GROUP_ID)
         val previewText = when {
             text.isNotBlank() -> text
-            fileType == "image" -> "صورة"
-            fileType == "video" -> "فيديو"
-            fileType == "audio" -> "مقطع صوتي"
-            fileType == "document" -> "مستند"
-            fileType == "sticker" -> "ملصق"
+            fileType == "image" -> I18n.s(R.string.photo)
+            fileType == "video" -> I18n.s(R.string.video)
+            fileType == "audio" -> I18n.s(R.string.voice_note)
+            fileType == "document" -> I18n.s(R.string.document)
+            fileType == "sticker" -> I18n.s(R.string.sticker)
             else -> text
         }
         groupRef.set(mapOf("lastMessage" to previewText, "lastTimestamp" to System.currentTimeMillis()), SetOptions.merge())
@@ -1048,7 +1049,7 @@ class ChatRepository {
                 context = context,
                 projectId = context.getString(R.string.project_id),
                 topic = "global_group",
-                title = "الجروب العام - $senderName",
+                title = I18n.s(R.string.global_group, senderName),
                 body = text,
                 senderId = senderId
             )
@@ -1277,12 +1278,12 @@ class ChatRepository {
         val enc = if (com.creatix.chatapp.util.E2ee.enabled(context) && text.isNotBlank() && fileType.isBlank())
             com.creatix.chatapp.util.E2eeGroup.prepareSend(context, groupId) else null
         val previewText = when {
-            text.isNotBlank() -> if (enc != null) "رسالة مشفرة" else text
-            fileType == "image" -> "صورة"
-            fileType == "video" -> "فيديو"
-            fileType == "audio" -> "مقطع صوتي"
-            fileType == "document" -> "مستند"
-            fileType == "sticker" -> "ملصق"
+            text.isNotBlank() -> if (enc != null) I18n.s(R.string.encrypted_message) else text
+            fileType == "image" -> I18n.s(R.string.photo)
+            fileType == "video" -> I18n.s(R.string.video)
+            fileType == "audio" -> I18n.s(R.string.voice_note)
+            fileType == "document" -> I18n.s(R.string.document)
+            fileType == "sticker" -> I18n.s(R.string.sticker)
             else -> text
         }
         groupRef.set(
@@ -1365,7 +1366,7 @@ class ChatRepository {
     ) {
         try {
             val groupDoc = db.collection("custom_groups").document(groupId).get().await()
-            val groupName = groupDoc.getString("name") ?: "جروب"
+            val groupName = groupDoc.getString("name") ?: I18n.s(R.string.group)
             val members = (groupDoc.get("memberIds") as? List<*>)?.mapNotNull { it as? String }.orEmpty()
             // إشعار لكل عضو على حدة (مش topic): العضو الجديد بيوصله إشعار من أول رسالة
             // حتى لو لسه مفتحش التطبيق مرة عشان يشترك في الـ topic

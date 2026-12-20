@@ -134,6 +134,9 @@ if [ -z "$rid" ]; then
   [ -n "$rid" ] || { echo "فشل إنشاء الـ release"; exit 1; }
 fi
 
+# الرابط المنشور في المانيفست بيتقري قبل أي تبديل، عشان ما يتغيّرش أبدًا بعد كده
+prev_apk_url="$(curl -sSL "$base/latest.json" 2>/dev/null | jq -r '.apkUrl // empty' 2>/dev/null || true)"
+
 echo "== تبديل الملفات في release latest"
 existing="$(curl -sS "${auth[@]}" "$API/repos/$DST/releases/$rid/assets?per_page=100")"
 while read -r f; do
@@ -167,8 +170,7 @@ if [ -f "$work/latest.json" ]; then
   # الرابط اللي في المانيفست المنشور ما بيتغيرش أبدًا: بناخد القيمة الموجودة بالفعل زي ما هي.
   # النسخة الجديدة بتوصل لأن الملف اللي الرابط بيشاور عليه هو اللي بيتبدّل، مش الرابط نفسه.
   # القيمة الافتراضية بتتحسب بس لو مفيش مانيفست منشور قبل كده.
-  prev_url="$(curl -sSL "$base/latest.json" 2>/dev/null | jq -r '.apkUrl // empty' 2>/dev/null || true)"
-  apk_url="$prev_url"; [ -n "$apk_url" ] || apk_url="$base/$apk_pub"
+  apk_url="${prev_apk_url:-}"; [ -n "$apk_url" ] || apk_url="$base/$apk_pub"
   echo "   apkUrl: $apk_url"
   jq --arg u "$apk_url" '.apkUrl = $u' "$work/latest.json" > "$work/latest.tmp"
   old="$(curl -sS "${auth[@]}" "$API/repos/$DST/releases/$rid/assets?per_page=100" | jq -r '.[] | select(.name=="latest.json") | .id')"

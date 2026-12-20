@@ -167,6 +167,7 @@ fun AppNavigation(
             name = g.name,
             photoUrl = g.photoUrl,
             isGroup = true,
+            blockScreenshots = false,
             onDismiss = { avatarGroup = null },
             onMessage = { val id = g.id; avatarGroup = null; navController.navigate(Routes.customGroup(id)) },
             onVoiceCall = { },

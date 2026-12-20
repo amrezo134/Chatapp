@@ -36,6 +36,7 @@ fun AvatarPreviewOverlay(
     name: String,
     photoUrl: String,
     isGroup: Boolean,
+    blockScreenshots: Boolean = true,
     onDismiss: () -> Unit,
     onMessage: () -> Unit,
     onVoiceCall: () -> Unit,
@@ -44,7 +45,9 @@ fun AvatarPreviewOverlay(
 ) {
     val ctx = LocalContext.current
     BackHandler { onDismiss() }
-    DisposableEffect(Unit) {
+    // لقطات الشاشة: ممنوعة في معاينة صورة شخص، مسموحة في معاينة صورة جروب
+    DisposableEffect(blockScreenshots) {
+        if (!blockScreenshots) return@DisposableEffect onDispose { }
         AppLock.setPreviewSecure(ctx, true)
         onDispose { AppLock.setPreviewSecure(ctx, false) }
     }

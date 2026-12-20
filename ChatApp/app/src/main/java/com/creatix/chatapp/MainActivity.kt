@@ -115,6 +115,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         showWhatsNew.value = com.creatix.chatapp.util.WhatsNewStore.shouldShow(applicationContext)
 
         com.creatix.chatapp.ui.AppLock.onColdStart(applicationContext)
+        com.creatix.chatapp.ui.AppLock.clearLegacySecure(this)
         com.creatix.chatapp.ui.AppLock.applySecure(this)
         addContentView(androidx.compose.ui.platform.ComposeView(this).apply {
             setContent { ChatAppTheme { com.creatix.chatapp.ui.AppLockOverlay(this@MainActivity) } }

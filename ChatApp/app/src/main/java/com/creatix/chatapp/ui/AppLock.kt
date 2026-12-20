@@ -31,8 +31,6 @@ object AppLock {
     private var stoppedAt = 0L
 
     private fun sp(c: Context) = c.applicationContext.getSharedPreferences(PREF, Context.MODE_PRIVATE)
-    fun secure(c: Context) = sp(c).getBoolean("secure", false)
-    fun setSecure(c: Context, v: Boolean) { sp(c).edit().putBoolean("secure", v).apply(); applySecure(c) }
     /**
      * قفل لقطات الشاشة بشكل مؤقت (معاينة صورة البروفايل مثلًا).
      * عند الإغلاق بنرجّع إعداد المستخدم زي ما هو، مش بنلغيه.
@@ -43,13 +41,19 @@ object AppLock {
         else applySecure(c)
     }
 
+    /**
+     * مفيش خيار عام لمنع لقطات الشاشة خلاص. الدالة دي بترجّع الشاشة لحالتها العادية
+     * (بعد ما شاشة كانت قافلة اللقطات بنفسها تخرج).
+     */
     fun applySecure(c: Context) {
         var x: Context? = c
         while (x is android.content.ContextWrapper && x !is android.app.Activity) x = x.baseContext
         val w = (x as? android.app.Activity)?.window ?: return
-        if (secure(c)) w.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        else w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
     }
+
+    /** بنمسح الإعداد القديم لو كان متخزن على تليفون المستخدم من نسخة قديمة. */
+    fun clearLegacySecure(c: Context) { sp(c).edit().remove("secure").apply() }
     fun isEnabled(c: Context) = sp(c).getString("hash", null) != null
     fun useBio(c: Context) = sp(c).getBoolean("bio", false)
     fun setBio(c: Context, v: Boolean) { sp(c).edit().putBoolean("bio", v).apply() }
@@ -306,7 +310,6 @@ fun AppLockCard() {
     val uid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
     var enabled by remember { mutableStateOf(AppLock.isEnabled(ctx)) }
     var bio by remember { mutableStateOf(AppLock.useBio(ctx)) }
-    var secure by remember { mutableStateOf(AppLock.secure(ctx)) }
     var wipeAfter by remember { mutableStateOf(AppLock.wipeAfter(ctx)) }
     var confirmWipe by remember { mutableStateOf(0) }
     var setting by remember { mutableStateOf(false) }
@@ -336,10 +339,6 @@ fun AppLockCard() {
             if (enabled && AppLock.bioAvailable(ctx)) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("افتح بالبصمة", modifier = Modifier.weight(1f))
                 Switch(colors = chatSwitchColors(), checked = bio, onCheckedChange = { bio = it; AppLock.setBio(ctx, it) })
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("امنع لقطات الشاشة وإخفاء التطبيق في الأحدث", modifier = Modifier.weight(1f))
-                Switch(colors = chatSwitchColors(), checked = secure, onCheckedChange = { secure = it; AppLock.setSecure(ctx, it) })
             }
             if (enabled) {
                 Spacer(Modifier.height(12.dp))

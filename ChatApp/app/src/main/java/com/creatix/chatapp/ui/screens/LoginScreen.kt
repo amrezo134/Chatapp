@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import com.creatix.chatapp.ui.theme.AccentGreen
 import com.creatix.chatapp.viewmodel.AuthState
 import com.creatix.chatapp.viewmodel.AuthViewModel
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * شاشة الدخول: خلفية هادية، شعار في مربع، وكارت واحد فيه الإيميل والباسورد والزرار الأخضر.
@@ -73,7 +74,7 @@ fun LoginScreen(
         }
         Spacer(Modifier.height(18.dp))
         Text(
-            "أهلاً بيك تاني",
+            I18n.s(R.string.welcome_back),
             fontSize = 23.sp,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onBackground,
@@ -81,7 +82,7 @@ fun LoginScreen(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            "سجّل دخولك عشان تكمل محادثاتك",
+            I18n.s(R.string.sign_in_to_continue_chats),
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -98,7 +99,7 @@ fun LoginScreen(
                 TextField(
                     value = email,
                     onValueChange = { email = it },
-                    placeholder = { Text("الإيميل", fontSize = 14.sp) },
+                    placeholder = { Text(I18n.s(R.string.email), fontSize = 14.sp) },
                     leadingIcon = {
                         Icon(
                             painter = painterResource(R.drawable.ic_app_user),
@@ -118,7 +119,7 @@ fun LoginScreen(
                 TextField(
                     value = password,
                     onValueChange = { password = it },
-                    placeholder = { Text("الباسورد", fontSize = 14.sp) },
+                    placeholder = { Text(I18n.s(R.string.password), fontSize = 14.sp) },
                     leadingIcon = {
                         Icon(
                             painter = painterResource(R.drawable.ic_app_lock),
@@ -162,7 +163,7 @@ fun LoginScreen(
                             strokeWidth = 2.dp
                         )
                     } else {
-                        Text("دخول", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text(I18n.s(R.string.log_in), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
 
@@ -170,7 +171,7 @@ fun LoginScreen(
 
                 TextButton(onClick = onGoToRegister, modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        "مفيش حساب؟ اعمل واحد جديد",
+                        I18n.s(R.string.no_account_create_one),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

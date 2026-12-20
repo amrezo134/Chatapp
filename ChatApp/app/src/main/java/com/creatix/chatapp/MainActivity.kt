@@ -47,7 +47,6 @@ import com.creatix.chatapp.repository.AiChatRepository
 import com.creatix.chatapp.data.local.ChatDatabase
 
 class MainActivity : androidx.fragment.app.FragmentActivity() {
-
     // الشات اللي لازم نفتحه لو اليوزر جاي من إشعار (state عشان يفضل يحدث الشاشة حتى لو مفيش recreate)
     private val pendingChatUid = mutableStateOf<String?>(null)
     private val pendingGroupKey = mutableStateOf<String?>(null)

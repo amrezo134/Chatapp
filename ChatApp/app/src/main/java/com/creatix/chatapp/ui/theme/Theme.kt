@@ -201,7 +201,10 @@ fun ChatAppTheme(
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
             baseDensity.density, baseDensity.fontScale * com.creatix.chatapp.util.LookPrefs.fontScale
-        )
+        ),
+        // اتجاه الشاشة بيتبع لغة التطبيق: عربي من اليمين، إنجليزي من الشمال.
+        // من هنا كل الشاشات (MainActivity و CallActivity وشاشة القفل) بتاخده مرة واحدة.
+        androidx.compose.ui.platform.LocalLayoutDirection provides com.creatix.chatapp.i18n.appLayoutDirection()
     ) {
         androidx.compose.runtime.CompositionLocalProvider(LocalIsDark provides darkTheme) {
             MaterialTheme(

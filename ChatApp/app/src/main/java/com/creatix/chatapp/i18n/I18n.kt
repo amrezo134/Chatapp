@@ -1,0 +1,116 @@
+package com.creatix.chatapp.i18n
+
+import android.content.Context
+import android.content.res.Configuration
+import androidx.annotation.StringRes
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import java.util.Locale
+
+/**
+ * لغة التطبيق: عربي (الافتراضي) أو إنجليزي، والمستخدم بيختارها من الإعدادات.
+ *
+ * كل نص في التطبيق بيتقرا من هنا:
+ *     Text(I18n.s(R.string.app_language))
+ *     Toast.makeText(ctx, I18n.s(R.string.language_note), Toast.LENGTH_LONG)
+ *
+ * s() بتشتغل في أي مكان (كومبوزابل، لامبدا، سيرفس، ريبو) لأنها بتاخد النص من
+ * context فيه لغة التطبيق، مش من composition. وبرضو هي بتقرا state جوه نفسها،
+ * فأي كومبوزابل بيقرا نص بيتسجل عليها وبيتعاد رسمه لوحده أول ما اللغة تتغير —
+ * من غير ما نقفل الشاشة ونفتحها تاني.
+ *
+ * النص العربي هو الافتراضي في res/values، والإنجليزي في res/values-en.
+ */
+object I18n {
+
+    const val AR = "ar"
+    const val EN = "en"
+
+    private const val PREFS = "lang_prefs"
+    private const val KEY = "app_lang"
+
+    @Volatile private var base: Context? = null
+    @Volatile private var lang: String = AR
+    @Volatile private var loaded = false
+
+    @Volatile private var cachedLang: String? = null
+    @Volatile private var cachedContext: Context? = null
+
+    /** بيتقرا في s() عشان الكومبوزابل يتسجل على تغيير اللغة ويعيد رسم نفسه */
+    private var revision by mutableIntStateOf(0)
+
+    /** لازم تتنفذ مرة واحدة في Application.onCreate (وبعدها آمنة لو اتنادت تاني) */
+    fun init(context: Context) {
+        val app = context.applicationContext
+        base = app
+        if (!loaded) {
+            lang = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(KEY, AR)
+                ?.let { if (it == EN) EN else AR }
+                ?: AR
+            loaded = true
+        }
+        cachedContext = null
+        cachedLang = null
+    }
+
+    /** اللغة الحالية: AR أو EN */
+    fun current(): String {
+        if (!loaded) base?.let { init(it) }
+        return lang
+    }
+
+    fun isArabic(): Boolean {
+        revision
+        return current() == AR
+    }
+
+    /** هل الاتجاه من اليمين للشمال؟ */
+    fun isRtl(): Boolean = isArabic()
+
+    /** تغيير اللغة: بتتحفظ على الجهاز، وكل الشاشات بتعيد رسم نفسها */
+    fun set(context: Context, code: String) {
+        val target = if (code == EN) EN else AR
+        val app = context.applicationContext
+        base = app
+        loaded = true
+        if (target == lang) return
+        lang = target
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, target).apply()
+        cachedContext = null
+        cachedLang = null
+        revision++
+    }
+
+    /** نص باللغة الحالية. args بتتحط مكان %1$s و%2$s... بالترتيب */
+    fun s(@StringRes id: Int, vararg args: Any): String = str(current(), id, *args)
+
+    /**
+     * نص بلغة معيّنة مهما كانت لغة الجهاز.
+     * بنستخدمها للرسايل اللي بتتحفظ في الشات (لغة اللي كتبها) وللإشعارات اللي
+     * بتتبعت لجهاز معيّن.
+     */
+    fun str(code: String, @StringRes id: Int, vararg args: Any): String {
+        revision
+        val c = contextFor(if (code == EN) EN else AR)
+        return if (args.isEmpty()) c.getString(id) else c.getString(id, *args)
+    }
+
+    /** context بلغة التطبيق — للحاجات اللي محتاجة Resources مباشرة */
+    fun context(): Context = contextFor(current())
+
+    private fun contextFor(code: String): Context {
+        val b = base ?: throw IllegalStateException("I18n.init لازم يتنفذ الأول")
+        val cached = cachedContext
+        if (cached != null && cachedLang == code) return cached
+        val cfg = Configuration(b.resources.configuration)
+        val locale = if (code == EN) Locale.ENGLISH else Locale("ar", "EG")
+        cfg.setLocale(locale)
+        cfg.setLayoutDirection(locale)
+        val c = b.createConfigurationContext(cfg)
+        cachedContext = c
+        cachedLang = code
+        return c
+    }
+}

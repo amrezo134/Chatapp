@@ -258,6 +258,7 @@ fun ProfileScreen(
                                 "storage" -> "المساحة والتخزين"
                                 "security" -> "الأمان"
                                 "about" -> "عن التطبيق"
+                                "lang" -> com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.app_language)
                                 else -> "سجل المكالمات"
                             },
                             fontWeight = FontWeight.Bold,
@@ -280,6 +281,7 @@ fun ProfileScreen(
                                 E2eeCard()
                             }
                             "about" -> AboutCard()
+                            "lang" -> LanguageCard()
                             else -> CallLogCard()
                         }
                         Spacer(Modifier.height(28.dp))
@@ -646,6 +648,47 @@ internal fun AboutCard() {
     }
 }
 
+/**
+ * لغة التطبيق: عربي (الافتراضي) أو إنجليزي.
+ * بتتحفظ على الجهاز، والتطبيق كله بيعيد رسم نفسه على طول من غير ما يتقفل.
+ */
+@Composable
+internal fun LanguageCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var current by remember { mutableStateOf(com.creatix.chatapp.i18n.I18n.current()) }
+    fun pick(code: String) {
+        com.creatix.chatapp.i18n.I18n.set(ctx, code)
+        current = com.creatix.chatapp.i18n.I18n.current()
+    }
+    AppCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.app_language),
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(6.dp))
+            LanguageOption("العربية", current == com.creatix.chatapp.i18n.I18n.AR) { pick(com.creatix.chatapp.i18n.I18n.AR) }
+            LanguageOption("English", current == com.creatix.chatapp.i18n.I18n.EN) { pick(com.creatix.chatapp.i18n.I18n.EN) }
+            Text(
+                com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.language_note),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
+
+/** صف اختيار لغة: اسم اللغة بلغتها نفسها + علامة صح على المختار */
+@Composable
+private fun LanguageOption(label: String, selected: Boolean, onPick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onPick() }.padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = onPick)
+        Text(label, modifier = Modifier.weight(1f).padding(start = 6.dp), style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
 /** الشكل: زي النظام / فاتح / داكن. ده قسم المظهر. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -835,6 +878,12 @@ internal fun ProfileAccountRows(themeLabel: String, onRow: (String) -> Unit) {
             ProfileRow(com.creatix.chatapp.R.drawable.ic_app_shield, "الأمان") { onRow("security") }
             ProfileDivider()
             ProfileRow(com.creatix.chatapp.R.drawable.ic_app_phone, "سجل المكالمات") { onRow("calls") }
+            ProfileDivider()
+            ProfileRow(
+                com.creatix.chatapp.R.drawable.ic_app_globe,
+                com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.app_language),
+                if (com.creatix.chatapp.i18n.I18n.current() == com.creatix.chatapp.i18n.I18n.EN) "English" else "العربية"
+            ) { onRow("lang") }
             ProfileDivider()
             ProfileRow(com.creatix.chatapp.R.drawable.ic_app_info, "عن التطبيق") { onRow("about") }
         }

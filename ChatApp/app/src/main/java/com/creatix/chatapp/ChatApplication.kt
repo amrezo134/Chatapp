@@ -12,6 +12,8 @@ class ChatApplication : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         com.creatix.chatapp.util.E2ee.appContext = applicationContext
+        // لغة التطبيق (عربي/إنجليزي) لازم تتقرا قبل أي نص يظهر للمستخدم
+        com.creatix.chatapp.i18n.I18n.init(applicationContext)
         try { com.creatix.chatapp.util.AuthToken.init() } catch (_: Exception) { }
     }
 

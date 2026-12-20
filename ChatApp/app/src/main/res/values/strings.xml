@@ -1,56 +1,70 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- اسم التطبيق الظاهر للمستخدم. اسم الباكدج في الكود مايتغيّرش -->
-    <string name="app_name" translatable="false">RASL</string>
-    <string name="app_version">RASL version %1$s</string>
-    <string name="invite_friend_text">Try RASL: %1$s</string>
-    <string name="share_contact_text">Message me on RASL (we need to be friends first): %1$s</string>
+    <string name="app_name">رَسْل</string>
+    <string name="app_version">رَسْل إصدار %1$s</string>
+    <string name="invite_friend_text">جرّب تطبيق رَسْل: %1$s</string>
+    <string name="share_contact_text">كلمني على رَسْل (لازم نكون أصحاب): %1$s</string>
 
-    <string name="channel_messages">Chat messages</string>
-    <string name="channel_messages_ringtone">Messages (ringtone)</string>
-    <string name="channel_messages_alarm">Messages (alarm)</string>
-    <string name="channel_messages_silent">Messages (silent)</string>
-    <string name="channel_ai_replies">Assistant replies</string>
-    <string name="channel_incoming_calls">Incoming calls</string>
-    <string name="channel_incoming_calls_desc">Ringtone for incoming calls (the ringtone comes from the app itself)</string>
-    <string name="channel_ongoing_call">Ongoing call</string>
+    <string name="channel_messages">رسائل الشات</string>
+    <string name="channel_messages_ringtone">رسائل (رنين)</string>
+    <string name="channel_messages_alarm">رسائل (منبه)</string>
+    <string name="channel_messages_silent">رسائل (صامت)</string>
+    <string name="channel_ai_replies">ردود المساعد الذكي</string>
+    <string name="channel_incoming_calls">المكالمات الواردة</string>
+    <string name="channel_incoming_calls_desc">رنة المكالمات الجاية (الرنة من التطبيق نفسه)</string>
+    <string name="channel_ongoing_call">مكالمة جارية</string>
 
     <!-- تطبيق البريد لازم يكون متسطب عشان الكود يوصل -->
-    <string name="mail_missing_notice">You need the RASL Mail app to receive the code. It is not installed on this phone.</string>
-    <string name="mail_download_button">Download the mail app</string>
+    <string name="mail_missing_notice">محتاج تطبيق رَسْل بريد عشان الكود يوصل. مش متسطب على التليفون ده.</string>
+    <string name="mail_download_button">نزّل تطبيق البريد</string>
 
     <!-- صف تطبيق البريد في الإعدادات -->
-    <string name="mail_app_row_title">RASL MAIL app</string>
-    <string name="mail_app_installed">Installed</string>
-    <string name="mail_app_missing">Not installed</string>
-    <string name="mail_app_open">Open</string>
-    <string name="mail_app_download">Download</string>
-    <string name="mail_app_row_hint">The login code arrives in this app.</string>
+    <string name="mail_app_row_title">تطبيق رَسْل بريد</string>
+    <string name="mail_app_installed">متسطب</string>
+    <string name="mail_app_missing">مش متسطب</string>
+    <string name="mail_app_open">افتح</string>
+    <string name="mail_app_download">نزّل</string>
+    <string name="mail_app_row_hint">كود الدخول بيوصل جوه التطبيق ده.</string>
 
     <!-- إعداد الشاشة المقسومة -->
-    <string name="split_view_title">Side-by-side layout</string>
-    <string name="split_view_hint">The chat list and the conversation next to each other on a wide screen.</string>
-    <string name="split_orientation_title">When should it be side by side?</string>
-    <string name="split_orientation_landscape">Landscape only</string>
-    <string name="split_orientation_both">Landscape and portrait</string>
+    <string name="split_view_title">الشاشة المقسومة</string>
+    <string name="split_view_hint">قايمة المحادثات والمحادثة جنب بعض على الشاشة العريضة.</string>
+    <string name="split_orientation_title">تتقسّم إمتى؟</string>
+    <string name="split_orientation_landscape">بالعرض بس</string>
+    <string name="split_orientation_both">بالعرض والطول</string>
 
     <!-- إشعار المكالمات بملء الشاشة -->
-    <string name="call_fullscreen_title">Full-screen call notifications</string>
-    <string name="call_fullscreen_allowed">Allowed</string>
-    <string name="call_fullscreen_blocked">Not allowed - calls show as a normal notification</string>
-    <string name="call_fullscreen_open">Allow</string>
-    <string name="call_fullscreen_hint">Android needs this permission for an incoming call to take over the screen. Without it the call still rings with answer and decline buttons.</string>
+    <string name="call_fullscreen_title">إشعار المكالمات بملء الشاشة</string>
+    <string name="call_fullscreen_allowed">مسموح</string>
+    <string name="call_fullscreen_blocked">مش مسموح — المكالمة بتنزل كإشعار عادي</string>
+    <string name="call_fullscreen_open">اسمح</string>
+    <string name="call_fullscreen_hint">أندرويد محتاج الإذن ده عشان المكالمة الجاية تفتح الشاشة. من غيره المكالمة بترن عادي وفيه زرا رد ورفض.</string>
 
     <!-- إشعار المكالمات الفائتة -->
-    <string name="channel_missed_calls">Missed calls</string>
-    <string name="channel_missed_calls_desc">A notification when you miss a call</string>
+    <string name="channel_missed_calls">مكالمات فائتة</string>
+    <string name="channel_missed_calls_desc">إشعار لما تفوتك مكالمة</string>
     <plurals name="missed_calls">
-        <item quantity="one">%1$d missed call</item>
-        <item quantity="other">%1$d missed calls</item>
+        <item quantity="one">مكالمة فائتة</item>
+        <item quantity="two">مكالمتان فائتتان</item>
+        <item quantity="few">%1$d مكالمات فائتة</item>
+        <item quantity="many">%1$d مكالمة فائتة</item>
+        <item quantity="other">%1$d مكالمة فائتة</item>
     </plurals>
     <!-- قسم المظهر في الإعدادات -->
-    <string name="settings_appearance">Appearance</string>
-    <string name="theme_follow_system">Follow system</string>
-    <string name="theme_light">Light</string>
-    <string name="theme_dark">Dark</string>
+    <string name="settings_appearance">المظهر</string>
+    <string name="theme_follow_system">زي النظام</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">داكن (ليلي)</string>
+
+    <!-- لغة التطبيق: المستخدم بيختارها من الإعدادات، والتغيير بيطبّق على طول -->
+    <string name="app_language">لغة التطبيق</string>
+    <string name="language_note">التغيير بيطبّق على التطبيق كله على طول. كل واحد بيشوف التطبيق بلغته هو.</string>
+    <string name="language_arabic" translatable="false">العربية</string>
+    <string name="language_english" translatable="false">English</string>
+    <string name="welcome_back">أهلاً بيك تاني</string>
+    <string name="sign_in_to_continue_chats">سجّل دخولك عشان تكمل محادثاتك</string>
+    <string name="email">الإيميل</string>
+    <string name="password">الباسورد</string>
+    <string name="log_in">دخول</string>
+    <string name="no_account_create_one">مفيش حساب؟ اعمل واحد جديد</string>
 </resources>

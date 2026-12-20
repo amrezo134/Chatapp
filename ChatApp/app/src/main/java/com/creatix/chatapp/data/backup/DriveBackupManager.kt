@@ -211,6 +211,26 @@ object DriveBackupManager {
         }
     }
 
+    /**
+     * بيمسح ملف الباك اب من مساحة التطبيق على Drive.
+     * بيرجع true لو اتمسح أو مكانش موجود أصلًا.
+     */
+    suspend fun deleteBackup(context: Context): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val token = accessToken(context) ?: return@withContext false
+            val id = findBackupFileId(token) ?: return@withContext true
+            val request = Request.Builder()
+                .url("https://www.googleapis.com/drive/v3/files/$id")
+                .delete()
+                .header("Authorization", "Bearer $token")
+                .build()
+            http.newCall(request).execute().use { response -> response.isSuccessful }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+
     // ---------------- Drive REST API (OkHttp مباشرة، من غير مكتبة جوجل الكبيرة) ----------------
 
     private fun findBackupFileId(token: String): String? {

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -16,6 +17,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.security.MessageDigest
 import com.creatix.chatapp.ui.theme.chatSwitchColors
 
@@ -44,13 +48,29 @@ object AppLock {
 
     fun setPin(c: Context, pin: String) {
         val salt = java.util.UUID.randomUUID().toString()
-        sp(c).edit().putString("salt", salt).putString("hash", hash(pin, salt)).apply()
+        // كود جديد = بداية نضيفة: نمسح عدّاد المحاولات الغلط
+        sp(c).edit().putString("salt", salt).putString("hash", hash(pin, salt))
+            .remove("fails").remove("lastFail").commit()
     }
     fun check(c: Context, pin: String): Boolean {
         val s = sp(c)
         return s.getString("hash", null) == hash(pin, s.getString("salt", "") ?: "")
     }
-    fun disable(c: Context) { sp(c).edit().remove("hash").remove("salt").remove("bio").apply(); locked = false }
+    fun disable(c: Context) {
+        sp(c).edit().remove("hash").remove("salt").remove("bio")
+            .remove("fails").remove("lastFail").remove("wipeAfter").commit()
+        SecurityWipe.clearRequest(c)
+        locked = false
+    }
+
+    /** بعد المسح: كود القفل يتمسح عشان المستخدم يحط كود جديد، والحساب بيفضل مسجّل دخول */
+    fun clearCredential(c: Context) {
+        sp(c).edit().remove("hash").remove("salt").remove("bio")
+            .remove("fails").remove("lastFail").commit()
+        LockRecovery.clear(c)
+        SecurityWipe.clearRequest(c)
+        locked = false
+    }
 
     fun onColdStart(c: Context) { locked = isEnabled(c) }
     fun onStopped() { stoppedAt = System.currentTimeMillis() }
@@ -61,19 +81,102 @@ object AppLock {
 
     fun bioAvailable(c: Context) =
         BiometricManager.from(c).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS
+
+    // ------------------------------------------------------------------
+    // المحاولات الغلط: عدّاد محفوظ على الجهاز + تأخير تصاعدي
+    // العدّاد في SharedPreferences وبنتكتبه بـ commit عشان يفضل موجود
+    // لو المستخدم قفل التطبيق من الريكارس أو قتل العملية.
+    // ------------------------------------------------------------------
+
+    /** نتيجة محاولة فتح. waitMs > 0 معناها لسه في وقت انتظار. */
+    data class Check(val ok: Boolean, val waitMs: Long, val fails: Int)
+
+    fun failCount(c: Context) = sp(c).getInt("fails", 0)
+    private fun lastFailAt(c: Context) = sp(c).getLong("lastFail", 0L)
+
+    /** التأخير بعد كل عدد محاولات غلط. أول 4 محاولات بدون تأخير، بعد كده بيطول لحد 30 دقيقة. */
+    fun delayFor(fails: Int): Long = when {
+        fails <= 4 -> 0L
+        fails == 5 -> 30_000L
+        fails == 6 -> 60_000L
+        fails == 7 -> 120_000L
+        fails == 8 -> 300_000L
+        fails == 9 -> 600_000L
+        else -> 1_800_000L
+    }
+
+    /** كام ثانية فاضلة قبل ما ينفع يحاول تاني. صفر = ينفع دلوقتي. */
+    fun remainingWaitMs(c: Context): Long {
+        val d = delayFor(failCount(c))
+        if (d <= 0) return 0
+        val left = d - (System.currentTimeMillis() - lastFailAt(c))
+        return if (left > 0) left else 0
+    }
+
+    /**
+     * الفحص اللي المفروض كل شاشة تستخدمه بدل check(): بيرفض المحاولة لو لسه في وقت انتظار،
+     * وبيسجّل المحاولة الغلط ويحسب التأخير الجديد.
+     */
+    fun checkThrottled(c: Context, pin: String): Check {
+        val wait = remainingWaitMs(c)
+        if (wait > 0) return Check(false, wait, failCount(c))
+        if (check(c, pin)) {
+            resetFails(c)
+            return Check(true, 0, 0)
+        }
+        val n = failCount(c) + 1
+        sp(c).edit().putInt("fails", n).putLong("lastFail", System.currentTimeMillis()).commit()
+        // نقطة واحدة بس: لو العدد وصل للحد اللي المستخدم اختاره، بنسجّل طلب المسح
+        SecurityWipe.onFailedAttempt(c, n)
+        return Check(false, delayFor(n), n)
+    }
+
+    fun resetFails(c: Context) { sp(c).edit().remove("fails").remove("lastFail").commit() }
+
+    /** نص الوقت المتبقي للمستخدم */
+    fun waitText(ms: Long): String {
+        val s = (ms + 999) / 1000
+        return when {
+            s < 60 -> "$s ثانية"
+            s < 3600 -> "${(s + 59) / 60} دقيقة"
+            else -> "${(s + 3599) / 3600} ساعة"
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // إعداد "امسح الحساب بعد كام محاولة غلط"
+    // ------------------------------------------------------------------
+
+    /** 0 = مقفول. غير كده = عدد المحاولات اللي بعده المسح. */
+    fun wipeAfter(c: Context) = sp(c).getInt("wipeAfter", 0)
+    fun setWipeAfter(c: Context, n: Int) {
+        sp(c).edit().putInt("wipeAfter", n).commit()
+        SecurityWipe.clearRequest(c)
+    }
 }
 
+/** شاشة القفل: بتغطي التطبيق كله */
 @Composable
 fun AppLockOverlay(activity: FragmentActivity) {
     if (!AppLock.locked) return
     val ctx = activity
     var pin by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
+    var waitMs by remember { mutableStateOf(AppLock.remainingWaitMs(ctx)) }
+    LaunchedEffect(waitMs) {
+        if (waitMs > 0) {
+            delay(1000)
+            waitMs = AppLock.remainingWaitMs(ctx)
+        }
+    }
     BackHandler(true) { }
     fun showBio() {
         val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(ctx),
             object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { AppLock.locked = false }
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    AppLock.resetFails(ctx)
+                    AppLock.locked = false
+                }
             })
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle("افتح Chatapp").setNegativeButtonText("استخدم الكود")
@@ -90,34 +193,116 @@ fun AppLockOverlay(activity: FragmentActivity) {
             Spacer(Modifier.height(16.dp))
             OutlinedTextField(
                 value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(8); wrong = false },
-                label = { Text("الكود") }, singleLine = true, isError = wrong,
+                label = { Text("الكود") }, singleLine = true, isError = wrong || waitMs > 0,
+                enabled = waitMs == 0L,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
             )
-            if (wrong) Text("الكود غلط", color = MaterialTheme.colorScheme.error)
+            if (waitMs > 0) {
+                Text("استنى ${AppLock.waitText(waitMs)} قبل ما تجرب تاني", color = MaterialTheme.colorScheme.error)
+            } else if (wrong) {
+                Text("الكود غلط", color = MaterialTheme.colorScheme.error)
+            }
             Spacer(Modifier.height(12.dp))
-            Button(onClick = { if (AppLock.check(ctx, pin)) { AppLock.locked = false } else { wrong = true; pin = "" } }) { Text("فتح") }
+            Button(
+                enabled = waitMs == 0L,
+                onClick = {
+                    val r = AppLock.checkThrottled(ctx, pin)
+                    if (r.ok) {
+                        AppLock.locked = false
+                    } else {
+                        wrong = true
+                        pin = ""
+                        waitMs = r.waitMs
+                    }
+                }
+            ) { Text("فتح") }
             if (bio) TextButton(onClick = { showBio() }) { Text("استخدم البصمة") }
         }
     }
+}
+
+/**
+ * نافذة قفل محادثة واحدة. نفس الكود ونفس التأخير بتاع قفل التطبيق،
+ * وبتستخدمها قايمة الشات وكمان الفتح من إشعار أو لينك.
+ */
+@Composable
+fun ChatLockDialog(onDismiss: () -> Unit, onUnlocked: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var pin by remember { mutableStateOf("") }
+    var wrong by remember { mutableStateOf(false) }
+    var waitMs by remember { mutableStateOf(AppLock.remainingWaitMs(ctx)) }
+    LaunchedEffect(waitMs) {
+        if (waitMs > 0) {
+            delay(1000)
+            waitMs = AppLock.remainingWaitMs(ctx)
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(" الشات مقفول") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(8); wrong = false },
+                    label = { Text("الكود") }, singleLine = true, isError = wrong || waitMs > 0,
+                    enabled = waitMs == 0L,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+                )
+                if (waitMs > 0) {
+                    Text("استنى ${AppLock.waitText(waitMs)} قبل ما تجرب تاني", color = MaterialTheme.colorScheme.error)
+                } else if (wrong) {
+                    Text("الكود غلط", color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = waitMs == 0L,
+                onClick = {
+                    val r = AppLock.checkThrottled(ctx, pin)
+                    if (r.ok) onUnlocked() else { wrong = true; pin = ""; waitMs = r.waitMs }
+                }
+            ) { Text("فتح") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
+    )
 }
 
 /** كارت الإعدادات في البروفايل */
 @Composable
 fun AppLockCard() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val uid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
     var enabled by remember { mutableStateOf(AppLock.isEnabled(ctx)) }
     var bio by remember { mutableStateOf(AppLock.useBio(ctx)) }
+    var secure by remember { mutableStateOf(AppLock.secure(ctx)) }
+    var wipeAfter by remember { mutableStateOf(AppLock.wipeAfter(ctx)) }
+    var confirmWipe by remember { mutableStateOf(0) }
     var setting by remember { mutableStateOf(false) }
     var pin by remember { mutableStateOf("") }
-    var secure by remember { mutableStateOf(AppLock.secure(ctx)) }
+    var pendingPin by remember { mutableStateOf("") }
+    var phraseOpen by remember { mutableStateOf(false) }
+    var phraseInput by remember { mutableStateOf("") }
+    var phraseErr by remember { mutableStateOf<String?>(null) }
+    var phraseBusy by remember { mutableStateOf(false) }
+    var mailPhraseAvailable by remember { mutableStateOf(true) }
+    var savedConfirmed by remember { mutableStateOf(LockRecovery.confirmed(ctx)) }
+
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text("قفل التطبيق", style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("اقفل التطبيق بكود", modifier = Modifier.weight(1f))
                 Switch(colors = chatSwitchColors(), checked = enabled, onCheckedChange = { on ->
-                    if (on) { pin = ""; setting = true } else { AppLock.disable(ctx); enabled = false; bio = false }
+                    if (on) {
+                        pin = ""; setting = true
+                    } else {
+                        AppLock.disable(ctx); LockRecovery.clear(ctx)
+                        enabled = false; bio = false; wipeAfter = 0; savedConfirmed = false
+                    }
                 })
             }
             if (enabled && AppLock.bioAvailable(ctx)) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -128,7 +313,46 @@ fun AppLockCard() {
                 Text("امنع لقطات الشاشة وإخفاء التطبيق في الأحدث", modifier = Modifier.weight(1f))
                 Switch(colors = chatSwitchColors(), checked = secure, onCheckedChange = { secure = it; AppLock.setSecure(ctx, it) })
             }
-            if (enabled) Text("بيتقفل لو التطبيق فضل في الخلفية أكتر من 20 ثانية. لو نسيت الكود لازم تمسح بيانات التطبيق، وده بيمسح الرسايل المحفوظة، فاحفظه.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (enabled) {
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("الاسترجاع", modifier = Modifier.weight(1f))
+                    Text(
+                        if (savedConfirmed) "بكلمات بريد رَسْل" else "مش متأكد منها",
+                        fontSize = 12.sp,
+                        color = if (savedConfirmed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Text("امسح الرسايل والأصدقاء بعد محاولات غلط", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    if (wipeAfter == 0) "مقفول دلوقتي. لو شغّلته، الرسايل والأصدقاء بيتمسحوا بعد عدد المحاولات اللي تختاره — مش هينفع ترجع في القرار ده."
+                    else "بعد $wipeAfter محاولة غلط ورا بعض، الرسايل والأصدقاء بيتمسحوا نهائيًا. الحساب بيفضل موجود. مش هينفع ترجع في القرار ده.",
+                    fontSize = 12.sp,
+                    color = if (wipeAfter == 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                )
+                if (!savedConfirmed) Text(
+                    "لازم تتأكد من كلمات الاسترجاع الأول قبل ما تشغّل المسح.",
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.error
+                )
+                Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    listOf(0, 5, 10, 15).forEach { n ->
+                        FilterChip(
+                            selected = wipeAfter == n,
+                            enabled = savedConfirmed || n == 0,
+                            onClick = {
+                                if (n == 0) { wipeAfter = 0; AppLock.setWipeAfter(ctx, 0) }
+                                else confirmWipe = n
+                            },
+                            label = { Text(if (n == 0) "مقفول" else "$n") }
+                        )
+                    }
+                }
+                Text(
+                    "بيتقفل لو التطبيق فضل في الخلفية أكتر من 20 ثانية. الاسترجاع بكلمات الاسترجاع بتاعتك (12 كلمة)؛ من غير الكود أو الكلمات مفيش طريقة تانية تدخل بيها التطبيق.",
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
     if (setting) AlertDialog(
@@ -138,7 +362,72 @@ fun AppLockCard() {
             OutlinedTextField(value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(8) }, singleLine = true,
                 visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
         },
-        confirmButton = { TextButton(enabled = pin.length >= 4, onClick = { AppLock.setPin(ctx, pin); enabled = true; setting = false }) { Text("حفظ") } },
+        confirmButton = {
+            TextButton(enabled = pin.length >= 4, onClick = {
+                pendingPin = pin
+                setting = false
+                phraseInput = ""; phraseErr = null; phraseOpen = true
+                scope.launch { mailPhraseAvailable = MailPhrase.available(uid) }
+            }) { Text("التالي") }
+        },
         dismissButton = { TextButton(onClick = { setting = false }) { Text("إلغاء") } }
+    )
+    // التحقق من كلمات الاسترجاع: هي نفس كلمات بريد رَسْل، مش كلمات جديدة
+    if (phraseOpen) AlertDialog(
+        onDismissRequest = { phraseOpen = false },
+        title = { Text("كلمات الاسترجاع") },
+        text = {
+            Column {
+                Text(
+                    "اكتب كلمات الاسترجاع بتاعتك (12 كلمة) من بريد رَسْل. بنتأكد إنها صح قبل ما نفعّل القفل، عشان تقدر ترجع لو نسيت الكود.",
+                    fontSize = 13.sp
+                )
+                if (!mailPhraseAvailable) Text(
+                    "الحساب ده لسه ماعملش كلمات استرجاع. اعملها من بريد رَسْل الأول، وبعدين ارجع هنا.",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.error
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = phraseInput, onValueChange = { phraseInput = it; phraseErr = null },
+                    label = { Text("12 كلمة") }, singleLine = true, isError = phraseErr != null,
+                    enabled = !phraseBusy && mailPhraseAvailable
+                )
+                phraseErr?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !phraseBusy && mailPhraseAvailable && phraseInput.isNotBlank(),
+                onClick = {
+                    phraseBusy = true
+                    scope.launch {
+                        val ok = MailPhrase.verify(uid, phraseInput)
+                        phraseBusy = false
+                        if (ok) {
+                            AppLock.setPin(ctx, pendingPin)
+                            LockRecovery.set(ctx, phraseInput)
+                            savedConfirmed = true
+                            enabled = true
+                            phraseOpen = false
+                            phraseInput = ""
+                            pendingPin = ""
+                        } else {
+                            phraseErr = "الكلمات غلط"
+                            phraseInput = ""
+                        }
+                    }
+                }
+            ) { Text(if (phraseBusy) "بنتأكد..." else "تحقق") }
+        },
+        dismissButton = { TextButton(onClick = { phraseOpen = false; pendingPin = "" }) { Text("إلغاء") } }
+    )
+    if (confirmWipe > 0) AlertDialog(
+        onDismissRequest = { confirmWipe = 0 },
+        title = { Text("تمسح الرسايل والأصدقاء بعد $confirmWipe محاولة غلط؟") },
+        text = { Text("لو الكود اتكتب غلط $confirmWipe مرة ورا بعض، الرسايل والأصدقاء بيتمسحوا نهائيًا. الحساب بيفضل موجود وتقدر تدخل بكلمات الاسترجاع. اختار ده بس لو متأكد.") },
+        confirmButton = {
+            TextButton(onClick = { AppLock.setWipeAfter(ctx, confirmWipe); wipeAfter = confirmWipe; confirmWipe = 0 }) { Text("شغّله") }
+        },
+        dismissButton = { TextButton(onClick = { confirmWipe = 0 }) { Text("إلغاء") } }
     )
 }

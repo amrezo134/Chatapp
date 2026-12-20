@@ -19,8 +19,26 @@ data class ChatGroup(
     val inviteCode: String = "",
     val joinApproval: Boolean = true,
     /** اسم المجتمع اللي الجروب تابع له (فاضي = مفيش) */
-    val community: String = ""
+    val community: String = "",
+
+    // ------- أذونات المجموعة (زي واتساب): كل واحدة "all" أو "admins" -------
+    /** مين يقدر يضيف أعضاء جدد — الافتراضي: الجميع */
+    val permAddMembers: String = "all",
+    /** مين يقدر يشارك كود/رابط الدعوة — الافتراضي: المشرفون فقط */
+    val permInviteShare: String = "admins",
+    /** مين يقدر يشارك سجل الرسايل القديم — الافتراضي: الجميع */
+    val permSendHistory: String = "all",
+    /** مين يقدر يعدّل إعدادات المجموعة (الاسم/الصورة/البايو/الأذونات) — الافتراضي: الجميع */
+    val permEditSettings: String = "all",
+    /** وقت انضمام كل عضو (uid -> millis) — بيستخدم في منع قراءة الرسايل القديمة */
+    val memberSince: Map<String, Long> = emptyMap()
 ) {
+    fun canAddMembers(uid: String): Boolean = isAdmin(uid) || permAddMembers != "admins"
+    fun canShareInvite(uid: String): Boolean = isAdmin(uid) || permInviteShare != "admins"
+    fun canEditSettings(uid: String): Boolean = isAdmin(uid) || permEditSettings != "admins"
+    /** المشرفين بس يبعتوا = onlyAdminsSend، وبنحترم برضه الإذن الجديد لو متخزن */
+    fun canSend(uid: String): Boolean = isAdmin(uid) || !onlyAdminsSend
+
     /** صاحب الجروب هو مشرف دايمًا حتى لو مش موجود صراحة في adminIds */
     fun isAdmin(uid: String): Boolean = uid.isNotBlank() && (uid == ownerId || adminIds.contains(uid))
     fun isOwner(uid: String): Boolean = uid.isNotBlank() && uid == ownerId

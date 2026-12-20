@@ -523,7 +523,14 @@ class ChatViewModel(
     val createGroupState: StateFlow<CreateGroupState> = _createGroupState
 
     /** بتعمل جروب جديد؛ لو نجح بيتغير الـ state لـ Success ومعاه id الجروب عشان ننتقل لشاشته */
-    fun createCustomGroup(name: String, ownerId: String, memberIds: List<String>, channel: Boolean = false) {
+    fun createCustomGroup(
+        name: String,
+        ownerId: String,
+        memberIds: List<String>,
+        channel: Boolean = false,
+        perms: Map<String, String> = emptyMap(),
+        disappearMs: Long = 0L
+    ) {
         if (name.isBlank()) {
             _createGroupState.value = CreateGroupState.Error("اكتب اسم للجروب الأول")
             return
@@ -536,7 +543,7 @@ class ChatViewModel(
         viewModelScope.launch {
             try {
                 val finalName = if (channel && !name.trim().startsWith("")) " " + name.trim() else name.trim()
-                val groupId = repository.createCustomGroup(finalName, ownerId, memberIds)
+                val groupId = repository.createCustomGroup(finalName, ownerId, memberIds, perms, disappearMs)
                 if (channel) repository.makeChannel(groupId)
                 _createGroupState.value = CreateGroupState.Success(groupId)
             } catch (e: Exception) {
@@ -701,6 +708,15 @@ class ChatViewModel(
         }
     }
 
+    /** بيغيّر اسم الجروب (حسب إذن تعديل الإعدادات) */
+    fun renameGroup(groupId: String, name: String) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            try { repository.updateCustomGroupName(groupId, name) }
+            catch (e: Exception) { _groupInfoError.value = friendlyError(e, "مقدرناش نغيّر اسم الجروب") }
+        }
+    }
+
     /** بيحدّث بايو الجروب (مشرفين بس) */
     fun updateGroupBio(groupId: String, bio: String) {
         viewModelScope.launch {
@@ -735,6 +751,19 @@ class ChatViewModel(
     fun setGroupCommunity(groupId: String, name: String) {
         viewModelScope.launch {
             try { repository.setCustomGroupCommunity(groupId, name) } catch (e: Exception) { _groupInfoError.value = friendlyError(e, "فشل") }
+        }
+    }
+    /** بيغيّر إذن من أذونات المجموعة؛ الـ rules هي اللي بترفض لو مش مسموح */
+    fun setGroupPermission(groupId: String, field: String, value: String) {
+        viewModelScope.launch {
+            try { repository.setCustomGroupPermission(groupId, field, value) }
+            catch (e: Exception) { _groupInfoError.value = friendlyError(e, "مقدرناش نغيّر الإذن") }
+        }
+    }
+    fun setGroupJoinApproval(groupId: String, v: Boolean) {
+        viewModelScope.launch {
+            try { repository.setCustomGroupJoinApproval(groupId, v) }
+            catch (e: Exception) { _groupInfoError.value = friendlyError(e, "مقدرناش نغيّر الإذن") }
         }
     }
     fun setGroupOnlyAdminsSend(groupId: String, v: Boolean) {

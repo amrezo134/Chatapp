@@ -1,0 +1,196 @@
+package com.creatix.chatapp.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.creatix.chatapp.data.ChatGroup
+import com.creatix.chatapp.ui.components.TipIconButton
+import com.creatix.chatapp.R
+import com.creatix.chatapp.ui.theme.chatSwitchColors
+import com.creatix.chatapp.viewmodel.ChatViewModel
+
+/** أذونات المجموعة (زي واتساب): كل إذن بيتحفظ في الجروب والسيرفر بيفرضه، مش بس الشاشة. */
+private enum class GroupPerm(val field: String, val title: String, val icon: ImageVector, val header: String) {
+    ADD_MEMBERS("permAddMembers", "إضافة أعضاء جدد", Icons.Filled.PersonAdd, "من يمكنه إضافة أعضاء جدد"),
+    INVITE_SHARE("permInviteShare", "مشاركة الدعوة للانضمام", Icons.Filled.Share, "من يمكنه مشاركة الدعوة"),
+    SEND_MESSAGES("onlyAdminsSend", "إرسال رسائل جديدة", Icons.Filled.Send, "من يمكنه إرسال رسائل جديدة"),
+    SEND_HISTORY("permSendHistory", "إرسال سجل الرسائل", Icons.Filled.History, "من يمكنه إرسال سجل الرسائل"),
+    EDIT_SETTINGS("permEditSettings", "تعديل إعدادات المجموعة", Icons.Filled.Edit, "من يمكنه تعديل إعدادات المجموعة")
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GroupPermissionsScreen(
+    group: ChatGroup,
+    myUid: String,
+    chatViewModel: ChatViewModel,
+    onBack: () -> Unit
+) {
+    var editing by remember { mutableStateOf<GroupPerm?>(null) }
+    val canEdit = group.canEditSettings(myUid)
+
+    fun valueOf(p: GroupPerm): String = when (p) {
+        GroupPerm.ADD_MEMBERS -> group.permAddMembers
+        GroupPerm.INVITE_SHARE -> group.permInviteShare
+        GroupPerm.SEND_MESSAGES -> if (group.onlyAdminsSend) "admins" else "all"
+        GroupPerm.SEND_HISTORY -> group.permSendHistory
+        GroupPerm.EDIT_SETTINGS -> group.permEditSettings
+    }
+
+    val target = editing
+    if (target != null) {
+        val current = valueOf(target)
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                    navigationIcon = {
+                        TipIconButton(R.drawable.ic_app_back, "رجوع", { editing = null }, tint = MaterialTheme.colorScheme.onBackground)
+                    },
+                    title = { Text(target.title, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground) }
+                )
+            }
+        ) { pad ->
+            Column(Modifier.padding(pad).fillMaxSize()) {
+                Text(
+                    target.header,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)
+                )
+                PermRadio("الجميع", current == "all", enabled = canEdit) {
+                    if (target == GroupPerm.SEND_MESSAGES) chatViewModel.setGroupOnlyAdminsSend(group.id, false)
+                    else chatViewModel.setGroupPermission(group.id, target.field, "all")
+                    editing = null
+                }
+                PermRadio("المشرفون فقط", current == "admins", enabled = canEdit) {
+                    if (target == GroupPerm.SEND_MESSAGES) chatViewModel.setGroupOnlyAdminsSend(group.id, true)
+                    else chatViewModel.setGroupPermission(group.id, target.field, "admins")
+                    editing = null
+                }
+            }
+        }
+        return
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                navigationIcon = {
+                    TipIconButton(R.drawable.ic_app_back, "رجوع", onBack, tint = MaterialTheme.colorScheme.onBackground)
+                },
+                title = { Text("أدونات المجموعة", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground) }
+            )
+        }
+    ) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState())) {
+            if (!canEdit) {
+                Text(
+                    "الأذونات دي بتتظبط من اللي مسموح لهم بتعديل إعدادات المجموعة.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
+                )
+            }
+            SectionLabel("الانضمام إلى المجموعة")
+            PermRow(GroupPerm.ADD_MEMBERS, labelOf(valueOf(GroupPerm.ADD_MEMBERS)), enabled = canEdit) { editing = GroupPerm.ADD_MEMBERS }
+            PermRow(GroupPerm.INVITE_SHARE, labelOf(valueOf(GroupPerm.INVITE_SHARE)), enabled = canEdit) { editing = GroupPerm.INVITE_SHARE }
+            // موافقة المشرف: مفتاح تشغيل/إيقاف
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.VerifiedUser, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("يتطلب موافقة المشرف", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        if (group.joinApproval) "يعمل" else "متوقف",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    colors = chatSwitchColors(),
+                    checked = group.joinApproval,
+                    enabled = canEdit,
+                    onCheckedChange = { chatViewModel.setGroupJoinApproval(group.id, it) }
+                )
+            }
+            SectionLabel("المراسلة")
+            PermRow(GroupPerm.SEND_MESSAGES, labelOf(valueOf(GroupPerm.SEND_MESSAGES)), enabled = canEdit) { editing = GroupPerm.SEND_MESSAGES }
+            PermRow(GroupPerm.SEND_HISTORY, labelOf(valueOf(GroupPerm.SEND_HISTORY)), enabled = canEdit) { editing = GroupPerm.SEND_HISTORY }
+            SectionLabel("إدارة المجموعة")
+            PermRow(GroupPerm.EDIT_SETTINGS, labelOf(valueOf(GroupPerm.EDIT_SETTINGS)), enabled = canEdit) { editing = GroupPerm.EDIT_SETTINGS }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+private fun labelOf(v: String) = if (v == "admins") "المشرفون فقط" else "الجميع"
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 4.dp)
+    )
+}
+
+@Composable
+private fun PermRow(p: GroupPerm, value: String, enabled: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(if (enabled) Modifier.clickable { onClick() } else Modifier)
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(p.icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(p.title, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(value, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun PermRadio(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, enabled = enabled, onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+        RadioButton(selected = selected, onClick = null, enabled = enabled)
+    }
+}

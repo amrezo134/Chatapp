@@ -34,11 +34,25 @@ private fun qrBitmap(text: String): Bitmap {
 
 /** كارت رابط/كود الدعوة وطلبات الانضمام (للمشرفين) */
 @Composable
-fun GroupInviteCard(group: ChatGroup) {
+fun GroupInviteCard(group: ChatGroup, myUid: String = "") {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val db = remember { FirebaseFirestore.getInstance() }
     val ref = remember(group.id) { db.collection("custom_groups").document(group.id) }
+    // كود الدعوة بقى في مستند خاص: المشرفين بس (أو المسموح لهم بالمشاركة) يقدروا يقراوه
+    val inviteRef = remember(group.id) { ref.collection("private").document("invite") }
+    var code by remember { mutableStateOf("") }
     var showQr by remember { mutableStateOf(false) }
+    DisposableEffect(group.id) {
+        val reg = inviteRef.addSnapshotListener { snap, _ ->
+            code = snap?.getString("code").orEmpty()
+            // ترحيل الكود القديم اللي كان على مستند الجروب
+            if (code.isBlank() && group.inviteCode.isNotBlank() && group.isAdmin(myUid)) {
+                inviteRef.set(mapOf("code" to group.inviteCode))
+                ref.update("inviteCode", FieldValue.delete())
+            }
+        }
+        onDispose { reg.remove() }
+    }
     var requests by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     DisposableEffect(group.id) {
         val reg = ref.collection("joinRequests").addSnapshotListener { s, _ ->
@@ -46,13 +60,13 @@ fun GroupInviteCard(group: ChatGroup) {
         }
         onDispose { reg.remove() }
     }
-    val full = group.id + "." + group.inviteCode
+    val full = group.id + "." + code
     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(16.dp)) {
             Text("كود الدعوة", style = MaterialTheme.typography.titleSmall)
-            if (group.inviteCode.isBlank()) {
+            if (code.isBlank()) {
                 Text("مفيش كود. اعمل كود وابعته لأي حد يحب ينضم.", style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = { ref.update("inviteCode", newCode()) }) { Text("إنشاء كود") }
+                TextButton(onClick = { inviteRef.set(mapOf("code" to newCode())) }) { Text("إنشاء كود") }
             } else {
                 SelectionContainer { Text(full, style = MaterialTheme.typography.bodySmall) }
                 Row {
@@ -63,8 +77,8 @@ fun GroupInviteCard(group: ChatGroup) {
                         ctx.startActivity(android.content.Intent.createChooser(send, "شارك الكود").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                     }) { Text("مشاركة") }
                     TextButton(onClick = { showQr = true }) { Text("QR") }
-                    TextButton(onClick = { ref.update("inviteCode", newCode()) }) { Text("كود جديد") }
-                    TextButton(onClick = { ref.update("inviteCode", "") }) { Text("إيقاف", color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { inviteRef.set(mapOf("code" to newCode())) }) { Text("كود جديد") }
+                    TextButton(onClick = { inviteRef.set(mapOf("code" to "")) }) { Text("إيقاف", color = MaterialTheme.colorScheme.error) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("موافقة المشرف على الانضمام", modifier = Modifier.weight(1f))
@@ -78,7 +92,12 @@ fun GroupInviteCard(group: ChatGroup) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Text(name, modifier = Modifier.weight(1f))
                         TextButton(onClick = {
-                            ref.update("memberIds", FieldValue.arrayUnion(uid)).addOnSuccessListener { ref.collection("joinRequests").document(uid).delete() }
+                            ref.update(
+                                mapOf(
+                                    "memberIds" to FieldValue.arrayUnion(uid),
+                                    "memberSince.$uid" to System.currentTimeMillis()
+                                )
+                            ).addOnSuccessListener { ref.collection("joinRequests").document(uid).delete() }
                         }) { Text("قبول") }
                         TextButton(onClick = { ref.collection("joinRequests").document(uid).delete() }) { Text("رفض") }
                     }
@@ -86,7 +105,7 @@ fun GroupInviteCard(group: ChatGroup) {
             }
         }
     }
-    if (showQr && group.inviteCode.isNotBlank()) {
+    if (showQr && code.isNotBlank()) {
         AlertDialog(
             onDismissRequest = { showQr = false },
             title = { Text("QR الدعوة") },

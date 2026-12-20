@@ -91,6 +91,8 @@ fun GroupInfoScreen(
         group.memberIds.map { uid -> userMap[uid] ?: ChatUser(uid = uid, displayName = "مستخدم") }
     }
 
+    var showPermissions by remember { mutableStateOf(false) }
+    var showNameEditor by remember { mutableStateOf(false) }
     var showBioEditor by remember { mutableStateOf(false) }
     var showAddMembers by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -112,6 +114,11 @@ fun GroupInfoScreen(
             }
             isUploadingPhoto = false
         }
+    }
+
+    if (showPermissions) {
+        GroupPermissionsScreen(group = group, myUid = myUid, chatViewModel = chatViewModel, onBack = { showPermissions = false })
+        return
     }
 
     Scaffold(
@@ -169,7 +176,7 @@ fun GroupInfoScreen(
                                             state = rememberSharedContentState(key = "group-photo-${group.id}"),
                                             animatedVisibilityScope = animatedVisibilityScope
                                         )
-                                        .clickable(enabled = isAdmin) { if (isAdmin) pickPhotoLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                                        .clickable(enabled = group.canEditSettings(myUid)) { if (group.canEditSettings(myUid)) pickPhotoLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
@@ -204,7 +211,14 @@ fun GroupInfoScreen(
                     }
 
                     Spacer(Modifier.height(14.dp))
-                    Text(group.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        group.name,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.then(
+                            if (group.canEditSettings(myUid)) Modifier.clickable { showNameEditor = true } else Modifier
+                        )
+                    )
                     // عدد الأعضاء بيظهر لصاحب الجروب بس (مالك الجروب)
                     if (isOwner) {
                         Spacer(Modifier.height(2.dp))
@@ -224,7 +238,7 @@ fun GroupInfoScreen(
                         .padding(horizontal = 20.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                        .then(if (isAdmin) Modifier.clickable { showBioEditor = true } else Modifier)
+                        .then(if (group.canEditSettings(myUid)) Modifier.clickable { showBioEditor = true } else Modifier)
                         .padding(14.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -245,6 +259,32 @@ fun GroupInfoScreen(
 
             item {
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showPermissions = true }
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        androidx.compose.material.icons.Icons.Filled.Edit,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("أدونات المجموعة", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                        Text(
+                            "مين يقدر يضيف، يبعت، ويعدّل — زي واتساب",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            item {
+                Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -254,7 +294,7 @@ fun GroupInfoScreen(
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f)
                     )
-                    if (isAdmin) {
+                    if (group.canAddMembers(myUid)) {
                         TextButton(onClick = { showAddMembers = true }) {
                             Icon(painterResource(R.drawable.ic_app_user), contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
@@ -295,8 +335,8 @@ fun GroupInfoScreen(
                     }
                 }
             }
-            if (group.isAdmin(myUid)) {
-                item { GroupInviteCard(group) }
+            if (group.canShareInvite(myUid)) {
+                item { GroupInviteCard(group, myUid) }
                 item {
                     var showCom by remember { mutableStateOf(false) }
                     var comText by remember(group.community) { mutableStateOf(group.community) }
@@ -375,6 +415,19 @@ fun GroupInfoScreen(
                 }
             },
             dismissButton = { TextButton(onClick = { showLeaveConfirm = false }) { Text("إلغاء") } }
+        )
+    }
+
+    if (showNameEditor) {
+        var nameText by remember(group.name) { mutableStateOf(group.name) }
+        AlertDialog(
+            onDismissRequest = { showNameEditor = false },
+            title = { Text("اسم الجروب") },
+            text = {
+                OutlinedTextField(value = nameText, onValueChange = { nameText = it.take(60) }, singleLine = true, label = { Text("الاسم") })
+            },
+            confirmButton = { TextButton(onClick = { chatViewModel.renameGroup(group.id, nameText); showNameEditor = false }) { Text("حفظ") } },
+            dismissButton = { TextButton(onClick = { showNameEditor = false }) { Text("إلغاء") } }
         )
     }
 

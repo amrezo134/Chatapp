@@ -235,8 +235,28 @@ service cloud.firestore {
 
     // ---------------- الجروبات المخصصة ----------------
     match /custom_groups/{groupId} {
+      // كود الدعوة: بقى في مستند خاص (custom_groups/{id}/private/invite).
+      // بنقراه من الـ rules نفسها، ولو الجروب لسه بكوده القديم بنقراه من المستند الأساسي.
+      function groupInviteCode() {
+        return exists(/databases/$(database)/documents/custom_groups/$(groupId)/private/invite)
+          ? get(/databases/$(database)/documents/custom_groups/$(groupId)/private/invite).data.get('code', '')
+          : get(/databases/$(database)/documents/custom_groups/$(groupId)).data.get('inviteCode', '');
+      }
+
       allow read: if request.auth != null &&
         request.auth.uid in resource.data.memberIds;
+
+      // كود الدعوة نفسه: المشرفين بس يكتبوه، ويقراه المشرفين أو الكل لو إذن المشاركة مفتوح
+      match /private/{docId} {
+        allow read: if request.auth != null &&
+          request.auth.uid in get(/databases/$(database)/documents/custom_groups/$(groupId)).data.memberIds &&
+          (
+            request.auth.uid in get(/databases/$(database)/documents/custom_groups/$(groupId)).data.adminIds ||
+            get(/databases/$(database)/documents/custom_groups/$(groupId)).data.get('permInviteShare', 'admins') != 'admins'
+          );
+        allow write: if request.auth != null &&
+          request.auth.uid in get(/databases/$(database)/documents/custom_groups/$(groupId)).data.adminIds;
+      }
 
       // صاحب الجروب بس هو اللي يقدر يعمل جروب جديد وهو مسجل كمالك ومشرف عليه
       allow create: if request.auth != null &&
@@ -247,11 +267,24 @@ service cloud.firestore {
       allow update: if request.auth != null && request.auth.uid in resource.data.memberIds && (
         // أي عضو يقدر يحدّث آخر رسالة أو حالة الكتابة بس
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(["lastMessage", "lastTimestamp", "typing"]) ||
-        // صاحب الجروب أو أي مشرف يقدر يضيف أعضاء جدد (من غير حذف حد موجود) أو يغيّر الصورة/البايو
+        // إضافة أعضاء جدد: المشرفين دايمًا، وأي عضو لو إذن "إضافة أعضاء" مفتوح للجميع
+        // (من غير حذف حد موجود، ولازم نسجّل وقت انضمام العضو الجديد)
         (
-          request.auth.uid in resource.data.adminIds &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(["memberIds", "photoUrl", "bio"]) &&
-          request.resource.data.memberIds.hasAll(resource.data.memberIds)
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(["memberIds", "memberSince"]) &&
+          request.resource.data.memberIds.hasAll(resource.data.memberIds) &&
+          request.resource.data.memberIds.size() > resource.data.memberIds.size() &&
+          (request.auth.uid in resource.data.adminIds ||
+           resource.data.get('permAddMembers', 'all') != 'admins')
+        ) ||
+        // تعديل إعدادات المجموعة (الاسم/الصورة/البايو/المجتمع/الأذونات): حسب إذن permEditSettings
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            "name", "photoUrl", "bio", "community", "inviteCode",
+            "onlyAdminsSend", "joinApproval",
+            "permAddMembers", "permInviteShare", "permSendHistory", "permEditSettings"
+          ]) &&
+          (request.auth.uid in resource.data.adminIds ||
+           resource.data.get('permEditSettings', 'all') != 'admins')
         ) ||
         // المشرف يقدر يظبط وسم الأعضاء، وصلاحية "المشرفين بس يبعتوا"
         (
@@ -289,9 +322,9 @@ service cloud.firestore {
       // الانضمام بكود الدعوة من غير موافقة (لما المشرف يقفل "موافقة المشرف"): لازم طلب انضمام بنفس الكود
       allow update: if request.auth != null &&
         !(request.auth.uid in resource.data.memberIds) &&
-        resource.data.get('inviteCode', '') != '' &&
+        groupInviteCode() != '' &&
         resource.data.get('joinApproval', true) == false &&
-        getAfter(/databases/$(database)/documents/custom_groups/$(groupId)/joinRequests/$(request.auth.uid)).data.code == resource.data.inviteCode &&
+        getAfter(/databases/$(database)/documents/custom_groups/$(groupId)/joinRequests/$(request.auth.uid)).data.code == groupInviteCode() &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(["memberIds"]) &&
         request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1 &&
         request.resource.data.memberIds.hasAll(resource.data.memberIds) &&
@@ -312,8 +345,8 @@ service cloud.firestore {
       // طلبات الانضمام بالكود
       match /joinRequests/{uid} {
         allow create: if request.auth != null && request.auth.uid == uid &&
-          get(/databases/$(database)/documents/custom_groups/$(groupId)).data.get('inviteCode', '') != '' &&
-          request.resource.data.code == get(/databases/$(database)/documents/custom_groups/$(groupId)).data.get('inviteCode', '') &&
+          groupInviteCode() != '' &&
+          request.resource.data.code == groupInviteCode() &&
           !(uid in get(/databases/$(database)/documents/custom_groups/$(groupId)).data.memberIds);
         allow read, delete: if request.auth != null &&
           (request.auth.uid == uid ||
@@ -325,8 +358,23 @@ service cloud.firestore {
       allow delete: if request.auth != null && request.auth.uid == resource.data.ownerId;
 
       match /messages/{messageId} {
-        allow read: if request.auth != null &&
-          request.auth.uid in get(/databases/$(database)/documents/custom_groups/$(groupId)).data.memberIds;
+        // القراية للأعضاء. وإذن "سجل الرسايل" = المشرفين بس معناه العضو الجديد ميشوفش
+        // غير الرسايل اللي بعد ما انضم (بنستخدم memberSince اللي بيتكتب وقت الإضافة)
+        allow read: if request.auth != null && (
+          (
+            get(/databases/$(database)/documents/custom_groups/$(groupId)).data.get('permSendHistory', 'all') != 'admins' &&
+            request.auth.uid in get(/databases/$(database)/documents/custom_groups/$(groupId)).data.memberIds
+          ) ||
+          (
+            get(/databases/$(database)/documents/custom_groups/$(groupId)).data.get('permSendHistory', 'all') == 'admins' &&
+            request.auth.uid in get(/databases/$(database)/documents/custom_groups/$(groupId)).data.memberIds &&
+            (
+              request.auth.uid in get(/databases/$(database)/documents/custom_groups/$(groupId)).data.adminIds ||
+              resource.data.get('timestamp', 0) >=
+                get(/databases/$(database)/documents/custom_groups/$(groupId)).data.get('memberSince', {}).get(request.auth.uid, 0)
+            )
+          )
+        );
         allow create: if request.auth != null &&
           request.auth.uid == request.resource.data.senderId &&
           hasUsername() &&

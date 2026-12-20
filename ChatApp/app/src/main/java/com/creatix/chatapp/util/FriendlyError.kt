@@ -11,6 +11,14 @@ fun friendlyError(e: Throwable?, fallback: String = "حصل خطأ، حاول ت
             return "مفيش اتصال بالإنترنت، اتأكد من النت وحاول تاني"
         t = t.cause
     }
+    // السيرفر رفض العملية (Firestore rules): رسالة واضحة بدل الخطأ التقني
+    var q: Throwable? = e
+    while (q != null) {
+        val mm = (q.message ?: "").lowercase()
+        if (mm.contains("permission_denied") || mm.contains("permission denied") || mm.contains("insufficient permissions"))
+            return "مش مسموح لك بالخطوة دي في الجروب. الإذن ده بيتظبط من مشرف الجروب."
+        q = q.cause
+    }
     val msg = e?.message.orEmpty()
     // رسائلنا إحنا بالعربي بنسيبها، أي نص إنجليزي تقني بنبدله بالرسالة العامة
     return if (msg.any { it in '\u0600'..'\u06FF' } && msg.length < 160) msg else fallback

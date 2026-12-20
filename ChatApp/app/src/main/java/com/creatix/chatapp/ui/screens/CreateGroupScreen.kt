@@ -1,18 +1,17 @@
 package com.creatix.chatapp.ui.screens
 
-import com.creatix.chatapp.ui.components.TipIconButton
-import com.creatix.chatapp.R
-import androidx.compose.ui.res.painterResource
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,17 +19,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.creatix.chatapp.R
 import com.creatix.chatapp.data.ChatUser
-import com.creatix.chatapp.ui.theme.ChatAppBrandGradient
+import com.creatix.chatapp.ui.theme.AccentGreen
+import com.creatix.chatapp.ui.theme.OnAccent
+import com.creatix.chatapp.ui.theme.chatSwitchColors
+import com.creatix.chatapp.util.MuteStore
 import com.creatix.chatapp.viewmodel.AuthViewModel
 import com.creatix.chatapp.viewmodel.ChatViewModel
 import com.creatix.chatapp.viewmodel.CreateGroupState
-import com.creatix.chatapp.ui.theme.chatSwitchColors
-import com.creatix.chatapp.ui.theme.AccentGreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
+/**
+ * شاشة "مجموعة جديدة" زي واتساب: صورة الجروب، الاسم، الرسائل ذاتية الاختفاء،
+ * إشعارات المجموعة، أدونات المجموعة، والأعضاء مع زرار "إضافة".
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateGroupScreen(
@@ -40,20 +50,47 @@ fun CreateGroupScreen(
     onGroupCreated: (String) -> Unit
 ) {
     val myUid = authViewModel.currentUid ?: return
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val users by chatViewModel.users.collectAsState()
     val createState by chatViewModel.createGroupState.collectAsState()
 
     var groupName by remember { mutableStateOf("") }
     var isChannel by remember { mutableStateOf(false) }
-    var searchText by remember { mutableStateOf("") }
+    var photoUri by remember { mutableStateOf<Uri?>(null) }
+    var disappearMs by remember { mutableStateOf(0L) }
+    var notify by remember { mutableStateOf(true) }
+    var permTarget by remember { mutableStateOf<String?>(null) }
+    var showAddMembers by remember { mutableStateOf(false) }
     val selectedMemberIds = remember { mutableStateListOf<String>() }
+    // نفس افتراضيات واتساب
+    val perms = remember {
+        mutableStateMapOf(
+            "permAddMembers" to "all",
+            "permInviteShare" to "admins",
+            "permSendHistory" to "all",
+            "permEditSettings" to "all",
+            "onlyAdminsSend" to "all"
+        )
+    }
 
     LaunchedEffect(Unit) { chatViewModel.loadUsers(myUid) }
 
     LaunchedEffect(createState) {
         val state = createState
         if (state is CreateGroupState.Success) {
-            onGroupCreated(state.groupId)
+            val gid = state.groupId
+            val uri = photoUri
+            if (uri != null) {
+                // الصورة بتترفع بعد ما الجروب يتعمل (محتاجة id الجروب)
+                withContext(Dispatchers.IO) {
+                    val bytes = runCatching { context.contentResolver.openInputStream(uri)?.readBytes() }.getOrNull()
+                    val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                    if (bytes != null) chatViewModel.updateGroupPhoto(context, gid, bytes, "group.${mime.substringAfterLast('/')}", mime)
+                }
+            }
+            if (!notify) MuteStore.setMuted(context, MuteStore.groupKey("cg_$gid"), true)
+            onGroupCreated(gid)
             chatViewModel.resetCreateGroupState()
         }
     }
@@ -62,145 +99,249 @@ fun CreateGroupScreen(
         onDispose { chatViewModel.resetCreateGroupState() }
     }
 
-    val filteredUsers = remember(users, searchText) {
-        if (searchText.isBlank()) {
-            users.filter { !it.noGroupAdds }
-        } else {
-            users.filter { !it.noGroupAdds }.filter {
-                it.displayName.contains(searchText, ignoreCase = true) ||
-                    it.email.contains(searchText, ignoreCase = true)
-            }
-        }
+    val pickPhotoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? -> if (uri != null) photoUri = uri }
+
+    val filteredUsers = remember(users) { users.filter { !it.noGroupAdds } }
+    val selectedUsers = remember(users, selectedMemberIds.toList()) {
+        selectedMemberIds.map { id -> users.find { it.uid == id } ?: ChatUser(uid = id, displayName = "مستخدم") }
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            Box(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
-                TopAppBar(
-                    title = { Text("جروب جديد", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold) },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                    navigationIcon = {
-                        com.creatix.chatapp.ui.components.TipIconButton(
-                            com.creatix.chatapp.R.drawable.ic_app_back,
-                            "رجوع",
-                            onBack
-                        )
-                    }
-                )
-            }
-        },
-        bottomBar = {
-            Column(modifier = Modifier.navigationBarsPadding().imePadding().padding(16.dp)) {
-                if (createState is CreateGroupState.Error) {
-                    Text(
-                        (createState as CreateGroupState.Error).message,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(bottom = 8.dp)
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                navigationIcon = {
+                    com.creatix.chatapp.ui.components.TipIconButton(
+                        R.drawable.ic_app_back, "رجوع", onBack, tint = MaterialTheme.colorScheme.onBackground
                     )
-                }
-                Button(
-                    onClick = {
-                        chatViewModel.createCustomGroup(groupName, myUid, selectedMemberIds.toList(), isChannel)
-                    },
-                    enabled = createState != CreateGroupState.Loading,
-                    shape = RoundedCornerShape(16.dp),
-                    contentPadding = PaddingValues(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-                    modifier = Modifier.fillMaxWidth().height(52.dp)
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize().background(AccentGreen, RoundedCornerShape(16.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (createState == CreateGroupState.Loading) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = com.creatix.chatapp.ui.theme.OnAccent)
-                        } else {
-                            Text(
-                                "إنشاء الجروب (${selectedMemberIds.size})",
-                                color = com.creatix.chatapp.ui.theme.OnAccent,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
+                },
+                title = { Text("مجموعة جديدة", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground) }
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = {
+                    chatViewModel.createCustomGroup(
+                        groupName, myUid, selectedMemberIds.toList(), isChannel, perms.toMap(), disappearMs
+                    )
+                },
+                containerColor = AccentGreen,
+                contentColor = OnAccent
+            ) {
+                if (createState == CreateGroupState.Loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = OnAccent)
+                else Icon(Icons.Filled.Check, contentDescription = "إنشاء")
             }
         }
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            OutlinedTextField(
-                value = groupName,
-                onValueChange = { groupName = it },
-                label = { Text("اسم الجروب") },
-                shape = RoundedCornerShape(16.dp),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(16.dp)
-            )
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable { pickPhotoLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    val uri = photoUri
+                    if (uri != null) {
+                        AsyncImage(model = uri, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    } else {
+                        Icon(Icons.Filled.PhotoCamera, contentDescription = "صورة الجروب", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                OutlinedTextField(
+                    value = groupName,
+                    onValueChange = { groupName = it },
+                    placeholder = { Text("اسم المجموعة") },
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(Modifier.height(14.dp))
 
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            // الرسائل ذاتية الاختفاء
+            SettingLine(
+                title = "الرسائل ذاتية الاختفاء",
+                value = disappearLabel(disappearMs)
+            ) { disappearMs = nextDisappear(disappearMs) }
+
+            // قناة: المشرفين بس اللي بينشروا
+            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("اعمله قناة")
-                    Text("أنت بس اللي بتنشر والباقي بيقروا. بيتعمل كود دعوة تلقائي للمتابعين.", style = MaterialTheme.typography.bodySmall)
+                    Text("اعمله قناة", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Text("أنت بس اللي بتنشر والباقي بيقروا. بيتعمل كود دعوة تلقائي.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(colors = chatSwitchColors(), checked = isChannel, onCheckedChange = { isChannel = it })
             }
-            OutlinedTextField(
-                value = searchText,
-                onValueChange = { searchText = it },
-                placeholder = { Text("دور على مستخدم بالاسم...") },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_app_search), contentDescription = null) },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-            )
 
-            Spacer(Modifier.height(8.dp))
-
-            if (filteredUsers.isEmpty()) {
-                Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                    Text("مفيش مستخدمين مطابقين", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // إشعارات المجموعة
+            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("إشعارات المجموعة", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Text(if (notify) "يعمل" else "متوقف", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                Switch(colors = chatSwitchColors(), checked = notify, onCheckedChange = { notify = it })
+            }
+
+            // أدونات المجموعة
+            SettingLine(
+                title = "أدونات المجموعة",
+                value = "مين يقدر يضيف ويبعت ويعدّل"
+            ) { permTarget = "menu" }
+
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("الأعضاء", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                if (selectedUsers.isEmpty()) {
+                    Text("لا يوجد", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (selectedUsers.isEmpty()) {
+                Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.size(52.dp).clip(CircleShape).background(AccentGreen).clickable { showAddMembers = true },
+                        contentAlignment = Alignment.Center
+                    ) { Icon(androidx.compose.material.icons.Icons.Filled.PersonAdd, contentDescription = "إضافة", tint = OnAccent) }
+                }
+                Text("إضافة", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
             } else {
-                LazyColumn(modifier = Modifier.weight(1f)) {
-                    items(filteredUsers, key = { it.uid }) { user ->
-                        val isSelected = selectedMemberIds.contains(user.uid)
+                Column(Modifier.weight(1f).padding(top = 6.dp)) {
+                    selectedUsers.forEach { u ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            UserAvatar(u)
+                            Spacer(Modifier.width(12.dp))
+                            Text(u.displayName.ifBlank { u.email }, modifier = Modifier.weight(1f), fontSize = 15.sp)
+                            TextButton(onClick = { selectedMemberIds.remove(u.uid) }) { Text("شيل") }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(40.dp).clip(CircleShape).background(AccentGreen).clickable { showAddMembers = true },
+                            contentAlignment = Alignment.Center
+                        ) { Icon(androidx.compose.material.icons.Icons.Filled.PersonAdd, contentDescription = "إضافة", tint = OnAccent) }
+                        Spacer(Modifier.width(12.dp))
+                        Text("إضافة أعضاء", fontSize = 15.sp)
+                    }
+                }
+            }
+
+            if (createState is CreateGroupState.Error) {
+                Text((createState as CreateGroupState.Error).message, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+            }
+        }
+    }
+
+    if (showAddMembers) {
+        PeoplePickerSheet(
+            title = "إضافة أعضاء",
+            people = filteredUsers,
+            searchable = true,
+            multiSelect = true,
+            preselect = selectedMemberIds.toSet(),
+            confirmLabel = "إضافة",
+            onConfirm = { ids ->
+                selectedMemberIds.clear()
+                selectedMemberIds.addAll(ids)
+                showAddMembers = false
+            },
+            onClose = { showAddMembers = false }
+        )
+    }
+
+    // أدونات المجموعة قبل الإنشاء: بتتحفظ على الجروب أول ما يتعمل
+    val target = permTarget
+    if (target != null) {
+        GroupPermDraftDialog(
+            perms = perms,
+            onDismiss = { permTarget = null }
+        )
+    }
+}
+
+private fun disappearLabel(ms: Long): String = when {
+    ms <= 0L -> "إيقاف"
+    ms < 86_400_000L -> "24 ساعة"
+    ms < 7L * 86_400_000L -> "7 أيام"
+    else -> "90 يوم"
+}
+
+private fun nextDisappear(ms: Long): Long = when {
+    ms <= 0L -> 86_400_000L
+    ms < 7L * 86_400_000L -> 7L * 86_400_000L
+    ms < 90L * 86_400_000L -> 90L * 86_400_000L
+    else -> 0L
+}
+
+@Composable
+private fun SettingLine(title: String, value: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(value, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** نافذة أدونات المجموعة وقت الإنشاء (قبل ما الجروب يتعمل) */
+@Composable
+private fun GroupPermDraftDialog(perms: MutableMap<String, String>, onDismiss: () -> Unit) {
+    val rows = listOf(
+        Triple("permAddMembers", "إضافة أعضاء جدد", "من يمكنه إضافة أعضاء جدد"),
+        Triple("permInviteShare", "مشاركة الدعوة للانضمام", "من يمكنه مشاركة الدعوة"),
+        Triple("onlyAdminsSend", "إرسال رسائل جديدة", "من يمكنه إرسال رسائل جديدة"),
+        Triple("permSendHistory", "إرسال سجل الرسائل", "من يمكنه إرسال سجل الرسائل"),
+        Triple("permEditSettings", "تعديل إعدادات المجموعة", "من يمكنه تعديل إعدادات المجموعة")
+    )
+    var open by remember { mutableStateOf<Triple<String, String, String>?>(null) }
+    val cur = open
+    if (cur != null) {
+        AlertDialog(
+            onDismissRequest = { open = null },
+            title = { Text(cur.third) },
+            text = {
+                Column {
+                    listOf("all" to "الجميع", "admins" to "المشرفون فقط").forEach { (v, label) ->
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    if (isSelected) selectedMemberIds.remove(user.uid) else selectedMemberIds.add(user.uid)
-                                }
-                                .background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f) else Color.Transparent)
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            Modifier.fillMaxWidth().clickable { perms[cur.first] = v; open = null }.padding(vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            UserAvatar(user)
-                            Spacer(Modifier.width(14.dp))
-                            Text(
-                                user.displayName.ifBlank { user.email },
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.titleSmall
-                            )
-                            if (isSelected) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(26.dp)
-                                        .clip(CircleShape)
-                                        .background(AccentGreen),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(painterResource(R.drawable.ic_app_check),
-                                        contentDescription = "متختار",
-                                        tint = com.creatix.chatapp.ui.theme.OnAccent,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
+                            Text(label, modifier = Modifier.weight(1f))
+                            RadioButton(selected = perms[cur.first] == v, onClick = null)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { open = null }) { Text("رجوع") } }
+        )
+        return
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("أدونات المجموعة") },
+        text = {
+            Column {
+                rows.forEach { (k, title, header) ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { open = Triple(k, title, header) }.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(title, fontSize = 14.sp)
+                            Text(if (perms[k] == "admins") "المشرفون فقط" else "الجميع", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
-        }
-    }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("تم") } }
+    )
 }
 
 @Composable
@@ -214,10 +355,7 @@ private fun UserAvatar(user: ChatUser) {
         )
     } else {
         Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+            modifier = Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center
         ) {
             Text(

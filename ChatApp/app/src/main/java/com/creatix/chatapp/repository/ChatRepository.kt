@@ -1090,7 +1090,13 @@ class ChatRepository {
     }
 
     /** بيعمل جروب جديد، وبيحط صاحب الجروب نفسه ضمن الأعضاء والمشرفين تلقائيًا */
-    suspend fun createCustomGroup(name: String, ownerId: String, memberIds: List<String>): String {
+    suspend fun createCustomGroup(
+        name: String,
+        ownerId: String,
+        memberIds: List<String>,
+        perms: Map<String, String> = emptyMap(),
+        disappearMs: Long = 0L
+    ): String {
         val docRef = db.collection("custom_groups").document()
         val allMembers = (memberIds + ownerId).distinct()
         val group = ChatGroup(
@@ -1102,7 +1108,17 @@ class ChatRepository {
             photoUrl = "",
             bio = "",
             lastMessage = "",
-            lastTimestamp = System.currentTimeMillis()
+            lastTimestamp = System.currentTimeMillis(),
+            // زي واتساب: مفيش موافقة مشرف في الأول، والاذونات الافتراضية زي واتساب
+            joinApproval = false,
+            permAddMembers = perms["permAddMembers"] ?: "all",
+            permInviteShare = perms["permInviteShare"] ?: "admins",
+            permSendHistory = perms["permSendHistory"] ?: "all",
+            permEditSettings = perms["permEditSettings"] ?: "all",
+            onlyAdminsSend = perms["onlyAdminsSend"] == "admins",
+            disappearMs = disappearMs,
+            disappearSince = if (disappearMs > 0) System.currentTimeMillis() else 0L,
+            memberSince = allMembers.associateWith { System.currentTimeMillis() }
         )
         docRef.set(group).await()
         return docRef.id
@@ -1114,7 +1130,8 @@ class ChatRepository {
         val r = java.security.SecureRandom()
         val code = (1..8).map { chars[r.nextInt(chars.length)] }.joinToString("")
         db.collection("custom_groups").document(groupId)
-            .update(mapOf("onlyAdminsSend" to true, "joinApproval" to false, "inviteCode" to code)).await()
+            .update(mapOf("onlyAdminsSend" to true, "joinApproval" to false)).await()
+        setCustomGroupInviteCode(groupId, code)
     }
 
     /** بيغيّر صورة بروفايل الجروب (مشرفين بس) */
@@ -1123,18 +1140,46 @@ class ChatRepository {
             .update("photoUrl", photoUrl).await()
     }
 
+    /** بيغيّر اسم الجروب (حسب إذن تعديل إعدادات المجموعة) */
+    suspend fun updateCustomGroupName(groupId: String, name: String) {
+        db.collection("custom_groups").document(groupId).update("name", name.trim()).await()
+    }
+
     /** بيغيّر بايو الجروب (مشرفين بس) */
     suspend fun updateCustomGroupBio(groupId: String, bio: String) {
         db.collection("custom_groups").document(groupId)
             .update("bio", bio).await()
     }
 
-    /** بيضيف أعضاء جدد للجروب (مشرفين بس) */
+    /**
+     * بيضيف أعضاء جدد للجروب. مين مسموح له بيتحدد من إذن المجموعة (permAddMembers)
+     * والـ Firestore rules بترفض أي حد مش مسموح له.
+     * بنسجّل وقت انضمام كل عضو جديد عشان إذن "سجل الرسايل" يشتغل.
+     */
     suspend fun addMembersToCustomGroup(groupId: String, newMemberIds: List<String>) {
         if (newMemberIds.isEmpty()) return
-        db.collection("custom_groups").document(groupId)
-            .update("memberIds", com.google.firebase.firestore.FieldValue.arrayUnion(*newMemberIds.toTypedArray()))
-            .await()
+        val now = System.currentTimeMillis()
+        val data = mutableMapOf<String, Any>(
+            "memberIds" to com.google.firebase.firestore.FieldValue.arrayUnion(*newMemberIds.toTypedArray())
+        )
+        newMemberIds.forEach { data["memberSince.$it"] = now }
+        db.collection("custom_groups").document(groupId).update(data).await()
+    }
+
+    /** بيغيّر إذن من أذونات المجموعة (permAddMembers / permInviteShare / permSendHistory / permEditSettings) */
+    suspend fun setCustomGroupPermission(groupId: String, field: String, value: String) {
+        db.collection("custom_groups").document(groupId).update(field, value).await()
+    }
+
+    /** موافقة المشرف على الانضمام (true/false) */
+    suspend fun setCustomGroupJoinApproval(groupId: String, value: Boolean) {
+        db.collection("custom_groups").document(groupId).update("joinApproval", value).await()
+    }
+
+    /** كود الدعوة بقى في مستند خاص: المشرفين بس (أو الكل لو الإذن مفتوح) يقدروا يقراوه */
+    suspend fun setCustomGroupInviteCode(groupId: String, code: String) {
+        db.collection("custom_groups").document(groupId).collection("private").document("invite")
+            .set(mapOf("code" to code)).await()
     }
 
     suspend fun demoteCustomGroupAdmin(groupId: String, uid: String) {

@@ -30,7 +30,7 @@ data class ChatGroup(
     val permSendHistory: String = "all",
     /** مين يقدر يعدّل إعدادات المجموعة (الاسم/الصورة/البايو/الأذونات) — الافتراضي: الجميع */
     val permEditSettings: String = "all",
-    /** مين يقدر يعيّن أو يشيل مشرفين — الافتراضي: المشرفون فقط */
+    /** مين يقدر يعيّن أو يشيل مشرفين: "admins" = أي مشرف، "owner" = صاحب المجموعة — الافتراضي: أي مشرف */
     val permAppointAdmins: String = "admins",
     /** وقت انضمام كل عضو (uid -> millis) — بيستخدم في منع قراءة الرسايل القديمة */
     val memberSince: Map<String, Long> = emptyMap()
@@ -38,7 +38,7 @@ data class ChatGroup(
     fun canAddMembers(uid: String): Boolean = isAdmin(uid) || permAddMembers != "admins"
     fun canShareInvite(uid: String): Boolean = isAdmin(uid) || permInviteShare != "admins"
     fun canEditSettings(uid: String): Boolean = isAdmin(uid) || permEditSettings != "admins"
-    fun canAppointAdmins(uid: String): Boolean = isAdmin(uid) || permAppointAdmins != "admins"
+    fun canAppointAdmins(uid: String): Boolean = isOwner(uid) || (permAppointAdmins != "owner" && isAdmin(uid))
     /** المشرفين بس يبعتوا = onlyAdminsSend، وبنحترم برضه الإذن الجديد لو متخزن */
     fun canSend(uid: String): Boolean = isAdmin(uid) || !onlyAdminsSend
 

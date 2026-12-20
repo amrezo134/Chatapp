@@ -82,15 +82,12 @@ fun GroupPermissionsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)
                 )
-                PermRadio("الجميع", current == "all", enabled = canEdit) {
-                    if (target == GroupPerm.SEND_MESSAGES) chatViewModel.setGroupOnlyAdminsSend(group.id, false)
-                    else chatViewModel.setGroupPermission(group.id, target.field, "all")
-                    editing = null
-                }
-                PermRadio("المشرفون فقط", current == "admins", enabled = canEdit) {
-                    if (target == GroupPerm.SEND_MESSAGES) chatViewModel.setGroupOnlyAdminsSend(group.id, true)
-                    else chatViewModel.setGroupPermission(group.id, target.field, "admins")
-                    editing = null
+                optionsFor(target).forEach { (value, label) ->
+                    PermRadio(label, current == value, enabled = canEdit) {
+                        if (target == GroupPerm.SEND_MESSAGES) chatViewModel.setGroupOnlyAdminsSend(group.id, value == "admins")
+                        else chatViewModel.setGroupPermission(group.id, target.field, value)
+                        editing = null
+                    }
                 }
             }
         }
@@ -119,8 +116,8 @@ fun GroupPermissionsScreen(
                 )
             }
             SectionLabel("الانضمام إلى المجموعة")
-            PermRow(GroupPerm.ADD_MEMBERS, labelOf(valueOf(GroupPerm.ADD_MEMBERS)), enabled = canEdit) { editing = GroupPerm.ADD_MEMBERS }
-            PermRow(GroupPerm.INVITE_SHARE, labelOf(valueOf(GroupPerm.INVITE_SHARE)), enabled = canEdit) { editing = GroupPerm.INVITE_SHARE }
+            PermRow(GroupPerm.ADD_MEMBERS, labelOf(GroupPerm.ADD_MEMBERS, valueOf(GroupPerm.ADD_MEMBERS)), enabled = canEdit) { editing = GroupPerm.ADD_MEMBERS }
+            PermRow(GroupPerm.INVITE_SHARE, labelOf(GroupPerm.INVITE_SHARE, valueOf(GroupPerm.INVITE_SHARE)), enabled = canEdit) { editing = GroupPerm.INVITE_SHARE }
             // موافقة المشرف: مفتاح تشغيل/إيقاف
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
@@ -144,17 +141,26 @@ fun GroupPermissionsScreen(
                 )
             }
             SectionLabel("المراسلة")
-            PermRow(GroupPerm.SEND_MESSAGES, labelOf(valueOf(GroupPerm.SEND_MESSAGES)), enabled = canEdit) { editing = GroupPerm.SEND_MESSAGES }
-            PermRow(GroupPerm.SEND_HISTORY, labelOf(valueOf(GroupPerm.SEND_HISTORY)), enabled = canEdit) { editing = GroupPerm.SEND_HISTORY }
+            PermRow(GroupPerm.SEND_MESSAGES, labelOf(GroupPerm.SEND_MESSAGES, valueOf(GroupPerm.SEND_MESSAGES)), enabled = canEdit) { editing = GroupPerm.SEND_MESSAGES }
+            PermRow(GroupPerm.SEND_HISTORY, labelOf(GroupPerm.SEND_HISTORY, valueOf(GroupPerm.SEND_HISTORY)), enabled = canEdit) { editing = GroupPerm.SEND_HISTORY }
             SectionLabel("إدارة المجموعة")
-            PermRow(GroupPerm.EDIT_SETTINGS, labelOf(valueOf(GroupPerm.EDIT_SETTINGS)), enabled = canEdit) { editing = GroupPerm.EDIT_SETTINGS }
-            PermRow(GroupPerm.APPOINT_ADMINS, labelOf(valueOf(GroupPerm.APPOINT_ADMINS)), enabled = canEdit) { editing = GroupPerm.APPOINT_ADMINS }
+            PermRow(GroupPerm.EDIT_SETTINGS, labelOf(GroupPerm.EDIT_SETTINGS, valueOf(GroupPerm.EDIT_SETTINGS)), enabled = canEdit) { editing = GroupPerm.EDIT_SETTINGS }
+            PermRow(GroupPerm.APPOINT_ADMINS, labelOf(GroupPerm.APPOINT_ADMINS, valueOf(GroupPerm.APPOINT_ADMINS)), enabled = canEdit) { editing = GroupPerm.APPOINT_ADMINS }
             Spacer(Modifier.height(24.dp))
         }
     }
 }
 
-private fun labelOf(v: String) = if (v == "admins") "المشرفون فقط" else "الجميع"
+/** خيارات كل إذن: (القيمة اللي بتتخزن، النص اللي بيظهر) */
+private fun optionsFor(p: GroupPerm): List<Pair<String, String>> = when (p) {
+    GroupPerm.APPOINT_ADMINS -> listOf("admins" to "أي مشرف", "owner" to "صاحب المجموعة")
+    else -> listOf("all" to "الجميع", "admins" to "المشرفون فقط")
+}
+
+private fun labelOf(p: GroupPerm, v: String): String = when (p) {
+    GroupPerm.APPOINT_ADMINS -> if (v == "owner") "صاحب المجموعة" else "أي مشرف"
+    else -> if (v == "admins") "المشرفون فقط" else "الجميع"
+}
 
 @Composable
 private fun SectionLabel(text: String) {

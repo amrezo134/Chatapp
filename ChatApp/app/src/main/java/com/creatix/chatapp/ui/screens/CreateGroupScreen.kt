@@ -309,7 +309,9 @@ private fun GroupPermDraftDialog(perms: MutableMap<String, String>, onDismiss: (
             title = { Text(cur.third) },
             text = {
                 Column {
-                    listOf("all" to "الجميع", "admins" to "المشرفون فقط").forEach { (v, label) ->
+                    val opts = if (cur.first == "permAppointAdmins") listOf("admins" to "أي مشرف", "owner" to "صاحب المجموعة")
+                               else listOf("all" to "الجميع", "admins" to "المشرفون فقط")
+                    opts.forEach { (v, label) ->
                         Row(
                             Modifier.fillMaxWidth().clickable { perms[cur.first] = v; open = null }.padding(vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -336,7 +338,11 @@ private fun GroupPermDraftDialog(perms: MutableMap<String, String>, onDismiss: (
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(title, fontSize = 14.sp)
-                            Text(if (perms[k] == "admins") "المشرفون فقط" else "الجميع", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                if (k == "permAppointAdmins") (if (perms[k] == "owner") "صاحب المجموعة" else "أي مشرف")
+                                else (if (perms[k] == "admins") "المشرفون فقط" else "الجميع"),
+                                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }

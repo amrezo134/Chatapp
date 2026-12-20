@@ -1,5 +1,7 @@
 package com.creatix.chatapp.services
 
+import androidx.compose.ui.graphics.toArgb
+
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -37,7 +39,7 @@ object AiReplyNotifier {
             )
             val notification = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(NotifType.smallIcon(NotifType.TEXT))
-                .setColor(context.getColor(R.color.notification_color))
+                .setColor(com.creatix.chatapp.util.AccentPrefs.color.toArgb())
                 .setContentTitle("المساعد الذكي")
                 .setContentText(body.take(160))
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body.take(600)))

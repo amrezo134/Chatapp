@@ -1,5 +1,7 @@
 package com.creatix.chatapp.services
 
+import androidx.compose.ui.graphics.toArgb
+
 import com.creatix.chatapp.util.friendlyError
 
 import android.app.NotificationChannel
@@ -390,7 +392,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         }
         val notification = replyBuilder
             .setSmallIcon(NotifType.smallIcon(kind))
-            .setColor(getColor(R.color.notification_color))
+            .setColor(com.creatix.chatapp.util.AccentPrefs.color.toArgb())
             .setStyle(messagingStyle)
             .setContentTitle(title)
             .setContentText(body)
@@ -441,7 +443,7 @@ Log.e("FCM", "notify() failed: ${e.javaClass.simpleName} - ${friendlyError(e)}",
             .setSummaryText(if (conversations > 0) "$conversations" else "")
         val summary = NotificationCompat.Builder(this, channelFor(this, "summary"))
             .setSmallIcon(R.drawable.ic_rasl_notification)
-            .setColor(getColor(R.color.notification_color))
+            .setColor(com.creatix.chatapp.util.AccentPrefs.color.toArgb())
             .setStyle(style)
             .setContentTitle(getString(R.string.app_name))
             .setContentIntent(pi)

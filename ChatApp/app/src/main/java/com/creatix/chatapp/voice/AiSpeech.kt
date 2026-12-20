@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -68,6 +69,14 @@ object AiSpeech {
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state
 
+    /** صوت التليفون نفسه: بديل Groq لما مفيش نت أو لما الرد أطول من حد Groq */
+    @Volatile private var tts: android.speech.tts.TextToSpeech? = null
+    @Volatile private var ttsReady = false
+
+    /** رسالة واضحة لو التليفون مفيش فيه صوت عربي */
+    const val NO_ARABIC_VOICE =
+        "التليفون مفيش فيه صوت عربي. نزّل صوت عربي من إعدادات التليفون: الإعدادات ← اللغة والإدخال ← تحويل النص لكلام ← تثبيت بيانات صوتية، وبعدها دوس السماعة تاني."
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
     private var player: MediaPlayer? = null
@@ -92,6 +101,7 @@ object AiSpeech {
         job?.cancel()
         job = null
         releasePlayer()
+        try { tts?.stop() } catch (_: Exception) {}
         _state.value = State()
     }
 
@@ -135,7 +145,14 @@ object AiSpeech {
         callAudio: Boolean = false
     ): String? {
         // سقف بسيط: أطول رد بنقراه أول ١٢٠٠ حرف بس، عشان الرد الطويل مياكلش الحد اليومي كله
-        val parts = chunks(text.take(1200))
+        val clean = text.trim()
+        if (clean.isEmpty()) return "مفيش نص أقدر أقراه في الرسالة دي"
+        // رد أطول من اللي Groq بيقراه: صوت التليفون بيقراه كله من غير حدود ولا حساب
+        if (clean.length > 1200) {
+            _state.value = State(messageId = key, playing = true)
+            return deviceSpeak(context, clean, callAudio)
+        }
+        val parts = chunks(clean)
         if (parts.isEmpty()) return "مفيش نص أقدر أقراه في الرسالة دي"
         val files = ArrayList<File>()
         for ((i, part) in parts.withIndex()) {
@@ -144,10 +161,15 @@ object AiSpeech {
                 try {
                     fetchChunk(part, f)
                 } catch (e: LimitError) {
-                    return e.message
+                    // حد Groq خلص (دقيقة أو يوم): صوت التليفون بيقرا الرد بدل ما نقف
+                    Log.w(TAG, "groq limit: ${e.message}")
+                    _state.value = State(messageId = key, playing = true)
+                    return deviceSpeak(context, clean, callAudio)
                 } catch (e: Exception) {
-                    Log.w(TAG, "tts fetch failed: ${e.message}")
-                    return "مش قادر أجيب الصوت دلوقتي، جرّب تاني"
+                    // مفيش نت أو السيرفر وقع: صوت التليفون
+                    Log.w(TAG, "tts fetch failed, using device voice: ${e.message}")
+                    _state.value = State(messageId = key, playing = true)
+                    return deviceSpeak(context, clean, callAudio)
                 }
             }
             files.add(f)
@@ -158,6 +180,70 @@ object AiSpeech {
             if (perr != null) return perr
         }
         return null
+    }
+
+    /**
+     * القراءة بصوت التليفون نفسه (بدون إنترنت).
+     * بيرجع رسالة عربي لو التليفون مفيش فيه صوت عربي أو المشغّل رفض.
+     */
+    private suspend fun deviceSpeak(context: Context, text: String, callAudio: Boolean): String? {
+        val engine = ensureEngine(context) ?: return NO_ARABIC_VOICE
+        val arabic = java.util.Locale("ar")
+        val available = try { engine.isLanguageAvailable(arabic) } catch (e: Exception) { -2 }
+        if (available < android.speech.tts.TextToSpeech.LANG_AVAILABLE) return NO_ARABIC_VOICE
+        return withContext(Dispatchers.Main) {
+            try {
+                engine.setLanguage(arabic)
+                engine.setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(if (callAudio) AudioAttributes.USAGE_VOICE_COMMUNICATION else AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+            } catch (e: Exception) {
+                Log.w(TAG, "tts setup failed: ${e.message}")
+                return@withContext "الصوت مش راضي يشتغل على التليفون"
+            }
+            val utteranceId = "ai-" + System.currentTimeMillis()
+            val result = withTimeoutOrNull(120_000L) {
+                suspendCancellableCoroutine<String?> { cont ->
+                    var answered = false
+                    fun finish(err: String?) {
+                        if (answered) return
+                        answered = true
+                        if (cont.isActive) cont.resume(err)
+                    }
+                    engine.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                        override fun onStart(id: String?) { }
+                        override fun onDone(id: String?) { finish(null) }
+                        @Deprecated("Deprecated in Java")
+                        override fun onError(id: String?) { finish("الصوت مش راضي يشتغل على التليفون") }
+                        override fun onError(id: String?, errorCode: Int) { finish("الصوت مش راضي يشتغل على التليفون") }
+                    })
+                    val queued = engine.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+                    if (queued != android.speech.tts.TextToSpeech.SUCCESS) finish("الصوت مش راضي يشتغل على التليفون")
+                    cont.invokeOnCancellation { try { engine.stop() } catch (_: Exception) {} }
+                }
+            }
+            result ?: "القراءة واخدة وقت أطول من العادي، جرّب تاني"
+        }
+    }
+
+    /** بيفتح محرّك صوت التليفون أول مرة ويستنى لحد ما يبقى جاهز */
+    private suspend fun ensureEngine(context: Context): android.speech.tts.TextToSpeech? {
+        tts?.let { if (ttsReady) return it }
+        return withTimeoutOrNull(8_000L) {
+            withContext(Dispatchers.Main) {
+                suspendCancellableCoroutine { cont ->
+                    var engine: android.speech.tts.TextToSpeech? = null
+                    engine = android.speech.tts.TextToSpeech(context.applicationContext) { status ->
+                        ttsReady = status == android.speech.tts.TextToSpeech.SUCCESS
+                        if (cont.isActive) cont.resume(if (ttsReady) engine else null)
+                    }
+                    tts = engine
+                }
+            }
+        }
     }
 
     /** بيشغّل ملف صوتي، وبيرجع رسالة عربي لو الملف مش سليم أو المشغّل رفضه */

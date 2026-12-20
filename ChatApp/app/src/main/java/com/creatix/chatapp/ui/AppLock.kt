@@ -33,6 +33,16 @@ object AppLock {
     private fun sp(c: Context) = c.applicationContext.getSharedPreferences(PREF, Context.MODE_PRIVATE)
     fun secure(c: Context) = sp(c).getBoolean("secure", false)
     fun setSecure(c: Context, v: Boolean) { sp(c).edit().putBoolean("secure", v).apply(); applySecure(c) }
+    /**
+     * قفل لقطات الشاشة بشكل مؤقت (معاينة صورة البروفايل مثلًا).
+     * عند الإغلاق بنرجّع إعداد المستخدم زي ما هو، مش بنلغيه.
+     */
+    fun setPreviewSecure(c: Context, on: Boolean) {
+        val w = (c as? android.app.Activity)?.window ?: return
+        if (on) w.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        else applySecure(c)
+    }
+
     fun applySecure(c: Context) {
         var x: Context? = c
         while (x is android.content.ContextWrapper && x !is android.app.Activity) x = x.baseContext

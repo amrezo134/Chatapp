@@ -62,6 +62,7 @@ fun ChatListScreen(
     onOpenCreateGroup: () -> Unit,
     onOpenProfile: () -> Unit,
     onOpenProfilePhoto: (ChatUser) -> Unit,
+    onOpenGroupAvatarPreview: (ChatGroup) -> Unit = {},
     onOpenAiChat: () -> Unit,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope
@@ -576,7 +577,8 @@ fun ChatListScreen(
                             onClick = { com.creatix.chatapp.util.ChatFlags.unreadMarks.set(appCtx, com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}"), false); gate(com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}")) { onOpenCustomGroup(group) } },
                             onLongClick = { groupMuteTarget = group },
                             muted = com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in mutedKeys,
-                            pinned = com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in pinnedKeys
+                            pinned = com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in pinnedKeys,
+                            onOpenPhoto = { onOpenGroupAvatarPreview(group) }
                         )
                         }
                     }
@@ -812,7 +814,7 @@ private fun UserRow(
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun CustomGroupRow(group: ChatGroup, last: com.creatix.chatapp.data.local.LastMessageRow? = null, unreadCount: Int, onClick: () -> Unit, onLongClick: () -> Unit = {}, muted: Boolean = false, pinned: Boolean = false) {
+private fun CustomGroupRow(group: ChatGroup, last: com.creatix.chatapp.data.local.LastMessageRow? = null, unreadCount: Int, onClick: () -> Unit, onLongClick: () -> Unit = {}, muted: Boolean = false, pinned: Boolean = false, onOpenPhoto: () -> Unit = {}) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -825,14 +827,15 @@ private fun CustomGroupRow(group: ChatGroup, last: com.creatix.chatapp.data.loca
                 model = group.photoUrl,
                 contentDescription = group.name,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(46.dp).clip(CircleShape)
+                modifier = Modifier.size(46.dp).clip(CircleShape).clickable { onOpenPhoto() }
             )
         } else {
             Box(
                 modifier = Modifier
                     .size(46.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable { onOpenPhoto() },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(painterResource(R.drawable.ic_app_user), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

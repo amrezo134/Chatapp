@@ -133,6 +133,70 @@ fun AppNavigation(
         )
     }
 
+    // معاينة صورة البروفايل من قايمة الشات (شخص أو جروب) + بروفايل جهة الاتصال من زر «معلومات»
+    var avatarUser by remember { mutableStateOf<ChatUser?>(null) }
+    var avatarGroup by remember { mutableStateOf<ChatGroup?>(null) }
+    var avatarInfoUser by remember { mutableStateOf<ChatUser?>(null) }
+    fun startAvatarCall(u: ChatUser, video: Boolean) {
+        if (u.uid.isBlank()) return
+        context.startActivity(
+            com.creatix.chatapp.call.CallActivity.outgoingIntent(
+                context = context,
+                peerUid = u.uid,
+                peerName = u.displayName.ifBlank { u.username.ifBlank { u.email } },
+                peerToken = u.fcmToken,
+                video = video
+            )
+        )
+    }
+    avatarUser?.let { u ->
+        com.creatix.chatapp.ui.screens.AvatarPreviewOverlay(
+            name = u.displayName.ifBlank { u.username.ifBlank { u.email } },
+            photoUrl = u.photoUrl,
+            isGroup = false,
+            onDismiss = { avatarUser = null },
+            onMessage = { val id = u.uid; avatarUser = null; navController.navigate(Routes.chat(id)) },
+            onVoiceCall = { startAvatarCall(u, false) },
+            onVideoCall = { startAvatarCall(u, true) },
+            onInfo = { avatarUser = null; avatarInfoUser = u }
+        )
+    }
+    avatarGroup?.let { g ->
+        com.creatix.chatapp.ui.screens.AvatarPreviewOverlay(
+            name = g.name,
+            photoUrl = g.photoUrl,
+            isGroup = true,
+            onDismiss = { avatarGroup = null },
+            onMessage = { val id = g.id; avatarGroup = null; navController.navigate(Routes.customGroup(id)) },
+            onVoiceCall = { },
+            onVideoCall = { },
+            onInfo = { val id = g.id; avatarGroup = null; navController.navigate(Routes.groupInfo(id)) }
+        )
+    }
+    avatarInfoUser?.let { u ->
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { avatarInfoUser = null },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            com.creatix.chatapp.ui.screens.ContactProfileContent(
+                user = u,
+                lastSeenText = "",
+                media = emptyList(),
+                muted = false,
+                onToggleMute = { },
+                onOpenAllMedia = { avatarInfoUser = null },
+                onMessage = { avatarInfoUser = null; navController.navigate(Routes.chat(u.uid)) },
+                onCall = { avatarInfoUser = null; startAvatarCall(u, false) },
+                onVideoCall = { avatarInfoUser = null; startAvatarCall(u, true) },
+                onSearch = { avatarInfoUser = null },
+                onClearChat = { avatarInfoUser = null },
+                onBlock = { avatarInfoUser = null },
+                onReport = { avatarInfoUser = null },
+                onBack = { avatarInfoUser = null }
+            )
+        }
+    }
+
     // لو جاي فاتح التطبيق من إشعار رسالة، نفتحله المحادثة بتاعة اللي بعتها على طول
     LaunchedEffect(pendingChatUid) {
         val uid = pendingChatUid
@@ -252,9 +316,8 @@ fun AppNavigation(
                         onOpenCreateGroup = { navController.navigate(Routes.CREATE_GROUP) },
                         onOpenProfile = { navController.navigate(Routes.PROFILE) },
                         onOpenAiChat = { navController.navigate(Routes.AI_CHAT) },
-                        onOpenProfilePhoto = { user ->
-                            navController.navigate(Routes.profilePhoto(user.uid, false))
-                        },
+                        onOpenProfilePhoto = { user -> avatarUser = user },
+                        onOpenGroupAvatarPreview = { g -> avatarGroup = g },
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = this@composable
                     )
@@ -397,9 +460,7 @@ fun AppNavigation(
                         onOpenGroupInfo = {
                             navController.navigate(Routes.groupInfo(group.id))
                         },
-                        onOpenGroupPhoto = {
-                            navController.navigate(Routes.groupPhoto(group.id))
-                        },
+                        onOpenGroupPhoto = { avatarGroup = group },
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = this@composable
                     )
@@ -427,9 +488,7 @@ fun AppNavigation(
                         chatViewModel = chatViewModel,
                         group = group,
                         onBack = { navController.popBackStack() },
-                        onOpenGroupPhoto = {
-                            navController.navigate(Routes.groupPhoto(group.id))
-                        },
+                        onOpenGroupPhoto = { avatarGroup = group },
                         onGroupDeleted = {
                             navController.navigate(Routes.CHAT_LIST) {
                                 popUpTo(Routes.CHAT_LIST) { inclusive = true }

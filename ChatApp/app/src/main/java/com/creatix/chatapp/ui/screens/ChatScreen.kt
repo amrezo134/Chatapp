@@ -455,6 +455,8 @@ fun ChatScreen(
 
     // بروفايل جهة الاتصال: بيتفتح من الضغط على الاسم في الهيدر
     var showContactProfile by remember { mutableStateOf(false) }
+    // نفس معاينة الصورة بتاعة قايمة الشات، بس من صورة البروفايل اللي فوق في هيدر الشات
+    var showAvatarPreview by remember { mutableStateOf(false) }
     // الحظر والإبلاغ من بروفايل جهة الاتصال
     val socialVm = androidx.lifecycle.viewmodel.compose.viewModel<com.creatix.chatapp.viewmodel.SocialViewModel>()
     var showReportReasons by remember { mutableStateOf(false) }
@@ -513,6 +515,19 @@ fun ChatScreen(
         )
     }
 
+    if (showAvatarPreview) {
+        com.creatix.chatapp.ui.screens.AvatarPreviewOverlay(
+            name = otherUser.displayName.ifBlank { otherUser.username.ifBlank { otherUser.email } },
+            photoUrl = otherUser.photoUrl,
+            isGroup = false,
+            onDismiss = { showAvatarPreview = false },
+            onMessage = { showAvatarPreview = false },
+            onVoiceCall = { startCall(context, otherUser, false) },
+            onVideoCall = { startCall(context, otherUser, true) },
+            onInfo = { showAvatarPreview = false; showContactProfile = true }
+        )
+    }
+
     Scaffold(
         containerColor = com.creatix.chatapp.ui.theme.chatWallpaperColor(MaterialTheme.colorScheme.background),
         topBar = {
@@ -531,7 +546,7 @@ fun ChatScreen(
                             typing = otherUserTyping,
                             lastSeenText = headerLastSeen(otherUser),
                             onOpenProfile = { showContactProfile = true },
-                            onOpenPhoto = onOpenProfilePhoto
+                            onOpenPhoto = { showAvatarPreview = true }
                         )
                     },
                     actions = {

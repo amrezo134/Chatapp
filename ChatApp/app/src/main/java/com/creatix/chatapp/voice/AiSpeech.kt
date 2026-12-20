@@ -234,14 +234,19 @@ object AiSpeech {
     }
 
     /** فيه نت فعلاً؟ (شبكة متصلة ومتحقق منها) */
-    private fun isOnline(context: Context): Boolean = try {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-        val net = cm.activeNetwork ?: return false
-        val caps = cm.getNetworkCapabilities(net) ?: return false
-        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-            caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-    } catch (e: Exception) {
-        true // لو مقدرناش نعرف، بنجرّب الشبكة عادي
+    private fun isOnline(context: Context): Boolean {
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val net = cm.activeNetwork
+            if (net == null) false else {
+                val caps = cm.getNetworkCapabilities(net)
+                caps != null &&
+                    caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            }
+        } catch (e: Exception) {
+            true // لو مقدرناش نعرف، بنجرّب الشبكة عادي
+        }
     }
 
     /** بيفتح محرّك صوت التليفون أول مرة ويستنى لحد ما يبقى جاهز */

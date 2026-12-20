@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -206,7 +207,7 @@ fun CreateGroupScreen(
                     Box(
                         Modifier.size(52.dp).clip(CircleShape).background(AccentGreen).clickable { showAddMembers = true },
                         contentAlignment = Alignment.Center
-                    ) { Icon(androidx.compose.material.icons.Icons.Filled.PersonAdd, contentDescription = "إضافة", tint = OnAccent) }
+                    ) { Icon(Icons.Filled.PersonAdd, contentDescription = "إضافة", tint = OnAccent) }
                 }
                 Text("إضافة", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
             } else {
@@ -223,7 +224,7 @@ fun CreateGroupScreen(
                         Box(
                             Modifier.size(40.dp).clip(CircleShape).background(AccentGreen).clickable { showAddMembers = true },
                             contentAlignment = Alignment.Center
-                        ) { Icon(androidx.compose.material.icons.Icons.Filled.PersonAdd, contentDescription = "إضافة", tint = OnAccent) }
+                        ) { Icon(Icons.Filled.PersonAdd, contentDescription = "إضافة", tint = OnAccent) }
                         Spacer(Modifier.width(12.dp))
                         Text("إضافة أعضاء", fontSize = 15.sp)
                     }

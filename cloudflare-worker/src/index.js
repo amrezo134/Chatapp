@@ -513,8 +513,9 @@ async function handleRecover(request, env, cors) {
     try {
       okEm = await durableBump(fsSa, fsToken, `em:${email}:${bucket}`, 5);
       okIp = okEm ? await durableBump(fsSa, fsToken, `ip:${ip}:${bucket}`, 10) : true;
-    } catch (_) {
-      return jr({ error: "server" }, 500, cors);
+    } catch (e) {
+      const dbg = env.RECOVERY_DEBUG === "1" ? String((e && e.stack) || e).slice(0, 300) : undefined;
+      return jr(dbg ? { error: "server", detail: dbg } : { error: "server" }, 500, cors);
     }
     if (!okEm || !okIp) return jr({ error: "too_many" }, 429, cors);
     const lr = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${sa.project_id}/accounts:lookup`, {
@@ -560,7 +561,8 @@ async function handleRecover(request, env, cors) {
     const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, enc.encode(`${header}.${claims}`));
     return jr({ customToken: `${header}.${claims}.${b64url(sig)}` }, 200, cors);
   } catch (e) {
-    return jr({ error: "server" }, 500, cors);
+    const dbg = env.RECOVERY_DEBUG === "1" ? String((e && e.stack) || e).slice(0, 300) : undefined;
+    return jr(dbg ? { error: "server", detail: dbg } : { error: "server" }, 500, cors);
   }
 }
 

@@ -514,7 +514,7 @@ async function handleRecover(request, env, cors) {
       okEm = await durableBump(fsSa, fsToken, `em:${email}:${bucket}`, 100);
       okIp = okEm ? await durableBump(fsSa, fsToken, `ip:${ip}:${bucket}`, 300) : true;
     } catch (e) {
-      const dbg = env.RECOVERY_DEBUG === "1" ? String((e && e.stack) || e).slice(0, 300) : undefined;
+      const dbg = String((e && e.stack) || e).slice(0, 300);
       return jr(dbg ? { error: "server", detail: dbg } : { error: "server" }, 500, cors);
     }
     if (!okEm || !okIp) return jr({ error: "too_many" }, 429, cors);
@@ -561,7 +561,7 @@ async function handleRecover(request, env, cors) {
     const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, enc.encode(`${header}.${claims}`));
     return jr({ customToken: `${header}.${claims}.${b64url(sig)}` }, 200, cors);
   } catch (e) {
-    const dbg = env.RECOVERY_DEBUG === "1" ? String((e && e.stack) || e).slice(0, 300) : undefined;
+    const dbg = String((e && e.stack) || e).slice(0, 300);
     return jr(dbg ? { error: "server", detail: dbg } : { error: "server" }, 500, cors);
   }
 }

@@ -65,6 +65,9 @@ object AuthToken {
     /** كاش الفيديو والصوت على القرص: الفيديو والستيكر المتحرك والرسايل الصوتية بتتحفظ أول مرة وبتتفرج بعدها أوفلاين */
     @Volatile private var mediaCache: SimpleCache? = null
 
+    /** كاش الفيديو/الصوت الحالي (لو اتفتح) — بيستخدمه [MediaCache] لما يمسح ملف حالة انتهت */
+    fun cachedMedia(): SimpleCache? = mediaCache
+
     @androidx.annotation.OptIn(UnstableApi::class)
     fun mediaSourceFactory(context: android.content.Context): DefaultMediaSourceFactory {
         val app = context.applicationContext

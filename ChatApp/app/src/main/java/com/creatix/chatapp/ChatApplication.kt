@@ -13,6 +13,9 @@ class ChatApplication : Application(), ImageLoaderFactory {
         super.onCreate()
         com.creatix.chatapp.util.E2ee.appContext = applicationContext
         try { com.creatix.chatapp.util.AuthToken.init() } catch (_: Exception) { }
+        com.creatix.chatapp.data.StickerLibrary.appContext = applicationContext
+        // تنضيف كاش الحالات اللي عدّى وقتها (٢٤ ساعة) في كل فتحة
+        runCatching { com.creatix.chatapp.util.StatusMediaCache.sweep(this) }
     }
 
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)

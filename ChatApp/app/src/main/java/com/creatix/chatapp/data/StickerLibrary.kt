@@ -39,6 +39,38 @@ object StickerLibrary {
     private var cacheAt = 0L
     private const val CACHE_MS = 3 * 60 * 1000L
 
+    /** بيتظبط من Application عشان نقدر نحفظ آخر قايمة على التليفون وتشتغل أوفلاين */
+    @Volatile var appContext: android.content.Context? = null
+
+    private fun listFile(): java.io.File? =
+        appContext?.let { java.io.File(it.filesDir, "sticker_list.json") }
+
+    /** آخر قايمة محفوظة على التليفون (بتتقرا لما مفيش نت) */
+    private fun readSavedList(): String? = try {
+        listFile()?.takeIf { it.exists() }?.readText()?.takeIf { it.isNotBlank() }
+    } catch (e: Exception) { null }
+
+    private fun saveList(raw: String) {
+        try { listFile()?.writeText(raw) } catch (_: Exception) { }
+    }
+
+    private fun parse(raw: String): List<LibrarySticker> {
+        val arr = JSONObject(raw).optJSONArray("items")
+        val out = ArrayList<LibrarySticker>()
+        if (arr != null) for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val tags = o.optJSONArray("tags")
+            out.add(
+                LibrarySticker(
+                    id = o.optString("id"), url = o.optString("url"), ownerUid = o.optString("ownerUid"),
+                    caption = o.optString("caption"), thumb = o.optString("thumb"),
+                    tags = (0 until (tags?.length() ?: 0)).map { tags!!.getString(it) }
+                )
+            )
+        }
+        return out
+    }
+
     private suspend fun token(): String =
         FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
             ?: throw Exception("لازم تسجل دخول الأول")
@@ -56,23 +88,24 @@ object StickerLibrary {
         }
     }
 
+    /**
+     * قايمة المكتبة العامة. لو مفيش نت بنرجّع آخر قايمة محفوظة على التليفون،
+     * والصور نفسها في كاش الصور — فالمكتبة بتفتح أوفلاين بعد أول مرة.
+     */
     suspend fun list(force: Boolean = false): List<LibrarySticker> {
         val c = cache
         if (!force && c != null && System.currentTimeMillis() - cacheAt < CACHE_MS) return c
-        val raw = call(Request.Builder().url("${AppConfig.WORKER_BASE_URL}/sticker/list").get())
-        val arr = JSONObject(raw).optJSONArray("items")
-        val out = ArrayList<LibrarySticker>()
-        if (arr != null) for (i in 0 until arr.length()) {
-            val o = arr.getJSONObject(i)
-            val tags = o.optJSONArray("tags")
-            out.add(
-                LibrarySticker(
-                    id = o.optString("id"), url = o.optString("url"), ownerUid = o.optString("ownerUid"),
-                    caption = o.optString("caption"), thumb = o.optString("thumb"),
-                    tags = (0 until (tags?.length() ?: 0)).map { tags!!.getString(it) }
-                )
-            )
+        val raw = try {
+            call(Request.Builder().url("${AppConfig.WORKER_BASE_URL}/sticker/list").get())
+        } catch (e: Exception) {
+            val saved = readSavedList() ?: throw e
+            val offline = parse(saved)
+            cache = offline
+            cacheAt = System.currentTimeMillis()
+            return offline
         }
+        val out = parse(raw)
+        saveList(raw)
         cache = out
         cacheAt = System.currentTimeMillis()
         return out

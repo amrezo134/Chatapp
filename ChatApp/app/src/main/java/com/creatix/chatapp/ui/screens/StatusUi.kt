@@ -75,6 +75,9 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
     var captureUri by remember { mutableStateOf<Uri?>(null) }
     val scope = rememberCoroutineScope()
 
+    // أي حالة عدّى عليها وقتها بتتشال من كاش التليفون أول ما الشاشة تتفتح
+    LaunchedEffect(Unit) { com.creatix.chatapp.util.StatusMediaCache.sweep(ctx) }
+
     DisposableEffect(myUid) {
         val regs = mutableMapOf<String, ListenerRegistration>()
         fun watch(uid: String) {
@@ -90,6 +93,12 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
                             d.getLong("bg") ?: 0xFF1FA67A, d.getLong("at") ?: 0L
                         )
                     }.sortedBy { it.at }
+                    // بنسجّل ملفات الحالة ووقت انتهائها (٢٤ ساعة) عشان تتشال من الكاش لما تخلص
+                    list.forEach { st ->
+                        com.creatix.chatapp.util.StatusMediaCache.remember(
+                            ctx, listOf(st.imageUrl, st.videoUrl), st.at
+                        )
+                    }
                     byUser[uid] = list
                     list.firstOrNull()?.let { names[uid] = it.name }
                 }

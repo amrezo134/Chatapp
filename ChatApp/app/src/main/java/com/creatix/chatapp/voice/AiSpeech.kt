@@ -152,9 +152,16 @@ object AiSpeech {
         val parts = chunks(clean.take(1200))
         if (parts.isEmpty()) return "مفيش نص أقدر أقراه في الرسالة دي"
         val files = ArrayList<File>()
+        // الترتيب: الملف المحفوظ الأول (من غير نت ولا طلب)، وبعده Groq لو فيه نت، وبعده صوت التليفون
+        val online = isOnline(context)
         for ((i, part) in parts.withIndex()) {
             val f = cacheFile(context, key, i, part)
             if (!f.exists() || f.length() < MIN_AUDIO_BYTES) {
+                if (!online) {
+                    // مفيش نت ومفيش ملف محفوظ: صوت التليفون على طول من غير ما نستنى مهلة اتصال
+                    _state.value = State(messageId = key, playing = true)
+                    return deviceSpeak(context, clean, callAudio)
+                }
                 try {
                     fetchChunk(part, f)
                 } catch (e: LimitError) {
@@ -224,6 +231,17 @@ object AiSpeech {
             }
             result ?: "القراءة واخدة وقت أطول من العادي، جرّب تاني"
         }
+    }
+
+    /** فيه نت فعلاً؟ (شبكة متصلة ومتحقق منها) */
+    private fun isOnline(context: Context): Boolean = try {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val net = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(net) ?: return false
+        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    } catch (e: Exception) {
+        true // لو مقدرناش نعرف، بنجرّب الشبكة عادي
     }
 
     /** بيفتح محرّك صوت التليفون أول مرة ويستنى لحد ما يبقى جاهز */

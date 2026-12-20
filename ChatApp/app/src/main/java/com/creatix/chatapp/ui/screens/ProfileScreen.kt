@@ -271,6 +271,7 @@ fun ProfileScreen(
                             "storage" -> StorageCard()
                             "security" -> Column {
                                 com.creatix.chatapp.ui.AppLockCard()
+                                com.creatix.chatapp.ui.AccountPasswordCard()
                                 Spacer(Modifier.height(10.dp))
                                 LoginGuardCard()
                                 Spacer(Modifier.height(10.dp))

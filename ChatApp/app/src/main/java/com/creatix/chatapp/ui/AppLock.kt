@@ -20,6 +20,7 @@ import androidx.fragment.app.FragmentActivity
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import java.security.MessageDigest
 import com.creatix.chatapp.ui.theme.chatSwitchColors
 
@@ -133,6 +134,17 @@ object AppLock {
 
     fun resetFails(c: Context) { sp(c).edit().remove("fails").remove("lastFail").commit() }
 
+    /**
+     * محاولة استرجاع غلط (كلمات الاسترجاع): بتتسجل على نفس العدّاد وبتاخد نفس التأخير،
+     * فمفيش طريقة تتخطى بيها الانتظار. وبترجّع التأخير الجديد.
+     */
+    fun registerFailure(c: Context): Long {
+        val n = failCount(c) + 1
+        sp(c).edit().putInt("fails", n).putLong("lastFail", System.currentTimeMillis()).commit()
+        SecurityWipe.onFailedAttempt(c, n)
+        return delayFor(n)
+    }
+
     /** نص الوقت المتبقي للمستخدم */
     fun waitText(ms: Long): String {
         val s = (ms + 999) / 1000
@@ -163,6 +175,7 @@ fun AppLockOverlay(activity: FragmentActivity) {
     var pin by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
     var waitMs by remember { mutableStateOf(AppLock.remainingWaitMs(ctx)) }
+    var recoveryOpen by remember { mutableStateOf(false) }
     LaunchedEffect(waitMs) {
         if (waitMs > 0) {
             delay(1000)
@@ -218,6 +231,11 @@ fun AppLockOverlay(activity: FragmentActivity) {
                 }
             ) { Text("فتح") }
             if (bio) TextButton(onClick = { showBio() }) { Text("استخدم البصمة") }
+            TextButton(onClick = { recoveryOpen = true }) { Text("نسيت الكود؟") }
+            if (recoveryOpen) LockRecoveryDialog(
+                onDismiss = { recoveryOpen = false },
+                onRecovered = { recoveryOpen = false; waitMs = 0 }
+            )
         }
     }
 }
@@ -429,5 +447,149 @@ fun AppLockCard() {
             TextButton(onClick = { AppLock.setWipeAfter(ctx, confirmWipe); wipeAfter = confirmWipe; confirmWipe = 0 }) { Text("شغّله") }
         },
         dismissButton = { TextButton(onClick = { confirmWipe = 0 }) { Text("إلغاء") } }
+    )
+}
+
+
+/**
+ * استرجاع قفل التطبيق بكلمات بريد رَسْل (12 كلمة).
+ *
+ * - الكلمات بتتحقق من users/{uid}.mailPrivEnc (فك تشفير المفتاح) — نفس كلمات بريد رَسْل.
+ * - كلمة غلط = محاولة على نفس العدّاد، بنفس التأخير التصاعدي، فمفيش تخطي للانتظار.
+ * - كلمة صح = العدّاد يتنضف. لو خيار المسح شغال، المسح بيتنفذ زي ما بيحصل عند الوصول للحد
+ *   (رسايل + صداقة + باك اب + كاش)، وبعدها القفل بيتمسح ويدخل التطبيق.
+ */
+@Composable
+fun LockRecoveryDialog(onDismiss: () -> Unit, onRecovered: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val uid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+    var phrase by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var err by remember { mutableStateOf<String?>(null) }
+    var waitMs by remember { mutableStateOf(AppLock.remainingWaitMs(ctx)) }
+    LaunchedEffect(waitMs) {
+        if (waitMs > 0) {
+            delay(1000)
+            waitMs = AppLock.remainingWaitMs(ctx)
+        }
+    }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("نسيت الكود؟") },
+        text = {
+            Column {
+                Text(
+                    "اكتب كلمات الاسترجاع بتاعتك (12 كلمة) من بريد رَسْل. لو خيار المسح شغال، الرسايل والأصدقاء بيتمسحوا زي ما بيحصل لما محاولات الكود تخلص. وبعدها القفل بيتمسح وتدخل على طول.",
+                    fontSize = 13.sp
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = phrase, onValueChange = { phrase = it; err = null },
+                    label = { Text("12 كلمة") }, singleLine = true,
+                    enabled = !busy && waitMs == 0L, isError = err != null
+                )
+                if (waitMs > 0) Text(
+                    "استنى ${AppLock.waitText(waitMs)} قبل ما تجرب تاني",
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.error
+                )
+                err?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !busy && waitMs == 0L && phrase.isNotBlank(),
+                onClick = {
+                    busy = true; err = null
+                    scope.launch {
+                        try {
+                            val ok = uid.isNotEmpty() && MailPhrase.verify(uid, phrase)
+                            if (!ok) {
+                                err = "الكلمات غلط"
+                                waitMs = AppLock.registerFailure(ctx)
+                            } else {
+                                AppLock.resetFails(ctx)
+                                if (AppLock.wipeAfter(ctx) > 0) SecurityWipe.performWipe(ctx)
+                                AppLock.clearCredential(ctx)
+                                AppLock.locked = false
+                                onRecovered()
+                            }
+                        } catch (e: Exception) {
+                            err = e.message ?: "حصل خطأ، جرب تاني"
+                        }
+                        busy = false
+                    }
+                }
+            ) { Text(if (busy) "بنتحقق..." else "افتح") }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("إلغاء") } }
+    )
+}
+
+/**
+ * تغيير باسورد الحساب وإنت داخل التطبيق: كلمات الاسترجاع بتتأكد الأول، وبعدها الباسورد بيتغير
+ * من غير ما تخرج من الجلسة (Firebase بيسمح بكده للجلسة الحالية).
+ */
+@Composable
+fun AccountPasswordCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val uid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+    var open by remember { mutableStateOf(false) }
+    var phrase by remember { mutableStateOf("") }
+    var pw by remember { mutableStateOf("") }
+    var pw2 by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var err by remember { mutableStateOf<String?>(null) }
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("باسورد الحساب", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "لو نسيت باسورد حسابك وإنت لسه داخل على التطبيق، تقدر تحط واحد جديد بكلمات بريد رَسْل.",
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = { phrase = ""; pw = ""; pw2 = ""; err = null; open = true }) { Text("تغيير الباسورد") }
+        }
+    }
+    if (open) AlertDialog(
+        onDismissRequest = { if (!busy) open = false },
+        title = { Text("باسورد جديد") },
+        text = {
+            Column {
+                Text("اكتب كلمات الاسترجاع (12 كلمة) والباسورد الجديد.", fontSize = 13.sp)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(value = phrase, onValueChange = { phrase = it; err = null }, label = { Text("12 كلمة") }, singleLine = true, enabled = !busy)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(value = pw, onValueChange = { pw = it; err = null }, label = { Text("الباسورد الجديد") }, singleLine = true, enabled = !busy, visualTransformation = PasswordVisualTransformation())
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(value = pw2, onValueChange = { pw2 = it; err = null }, label = { Text("أكد الباسورد") }, singleLine = true, enabled = !busy, visualTransformation = PasswordVisualTransformation())
+                err?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !busy && phrase.isNotBlank() && pw.length >= 6,
+                onClick = {
+                    if (pw != pw2) { err = "الباسوردين مش متطابقين"; return@TextButton }
+                    busy = true; err = null
+                    scope.launch {
+                        try {
+                            if (!MailPhrase.verify(uid, phrase)) err = "الكلمات غلط — الباسورد زي ما هو"
+                            else {
+                                val user = FirebaseAuth.getInstance().currentUser
+                                if (user == null) err = "مش مسجل دخول"
+                                else { user.updatePassword(pw).await(); open = false }
+                            }
+                        } catch (e: Exception) {
+                            err = e.message ?: "مقدرناش نغير الباسورد"
+                        }
+                        busy = false
+                    }
+                }
+            ) { Text(if (busy) "بنتحقق..." else "غيّر") }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = { open = false }) { Text("إلغاء") } }
     )
 }

@@ -34,6 +34,8 @@ object SecurityWipe {
     fun onFailedAttempt(c: Context, fails: Int) {
         val limit = AppLock.wipeAfter(c)
         if (limit <= 0 || fails < limit) return
+        // ما نمسحش قبل ما المستخدم يكون أكّد إنه حفظ كلمات الاسترجاع
+        if (!LockRecovery.confirmed(c)) return
         requestWipe(c, fails, limit)
     }
 
@@ -130,6 +132,7 @@ object SecurityWipe {
      */
     fun limits(): List<String> = listOf(
         "الملفات المرفوعة على الـ Worker تحت /file/: الـ Worker مالوش endpoint حذف، فالملفات بتفضل موجودة ومتاحة باللينك. محتاج endpoint من الـ Worker.",
+        "كلمات الاسترجاع بتتمسح مع المسح، وأول ما يحط كود جديد بتتولّد كلمات جديدة.",
         "الطرف التاني: رسايله هو بتفضل، وبس رسايل صاحب الحساب اللي بتتمسح. ولو عنده نسخة محفوظة على تليفونه، النسخة دي ما تتأثرش.",
         "الباك اب على Drive بيتمسح للحساب اللي عمل الباك اب على الجهاز ده بس. لو عمل باك اب بحساب جوجل تاني، النسخة دي بتفضل.",
         "المسح بيشتغل من التطبيق نفسه. عميل معدّل (modified client) يقدر يتخطاه، وده اللي محتاج العدّاد يبقى على السيرفر.",

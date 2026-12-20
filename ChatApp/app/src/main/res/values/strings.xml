@@ -744,7 +744,7 @@
     <string name="invite_friend">ادعُ صديق</string>
     <string name="privacy_policy">سياسة الخصوصية</string>
     <string name="bubble_color_messages_send">لون فقاعة الرسايل اللي بتبعتها</string>
-    <string name="default">الافتراضي</string>
+    <string name="default_value">الافتراضي</string>
     <string name="pink">بمبي</string>
     <string name="blue">أزرق</string>
     <string name="green">أخضر</string>

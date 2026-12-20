@@ -196,6 +196,8 @@ fun ChatAppTheme(
     }
 
     val lookCtx = androidx.compose.ui.platform.LocalContext.current
+    // شبكة أمان: لو الثيم اشتغل قبل Application (زي اختبارات الصور) اللغة تتهيّأ من هنا
+    com.creatix.chatapp.i18n.I18n.init(lookCtx)
     com.creatix.chatapp.util.LookPrefs.load(lookCtx)
     val baseDensity = androidx.compose.ui.platform.LocalDensity.current
     androidx.compose.runtime.CompositionLocalProvider(

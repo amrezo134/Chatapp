@@ -45,14 +45,14 @@ object I18n {
     /** لازم تتنفذ مرة واحدة في Application.onCreate (وبعدها آمنة لو اتنادت تاني) */
     fun init(context: Context) {
         val app = context.applicationContext
+        // آمنة لو اتنادت كتير: أول مرة بتحمّل اللغة المحفوظة وبعد كده بترجع على طول
+        if (loaded) return
         base = app
-        if (!loaded) {
-            lang = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getString(KEY, AR)
-                ?.let { if (it == EN) EN else AR }
-                ?: AR
-            loaded = true
-        }
+        lang = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY, AR)
+            ?.let { if (it == EN) EN else AR }
+            ?: AR
+        loaded = true
         cachedContext = null
         cachedLang = null
     }

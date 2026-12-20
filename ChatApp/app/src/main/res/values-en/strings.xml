@@ -740,7 +740,7 @@
     <string name="invite_friend">Invite a friend</string>
     <string name="privacy_policy">Privacy policy</string>
     <string name="bubble_color_messages_send">Bubble color for the messages you send</string>
-    <string name="default">Default</string>
+    <string name="default_value">Default</string>
     <string name="pink">Pink</string>
     <string name="blue">Blue</string>
     <string name="green">Green</string>

@@ -734,7 +734,7 @@ internal fun AppearanceCard() {
             val bubbleDark = com.creatix.chatapp.ui.theme.appIsDark()
             val bubbleNow = com.creatix.chatapp.util.BubblePrefs.color
             FlowRow {
-                listOf(0 to I18n.s(R.string.default), 1 to I18n.s(R.string.pink), 2 to I18n.s(R.string.blue), 3 to I18n.s(R.string.green)).forEach { (v, label) ->
+                listOf(0 to I18n.s(R.string.default_value), 1 to I18n.s(R.string.pink), 2 to I18n.s(R.string.blue), 3 to I18n.s(R.string.green)).forEach { (v, label) ->
                     val picked = bubbleNow == v
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,

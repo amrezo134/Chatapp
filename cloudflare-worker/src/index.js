@@ -66,7 +66,12 @@ async function agoraUid(firebaseUid) {
   return n === 0 ? 1 : n;
 }
 
+const tokenCache = new Map();
+
 async function googleAccessToken(sa, scope) {
+  const ck = `${sa.client_email}|${scope}`;
+  const hit = tokenCache.get(ck);
+  if (hit && Date.now() - hit.at < 45 * 60 * 1000) return hit.token;
   const now = Math.floor(Date.now() / 1000);
   const enc = new TextEncoder();
   const header = b64url(enc.encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
@@ -86,6 +91,7 @@ async function googleAccessToken(sa, scope) {
   });
   const j = await r.json();
   if (!j.access_token) throw new Error(`token: ${JSON.stringify(j).slice(0, 150)}`);
+  tokenCache.set(ck, { at: Date.now(), token: j.access_token });
   return j.access_token;
 }
 

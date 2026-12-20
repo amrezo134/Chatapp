@@ -22,7 +22,7 @@ class PushHttpException(val code: Int, val detail: String = "") : Exception("pus
 
 object FcmPushSender {
 
-    private const val GENERIC_BODY = I18n.s(R.string.new_message)
+    private val GENERIC_BODY: String get() = I18n.s(R.string.new_message)
 
     private suspend fun post(kind: String, target: String, data: Map<String, String>) = withContext(Dispatchers.IO) {
         val idToken = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token.orEmpty()

@@ -100,12 +100,12 @@ fun CustomGroupChatScreen(
     if (showGroupCallPicker) {
         val memberUsers = chatViewModel.users.collectAsState().value.filter { it.uid in group.memberIds && it.uid != myUid }
         PeoplePickerSheet(
-            title = "مكالمة جماعية",
+            title = I18n.s(R.string.group_call),
             people = memberUsers,
             searchable = true,
             multiSelect = true,
-            confirmLabel = "اتصل",
-            header = "اختار اللي تعايزهم في المكالمة (بحد أقصى ${com.creatix.chatapp.call.GroupCall.MAX_PARTICIPANTS - 1})",
+            confirmLabel = I18n.s(R.string.call_2),
+            header = I18n.s(R.string.pick_who_want_in_call_up, com.creatix.chatapp.call.GroupCall.MAX_PARTICIPANTS - 1),
             onConfirm = { picked ->
                 showGroupCallPicker = false
                 val names = memberUsers.filter { it.uid in picked }.associate {
@@ -368,7 +368,7 @@ fun CustomGroupChatScreen(
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     actions = {
-                        TipIconButton(R.drawable.ic_app_phone, "مكالمة جماعية", { showGroupCallPicker = true }, tint = MaterialTheme.colorScheme.onSurface)
+                        TipIconButton(R.drawable.ic_app_phone, I18n.s(R.string.group_call), { showGroupCallPicker = true }, tint = MaterialTheme.colorScheme.onSurface)
                         ChatSearchAction(chatTools)
                         DisappearAction(chatTools, group.isAdmin(myUid))
                         ChatMenuAction(
@@ -459,7 +459,7 @@ fun CustomGroupChatScreen(
                             value = tfv,
                             onValueChange = { tfv = it; text = it.text },
                             modifier = Modifier.fillMaxWidth().onFocusChanged { composerFocused = it.isFocused },
-                            placeholder = { Text("اكتب رسالة للجروب...") },
+                            placeholder = { Text(I18n.s(R.string.type_message_group)) },
                             shape = RoundedCornerShape(24.dp),
                             maxLines = 4,
                             colors = OutlinedTextFieldDefaults.colors(
@@ -600,8 +600,8 @@ fun CustomGroupChatScreen(
 
             val typingText = when (typingNames.size) {
                 0 -> null
-                1 -> "${typingNames[0]} بيكتب دلوقتي..."
-                else -> "${typingNames.joinToString("، ")} بيكتبوا دلوقتي..."
+                1 -> I18n.s(R.string.typing_3, typingNames[0])
+                else -> I18n.s(R.string.typing_4, typingNames.joinToString(I18n.s(R.string.list_separator)))
             }
             if (typingText != null) {
                 Text(
@@ -695,7 +695,7 @@ fun CustomGroupChatScreen(
                         if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) startVideoNote()
                         else vnPermLauncher.launch(android.Manifest.permission.CAMERA)
                     }
-                    AttachmentType.LIVE_LOCATION -> android.widget.Toast.makeText(context, "الموقع المباشر متاح في الشات الخاص بس", android.widget.Toast.LENGTH_SHORT).show()
+                    AttachmentType.LIVE_LOCATION -> android.widget.Toast.makeText(context, I18n.s(R.string.live_location_works_in_private_chats_only), android.widget.Toast.LENGTH_SHORT).show()
                     AttachmentType.LOCATION -> shareLocation()
                     else -> { /* مش مدعوم هنا (كاميرا/جهة اتصال/استطلاع/مناسبة/ملصق) */ }
                 }
@@ -844,7 +844,7 @@ private fun GroupAvatarWithInfoBadge(
             contentAlignment = Alignment.Center
         ) {
             Icon(painterResource(R.drawable.ic_app_shield),
-                contentDescription = "معلومات الجروب",
+                contentDescription = I18n.s(R.string.group_info),
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(12.dp)
             )

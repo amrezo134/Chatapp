@@ -63,7 +63,7 @@ fun StickerLibraryDialog(
             all = StickerLibrary.list()
             shown = all
         } catch (e: Exception) {
-            error = friendlyError(e, "ما قدرتش أحمّل المكتبة")
+            error = friendlyError(e, I18n.s(R.string.couldnt_load_library))
         } finally {
             loading = false
         }
@@ -89,14 +89,14 @@ fun StickerLibraryDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "مكتبة الملصقات",
+                            I18n.s(R.string.sticker_library),
                             fontSize = 17.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(Modifier.height(3.dp))
                         Text(
-                            "ضغطة تبعت · ضغطة طويلة للإبلاغ",
+                            I18n.s(R.string.tap_send_long_press_report),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -112,7 +112,7 @@ fun StickerLibraryDialog(
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
-                    placeholder = { Text("دوّر بكلمة: ضحك، حزين، cat...", fontSize = 13.sp) },
+                    placeholder = { Text(I18n.s(R.string.search_word_laugh_sad_cat), fontSize = 13.sp) },
                     leadingIcon = {
                         Icon(
                             painterResource(R.drawable.ic_app_search),
@@ -176,14 +176,14 @@ fun StickerLibraryDialog(
                         }
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            if (query.isBlank()) "المكتبة فاضية لسه" else "مفيش ملصقات قريبة من \"$query\"",
+                            if (query.isBlank()) I18n.s(R.string.library_still_empty) else I18n.s(R.string.no_stickers_close, query),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            if (query.isBlank()) "انشر أول ملصق وهيبان هنا" else "جرّب كلمة تانية",
+                            if (query.isBlank()) I18n.s(R.string.publish_first_sticker_shows_here) else I18n.s(R.string.try_another_word),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -233,39 +233,39 @@ fun StickerLibraryDialog(
             ) {
                 Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
                     Text(
-                        if (mine) "ملصقك" else "ملصق في المكتبة",
+                        if (mine) I18n.s(R.string.sticker_2) else I18n.s(R.string.sticker_in_library),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        if (mine || isAdmin) "تقدر تحذفه من المكتبة (بيتمسح للكل)."
-                        else "لو الملصق مش مناسب ابلّغ عنه. بعد ٣ بلاغات من ٣ أشخاص مختلفين بيختفي.",
+                        if (mine || isAdmin) I18n.s(R.string.can_delete_library_its_removed_everyone)
+                        else I18n.s(R.string.if_sticker_isnt_appropriate_report_after_3),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 if (mine || isAdmin) {
-                    StickerMenuRow(R.drawable.ic_app_trash, "احذف من المكتبة") {
+                    StickerMenuRow(R.drawable.ic_app_trash, I18n.s(R.string.delete_library)) {
                         menuFor = null
                         scope.launch {
                             try {
                                 StickerLibrary.delete(st.id)
                                 all = all.filterNot { it.id == st.id }
                                 shown = shown.filterNot { it.id == st.id }
-                                info = "اتمسح من المكتبة"
+                                info = I18n.s(R.string.deleted_library)
                             } catch (e: Exception) { info = friendlyError(e) }
                         }
                     }
                 }
                 if (!mine) {
-                    StickerMenuRow(R.drawable.ic_app_shield, "ابلّغ عن الملصق") {
+                    StickerMenuRow(R.drawable.ic_app_shield, I18n.s(R.string.report_sticker)) {
                         menuFor = null
                         scope.launch {
                             try {
                                 StickerLibrary.report(st.id)
-                                info = "تم الإبلاغ، شكرًا"
+                                info = I18n.s(R.string.reported_thanks)
                             } catch (e: Exception) { info = friendlyError(e) }
                         }
                     }

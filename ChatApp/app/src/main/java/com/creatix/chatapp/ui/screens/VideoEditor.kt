@@ -149,11 +149,11 @@ fun VideoStatusEditorDialog(
             )
             busy = false
             if (out == null) {
-                error = "مش قادر أجهّز الفيديو. جرب فيديو أقصر."
+                error = I18n.s(R.string.cant_prepare_video_try_shorter_video)
             } else if (out.size > STATUS_MAX_BYTES) {
                 // الحجم الفعلي للملف الناتج، مش تقدير
                 val mb = (out.size / (1024 * 1024)).coerceAtLeast(1)
-                error = "الفيديو الناتج $mb ميجا، والحد ٢٠ ميجا. قصه أقصر وجرب تاني."
+                error = I18n.s(R.string.video_came_out_mb_limit_20_mb_trim_shorter, mb)
             } else {
                 onDone(out)
             }
@@ -164,7 +164,7 @@ fun VideoStatusEditorDialog(
         Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(Modifier.fillMaxSize(), color = ScrimBlack) {
                 Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
-                    Text("مش قادر أفتح الفيديو ده.", color = OnDark, style = MaterialTheme.typography.titleMedium)
+                    Text(I18n.s(R.string.cant_open_video), color = OnDark, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(16.dp))
                     Button(onClick = onCancel) { Text(I18n.s(R.string.back)) }
                 }
@@ -215,7 +215,7 @@ fun VideoStatusEditorDialog(
                 canUndo = strokes.isNotEmpty() || texts.isNotEmpty(),
                 busy = busy,
                 error = error,
-                clipLabel = "من ${videoTime(startMs)} لـ ${videoTime(if (endMs > startMs) endMs else i.durationMs)}" +
+                clipLabel = I18n.s(R.string.from_to, videoTime(startMs), videoTime(if (endMs > startMs) endMs else i.durationMs)) +
                     " (${videoTime((if (endMs > startMs) endMs else i.durationMs) - startMs)})",
                 onCancel = { if (!busy) onCancel() },
                 onUndo = { undo() },
@@ -236,12 +236,12 @@ fun VideoStatusEditorDialog(
         var t by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { askText = false },
-            title = { Text("نص على الفيديو") },
+            title = { Text(I18n.s(R.string.text_video)) },
             text = {
                 OutlinedTextField(
                     value = t,
                     onValueChange = { t = it.take(120) },
-                    placeholder = { Text("اكتب النص...") }
+                    placeholder = { Text(I18n.s(R.string.type_text_2)) }
                 )
             },
             confirmButton = {
@@ -250,7 +250,7 @@ fun VideoStatusEditorDialog(
                     texts.add(EText(t.trim(), color).also { it.size = 0.09f; it.y = 0.5f })
                     askText = false
                     mode = EMode.TEXT
-                }) { Text("تمام") }
+                }) { Text(I18n.s(R.string.ok_2)) }
             },
             dismissButton = { TextButton(onClick = { askText = false }) { Text(I18n.s(R.string.cancel)) } }
         )
@@ -300,7 +300,7 @@ internal fun VideoEditorChrome(
             Text(clipLabel, color = OnDarkMuted, fontSize = 11.sp)
             Spacer(Modifier.weight(1f))
             Text(
-                "أقص مدة ${videoTime(STATUS_VIDEO_MAX_MS)}",
+                I18n.s(R.string.max_length, videoTime(STATUS_VIDEO_MAX_MS)),
                 color = OnDarkMuted, fontSize = 10.sp, maxLines = 1
             )
         }
@@ -323,7 +323,7 @@ internal fun VideoEditorChrome(
                             .clickable { onColor(c) }
                     )
                 }
-                listOf(0.006f to "رفيع", 0.012f to "وسط", 0.024f to "سميك").forEach { (w, label) ->
+                listOf(0.006f to I18n.s(R.string.thin), 0.012f to I18n.s(R.string.medium), 0.024f to I18n.s(R.string.thick)).forEach { (w, label) ->
                     FilterChip(selected = thick == w, onClick = { onThick(w) }, label = { Text(label, fontSize = 11.sp) })
                 }
             }
@@ -345,7 +345,7 @@ internal fun VideoEditorChrome(
             ) {
                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(8.dp))
-                Text("بجهّز الفيديو...", color = OnDark, fontSize = 12.sp)
+                Text(I18n.s(R.string.preparing_video), color = OnDark, fontSize = 12.sp)
             }
         }
         Row(
@@ -353,9 +353,9 @@ internal fun VideoEditorChrome(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.Top
         ) {
-            EditorToolTile(com.creatix.chatapp.R.drawable.ic_app_brush, "رسم", mode == EMode.DRAW, onDraw)
-            EditorToolTile(com.creatix.chatapp.R.drawable.ic_app_text, "نص", mode == EMode.TEXT, onText)
-            EditorToolTile(com.creatix.chatapp.R.drawable.ic_app_trash, "مسح", false, onClear)
+            EditorToolTile(com.creatix.chatapp.R.drawable.ic_app_brush, I18n.s(R.string.draw), mode == EMode.DRAW, onDraw)
+            EditorToolTile(com.creatix.chatapp.R.drawable.ic_app_text, I18n.s(R.string.text), mode == EMode.TEXT, onText)
+            EditorToolTile(com.creatix.chatapp.R.drawable.ic_app_trash, I18n.s(R.string.erase), false, onClear)
         }
     }
 }

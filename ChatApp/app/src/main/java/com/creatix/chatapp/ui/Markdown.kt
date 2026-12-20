@@ -30,8 +30,8 @@ fun memberCountLabel(n: Int): String = memberCountLabel(n.toLong())
 
 fun memberCountLabel(n: Long): String = when {
     n <= 0L -> I18n.s(R.string.no_members)
-    n == 1L -> I18n.s(R.string.1_member)
-    n == 2L -> I18n.s(R.string.2_members)
+    n == 1L -> I18n.s(R.string.member_one)
+    n == 2L -> I18n.s(R.string.members_two)
     n in 3L..10L -> I18n.s(R.string.members, n)
     else -> I18n.s(R.string.members_2, n)
 }

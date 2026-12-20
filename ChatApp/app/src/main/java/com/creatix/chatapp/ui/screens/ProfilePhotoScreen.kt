@@ -128,10 +128,10 @@ fun ProfilePhotoScreen(
 
             if (canEdit) {
                 Box(modifier = Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 4.dp)) {
-                    TipIconButton(R.drawable.ic_app_more, "خيارات", { menuExpanded = true })
+                    TipIconButton(R.drawable.ic_app_more, I18n.s(R.string.options), { menuExpanded = true })
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                         DropdownMenuItem(
-                            text = { Text("غيّر الصورة") },
+                            text = { Text(I18n.s(R.string.change_photo)) },
                             leadingIcon = { Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_camera), contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -139,7 +139,7 @@ fun ProfilePhotoScreen(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("عدّل البايو") },
+                            text = { Text(I18n.s(R.string.edit_bio)) },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_app_pencil), contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -156,12 +156,12 @@ fun ProfilePhotoScreen(
         var bio by remember { mutableStateOf(currentBio) }
         AlertDialog(
             onDismissRequest = { showBioEditor = false },
-            title = { Text("البايو") },
+            title = { Text(I18n.s(R.string.bio)) },
             text = {
                 OutlinedTextField(
                     value = bio,
                     onValueChange = { bio = it },
-                    placeholder = { Text("اكتب نبذة عن نفسك...") },
+                    placeholder = { Text(I18n.s(R.string.write_short_bio)) },
                     shape = RoundedCornerShape(12.dp),
                     minLines = 3,
                     maxLines = 5,

@@ -100,10 +100,10 @@ object AiChatRepository {
     // مدة صلاحية الكاش — بعدها التطبيق يجيب نسخة جديدة من Firestore تلقائي
     private const val CACHE_TTL_MS = 5 * 60 * 1000L // 5 دقايق
 
-    private const val GENERIC_FALLBACK =
-        I18n.s(R.string.i_didnt_get_can_explain_bit_more)
-    private const val NOT_READY_FALLBACK =
-        I18n.s(R.string.bot_still_getting_ready_try_again_in)
+    private val GENERIC_FALLBACK: String
+        get() = I18n.s(R.string.i_didnt_get_can_explain_bit_more)
+    private val NOT_READY_FALLBACK: String
+        get() = I18n.s(R.string.bot_still_getting_ready_try_again_in)
 
     /** لسه متاحة لو عايز تجبر تحديث فوري (مثلاً بعد إضافة سؤال وانت في وضع الاختبار). */
     fun invalidateCache() {

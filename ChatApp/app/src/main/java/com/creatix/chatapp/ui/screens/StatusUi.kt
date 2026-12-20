@@ -137,7 +137,7 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
         scope.launch {
             val url = upload(bytes, "status.jpg", "image/jpeg")
             busy = false
-            if (url == null) error = "فشل رفع الحالة" else post("", url, "", 0xFF000000)
+            if (url == null) error = I18n.s(R.string.couldnt_upload_status) else post("", url, "", 0xFF000000)
         }
     }
 
@@ -173,7 +173,7 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
             val posterUrl = poster?.let { upload(it, "status_poster.jpg", "image/jpeg") } ?: ""
             val url = upload(bytes, "status_video.mp4", "video/mp4")
             busy = false
-            if (url == null) error = "فشل رفع فيديو الحالة. جرب فيديو أقصر."
+            if (url == null) error = I18n.s(R.string.couldnt_upload_status_video_try_shorter)
             else post("", posterUrl, url, 0xFF000000)
         }
     }
@@ -184,7 +184,7 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
             val bytes = withContext(Dispatchers.IO) {
                 try { ctx.contentResolver.openInputStream(uri)?.readBytes() } catch (e: Exception) { null }
             }
-            if (bytes != null) pendingImage = bytes else error = "مش قادر أقرا الصورة"
+            if (bytes != null) pendingImage = bytes else error = I18n.s(R.string.cant_read_photo)
         }
     }
 
@@ -212,7 +212,7 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
             )
             recordVideo.launch(captureUri!!)
         } catch (e: Exception) {
-            error = "مش قادر أفتح الكاميرا"
+            error = I18n.s(R.string.cant_open_camera)
         }
     }
 
@@ -230,13 +230,13 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
                     onVideo = { pickVideo.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
                     onRecord = { startRecording() }
                 )
-                if (busy) Text("برفع الحالة...", fontSize = 12.sp)
+                if (busy) Text(I18n.s(R.string.uploading_status), fontSize = 12.sp)
                 error?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
                 Spacer(Modifier.height(8.dp))
-                Text("الحالة بتختفي بعد 24 ساعة وأصحابك بس بيشوفوها.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(I18n.s(R.string.statuses_disappear_after_24_hours_only), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
                 val users = byUser.filter { it.value.isNotEmpty() }.keys.sortedBy { if (it == myUid) "" else (names[it] ?: "~") }
-                if (users.isEmpty()) Text("مفيش حالات دلوقتي")
+                if (users.isEmpty()) Text(I18n.s(R.string.no_statuses_right_now))
                 LazyColumn {
                     items(users) { uid ->
                         val list = byUser[uid].orEmpty()
@@ -250,7 +250,7 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
                             Spacer(Modifier.width(12.dp))
                             Column {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(if (uid == myUid) "حالتي" else (names[uid] ?: "صديق"))
+                                    Text(if (uid == myUid) I18n.s(R.string.status) else (names[uid] ?: I18n.s(R.string.friend)))
                                     if (list.any { it.videoUrl.isNotBlank() }) {
                                         Spacer(Modifier.width(6.dp))
                                         Text("▶", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -303,10 +303,10 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
         var c by remember { mutableStateOf(statusColors[0]) }
         AlertDialog(
             onDismissRequest = { addText = false },
-            title = { Text("حالة نص") },
+            title = { Text(I18n.s(R.string.text_status)) },
             text = {
                 Column {
-                    OutlinedTextField(value = t, onValueChange = { t = it.take(300) }, placeholder = { Text("اكتب حالتك...") })
+                    OutlinedTextField(value = t, onValueChange = { t = it.take(300) }, placeholder = { Text(I18n.s(R.string.write_status)) })
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         statusColors.forEach { col ->
@@ -315,7 +315,7 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
                     }
                 }
             },
-            confirmButton = { TextButton(enabled = t.isNotBlank(), onClick = { post(t.trim(), "", "", c); addText = false }) { Text("نشر") } },
+            confirmButton = { TextButton(enabled = t.isNotBlank(), onClick = { post(t.trim(), "", "", c); addText = false }) { Text(I18n.s(R.string.post)) } },
             dismissButton = { TextButton(onClick = { addText = false }) { Text(I18n.s(R.string.cancel)) } }
         )
     }
@@ -341,7 +341,7 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
                 }
                 if (cur.text.isNotBlank()) Text(cur.text, color = com.creatix.chatapp.ui.theme.OnDark, fontSize = 26.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(32.dp))
                 Column(Modifier.align(Alignment.TopStart).padding(16.dp)) {
-                    Text("${idx + 1}/${list.size}  ${if (cur.uid == myUid) "حالتي" else cur.name}", color = com.creatix.chatapp.ui.theme.OnDark)
+                    Text("${idx + 1}/${list.size}  ${if (cur.uid == myUid) I18n.s(R.string.status) else cur.name}", color = com.creatix.chatapp.ui.theme.OnDark)
                 }
                 if (cur.uid == myUid) TextButton(
                     onClick = {
@@ -349,7 +349,7 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
                         viewing = null
                     },
                     modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
-                ) { Text("حذف الحالة", color = com.creatix.chatapp.ui.theme.OnDark) }
+                ) { Text(I18n.s(R.string.delete_status), color = com.creatix.chatapp.ui.theme.OnDark) }
             }
         }
     }
@@ -373,10 +373,10 @@ internal fun StatusEntryRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Button(onClick = onText, enabled = enabled) { Text("حالة نص") }
-        Button(onClick = onImage, enabled = enabled) { Text("حالة صورة") }
-        Button(onClick = onVideo, enabled = enabled) { Text("حالة فيديو") }
-        OutlinedButton(onClick = onRecord, enabled = enabled) { Text("تصوير") }
+        Button(onClick = onText, enabled = enabled) { Text(I18n.s(R.string.text_status)) }
+        Button(onClick = onImage, enabled = enabled) { Text(I18n.s(R.string.photo_status)) }
+        Button(onClick = onVideo, enabled = enabled) { Text(I18n.s(R.string.video_status)) }
+        OutlinedButton(onClick = onRecord, enabled = enabled) { Text(I18n.s(R.string.camera_2)) }
     }
 }
 

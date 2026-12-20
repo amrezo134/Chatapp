@@ -418,7 +418,7 @@ fun AppLockCard() {
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
                     value = phraseInput, onValueChange = { phraseInput = it; phraseErr = null },
-                    label = { Text(I18n.s(R.string.12_words)) }, singleLine = true, isError = phraseErr != null,
+                    label = { Text(I18n.s(R.string.words_12)) }, singleLine = true, isError = phraseErr != null,
                     enabled = !phraseBusy && mailPhraseAvailable
                 )
                 phraseErr?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
@@ -497,7 +497,7 @@ fun LockRecoveryDialog(onDismiss: () -> Unit, onRecovered: () -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
                     value = phrase, onValueChange = { phrase = it; err = null },
-                    label = { Text(I18n.s(R.string.12_words)) }, singleLine = true,
+                    label = { Text(I18n.s(R.string.words_12)) }, singleLine = true,
                     enabled = !busy && waitMs == 0L, isError = err != null
                 )
                 if (waitMs > 0) Text(
@@ -571,7 +571,7 @@ fun AccountPasswordCard() {
             Column {
                 Text(I18n.s(R.string.type_12_recovery_words_new_password), fontSize = 13.sp)
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = phrase, onValueChange = { phrase = it; err = null }, label = { Text(I18n.s(R.string.12_words)) }, singleLine = true, enabled = !busy)
+                OutlinedTextField(value = phrase, onValueChange = { phrase = it; err = null }, label = { Text(I18n.s(R.string.words_12)) }, singleLine = true, enabled = !busy)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(value = pw, onValueChange = { pw = it; err = null }, label = { Text(I18n.s(R.string.new_password_2)) }, singleLine = true, enabled = !busy, visualTransformation = PasswordVisualTransformation())
                 Spacer(Modifier.height(8.dp))

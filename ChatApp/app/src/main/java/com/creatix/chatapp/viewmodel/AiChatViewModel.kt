@@ -31,7 +31,7 @@ class AiChatViewModel : ViewModel() {
     }
 
     private val greeting = AiChatMessage(
-        text = "أهلاً! أنا مساعدك الذكي جوه التطبيق، اسألني أي حاجة ",
+        text = I18n.s(R.string.hi_im_assistant_in_app_ask_anything),
         isFromUser = false
     )
 
@@ -157,7 +157,7 @@ class AiChatViewModel : ViewModel() {
             },
             onFailure = { error ->
                 val m = AiChatMessage(
-                    text = friendlyError(error, "حصل خطأ، حاول تاني"),
+                    text = friendlyError(error, I18n.s(R.string.something_went_wrong_try_again_4)),
                     isFromUser = false,
                     isError = true
                 )
@@ -243,9 +243,9 @@ class AiChatViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 val t = AiChatRepository.transcribe(file)
-                if (t.isBlank()) _notice.value = "ما سمعتش كلام واضح، جرب تاني" else _transcript.value = t
+                if (t.isBlank()) _notice.value = I18n.s(R.string.i_didnt_catch_try_again) else _transcript.value = t
             } catch (e: Exception) {
-                _notice.value = "ما قدرتش أحوّل الصوت لنص، جرب تاني"
+                _notice.value = I18n.s(R.string.couldnt_turn_voice_into_text_try_again)
             } finally {
                 _isTranscribing.value = false
                 file.delete()
@@ -256,7 +256,7 @@ class AiChatViewModel : ViewModel() {
     fun sendMessage(text: String, quote: String? = null) {
         val image = _pendingImage.value
         val typed = text.trim()
-        val trimmed = if (typed.isBlank() && image != null) "ايه الموجود في الصورة دي؟" else typed
+        val trimmed = if (typed.isBlank() && image != null) I18n.s(R.string.whats_in_photo) else typed
         if (trimmed.isBlank() || _isSending.value) return
         _pendingImage.value = null
 
@@ -301,7 +301,7 @@ class AiChatViewModel : ViewModel() {
                 aiProvider = reply.provider
             }.onFailure { error ->
                 val m = AiChatMessage(
-                    text = friendlyError(error, "حصل خطأ، حاول تاني"),
+                    text = friendlyError(error, I18n.s(R.string.something_went_wrong_try_again_4)),
                     isFromUser = false,
                     isError = true
                 )

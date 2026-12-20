@@ -98,7 +98,7 @@ fun FirstRunProfileScreen(
                 }
                 finish()
             } catch (e: Exception) {
-                error = "مش قدرنا نحفظ، جرب تاني"
+                error = I18n.s(R.string.couldnt_save_try_again)
             }
             busy = false
         }
@@ -123,20 +123,20 @@ fun FirstRunProfileScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    "خلّي حسابك يبان",
+                    I18n.s(R.string.put_yourself_out_there),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "صورة واسم ونبذة بسيطة. تقدر تغيّرهم في أي وقت.",
+                    I18n.s(R.string.photo_name_short_bio_can_change_them_any),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             TextButton(onClick = { finish() }, enabled = !busy) {
-                Text("بعدين", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(I18n.s(R.string.later), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -151,7 +151,7 @@ fun FirstRunProfileScreen(
                 if (shown.isNotBlank()) {
                     AsyncImage(
                         model = shown,
-                        contentDescription = "صورة الحساب",
+                        contentDescription = I18n.s(R.string.profile_photo),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.size(104.dp).clip(CircleShape)
                     )
@@ -180,7 +180,7 @@ fun FirstRunProfileScreen(
                 ) {
                     TipIconButton(
                         icon = R.drawable.ic_app_camera,
-                        label = "غيّر الصورة",
+                        label = I18n.s(R.string.change_photo),
                         onClick = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                         tint = com.creatix.chatapp.ui.theme.OnAccent,
                         size = 34.dp,
@@ -193,7 +193,7 @@ fun FirstRunProfileScreen(
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             TextButton(onClick = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
                 Text(
-                    if (picked == null && photoUrl.isBlank()) "اختار صورة" else "غيّر الصورة",
+                    if (picked == null && photoUrl.isBlank()) I18n.s(R.string.pick_photo) else I18n.s(R.string.change_photo),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -204,7 +204,7 @@ fun FirstRunProfileScreen(
         TextField(
             value = name,
             onValueChange = { name = it.take(40) },
-            placeholder = { Text("اسمك", fontSize = 14.sp) },
+            placeholder = { Text(I18n.s(R.string.name), fontSize = 14.sp) },
             leadingIcon = {
                 Icon(
                     painter = painterResource(R.drawable.ic_app_user),
@@ -223,7 +223,7 @@ fun FirstRunProfileScreen(
         TextField(
             value = bio,
             onValueChange = { bio = it.take(140) },
-            placeholder = { Text("نبذة عنك (اختياري)", fontSize = 14.sp) },
+            placeholder = { Text(I18n.s(R.string.bio_optional), fontSize = 14.sp) },
             leadingIcon = {
                 Icon(
                     painter = painterResource(R.drawable.ic_app_text),

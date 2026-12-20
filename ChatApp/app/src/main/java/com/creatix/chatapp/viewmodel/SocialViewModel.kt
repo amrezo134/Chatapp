@@ -79,8 +79,8 @@ class SocialViewModel : ViewModel() {
 
     fun report(myUid: String, targetUid: String, reason: String) {
         viewModelScope.launch {
-            _message.value = try { repo.report(myUid, targetUid, reason); "تم إرسال البلاغ للأدمن" }
-            catch (e: Exception) { "فشل إرسال البلاغ" }
+            _message.value = try { repo.report(myUid, targetUid, reason); I18n.s(R.string.report_sent_admin) }
+            catch (e: Exception) { I18n.s(R.string.couldnt_send_report) }
         }
     }
 
@@ -90,7 +90,7 @@ class SocialViewModel : ViewModel() {
             val err = repo.claimUsername(myUid, raw, u?.displayName ?: "", u?.photoUrl ?: "")
             if (err != null) _message.value = err else {
                 refreshMe(myUid)
-                _message.value = "تم حجز اليوزرنيم "
+                _message.value = I18n.s(R.string.username_reserved)
             }
         }
     }
@@ -99,7 +99,7 @@ class SocialViewModel : ViewModel() {
         viewModelScope.launch {
             _lookup.value = null
             val r = try { repo.lookupUsername(raw) } catch (e: Exception) { null }
-            if (r == null) _message.value = "مفيش يوزرنيم بالاسم ده"
+            if (r == null) _message.value = I18n.s(R.string.no_username_name)
             _lookup.value = r
         }
     }
@@ -112,12 +112,12 @@ class SocialViewModel : ViewModel() {
         val prefs = context.getSharedPreferences("friend_requests", Context.MODE_PRIVATE)
         val today = System.currentTimeMillis() / 86_400_000L
         val count = if (prefs.getLong("day", 0L) == today) prefs.getInt("count", 0) else 0
-        if (count >= 20) { _message.value = "وصلت للحد اليومي لطلبات الصداقة (20)"; return }
+        if (count >= 20) { _message.value = I18n.s(R.string.reached_daily_friend_request_limit_20); return }
         viewModelScope.launch {
             val err = repo.sendRequest(me, toUid)
             if (err == null) {
                 prefs.edit().putLong("day", today).putInt("count", count + 1).apply()
-                _message.value = "اتبعت الطلب "
+                _message.value = I18n.s(R.string.request_sent)
                 _lookup.value = null
             } else _message.value = err
         }
@@ -125,8 +125,8 @@ class SocialViewModel : ViewModel() {
 
     fun accept(myUid: String, req: FriendRequest) {
         viewModelScope.launch {
-            try { repo.acceptRequest(myUid, req); _message.value = "بقيتوا أصحاب " }
-            catch (e: Exception) { _message.value = "ما قدرناش نقبل الطلب، جرب تاني" }
+            try { repo.acceptRequest(myUid, req); _message.value = I18n.s(R.string.youre_friends_now) }
+            catch (e: Exception) { _message.value = I18n.s(R.string.couldnt_accept_request_try_again) }
         }
     }
     fun decline(req: FriendRequest) {
@@ -134,15 +134,15 @@ class SocialViewModel : ViewModel() {
     }
     fun block(myUid: String, otherUid: String, name: String = "") {
         viewModelScope.launch {
-            try { repo.block(myUid, otherUid, name); _message.value = "تم الحظر" }
-            catch (e: Exception) { _message.value = "ما قدرناش نحظر، جرب تاني" }
+            try { repo.block(myUid, otherUid, name); _message.value = I18n.s(R.string.blocked_2) }
+            catch (e: Exception) { _message.value = I18n.s(R.string.couldnt_block_try_again) }
         }
     }
 
     fun pin(messageId: String, text: String, senderName: String) {
         viewModelScope.launch {
-            try { repo.pinGlobalMessage(messageId, text, senderName); _message.value = "تم التثبيت " }
-            catch (e: Exception) { _message.value = "التثبيت للأدمن بس" }
+            try { repo.pinGlobalMessage(messageId, text, senderName); _message.value = I18n.s(R.string.pinned_3) }
+            catch (e: Exception) { _message.value = I18n.s(R.string.only_admins_can_pin) }
         }
     }
     fun unpin() { viewModelScope.launch { try { repo.unpinGlobalMessage() } catch (_: Exception) {} } }

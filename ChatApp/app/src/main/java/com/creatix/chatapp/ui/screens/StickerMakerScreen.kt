@@ -74,7 +74,7 @@ fun StickerMakerScreen(
             message = null
             try {
                 val bmp = withContext(Dispatchers.IO) { prepareSquareBitmap(context, uri) }
-                if (bmp == null) message = "مش قادر أقرا الصورة دي" else {
+                if (bmp == null) message = I18n.s(R.string.cant_read_photo_2) else {
                     original = bmp
                     shown = bmp
                 }
@@ -102,7 +102,7 @@ fun StickerMakerScreen(
             try {
                 val ms = withContext(Dispatchers.IO) { videoDuration(context, uri) }
                 if (ms <= 0L) {
-                    message = "مش قادر أقرا الفيديو ده"
+                    message = I18n.s(R.string.cant_read_video)
                 } else {
                     pickedVideo = uri
                     pickedDurationMs = ms
@@ -136,8 +136,8 @@ fun StickerMakerScreen(
                 val sf = startFrame
                 val crop = cropRectFor(cropAspect, cropPan, sf?.width ?: 1, sf?.height ?: 1)
                 val bytes = com.creatix.chatapp.util.MediaCompressor.trimToSticker(context, uri, trimStartMs, trimEndMs, crop, muteVideo)
-                if (bytes == null) message = "معرفتش أجهّز الجزء ده من الفيديو، جرب فيديو تاني"
-                else if (bytes.size > 15 * 1024 * 1024) message = "الجزء ده لسه كبير بعد التصغير، جرب جزء تاني"
+                if (bytes == null) message = I18n.s(R.string.couldnt_prepare_part_video_try_another)
+                else if (bytes.size > 15 * 1024 * 1024) message = I18n.s(R.string.part_still_too_big_after_compressing_try)
                 else {
                     videoBytes = bytes
                     videoHasSound = !muteVideo
@@ -165,7 +165,7 @@ fun StickerMakerScreen(
             message = null
             try {
                 val cut = removeBackground(bmp)
-                if (cut == null) message = "مقدرتش أقص الخلفية في الصورة دي، جرب صورة تانية"
+                if (cut == null) message = I18n.s(R.string.couldnt_cut_background_in_photo_try)
                 else shown = cut
             } finally {
                 busy = false
@@ -211,7 +211,7 @@ fun StickerMakerScreen(
                 }
                 onSaved(st)
             } catch (e: Exception) {
-                message = "ما قدرتش أحفظ الملصق: ${friendlyError(e, I18n.s(R.string.try_again_2))}"
+                message = I18n.s(R.string.couldnt_save_sticker, friendlyError(e, I18n.s(R.string.try_again_2)))
             } finally {
                 busy = false
             }
@@ -229,15 +229,15 @@ fun StickerMakerScreen(
             try {
                 val lib = if (bmp != null) StickerLibrary.publish(withContext(Dispatchers.IO) { pngBytes(bmp) })
                 else {
-                    if (vid!!.size > 6 * 1024 * 1024) throw Exception("ملصق الفيديو أكبر من 6 ميجا، قصّر الجزء أو احتفظ بيه ليك بس")
-                    val poster = withContext(Dispatchers.IO) { posterPng(context, vid) } ?: throw Exception("معرفتش أطلع لقطة من الفيديو")
+                    if (vid!!.size > 6 * 1024 * 1024) throw Exception(I18n.s(R.string.video_sticker_over_6_mb_make_part_shorter))
+                    val poster = withContext(Dispatchers.IO) { posterPng(context, vid) } ?: throw Exception(I18n.s(R.string.couldnt_grab_frame_video))
                     StickerLibrary.publishVideo(poster, vid)
                 }
                 val st = Sticker(id = lib.id, url = lib.url, isVideo = bmp == null, hasSound = bmp == null && videoHasSound)
                 StickerStore.add(context, st)
                 onSaved(st)
             } catch (e: Exception) {
-                message = friendlyError(e, "النشر فشل، جرب تاني")
+                message = friendlyError(e, I18n.s(R.string.publishing_failed_try_again))
             } finally {
                 busy = false
             }
@@ -251,18 +251,18 @@ fun StickerMakerScreen(
     if (askPublish) {
         AlertDialog(
             onDismissRequest = { askPublish = false },
-            title = { Text("تنشر الملصق في المكتبة العامة؟") },
+            title = { Text(I18n.s(R.string.publish_sticker_public_library)) },
             text = {
                 Text(
-                    "العام: أي حد في التطبيق يقدر يلاقيه ويستخدمه، وبيتحلل بالذكاء الاصطناعي عشان البحث (حد أقصى ١٠ ملصقات في اليوم).\n\n" +
-                        "ليا بس: بيتحفظ على تليفونك بس ومبيتبعتش لأي حد غير لما تبعته."
+                    I18n.s(R.string.public_anyone_in_app_can_find_use_its) +
+                        I18n.s(R.string.just_its_saved_phone_only_isnt_sent_anyone)
                 )
             },
             confirmButton = {
-                TextButton(onClick = { askPublish = false; publishPublic() }) { Text("انشره في المكتبة") }
+                TextButton(onClick = { askPublish = false; publishPublic() }) { Text(I18n.s(R.string.publish_library)) }
             },
             dismissButton = {
-                TextButton(onClick = { askPublish = false; savePrivate() }) { Text("احتفظ بيه ليا بس") }
+                TextButton(onClick = { askPublish = false; savePrivate() }) { Text(I18n.s(R.string.keep_only)) }
             }
         )
     }
@@ -284,7 +284,7 @@ fun StickerMakerScreen(
                 Text(I18n.s(R.string.new_sticker), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "من صورة (تقدر تقص الخلفية) أو من أي فيديو: بتختار منه ١٠ ثواني بصوت.",
+                    I18n.s(R.string.photo_can_cut_background_any_video_pick_10),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -298,7 +298,7 @@ fun StickerMakerScreen(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                             )
                         }
-                    ) { Text("صورة من المعرض") }
+                    ) { Text(I18n.s(R.string.photo_gallery)) }
                     OutlinedButton(
                         enabled = !busy,
                         onClick = {
@@ -306,7 +306,7 @@ fun StickerMakerScreen(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
                             )
                         }
-                    ) { Text("فيديو قصير") }
+                    ) { Text(I18n.s(R.string.short_video)) }
                 }
 
                 Spacer(Modifier.height(16.dp))
@@ -324,24 +324,24 @@ fun StickerMakerScreen(
                     when {
                         bmp != null -> Image(
                             bitmap = bmp.asImageBitmap(),
-                            contentDescription = "معاينة الملصق",
+                            contentDescription = I18n.s(R.string.sticker_preview),
                             contentScale = ContentScale.Fit,
                             modifier = Modifier.fillMaxSize().padding(8.dp)
                         )
                         vid != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(if (videoHasSound) " ملصق صوتي" else " ملصق فيديو (من غير صوت)", style = MaterialTheme.typography.titleMedium)
+                            Text(if (videoHasSound) I18n.s(R.string.sticker_sound) else I18n.s(R.string.video_sticker_no_sound), style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "%.1f ثانية · %.1f ميجا".format(videoMs / 1000.0, vid.size / 1024.0 / 1024.0),
+                                I18n.s(R.string.sticker_size_line).format(videoMs / 1000.0, vid.size / 1024.0 / 1024.0),
                                 style = MaterialTheme.typography.bodySmall
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                if (videoHasSound) "هيتشغّل في الشات ويطلع صوته أول ما يظهر، والضغط عليه يفتحه بالصوت" else "هيتشغّل في الشات من غير صوت",
+                                if (videoHasSound) I18n.s(R.string.plays_in_chat_makes_sound_soon_shows) else I18n.s(R.string.plays_in_chat_no_sound),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        else -> Text("لسه مفيش حاجة مختارة", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else -> Text(I18n.s(R.string.nothing_picked_yet), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
@@ -373,17 +373,17 @@ fun StickerMakerScreen(
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("الشكل الأصلي", "مربع", "طولي 9:16", "عرضي 16:9").forEachIndexed { i, label ->
+                        listOf(I18n.s(R.string.original_shape), I18n.s(R.string.square), I18n.s(R.string.portrait_9_16), I18n.s(R.string.landscape_16_9)).forEachIndexed { i, label ->
                             FilterChip(selected = cropAspect == i, onClick = { cropAspect = i }, label = { Text(label) })
                         }
                     }
                     if (cropAspect != 0) {
-                        Text("حرّك مكان القص", style = MaterialTheme.typography.bodySmall)
+                        Text(I18n.s(R.string.move_crop_area), style = MaterialTheme.typography.bodySmall)
                         Slider(value = cropPan, onValueChange = { cropPan = it }, valueRange = 0f..1f, enabled = !busy)
                     }
                     Spacer(Modifier.height(6.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("اكتم صوت الملصق", Modifier.weight(1f))
+                        Text(I18n.s(R.string.mute_sticker), Modifier.weight(1f))
                         Switch(colors = chatSwitchColors(), checked = muteVideo, onCheckedChange = { muteVideo = it }, enabled = !busy)
                     }
                     VideoTimeline(
@@ -392,12 +392,12 @@ fun StickerMakerScreen(
                         onChange = { s0, e0 -> trimStartMs = s0; trimEndMs = e0 }
                     )
                     Text(
-                        "الجزء المختار: من ${fmtTime(trimStartMs)} لـ ${fmtTime(trimEndMs)} " +
-                            "(${"%.1f".format(clipLenMs / 1000.0)} ثانية من ${fmtTime(pickedDurationMs)}، الحد الأقصى ١٠ ثواني)",
+                        I18n.s(R.string.selected_part, fmtTime(trimStartMs), fmtTime(trimEndMs)) +
+                            I18n.s(R.string.sec_max_10_seconds, "%.1f".format(clipLenMs / 1000.0), fmtTime(pickedDurationMs)),
                         style = MaterialTheme.typography.bodySmall
                     )
                     Spacer(Modifier.height(6.dp))
-                    Button(enabled = !busy, onClick = { trimAndKeep() }) { Text("استخدم الجزء ده") }
+                    Button(enabled = !busy, onClick = { trimAndKeep() }) { Text(I18n.s(R.string.use_part)) }
                 }
 
                 if (shown != null) {
@@ -421,7 +421,7 @@ fun StickerMakerScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(10.dp))
-                        Text("بمعالجة...", style = MaterialTheme.typography.bodySmall)
+                        Text(I18n.s(R.string.processing), style = MaterialTheme.typography.bodySmall)
                     }
                 }
 
@@ -431,7 +431,7 @@ fun StickerMakerScreen(
                         enabled = !busy && pickedVideo == null && (shown != null || videoBytes != null),
                         onClick = { save() },
                         modifier = Modifier.weight(1f)
-                    ) { Text("حفظ الملصق") }
+                    ) { Text(I18n.s(R.string.save_sticker_2)) }
                     TextButton(enabled = !busy, onClick = onClose) { Text(I18n.s(R.string.cancel)) }
                 }
             }

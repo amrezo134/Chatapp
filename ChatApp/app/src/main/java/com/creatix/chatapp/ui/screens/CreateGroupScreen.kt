@@ -226,7 +226,7 @@ fun CreateGroupScreen(
                             contentAlignment = Alignment.Center
                         ) { Icon(androidx.compose.material.icons.Icons.Filled.PersonAdd, contentDescription = I18n.s(R.string.add), tint = OnAccent) }
                         Spacer(Modifier.width(12.dp))
-                        Text("إضافة أعضاء", fontSize = 15.sp)
+                        Text(I18n.s(R.string.add_members), fontSize = 15.sp)
                     }
                 }
             }
@@ -239,7 +239,7 @@ fun CreateGroupScreen(
 
     if (showAddMembers) {
         PeoplePickerSheet(
-            title = "إضافة أعضاء",
+            title = I18n.s(R.string.add_members),
             people = filteredUsers,
             searchable = true,
             multiSelect = true,
@@ -266,9 +266,9 @@ fun CreateGroupScreen(
 
 private fun disappearLabel(ms: Long): String = when {
     ms <= 0L -> I18n.s(R.string.off_2)
-    ms < 86_400_000L -> I18n.s(R.string.24_hours)
-    ms < 7L * 86_400_000L -> I18n.s(R.string.7_days)
-    else -> I18n.s(R.string.90_days)
+    ms < 86_400_000L -> I18n.s(R.string.hours_24)
+    ms < 7L * 86_400_000L -> I18n.s(R.string.days_7)
+    else -> I18n.s(R.string.days_90)
 }
 
 private fun nextDisappear(ms: Long): Long = when {
@@ -295,12 +295,12 @@ private fun SettingLine(title: String, value: String, onClick: () -> Unit) {
 @Composable
 private fun GroupPermDraftDialog(perms: MutableMap<String, String>, onDismiss: () -> Unit) {
     val rows = listOf(
-        Triple("permAddMembers", "إضافة أعضاء جدد", "من يمكنه إضافة أعضاء جدد"),
-        Triple("permInviteShare", "مشاركة الدعوة للانضمام", "من يمكنه مشاركة الدعوة"),
-        Triple("onlyAdminsSend", "إرسال رسائل جديدة", "من يمكنه إرسال رسائل جديدة"),
-        Triple("permSendHistory", "إرسال سجل الرسائل", "من يمكنه إرسال سجل الرسائل"),
-        Triple("permEditSettings", "تعديل إعدادات المجموعة", "من يمكنه تعديل إعدادات المجموعة"),
-        Triple("permAppointAdmins", "تعيين المشرفين", "من يمكنه تعيين المشرفين")
+        Triple("permAddMembers", I18n.s(R.string.add_new_members), I18n.s(R.string.who_can_add_new_members)),
+        Triple("permInviteShare", I18n.s(R.string.share_invite_link), I18n.s(R.string.who_can_share_invite)),
+        Triple("onlyAdminsSend", I18n.s(R.string.send_new_messages), I18n.s(R.string.who_can_send_new_messages)),
+        Triple("permSendHistory", I18n.s(R.string.send_message_history), I18n.s(R.string.who_can_send_message_history)),
+        Triple("permEditSettings", I18n.s(R.string.edit_group_settings), I18n.s(R.string.who_can_edit_group_settings)),
+        Triple("permAppointAdmins", I18n.s(R.string.appoint_admins), I18n.s(R.string.who_can_appoint_admins))
     )
     var open by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     val cur = open
@@ -310,8 +310,8 @@ private fun GroupPermDraftDialog(perms: MutableMap<String, String>, onDismiss: (
             title = { Text(cur.third) },
             text = {
                 Column {
-                    val opts = if (cur.first == "permAppointAdmins") listOf("admins" to "أي مشرف", "owner" to "صاحب المجموعة")
-                               else listOf("all" to "الجميع", "admins" to "المشرفون فقط")
+                    val opts = if (cur.first == "permAppointAdmins") listOf("admins" to I18n.s(R.string.any_admin), "owner" to I18n.s(R.string.group_owner))
+                               else listOf("all" to I18n.s(R.string.everyone), "admins" to I18n.s(R.string.admins_only))
                     opts.forEach { (v, label) ->
                         Row(
                             Modifier.fillMaxWidth().clickable { perms[cur.first] = v; open = null }.padding(vertical = 10.dp),
@@ -340,8 +340,8 @@ private fun GroupPermDraftDialog(perms: MutableMap<String, String>, onDismiss: (
                         Column(Modifier.weight(1f)) {
                             Text(title, fontSize = 14.sp)
                             Text(
-                                if (k == "permAppointAdmins") (if (perms[k] == "owner") "صاحب المجموعة" else "أي مشرف")
-                                else (if (perms[k] == "admins") "المشرفون فقط" else "الجميع"),
+                                if (k == "permAppointAdmins") (if (perms[k] == "owner") I18n.s(R.string.group_owner) else I18n.s(R.string.any_admin))
+                                else (if (perms[k] == "admins") I18n.s(R.string.admins_only) else I18n.s(R.string.everyone)),
                                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -349,7 +349,7 @@ private fun GroupPermDraftDialog(perms: MutableMap<String, String>, onDismiss: (
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("تم") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(I18n.s(R.string.done)) } }
     )
 }
 

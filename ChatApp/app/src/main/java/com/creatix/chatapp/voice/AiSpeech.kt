@@ -25,6 +25,8 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * قراءة ردود المساعد بصوت (Groq TTS عن طريق الـ Worker).
@@ -136,7 +138,7 @@ object AiSpeech {
     ): String? {
         // سقف بسيط: أطول رد بنقراه أول ١٢٠٠ حرف بس، عشان الرد الطويل مياكلش الحد اليومي كله
         val parts = chunks(text.take(1200))
-        if (parts.isEmpty()) return "مفيش نص أقدر أقراه في الرسالة دي"
+        if (parts.isEmpty()) return I18n.s(R.string.theres_no_text_i_can_read_in_message)
         val files = ArrayList<File>()
         for ((i, part) in parts.withIndex()) {
             val f = cacheFile(context, key, i, part)
@@ -147,7 +149,7 @@ object AiSpeech {
                     return e.message
                 } catch (e: Exception) {
                     Log.w(TAG, "tts fetch failed: ${e.message}")
-                    return "مش قادر أجيب الصوت دلوقتي، جرّب تاني"
+                    return I18n.s(R.string.cant_get_voice_right_now_try_again)
                 }
             }
             files.add(f)
@@ -190,13 +192,13 @@ object AiSpeech {
                 val took = System.currentTimeMillis() - startedAt
                 try { p.release() } catch (_: Exception) {}
                 if (player === p) player = null
-                if (took < 400L) fail("الملف الصوتي طلع مش سليم، دوس تاني") else answer(null)
+                if (took < 400L) fail(I18n.s(R.string.audio_file_came_out_broken_tap_again)) else answer(null)
             }
             mp.setOnErrorListener { p, what, extra ->
                 Log.w(TAG, "media error what=$what extra=$extra")
                 try { p.release() } catch (_: Exception) {}
                 if (player === p) player = null
-                fail("الصوت مش راضي يشتغل على التليفون")
+                fail(I18n.s(R.string.sound_wont_play_phone))
                 true
             }
             mp.prepare()
@@ -209,7 +211,7 @@ object AiSpeech {
             Log.w(TAG, "play failed: ${e.message}")
             try { mp.release() } catch (_: Exception) {}
             if (player === mp) player = null
-            fail("الصوت مش راضي يشتغل على التليفون")
+            fail(I18n.s(R.string.sound_wont_play_phone))
         }
     }
 
@@ -226,14 +228,14 @@ object AiSpeech {
                 val raw = resp.body?.string().orEmpty()
                 val why = try { JSONObject(raw).optString("error") } catch (e: Exception) { "" }
                 throw LimitError(
-                    if (why == "rate_minute") "استنى دقيقة وجرّب تاني، الصوت بيتبعت على أجزاء"
-                    else "الحد اليومي للصوت خلص. استنى شوية وجرّب تاني"
+                    if (why == "rate_minute") I18n.s(R.string.wait_minute_try_again_voice_sent_in_parts)
+                    else I18n.s(R.string.daily_voice_limit_used_up_wait_bit_try)
                 )
             }
             if (!resp.isSuccessful) {
                 val raw = resp.body?.string().orEmpty()
                 val why = try { JSONObject(raw).optString("error") } catch (e: Exception) { "" }
-                if (why == "tts not configured") throw LimitError("الصوت مش متظبط على السيرفر دلوقتي")
+                if (why == "tts not configured") throw LimitError(I18n.s(R.string.voice_isnt_set_up_server_right_now))
                 throw Exception("TTS HTTP ${resp.code}: ${raw.take(150)}")
             }
             val raw = resp.body?.bytes() ?: throw Exception("empty body")

@@ -304,10 +304,10 @@ fun GroupChatScreen(
                         val isMuted = muteKey in com.creatix.chatapp.util.MuteStore.muted
                         com.creatix.chatapp.ui.components.TipIconButton(
                             if (isMuted) com.creatix.chatapp.R.drawable.ic_app_bell_off else com.creatix.chatapp.R.drawable.ic_app_bell,
-                            if (isMuted) I18n.s(R.string.notifications) else "اكتم الجروب",
+                            if (isMuted) I18n.s(R.string.notifications) else I18n.s(R.string.mute_group),
                             {
                                 com.creatix.chatapp.util.MuteStore.setMuted(muteCtx, muteKey, !isMuted)
-                                android.widget.Toast.makeText(muteCtx, if (!isMuted) "اتكتم الجروب" else I18n.s(R.string.notifications), android.widget.Toast.LENGTH_SHORT).show()
+                                android.widget.Toast.makeText(muteCtx, if (!isMuted) I18n.s(R.string.group_muted) else I18n.s(R.string.notifications), android.widget.Toast.LENGTH_SHORT).show()
                             },
                             tint = MaterialTheme.colorScheme.onSurface
                         )
@@ -392,7 +392,7 @@ fun GroupChatScreen(
                             value = tfv,
                             onValueChange = { tfv = it; text = it.text },
                             modifier = Modifier.fillMaxWidth().onFocusChanged { composerFocused = it.isFocused },
-                            placeholder = { Text("اكتب رسالة للجروب...") },
+                            placeholder = { Text(I18n.s(R.string.type_message_group)) },
                             shape = RoundedCornerShape(24.dp),
                             maxLines = 4,
                             colors = OutlinedTextFieldDefaults.colors(
@@ -510,7 +510,7 @@ fun GroupChatScreen(
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(painter = androidx.compose.ui.res.painterResource(R.drawable.ic_app_pin), contentDescription = "مثبتة", modifier = Modifier.size(14.dp).padding(end = 8.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Icon(painter = androidx.compose.ui.res.painterResource(R.drawable.ic_app_pin), contentDescription = I18n.s(R.string.pinned_2), modifier = Modifier.size(14.dp).padding(end = 8.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
                     Column(modifier = Modifier.weight(1f)) {
                         Text((p["senderName"] as? String).orEmpty(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         Text((p["text"] as? String).orEmpty(), maxLines = 2, style = MaterialTheme.typography.bodySmall)
@@ -555,8 +555,8 @@ fun GroupChatScreen(
 
             val typingText = when (typingNames.size) {
                 0 -> null
-                1 -> "${typingNames[0]} بيكتب دلوقتي..."
-                else -> "${typingNames.joinToString("، ")} بيكتبوا دلوقتي..."
+                1 -> I18n.s(R.string.typing_3, typingNames[0])
+                else -> I18n.s(R.string.typing_4, typingNames.joinToString(I18n.s(R.string.list_separator)))
             }
             if (typingText != null) {
                 Text(
@@ -652,7 +652,7 @@ fun GroupChatScreen(
                         if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) startVideoNote()
                         else vnPermLauncher.launch(android.Manifest.permission.CAMERA)
                     }
-                    AttachmentType.LIVE_LOCATION -> android.widget.Toast.makeText(context, "الموقع المباشر متاح في الشات الخاص بس", android.widget.Toast.LENGTH_SHORT).show()
+                    AttachmentType.LIVE_LOCATION -> android.widget.Toast.makeText(context, I18n.s(R.string.live_location_works_in_private_chats_only), android.widget.Toast.LENGTH_SHORT).show()
                     AttachmentType.LOCATION -> shareLocation()
                     else -> { /* مش مدعوم هنا (كاميرا/جهة اتصال/استطلاع/مناسبة/ملصق) */ }
                 }

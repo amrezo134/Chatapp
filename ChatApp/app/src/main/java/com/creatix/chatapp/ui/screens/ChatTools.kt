@@ -209,7 +209,7 @@ fun DisappearAction(tools: ChatTools, canChange: Boolean = true) {
 @Composable
 fun DisappearDialog(tools: ChatTools, canChange: Boolean = true, onDismiss: () -> Unit) {
     run {
-        val opts = listOf(0L to I18n.s(R.string.off_2), 86_400_000L to I18n.s(R.string.24_hours), 7 * 86_400_000L to I18n.s(R.string.7_days), 90 * 86_400_000L to I18n.s(R.string.90_days))
+        val opts = listOf(0L to I18n.s(R.string.off_2), 86_400_000L to I18n.s(R.string.hours_24), 7 * 86_400_000L to I18n.s(R.string.days_7), 90 * 86_400_000L to I18n.s(R.string.days_90))
         AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text(I18n.s(R.string.disappearing_messages)) },

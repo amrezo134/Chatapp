@@ -520,11 +520,11 @@ internal fun ImageEditorDialog(
                             )
                         }
                         if (mode == EMode.DRAW) {
-                            listOf(0.006f to "رفيع", 0.012f to "وسط", 0.024f to "سميك").forEach { (w, label) ->
+                            listOf(0.006f to I18n.s(R.string.thin), 0.012f to I18n.s(R.string.medium), 0.024f to I18n.s(R.string.thick)).forEach { (w, label) ->
                                 FilterChip(selected = thick == w, onClick = { thick = w; EditToolState.thick = w }, label = { Text(label) })
                             }
                         } else {
-                            FilterChip(selected = false, onClick = { askText = true }, label = { Text("أضف نص") })
+                            FilterChip(selected = false, onClick = { askText = true }, label = { Text(I18n.s(R.string.add_text)) })
                         }
                     }
                 }
@@ -535,7 +535,7 @@ internal fun ImageEditorDialog(
                         Modifier.fillMaxWidth().padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("سُمك القلم", color = com.creatix.chatapp.ui.theme.OnDark, fontSize = 12.sp)
+                        Text(I18n.s(R.string.pen_thickness), color = com.creatix.chatapp.ui.theme.OnDark, fontSize = 12.sp)
                         Slider(
                             value = thick,
                             onValueChange = { thick = it; EditToolState.thick = it },
@@ -796,7 +796,7 @@ internal fun ImageEditorDialog(
 
                 if (mode == EMode.TEXT) {
                     Text(
-                        "زاوية: ${lastRot.toInt()}° — اسحب للتحريك، اقرص للتكبير، لف للدوران",
+                        I18n.s(R.string.angle_drag_move_pinch_zoom_twist_rotate, lastRot.toInt()),
                         color = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.75f),
                         fontSize = 11.sp,
                         modifier = Modifier.padding(horizontal = 10.dp)
@@ -805,7 +805,7 @@ internal fun ImageEditorDialog(
 
                 if (mode == EMode.CROP) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { applyCrop() }) { Text("تطبيق القص") }
+                        Button(onClick = { applyCrop() }) { Text(I18n.s(R.string.apply_crop)) }
                         TextButton(onClick = { crop = floatArrayOf(0f, 0f, 1f, 1f); mode = EMode.NONE }) { Text(I18n.s(R.string.cancel), color = com.creatix.chatapp.ui.theme.OnDark) }
                     }
                 }
@@ -819,7 +819,7 @@ internal fun ImageEditorDialog(
                     onPick = { st ->
                         showStickerPicker = false
                         if (st.isVideo) {
-                            android.widget.Toast.makeText(ctx, "الملصقات المتحركة مش مدعومة في المحرر لسه", android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(ctx, I18n.s(R.string.animated_stickers_arent_supported_in), android.widget.Toast.LENGTH_SHORT).show()
                         } else {
                             scope.launch {
                                 val sb = withContext(Dispatchers.IO) { loadStickerBitmap(st) }
@@ -897,7 +897,7 @@ internal fun ImageEditorDialog(
                             decorationBox = { inner ->
                                 if (caption.isEmpty()) {
                                     Text(
-                                        "اكتب تعليق على الصورة...",
+                                        I18n.s(R.string.add_caption),
                                         color = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.55f),
                                         fontSize = 14.sp
                                     )
@@ -939,7 +939,7 @@ internal fun ImageEditorDialog(
         androidx.compose.runtime.LaunchedEffect(Unit) { focus.requestFocus() }
         AlertDialog(
             onDismissRequest = { askText = false },
-            title = { Text("اكتب النص") },
+            title = { Text(I18n.s(R.string.type_text)) },
             text = {
                 OutlinedTextField(
                     value = value,
@@ -1015,7 +1015,7 @@ private fun VideoTrimDialog(source: ByteArray, onDone: (ByteArray) -> Unit, onSk
     Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize(), color = com.creatix.chatapp.ui.theme.ScrimBlack) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(16.dp)) {
-                Text("قص الفيديو", color = com.creatix.chatapp.ui.theme.OnDark, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(I18n.s(R.string.trim_video), color = com.creatix.chatapp.ui.theme.OnDark, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf(f1, f2).forEach { fr ->
@@ -1042,7 +1042,7 @@ private fun VideoTrimDialog(source: ByteArray, onDone: (ByteArray) -> Unit, onSk
                         enabled = !busy
                     )
                     Text(
-                        "من ${editFmt(range.start.toLong())} لـ ${editFmt(range.endInclusive.toLong())} (${editFmt((range.endInclusive - range.start).toLong())} من ${editFmt(durMs)})",
+                        I18n.s(R.string.from_to_of, editFmt(range.start.toLong()), editFmt(range.endInclusive.toLong()), editFmt((range.endInclusive - range.start).toLong()), editFmt(durMs)),
                         color = com.creatix.chatapp.ui.theme.OnDark, style = MaterialTheme.typography.bodyMedium
                     )
                 }
@@ -1052,13 +1052,13 @@ private fun VideoTrimDialog(source: ByteArray, onDone: (ByteArray) -> Unit, onSk
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(10.dp))
-                        Text("بجهّز الفيديو...", color = com.creatix.chatapp.ui.theme.OnDark)
+                        Text(I18n.s(R.string.preparing_video), color = com.creatix.chatapp.ui.theme.OnDark)
                     }
                 }
                 Spacer(Modifier.weight(1f))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     TextButton(enabled = !busy, onClick = onCancel) { Text(I18n.s(R.string.cancel), color = com.creatix.chatapp.ui.theme.OnDark) }
-                    TextButton(enabled = !busy, onClick = onSkip) { Text("إرسال كله", color = com.creatix.chatapp.ui.theme.OnDark) }
+                    TextButton(enabled = !busy, onClick = onSkip) { Text(I18n.s(R.string.send_all), color = com.creatix.chatapp.ui.theme.OnDark) }
                     Button(
                         enabled = !busy && tmp != null,
                         modifier = Modifier.weight(1f),
@@ -1071,11 +1071,11 @@ private fun VideoTrimDialog(source: ByteArray, onDone: (ByteArray) -> Unit, onSk
                                     context, Uri.fromFile(tmp!!), range.start.toLong(), range.endInclusive.toLong()
                                 )
                                 busy = false
-                                if (out == null) error = "معرفتش أقص الفيديو، جرب تاني أو ابعته كله"
+                                if (out == null) error = I18n.s(R.string.couldnt_trim_video_try_again_send_all)
                                 else onDone(out)
                             }
                         }
-                    ) { Text("قص وإرسال") }
+                    ) { Text(I18n.s(R.string.trim_send)) }
                 }
             }
         }
@@ -1211,12 +1211,12 @@ internal fun EditorToolStrip(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.Top
     ) {
-        EditorToolTile(R.drawable.ic_app_crop, "قص", mode == EMode.CROP, onCrop)
-        EditorToolTile(R.drawable.ic_app_rotate, "تدوير", false, onRotate)
-        EditorToolTile(R.drawable.ic_app_sliders, "تعديل", false, onAdjust)
-        EditorToolTile(R.drawable.ic_app_brush, "رسم", mode == EMode.DRAW, onDraw)
-        EditorToolTile(R.drawable.ic_app_text, "نص", mode == EMode.TEXT, onText)
-        EditorToolTile(R.drawable.ic_app_arrow, "سهم", mode == EMode.ARROW, onArrow)
+        EditorToolTile(R.drawable.ic_app_crop, I18n.s(R.string.crop), mode == EMode.CROP, onCrop)
+        EditorToolTile(R.drawable.ic_app_rotate, I18n.s(R.string.rotate), false, onRotate)
+        EditorToolTile(R.drawable.ic_app_sliders, I18n.s(R.string.adjust), false, onAdjust)
+        EditorToolTile(R.drawable.ic_app_brush, I18n.s(R.string.draw), mode == EMode.DRAW, onDraw)
+        EditorToolTile(R.drawable.ic_app_text, I18n.s(R.string.text), mode == EMode.TEXT, onText)
+        EditorToolTile(R.drawable.ic_app_arrow, I18n.s(R.string.arrow), mode == EMode.ARROW, onArrow)
         EditorToolTile(R.drawable.ic_app_emoji, I18n.s(R.string.sticker), false, onSticker)
     }
 }
@@ -1264,21 +1264,21 @@ internal fun AdjustPanel(
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("سطوع", color = com.creatix.chatapp.ui.theme.OnDark, fontSize = 11.sp)
+            Text(I18n.s(R.string.brightness), color = com.creatix.chatapp.ui.theme.OnDark, fontSize = 11.sp)
             Slider(
                 value = bright, onValueChange = onBright, valueRange = -0.35f..0.35f,
                 modifier = Modifier.weight(1f).padding(start = 8.dp)
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("تباين", color = com.creatix.chatapp.ui.theme.OnDark, fontSize = 11.sp)
+            Text(I18n.s(R.string.contrast), color = com.creatix.chatapp.ui.theme.OnDark, fontSize = 11.sp)
             Slider(
                 value = contrast, onValueChange = onContrast, valueRange = 0.5f..1.8f,
                 modifier = Modifier.weight(1f).padding(start = 8.dp)
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onApply) { Text("تطبيق") }
+            Button(onClick = onApply) { Text(I18n.s(R.string.apply)) }
             TextButton(onClick = onCancel) { Text(I18n.s(R.string.cancel), color = com.creatix.chatapp.ui.theme.OnDark) }
         }
     }

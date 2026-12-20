@@ -59,7 +59,7 @@ fun PeoplePickerSheet(
     header: String = "",
     searchable: Boolean = false,
     multiSelect: Boolean = false,
-    confirmLabel: String = "تم",
+    confirmLabel: String = I18n.s(R.string.done),
     preselect: Set<String> = emptySet(),
     extraTop: (@Composable () -> Unit)? = null,
     onPickPerson: (ChatUser) -> Unit = {},
@@ -95,7 +95,7 @@ internal fun PeoplePickerContent(
     header: String = "",
     searchable: Boolean = false,
     multiSelect: Boolean = false,
-    confirmLabel: String = "تم",
+    confirmLabel: String = I18n.s(R.string.done),
     preselect: Set<String> = emptySet(),
     extraTop: (@Composable () -> Unit)? = null,
     onPickPerson: (ChatUser) -> Unit = {},
@@ -133,7 +133,7 @@ internal fun PeoplePickerContent(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("دور بالاسم أو اليوزرنيم...") },
+                placeholder = { Text(I18n.s(R.string.search_name_username)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
             )
@@ -159,7 +159,7 @@ internal fun PeoplePickerContent(
                 }
             }
             if (filteredPeople.isNotEmpty()) {
-                item { PickerSectionTitle("الأشخاص") }
+                item { PickerSectionTitle(I18n.s(R.string.people)) }
                 items(filteredPeople, key = { "p" + it.uid }) { u ->
                     PickerRow(
                         name = u.displayName.ifBlank { u.email },
@@ -179,7 +179,7 @@ internal fun PeoplePickerContent(
             if (filteredPeople.isEmpty() && filteredGroups.isEmpty()) {
                 item {
                     Text(
-                        "مفيش نتايج",
+                        I18n.s(R.string.no_results_2),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 13.sp,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)

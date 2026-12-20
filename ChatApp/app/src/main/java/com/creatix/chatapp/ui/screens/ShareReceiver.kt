@@ -20,6 +20,8 @@ import com.creatix.chatapp.viewmodel.ChatViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /** محتوى جاي من "مشاركة" في تطبيق تاني (ملفات و/أو نص) مستني المستخدم يختار الشات. */
 class SharedData(val uris: List<Uri>, val text: String)
@@ -107,7 +109,7 @@ fun ShareTargetPicker(chatViewModel: ChatViewModel, myUid: String) {
                     failed++
                     // بنقول سبب الفشل الحقيقي في اللوج، والمستخدم بيشوف رسالة مفهومة
                     android.util.Log.e("ShareReceiver", "share send failed: ${e.javaClass.simpleName} - ${e.message}", e)
-                    Toast.makeText(context, friendlyError(e, "فشل إرسال ملف"), Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, friendlyError(e, I18n.s(R.string.couldnt_send_file)), Toast.LENGTH_LONG).show()
                 }
             }
             if (payload.text.isNotBlank()) {
@@ -121,16 +123,16 @@ fun ShareTargetPicker(chatViewModel: ChatViewModel, myUid: String) {
                     android.util.Log.e("ShareReceiver", "share text failed: ${e.message}", e)
                 }
             }
-            Toast.makeText(context, if (failed == 0) "اتبعت" else "اتبعت ما عدا $failed ملف", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, if (failed == 0) I18n.s(R.string.sent) else I18n.s(R.string.sent_except_files, failed), Toast.LENGTH_SHORT).show()
             },
             clear = { ShareInbox.data = null }
         )
     }
 
-    val summary = (if (d.uris.isNotEmpty()) "${d.uris.size} ملف" else "") +
-        (if (d.uris.isNotEmpty() && d.text.isNotBlank()) " + " else "") + (if (d.text.isNotBlank()) "نص" else "")
+    val summary = (if (d.uris.isNotEmpty()) I18n.s(R.string.files_3, d.uris.size) else "") +
+        (if (d.uris.isNotEmpty() && d.text.isNotBlank()) " + " else "") + (if (d.text.isNotBlank()) I18n.s(R.string.text) else "")
     PeoplePickerSheet(
-        title = "ابعت لـ...",
+        title = I18n.s(R.string.send_2),
         people = users,
         groups = groups,
         header = summary,

@@ -23,9 +23,9 @@ import com.creatix.chatapp.i18n.I18n
 fun LoginGuardCard() {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text(" التحقق بخطوتين (كود الدخول)", fontWeight = FontWeight.SemiBold)
+            Text(I18n.s(R.string.two_step_check_login_code), fontWeight = FontWeight.SemiBold)
             Text(
-                "الحماية شغالة إجباري لكل الحسابات ومش ممكن تتقفل: أي دخول من جهاز جديد بيطلب كود من ٦ أرقام بيوصل لتطبيق رَسْل بريد (لازم يكون متثبت ومسجل بنفس الحساب ومعمول له 12 كلمة استرجاع).",
+                I18n.s(R.string.protection_every_account_cant_turned_off),
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -70,7 +70,7 @@ fun LoginCodeGate(onOk: () -> Unit, onSignedOut: (() -> Unit)? = null) {
             }
         } catch (e: Exception) {
             ask = true
-            error = "معرفتش أتحقق من الحماية: ${friendlyError(e, I18n.s(R.string.try_again_2))}"
+            error = I18n.s(R.string.couldnt_check_protection, friendlyError(e, I18n.s(R.string.try_again_2)))
         } finally { busy = false }
     }
     if (!ask) return
@@ -78,19 +78,19 @@ fun LoginCodeGate(onOk: () -> Unit, onSignedOut: (() -> Unit)? = null) {
     if (needsMailPin) {
         AlertDialog(
             onDismissRequest = { },
-            title = { Text("مطلوب إعداد رَسْل بريد") },
+            title = { Text(I18n.s(R.string.rasl_mail_setup_needed)) },
             text = {
                 Text(
-                    "حماية حسابك إجبارية. افتح تطبيق رَسْل بريد، سجل دخول بنفس الإيميل والباسورد، واعمل 12 كلمة الاسترجاع (أو وافق على الجهاز من جهاز قديم). بعدها ارجع هنا واضغط \"تم\". محادثاتك وبياناتك في مكانها وتقدر ترجع في أي وقت.",
+                    I18n.s(R.string.account_protection_required_open_rasl_mail),
                     style = MaterialTheme.typography.bodySmall
                 )
                 MailMissingNotice(mailInstalled)
             },
             confirmButton = {
-                TextButton(enabled = !busy, onClick = { ask = false; attempt++ }) { Text("تم، تحقق") }
+                TextButton(enabled = !busy, onClick = { ask = false; attempt++ }) { Text(I18n.s(R.string.done_check)) }
             },
             dismissButton = {
-                TextButton(onClick = { FirebaseAuth.getInstance().signOut(); ask = false; onSignedOut?.invoke() }) { Text("تسجيل خروج") }
+                TextButton(onClick = { FirebaseAuth.getInstance().signOut(); ask = false; onSignedOut?.invoke() }) { Text(I18n.s(R.string.sign_out)) }
             }
         )
         return
@@ -98,15 +98,15 @@ fun LoginCodeGate(onOk: () -> Unit, onSignedOut: (() -> Unit)? = null) {
 
     AlertDialog(
         onDismissRequest = { },
-        title = { Text("اكتب الكود") },
+        title = { Text(I18n.s(R.string.type_code)) },
         text = {
             Column {
                 Text(
                     when (reason) {
-                        "تفعيل الحساب" -> "لازم نتأكد من حسابك. "
-                        "تفعيل حماية الدخول" -> "الحماية بخطوتين إجبارية لكل الحسابات. "
-                        else -> "الجهاز ده جديد على حسابك. "
-                    } + "بعتنا كود من ٦ أرقام لتطبيق رَسْل بريد: افتحه (أول مرة وافق على الجهاز من جهازك القديم أو اكتب كلمات الاسترجاع)، وهتلاقي الكود في الوارد (صالح ١٠ دقايق).",
+                        "تفعيل الحساب" -> I18n.s(R.string.we_need_confirm_account)
+                        "تفعيل حماية الدخول" -> I18n.s(R.string.two_step_protection_required_every_account)
+                        else -> I18n.s(R.string.device_new_account)
+                    } + I18n.s(R.string.we_sent_6_digit_code_rasl_mail_app_open),
                     style = MaterialTheme.typography.bodySmall
                 )
                 MailMissingNotice(mailInstalled)
@@ -116,7 +116,7 @@ fun LoginCodeGate(onOk: () -> Unit, onSignedOut: (() -> Unit)? = null) {
                     label = { Text(I18n.s(R.string.code)) }
                 )
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                TextButton(enabled = !busy, onClick = { ask = false; attempt++ }) { Text("ابعت كود جديد") }
+                TextButton(enabled = !busy, onClick = { ask = false; attempt++ }) { Text(I18n.s(R.string.send_new_code)) }
             }
         },
         confirmButton = {
@@ -131,7 +131,7 @@ fun LoginCodeGate(onOk: () -> Unit, onSignedOut: (() -> Unit)? = null) {
                         onOk()
                     }
                 } else error = r
-            }) { Text("تأكيد") }
+            }) { Text(I18n.s(R.string.confirm)) }
         },
         dismissButton = {
             TextButton(onClick = { FirebaseAuth.getInstance().signOut(); ask = false; input = ""; error = null; onSignedOut?.invoke() }) { Text(I18n.s(R.string.cancel)) }

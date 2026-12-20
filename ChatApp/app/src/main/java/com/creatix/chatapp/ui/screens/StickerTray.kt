@@ -57,14 +57,14 @@ fun StickerTray(
     menuFor?.let { st ->
         AlertDialog(
             onDismissRequest = { menuFor = null },
-            title = { Text("الملصق") },
+            title = { Text(I18n.s(R.string.sticker_3)) },
             text = {
                 Column {
                     TextButton(onClick = {
                         favs = if (st.id in favs) favs - st.id else favs + st.id
                         sp.edit().putStringSet("favs", favs).apply(); menuFor = null
-                    }) { Text(if (st.id in favs) I18n.s(R.string.remove_favorites) else " ضيف للمفضلة") }
-                    TextButton(onClick = { menuFor = null; onDelete(st) }) { Text("مسح الملصق", color = MaterialTheme.colorScheme.error) }
+                    }) { Text(if (st.id in favs) I18n.s(R.string.remove_favorites) else I18n.s(R.string.add_favorites_2)) }
+                    TextButton(onClick = { menuFor = null; onDelete(st) }) { Text(I18n.s(R.string.delete_sticker), color = MaterialTheme.colorScheme.error) }
                 }
             },
             confirmButton = { TextButton(onClick = { menuFor = null }) { Text(I18n.s(R.string.close)) } }
@@ -118,15 +118,15 @@ internal fun StickerTrayContent(
         Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "الملصقات",
+                    I18n.s(R.string.stickers_2),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
-                TipIconButton(com.creatix.chatapp.R.drawable.ic_app_close, "قفل", onClose)
+                TipIconButton(com.creatix.chatapp.R.drawable.ic_app_close, I18n.s(R.string.close_2), onClose)
             }
             Text(
-                "دوس على ملصق يتبعت · ضغطة طويلة للمفضلة أو المسح · المفضلة ثم الأحدث استخدامًا فوق",
+                I18n.s(R.string.tap_sticker_send_long_press_favorite),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -138,7 +138,7 @@ internal fun StickerTrayContent(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        "لسه مفيش ملصقات. اعمل أول ملصق من زرار + تحت.",
+                        I18n.s(R.string.no_stickers_yet_make_first_one_button),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -175,7 +175,7 @@ internal fun StickerTrayContent(
                             if (st.id in favs) {
                                 Icon(
                                     painter = androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_star),
-                                    contentDescription = "مفضل",
+                                    contentDescription = I18n.s(R.string.favorite_2),
                                     tint = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.align(Alignment.TopStart).padding(3.dp).size(13.dp)
                                 )
@@ -183,7 +183,7 @@ internal fun StickerTrayContent(
                             if (st.hasSound) {
                                 Icon(
                                     painter = androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_volume),
-                                    contentDescription = "بصوت",
+                                    contentDescription = I18n.s(R.string.sound),
                                     tint = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.align(Alignment.BottomEnd).padding(3.dp).size(13.dp)
                                 )
@@ -195,13 +195,13 @@ internal fun StickerTrayContent(
 
             Spacer(Modifier.height(10.dp))
             OutlinedButton(onClick = onOpenLibrary, modifier = Modifier.fillMaxWidth()) {
-                Text("المكتبة العامة (بحث)")
+                Text(I18n.s(R.string.public_library_search))
             }
             Spacer(Modifier.height(6.dp))
             Button(onClick = onNew, modifier = Modifier.fillMaxWidth()) {
                 Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_plus), contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("ملصق جديد (صورة أو فيديو قصير)")
+                Text(I18n.s(R.string.new_sticker_photo_short_video))
             }
         }
     }
@@ -229,7 +229,7 @@ private fun StickerVideoThumb(st: Sticker, modifier: Modifier = Modifier) {
     if (b != null) {
         androidx.compose.foundation.Image(
             bitmap = b.asImageBitmap(),
-            contentDescription = "ملصق فيديو",
+            contentDescription = I18n.s(R.string.video_sticker),
             contentScale = ContentScale.Fit,
             modifier = modifier
         )
@@ -237,7 +237,7 @@ private fun StickerVideoThumb(st: Sticker, modifier: Modifier = Modifier) {
         Box(modifier, contentAlignment = Alignment.Center) {
             Icon(
                 painter = androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_video),
-                contentDescription = "ملصق فيديو",
+                contentDescription = I18n.s(R.string.video_sticker),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp)
             )

@@ -991,4 +991,6 @@
     <string name="wait_minute_try_again_voice_sent_in_parts">استنى دقيقة وجرّب تاني، الصوت بيتبعت على أجزاء</string>
     <string name="daily_voice_limit_used_up_wait_bit_try">الحد اليومي للصوت خلص. استنى شوية وجرّب تاني</string>
     <string name="voice_isnt_set_up_server_right_now">الصوت مش متظبط على السيرفر دلوقتي</string>
+    <!-- عنوان إشعار جروب: اسم الجروب - اسم اللي بعت -->
+    <string name="group_title_minus">%1$s - %2$s</string>
 </resources>

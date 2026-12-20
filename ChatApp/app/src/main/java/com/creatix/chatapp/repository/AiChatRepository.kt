@@ -163,9 +163,14 @@ object AiChatRepository {
     // الـ keys كلها على السيرفر، مفيش أي key جوه التطبيق.
 
     private const val HISTORY_LIMIT = 20
-    private const val SYSTEM_PROMPT =
-        "أنت مساعد ذكي ودود جوه تطبيق دردشة اسمه Chatapp. " +
-            "رد بلغة المستخدم (افتراضيًا العربي المصري) بشكل مختصر ومفيد وودود."
+    // المساعد بيرد بلغة التطبيق اللي المستخدم اختارها (عربي/إنجليزي)
+    private val SYSTEM_PROMPT: String
+        get() = if (I18n.current() == I18n.EN)
+            "You are a friendly assistant inside a chat app called RASL. " +
+                "Reply in English, briefly, helpfully and in a friendly tone."
+        else
+            "أنت مساعد ذكي ودود جوه تطبيق دردشة اسمه RASL. " +
+                "رد بالمصري بشكل مختصر ومفيد وودود."
     private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
     private val aiHttp = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)

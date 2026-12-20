@@ -564,6 +564,25 @@ class ChatRepository {
             eventTitle.isNotBlank() -> I18n.s(R.string.event_2, eventTitle)
             else -> text
         }
+        // نوع المعاينة عشان الإشعار يتكتب بلغة اللي هيستقبله، مش لغة اللي بعت
+        val previewKind = when {
+            text.isNotBlank() -> ""
+            fileType == "image" -> "image"
+            fileType == "video" -> "video"
+            fileType == "audio" -> "audio"
+            fileType == "document" -> "document"
+            fileType == "sticker" -> "sticker"
+            contactName.isNotBlank() -> "contact"
+            pollQuestion.isNotBlank() -> "poll"
+            eventTitle.isNotBlank() -> "event"
+            else -> ""
+        }
+        val previewArg = when {
+            contactName.isNotBlank() -> contactName
+            pollQuestion.isNotBlank() -> pollQuestion
+            eventTitle.isNotBlank() -> eventTitle
+            else -> ""
+        }
 
         val docRef = if (presetId != null) chatRef.collection("messages").document(presetId) else chatRef.collection("messages").document()
         val message = Message(
@@ -625,13 +644,19 @@ class ChatRepository {
             // من الـ worker: نستنى تأكيد السيرفر قبل ما نمسح الملف المحفوظ
             withTimeout(90_000L) { docRef.set(wireMessage).await() }
             cacheMarkSynced(privateKey(chatId), message.id)
-            notifyReceiver(context, senderId, receiverId, if (encPeer != null) wireMessage.text else previewText)
+            notifyReceiver(
+                context, senderId, receiverId, if (encPeer != null) wireMessage.text else previewText,
+                previewKind = previewKind, previewArg = previewArg
+            )
         } else docRef.set(wireMessage)
             .addOnSuccessListener {
                 bgScope.launch {
                     cacheMarkSynced(privateKey(chatId), message.id)
                     // بعد ما الرسالة اتسجلت على السيرفر، ابعت إشعار push للمستقبل
-                    notifyReceiver(context, senderId, receiverId, if (encPeer != null) wireMessage.text else previewText)
+                    notifyReceiver(
+                context, senderId, receiverId, if (encPeer != null) wireMessage.text else previewText,
+                previewKind = previewKind, previewArg = previewArg
+            )
                 }
             }
             .addOnFailureListener { e ->
@@ -677,14 +702,23 @@ class ChatRepository {
     /** تنبيه لصاحب الرسالة إن حد تفاعل عليها (شات خاص) */
     suspend fun notifyReaction(context: Context, me: String, owner: String, emoji: String) {
         if (owner.isBlank() || owner == me) return
-        notifyReceiver(context, me, owner, I18n.s(R.string.reacted_message, emoji))
+        notifyReceiver(context, me, owner, I18n.s(R.string.reacted_message, emoji), kind = "reaction", emoji = emoji)
     }
 
     /**
      * بيجيب توكن المستقبل واسم المرسل، وبيبعت الإشعار مباشرة.
      * لو فشل الإرسال (النت مقطوع، التوكن قديم..) الرسالة نفسها متأثرتش، بنسجل الخطأ بس.
      */
-    private suspend fun notifyReceiver(context: Context, senderId: String, receiverId: String, text: String) {
+    private suspend fun notifyReceiver(
+        context: Context,
+        senderId: String,
+        receiverId: String,
+        text: String,
+        kind: String = "message",
+        previewKind: String = "",
+        previewArg: String = "",
+        emoji: String = ""
+    ) {
         try {
             val receiverDoc = db.collection("users").document(receiverId).get().await()
             val receiverToken = receiverDoc.getString("fcmToken")
@@ -703,7 +737,11 @@ class ChatRepository {
                 targetToken = receiverToken,
                 title = senderName,
                 body = text,
-                senderId = senderId
+                senderId = senderId,
+                kind = kind,
+                previewKind = previewKind,
+                previewArg = previewArg,
+                emoji = emoji
             )
             logDebug("success", "sent to $receiverId")
         } catch (e: Exception) {
@@ -1051,7 +1089,9 @@ class ChatRepository {
                 topic = "global_group",
                 title = I18n.s(R.string.global_group, senderName),
                 body = text,
-                senderId = senderId
+                senderId = senderId,
+                titleKind = "global",
+                name = senderName
             )
             logDebug("success", "group topic notification sent by $senderId")
         } catch (e: Exception) {
@@ -1380,10 +1420,12 @@ class ChatRepository {
                             context = context,
                             projectId = projectId,
                             targetToken = token,
-                            title = "$groupName - $senderName",
+                            title = I18n.s(R.string.group_title_minus, groupName, senderName),
                             body = text,
                             senderId = senderId,
-                            groupKey = "cg_$groupId"
+                            groupKey = "cg_$groupId",
+                            titleKind = "group",
+                            name = senderName
                         )
                         sent++
                     }

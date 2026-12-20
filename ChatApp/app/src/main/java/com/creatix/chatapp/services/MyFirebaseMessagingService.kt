@@ -185,12 +185,36 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             return
         }
 
-        val title = message.notification?.title
-            ?: message.data["title"]
-            ?: I18n.s(R.string.new_message)
-        val body = message.notification?.body
-            ?: message.data["body"]
+        // الإشعارات بتيجي data بس (الـ Worker مش بيكتب نص)، فالنص والعنوان بيتكوّنوا هنا
+        // بلغة الجهاز ده — مش بلغة اللي بعت.
+        val payload = message.data
+        val titleKind = payload["titleKind"].orEmpty()
+        val senderName = payload["name"].orEmpty()
+        val title = when (titleKind) {
+            "global" -> I18n.s(R.string.global_group, senderName)
+            "group" -> I18n.s(R.string.group_title_minus, payload["groupName"].orEmpty(), senderName)
+            else -> message.notification?.title
+                ?: payload["title"]
+                ?: I18n.s(R.string.new_message)
+        }
+        val rawBody = message.notification?.body
+            ?: payload["body"]
             ?: ""
+        val pushKind = payload["kind"].orEmpty()
+        val previewArg = payload["previewArg"].orEmpty()
+        val body = if (pushKind == "reaction") {
+            I18n.s(R.string.reacted_message, payload["emoji"].orEmpty())
+        } else when (payload["previewKind"].orEmpty()) {
+            "image" -> I18n.s(R.string.photo)
+            "video" -> I18n.s(R.string.video)
+            "audio" -> I18n.s(R.string.voice_note)
+            "document" -> I18n.s(R.string.document)
+            "sticker" -> I18n.s(R.string.sticker)
+            "contact" -> I18n.s(R.string.contact_2, previewArg)
+            "poll" -> I18n.s(R.string.poll_2, previewArg)
+            "event" -> I18n.s(R.string.event_2, previewArg)
+            else -> rawBody
+        }
         val senderUid = message.data["senderId"] ?: ""
         // إشعارات الجروبات: ماتعرضش للي بعت الرسالة نفسه
         val fromUid = message.data["fromUid"]
@@ -219,7 +243,12 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         val lockOn = com.creatix.chatapp.ui.AppLock.isEnabled(applicationContext)
         var notifKind = NotifType.TEXT
         val shownBody = if (lockOn || com.creatix.chatapp.util.NotifPrefs.hideContent(applicationContext)) I18n.s(R.string.new_message) else {
-            val generic = body.isBlank() || body == I18n.s(R.string.new_message)
+            // "رسالة جديدة" ممكن تكون بلغة المرسل (عربي أو إنجليزي) — في الحالتين بنجيب
+            // نص الرسالة الحقيقي من التليفون ونعرضه بلغة الجهاز ده
+            val generic = body.isBlank() ||
+                body == I18n.s(R.string.new_message) ||
+                body == I18n.str(I18n.AR, R.string.new_message) ||
+                body == I18n.str(I18n.EN, R.string.new_message)
             val local = if (generic) fetchPreview(senderUid, groupKey, fromUid) else null
             if (local != null) notifKind = local.kind
             local?.text ?: com.creatix.chatapp.util.E2eeGroup.decryptForTopic(groupKey.orEmpty(), com.creatix.chatapp.util.E2ee.decryptIfNeeded(body)).ifBlank { I18n.s(R.string.new_message) }

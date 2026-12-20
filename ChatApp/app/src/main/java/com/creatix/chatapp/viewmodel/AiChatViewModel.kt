@@ -23,11 +23,16 @@ import com.creatix.chatapp.R
 class AiChatViewModel : ViewModel() {
 
     private companion object {
-        /** في المكالمة بس: ردود قصيرة عشان تتقري بسرعة وتدخل في حدود الـ TTS */
-        const val CALL_SYSTEM_EXTRA =
-            "انت في مكالمة صوت. خلي ردك جملة أو جملتين قصيرين بالكتير، " +
-                "بأسلوب كلام مصري طبيعي، من غير نقاط ولا ماركداون ولا رموز، " +
-                "ومفيش أي حاجة مش هتتقال بصوت عالي."
+        /** في المكالمة بس: ردود قصيرة عشان تتقري بسرعة وتدخل في حدود الـ TTS — بلغة التطبيق */
+        val CALL_SYSTEM_EXTRA: String
+            get() = if (I18n.current() == I18n.EN)
+                "You are in a voice call. Keep the reply to one or two short sentences at most, " +
+                    "in natural spoken English, with no punctuation marks, no markdown and no symbols, " +
+                    "and nothing that wouldn't be said out loud."
+            else
+                "انت في مكالمة صوت. خلي ردك جملة أو جملتين قصيرين بالكتير، " +
+                    "بأسلوب كلام مصري طبيعي، من غير نقاط ولا ماركداون ولا رموز، " +
+                    "ومفيش أي حاجة مش هتتقال بصوت عالي."
     }
 
     private val greeting = AiChatMessage(

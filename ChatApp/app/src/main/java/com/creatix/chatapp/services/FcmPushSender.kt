@@ -52,15 +52,26 @@ object FcmPushSender {
 
     /** إشعار لتوكن معين. النص بيتخفي (إلا تنبيهات التفاعل اللي مش فيها نص رسالة). */
     @Suppress("UNUSED_PARAMETER")
+    /**
+     * إشعار رسالة/تفاعل. النص اللي بيظهر في الإشعار بيتحدد على جهاز اللي هيستقبله
+     * حسب لغته هو: بنبعت نوع الإشعار (kind) ونوع المعاينة (previewKind) وبنبعت
+     * body كمان كنسخة احتياطية لأي نسخة قديمة من التطبيق.
+     */
     suspend fun sendNotification(
         context: Context, projectId: String, targetToken: String,
         title: String, body: String, senderId: String,
-        groupKey: String? = null
+        groupKey: String? = null,
+        kind: String = "message",
+        previewKind: String = "",
+        previewArg: String = "",
+        emoji: String = ""
     ) {
         if (targetToken.isBlank()) return
-        val safeBody = if (body.startsWith("تفاعل")) body else GENERIC_BODY
-        val data = mutableMapOf("title" to title, "body" to safeBody, "senderId" to senderId)
+        val data = mutableMapOf("title" to title, "body" to body, "senderId" to senderId, "kind" to kind)
         if (!groupKey.isNullOrBlank()) data["groupKey"] = groupKey
+        if (previewKind.isNotBlank()) data["previewKind"] = previewKind
+        if (previewArg.isNotBlank()) data["previewArg"] = previewArg
+        if (emoji.isNotBlank()) data["emoji"] = emoji
         post("token", targetToken, data)
     }
 
@@ -75,8 +86,16 @@ object FcmPushSender {
     @Suppress("UNUSED_PARAMETER")
     suspend fun sendToTopic(
         context: Context, projectId: String, topic: String,
-        title: String, body: String, senderId: String
+        title: String, body: String, senderId: String,
+        titleKind: String = "", name: String = ""
     ) {
-        post("topic", topic, mapOf("title" to title, "body" to GENERIC_BODY, "fromUid" to senderId, "groupKey" to topic))
+        val data = mutableMapOf(
+            "title" to title, "body" to GENERIC_BODY, "fromUid" to senderId,
+            "groupKey" to topic, "kind" to "message"
+        )
+        // عنوان الإشعار بيتكوّن على جهاز المستقبل بلغته (اسم الجروب/الشخص هو اللي بيتبعت)
+        if (titleKind.isNotBlank()) data["titleKind"] = titleKind
+        if (name.isNotBlank()) data["name"] = name
+        post("topic", topic, data)
     }
 }

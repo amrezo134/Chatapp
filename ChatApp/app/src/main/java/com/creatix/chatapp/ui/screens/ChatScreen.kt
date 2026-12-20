@@ -1227,6 +1227,9 @@ private fun SwipeToReplyBubble(
     val density = LocalDensity.current
     val triggerPx = with(density) { 64.dp.toPx() }
     val maxSwipePx = with(density) { 96.dp.toPx() }
+    // في العربي السحب بيروح ناحية الشمال، وفي الإنجليزي ناحية اليمين.
+    // offsetX دايمًا موجب (مقدار السحب)، والاتجاه بيتحدد من هنا.
+    val swipeDir = if (androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) -1f else 1f
     val offsetX = remember(message.id) { Animatable(0f) }
     val scope = rememberCoroutineScope()
     var triggered by remember(message.id) { mutableStateOf(false) }
@@ -1246,7 +1249,7 @@ private fun SwipeToReplyBubble(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                .offset { IntOffset((offsetX.value * swipeDir).roundToInt(), 0) }
                 .pointerInput(message.id) {
                     detectHorizontalDragGestures(
                         onDragStart = { triggered = false },
@@ -1264,7 +1267,7 @@ private fun SwipeToReplyBubble(
                         },
                         onHorizontalDrag = { change, dragAmount ->
                             change.consume()
-                            val newValue = (offsetX.value + dragAmount).coerceIn(0f, maxSwipePx)
+                            val newValue = (offsetX.value + dragAmount * swipeDir).coerceIn(0f, maxSwipePx)
                             scope.launch { offsetX.snapTo(newValue) }
                         }
                     )

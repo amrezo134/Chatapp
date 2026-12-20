@@ -987,4 +987,5 @@
     <string name="wait_minute_try_again_voice_sent_in_parts">Wait a minute and try again, the voice is sent in parts</string>
     <string name="daily_voice_limit_used_up_wait_bit_try">The daily voice limit is used up. Wait a bit and try again.</string>
     <string name="voice_isnt_set_up_server_right_now">The voice isn\'t set up on the server right now</string>
+    <string name="group_title_minus">%1$s - %2$s</string>
 </resources>

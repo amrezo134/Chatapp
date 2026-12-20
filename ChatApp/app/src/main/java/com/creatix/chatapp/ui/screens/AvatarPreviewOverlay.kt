@@ -63,32 +63,13 @@ fun AvatarPreviewOverlay(
                     .fillMaxSize()
                     .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { }
             ) {
-                // شريط الاسم فوق خالص، والاسم على اليمين
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(Color.Black.copy(alpha = 0.75f))
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        name,
-                        color = Color.White,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(
                             Modifier
                                 .fillMaxWidth(0.44f)
                                 .aspectRatio(1f)
-                                .background(Color.Black),
-                            contentAlignment = Alignment.Center
+                                .background(Color.Black)
                         ) {
                             if (photoUrl.isNotBlank()) {
                                 AsyncImage(
@@ -102,7 +83,27 @@ fun AvatarPreviewOverlay(
                                     name.firstOrNull()?.toString() ?: "?",
                                     color = Color.White,
                                     fontSize = 64.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.align(Alignment.Center)
+                                )
+                            }
+                            // اسم الشخص/الجروب جوه الصورة نفسها: شريط شفاف فوق، والاسم على اليمين
+                            Row(
+                                Modifier
+                                    .align(Alignment.TopStart)
+                                    .fillMaxWidth()
+                                    .background(Color.Black.copy(alpha = 0.42f))
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    name,
+                                    color = Color.White,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }

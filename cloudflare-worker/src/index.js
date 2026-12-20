@@ -451,6 +451,28 @@ function recoverLimited(key, limit, windowMs) {
   return false;
 }
 
+// عدّاد دائم في Firestore: الذاكرة وحدها مش كفاية لأن الـ isolates بتتبدّل،
+// فالحد الحقيقي لازم يتسجل بره. مفتاح = hash للمفتاح + الساعة.
+async function durableBump(sa, token, key, limit) {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(key)));
+  const id = Array.from(digest.slice(0, 12)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  const url = `https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents/recover_rate/${id}`;
+  const headers = { "Authorization": `Bearer ${token}` };
+  let n = 0;
+  const r = await fetch(url, { headers });
+  if (r.ok) {
+    const j = await r.json();
+    n = Number((j.fields && j.fields.count && j.fields.count.integerValue) || 0);
+  }
+  if (n >= limit) return false;
+  await fetch(url, {
+    method: "PATCH",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ fields: { count: { integerValue: String(n + 1) }, at: { timestampValue: new Date().toISOString() } } }),
+  });
+  return true;
+}
+
 function jr(obj, status, cors) {
   return new Response(JSON.stringify(obj), { status, headers: { ...cors, "Content-Type": "application/json" } });
 }
@@ -475,6 +497,10 @@ async function handleRecover(request, env, cors) {
   try {
     const sa = await saFromEnv(env);
     const token = await googleAccessToken(sa, "https://www.googleapis.com/auth/cloud-platform");
+    // الحد الدائم: 5 في الساعة للحساب و10 للـ IP، والعدّاد في Firestore عشان يعيش بين الـ isolates
+    const bucket = Math.floor(Date.now() / 3600000);
+    if (!(await durableBump(sa, token, `em:${email}:${bucket}`, 5))) return jr({ error: "too_many" }, 429, cors);
+    if (!(await durableBump(sa, token, `ip:${ip}:${bucket}`, 10))) return jr({ error: "too_many" }, 429, cors);
     const lr = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${sa.project_id}/accounts:lookup`, {
       method: "POST", headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ email: [email] }),

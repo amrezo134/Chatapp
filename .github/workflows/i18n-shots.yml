@@ -2,6 +2,9 @@ name: i18n shots (branch only)
 
 # رسم الشاشات في العربي والإنجليزي لمراجعة الاتجاه — مفيش ريلليز ومفيش APK.
 on:
+  # مؤقتًا: بيتشغّل مع أي دفعة على فرع اللغة (workflow_dispatch مش متاح قبل ما الملف يوصل الفرع الافتراضي)
+  push:
+    branches: [ feat/i18n-ar-en ]
   workflow_dispatch:
 
 jobs:

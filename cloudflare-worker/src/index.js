@@ -502,8 +502,9 @@ async function handleRecover(request, env, cors) {
   if (recoverLimited(`em:${email}`, 5, 3600000)) return jr({ error: "too_many" }, 429, cors);
 
   try {
-    const sa = await saFromEnv(env);                                   // Firebase Auth admin
-    const fsSa = await saFromEnv(env, "STATS_SA_JSON");                // Firestore (نفس اللي بيستخدمه stats)
+    // نفس حساب الخدمة اللي بيستخدمه stats: هو اللي بيكلم Identity Toolkit وFirestore بالفعل
+    const sa = await saFromEnv(env, "STATS_SA_JSON");
+    const fsSa = sa;
     const token = await googleAccessToken(sa, "https://www.googleapis.com/auth/cloud-platform");
     const fsToken = await googleAccessToken(fsSa, "https://www.googleapis.com/auth/datastore");
     // الحد الدائم: 5 في الساعة للحساب و10 للـ IP، والعدّاد في Firestore عشان يعيش بين الـ isolates.
@@ -522,14 +523,14 @@ async function handleRecover(request, env, cors) {
       method: "POST", headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ email: [email] }),
     });
-    if (!lr.ok) return jr({ error: "server" }, 500, cors);
+    if (!lr.ok) return jr({ error: "server", detail: ("lookup " + lr.status + " " + (await lr.text()).slice(0, 200)) }, 500, cors);
     const lj = await lr.json();
     const uid = lj.users && lj.users[0] && lj.users[0].localId;
     if (!uid) return jr({ error: "bad_words" }, 401, cors);
     const dr = await fetch(`https://firestore.googleapis.com/v1/projects/${fsSa.project_id}/databases/(default)/documents/users/${uid}?mask.fieldPaths=mailPrivEnc`, {
       headers: { "Authorization": `Bearer ${fsToken}` },
     });
-    if (!dr.ok) return jr({ error: "server" }, 500, cors);
+    if (!dr.ok) return jr({ error: "server", detail: ("doc " + dr.status + " " + (await dr.text()).slice(0, 200)) }, 500, cors);
     const dj = await dr.json();
     const blob = dj.fields && dj.fields.mailPrivEnc && dj.fields.mailPrivEnc.stringValue;
     if (!blob) return jr({ error: "bad_words" }, 401, cors);

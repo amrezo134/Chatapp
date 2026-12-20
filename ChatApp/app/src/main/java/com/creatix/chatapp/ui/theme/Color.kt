@@ -7,10 +7,12 @@ import androidx.compose.ui.graphics.Color
 //  الأخضر هو اللون الوحيد المميز، والباقي درجات رمادي محايدة.
 // ============================================================
 
-// ===== الأخضر (اللون الوحيد) =====
-val AccentGreen = Color(0xFF1FA463)
-val AccentGreenDark = Color(0xFF16804C)
-val AccentGreenSoft = Color(0xFF25D366)
+// ===== لون التطبيق الأساسي =====
+// بيتغيّر من المظهر (خمس ألوان)، والأخضر هو الافتراضي.
+// الدوال دي بتقرا الاختيار الحالي، فأي مكان بيرسم بياخد اللون الجديد على طول.
+val AccentGreen: Color get() = com.creatix.chatapp.util.AccentPrefs.color
+val AccentGreenDark: Color get() = com.creatix.chatapp.util.AccentPrefs.dark
+val AccentGreenSoft: Color get() = com.creatix.chatapp.util.AccentPrefs.soft
 val OnAccent = Color(0xFFFFFFFF)
 
 // ===== الوضع الفاتح =====

@@ -673,6 +673,48 @@ internal fun AppearanceCard() {
                 }
             }
 
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "لون التطبيق",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(6.dp))
+            FlowRow {
+                val accentNow = com.creatix.chatapp.util.AccentPrefs.index
+                com.creatix.chatapp.util.AccentPrefs.choices.forEach { ch ->
+                    val picked = accentNow == ch.id
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .padding(end = 14.dp, bottom = 4.dp)
+                            .clickable { com.creatix.chatapp.util.AccentPrefs.set(ctx, ch.id) }
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(ch.color)
+                                .border(
+                                    width = if (picked) 2.dp else 1.dp,
+                                    color = if (picked) MaterialTheme.colorScheme.onSurface
+                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                                    shape = CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (picked) Icon(
+                                androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_check),
+                                contentDescription = null,
+                                tint = androidx.compose.ui.graphics.Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                        Text(ch.name, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+
             Spacer(Modifier.height(14.dp))
             Text(
                 "لون فقاعة الرسايل اللي بتبعتها",

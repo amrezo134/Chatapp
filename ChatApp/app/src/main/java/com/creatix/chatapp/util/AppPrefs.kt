@@ -24,6 +24,53 @@ object ThemePrefs {
     }
 }
 
+/**
+ * لون التطبيق الأساسي (الأكسنت). خمس ألوان بس، الأخضر هو الافتراضي،
+ * والاختيار بيتخزن على التليفون وبيتطبق على طول من غير ما التطبيق يتقفل.
+ */
+object AccentPrefs {
+    /** لون واحد من الخمسة: id ثابت، الاسم اللي بيظهر، واللون */
+    data class Choice(val id: Int, val name: String, val color: androidx.compose.ui.graphics.Color)
+
+    val choices = listOf(
+        Choice(0, "أخضر", androidx.compose.ui.graphics.Color(0xFF1FA463)),
+        Choice(1, "أزرق", androidx.compose.ui.graphics.Color(0xFF2F6FD0)),
+        Choice(2, "بنفسجي", androidx.compose.ui.graphics.Color(0xFF7A4FD0)),
+        Choice(3, "برتقالي", androidx.compose.ui.graphics.Color(0xFFC8621F)),
+        Choice(4, "وردي", androidx.compose.ui.graphics.Color(0xFFC2407F))
+    )
+
+    private var loaded = false
+    var index by androidx.compose.runtime.mutableIntStateOf(0); private set
+
+    val color: androidx.compose.ui.graphics.Color get() = choices.getOrElse(index) { choices[0] }.color
+    /** درجة أغمق — للجريدنت والضغط */
+    val dark: androidx.compose.ui.graphics.Color get() = mix(color, androidx.compose.ui.graphics.Color.Black, 0.25f)
+    /** درجة أفتح — للتدرجات */
+    val soft: androidx.compose.ui.graphics.Color get() = mix(color, androidx.compose.ui.graphics.Color.White, 0.30f)
+
+    private fun mix(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color, t: Float) =
+        androidx.compose.ui.graphics.Color(
+            red = a.red * (1 - t) + b.red * t,
+            green = a.green * (1 - t) + b.green * t,
+            blue = a.blue * (1 - t) + b.blue * t,
+            alpha = 1f
+        )
+
+    fun load(context: Context) {
+        if (loaded) return
+        index = context.applicationContext.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+            .getInt("accent", 0).coerceIn(0, choices.size - 1)
+        loaded = true
+    }
+
+    fun set(context: Context, value: Int) {
+        index = value.coerceIn(0, choices.size - 1)
+        context.applicationContext.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+            .edit().putInt("accent", index).apply()
+    }
+}
+
 /** إعدادات الإشعارات على الجهاز ده (بتتقرا من خدمة الإشعارات مباشرة) */
 object NotifPrefs {
     private fun p(c: Context) = c.applicationContext.getSharedPreferences("notif_prefs", Context.MODE_PRIVATE)

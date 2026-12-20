@@ -165,6 +165,7 @@ fun appIsDark(): Boolean {
     LocalIsDark.current?.let { return it }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     com.creatix.chatapp.util.ThemePrefs.load(ctx)
+    com.creatix.chatapp.util.AccentPrefs.load(ctx)
     return when (com.creatix.chatapp.util.ThemePrefs.mode) {
         1 -> false
         2 -> true

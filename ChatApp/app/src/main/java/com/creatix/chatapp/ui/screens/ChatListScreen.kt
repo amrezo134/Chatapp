@@ -571,28 +571,36 @@ fun ChatListScreen(
                         }
                     }
                 }
-                // قايمة واحدة: الأشخاص والجروبات والمساعد الذكي كلهم بنفس الترتيب —
-                // المثبت الأول، وبعده الأحدث رسالة فوق. مش الجروبات في بلوك لوحدها.
+                // الأقسام: كل مجتمع بلوك لوحده، والباقي (أشخاص + جروبات من غير مجتمع + المساعد الذكي)
+                // بلوك عادي. الترتيب بالرسالة الأحدث جوه كل بلوك، والبلوكات نفسها بالأحدث الأول.
                 val aiLast = aiConversations.firstOrNull()
-                val entries = buildList {
-                    groupsShown.forEach { g ->
-                        val key = com.creatix.chatapp.util.MuteStore.groupKey("cg_${g.id}")
-                        add(ChatEntry(key, groupLastTs(g), key in pinnedKeys, null, g, false))
-                    }
-                    usersShown.forEach { u ->
-                        val key = com.creatix.chatapp.util.MuteStore.userKey(u.uid)
-                        add(ChatEntry(key, lastFor(u)?.timestamp ?: 0L, key in pinnedKeys, u, null, false))
-                    }
-                    if (aiLast != null && passes("ai", 0, false) && (("ai" in archivedKeys) == showArchived)) {
-                        add(ChatEntry("ai", aiLast.updatedAt, "ai" in pinnedKeys, null, null, true))
-                    }
-                }.sortedWith(
-                    compareByDescending<ChatEntry> { it.pinned }
-                        .thenByDescending { it.ts }
-                        .thenBy { it.key }
-                )
+                val aiEntry = if (aiLast != null && passes("ai", 0, false) && (("ai" in archivedKeys) == showArchived)) {
+                    ChatEntry("ai", aiLast.updatedAt, "ai" in pinnedKeys, null, null, true)
+                } else null
+                fun userEntry(u: ChatUser): ChatEntry {
+                    val key = com.creatix.chatapp.util.MuteStore.userKey(u.uid)
+                    return ChatEntry(key, lastFor(u)?.timestamp ?: 0L, key in pinnedKeys, u, null, false)
+                }
+                fun groupEntry(g: ChatGroup): ChatEntry {
+                    val key = com.creatix.chatapp.util.MuteStore.groupKey("cg_${g.id}")
+                    return ChatEntry(key, groupLastTs(g), key in pinnedKeys, null, g, false)
+                }
+                val insideBlock = compareByDescending<ChatEntry> { it.pinned }
+                    .thenByDescending { it.ts }
+                    .thenBy { it.key }
+                val normalBlock = buildList {
+                    usersShown.forEach { add(userEntry(it)) }
+                    groupsShown.filter { it.community.isBlank() }.forEach { add(groupEntry(it)) }
+                    aiEntry?.let { add(it) }
+                }.sortedWith(insideBlock)
+                val communityBlocks = groupsShown
+                    .filter { it.community.isNotBlank() }
+                    .groupBy { it.community }
+                    .map { (name, gs) -> name to gs.map { groupEntry(it) }.sortedWith(insideBlock) }
+                    .sortedByDescending { it.second.maxOfOrNull { row -> row.ts } ?: 0L }
+                val sections = communityBlocks + listOf("" to normalBlock)
 
-                if (entries.isEmpty()) {
+                if (sections.all { it.second.isEmpty() }) {
                     item {
                         Box(
                             modifier = Modifier.fillMaxWidth().padding(32.dp),
@@ -617,64 +625,62 @@ fun ChatListScreen(
                     }
                 }
 
-                itemsIndexed(entries, key = { _, e -> "row_${e.key}" }) { index, e ->
-                    val group = e.group
-                    val user = e.user
-                    when {
-                        group != null -> {
-                            val prevCommunity = if (index > 0) entries[index - 1].group?.community.orEmpty() else ""
-                            Column {
-                                if (group.community.isNotBlank() && group.community != prevCommunity) {
-                                    SectionLabel(" ${group.community}")
-                                }
-                                CustomGroupRow(
-                                    group = group,
-                                    last = lastByChat["group:${group.id}"],
-                                    unreadCount = customGroupUnreadCounts[group.id] ?: 0,
-                                    onClick = {
-                                        com.creatix.chatapp.util.ChatFlags.unreadMarks.set(appCtx, com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}"), false)
-                                        gate(com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}")) { onOpenCustomGroup(group) }
-                                    },
-                                    onLongClick = { groupMuteTarget = group },
-                                    muted = com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in mutedKeys,
-                                    pinned = com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in pinnedKeys,
-                                    onOpenPhoto = { onOpenGroupAvatarPreview(group) }
-                                )
-                            }
-                        }
-                        user != null -> AnimatedListRow(index = index) {
-                            if (index > 0) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(start = 70.dp),
-                                    thickness = 0.6.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant
-                                )
-                            }
-                            UserRow(
-                                user = user,
-                                last = lastFor(user),
-                                isOnline = presenceMap[user.uid] == true && !user.hideOnline,
-                                isTyping = typingUsers[user.uid] == true,
-                                unread = unreadCounts[user.uid] ?: 0,
-                                sharedTransitionScope = sharedTransitionScope,
-                                animatedVisibilityScope = animatedVisibilityScope,
-                                onOpenProfilePhoto = onOpenProfilePhoto,
+                sections.forEach { (sectionName, rows) ->
+                    if (rows.isEmpty()) return@forEach
+                    if (sectionName.isNotBlank()) {
+                        item(key = "section_$sectionName") { SectionLabel(" $sectionName") }
+                    }
+                    itemsIndexed(rows, key = { _, e -> "row_${e.key}" }) { index, e ->
+                        val group = e.group
+                        val user = e.user
+                        when {
+                            group != null -> CustomGroupRow(
+                                group = group,
+                                last = lastByChat["group:${group.id}"],
+                                unreadCount = customGroupUnreadCounts[group.id] ?: 0,
                                 onClick = {
-                                    com.creatix.chatapp.util.ChatFlags.unreadMarks.set(appCtx, com.creatix.chatapp.util.MuteStore.userKey(user.uid), false)
-                                    gate(com.creatix.chatapp.util.MuteStore.userKey(user.uid)) { onOpenChat(user) }
+                                    com.creatix.chatapp.util.ChatFlags.unreadMarks.set(appCtx, com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}"), false)
+                                    gate(com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}")) { onOpenCustomGroup(group) }
                                 },
-                                onLongClick = { blockTarget = user },
-                                muted = com.creatix.chatapp.util.MuteStore.userKey(user.uid) in mutedKeys,
-                                pinned = com.creatix.chatapp.util.MuteStore.userKey(user.uid) in pinnedKeys
+                                onLongClick = { groupMuteTarget = group },
+                                muted = com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in mutedKeys,
+                                pinned = com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in pinnedKeys,
+                                onOpenPhoto = { onOpenGroupAvatarPreview(group) }
                             )
-                        }
-                        else -> AnimatedListRow(index = index) {
-                            AiChatRow(
-                                title = "المساعد الذكي",
-                                preview = aiLast?.title?.ifBlank { null } ?: "اسألني أي حاجة",
-                                time = e.ts,
-                                onClick = { gate("ai") { onOpenAiChat() } }
-                            )
+                            user != null -> AnimatedListRow(index = index) {
+                                if (index > 0) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 70.dp),
+                                        thickness = 0.6.dp,
+                                        color = MaterialTheme.colorScheme.outlineVariant
+                                    )
+                                }
+                                UserRow(
+                                    user = user,
+                                    last = lastFor(user),
+                                    isOnline = presenceMap[user.uid] == true && !user.hideOnline,
+                                    isTyping = typingUsers[user.uid] == true,
+                                    unread = unreadCounts[user.uid] ?: 0,
+                                    sharedTransitionScope = sharedTransitionScope,
+                                    animatedVisibilityScope = animatedVisibilityScope,
+                                    onOpenProfilePhoto = onOpenProfilePhoto,
+                                    onClick = {
+                                        com.creatix.chatapp.util.ChatFlags.unreadMarks.set(appCtx, com.creatix.chatapp.util.MuteStore.userKey(user.uid), false)
+                                        gate(com.creatix.chatapp.util.MuteStore.userKey(user.uid)) { onOpenChat(user) }
+                                    },
+                                    onLongClick = { blockTarget = user },
+                                    muted = com.creatix.chatapp.util.MuteStore.userKey(user.uid) in mutedKeys,
+                                    pinned = com.creatix.chatapp.util.MuteStore.userKey(user.uid) in pinnedKeys
+                                )
+                            }
+                            else -> AnimatedListRow(index = index) {
+                                AiChatRow(
+                                    title = "المساعد الذكي",
+                                    preview = aiLast?.title?.ifBlank { null } ?: "اسألني أي حاجة",
+                                    time = e.ts,
+                                    onClick = { gate("ai") { onOpenAiChat() } }
+                                )
+                            }
                         }
                     }
                 }

@@ -136,7 +136,8 @@ fun AppNavigation(
     // معاينة صورة البروفايل من قايمة الشات (شخص أو جروب) + بروفايل جهة الاتصال من زر «معلومات»
     var avatarUser by remember { mutableStateOf<ChatUser?>(null) }
     var avatarGroup by remember { mutableStateOf<ChatGroup?>(null) }
-    var avatarInfoUser by remember { mutableStateOf<ChatUser?>(null) }
+    // لو المستخدم طلب «معلومات» من المعاينة: بنفتح الشات وبعدها بروفايل جهة الاتصال الحقيقي
+    var openProfileFor by remember { mutableStateOf<String?>(null) }
     fun startAvatarCall(u: ChatUser, video: Boolean) {
         if (u.uid.isBlank()) return
         context.startActivity(
@@ -158,7 +159,7 @@ fun AppNavigation(
             onMessage = { val id = u.uid; avatarUser = null; navController.navigate(Routes.chat(id)) },
             onVoiceCall = { startAvatarCall(u, false) },
             onVideoCall = { startAvatarCall(u, true) },
-            onInfo = { avatarUser = null; avatarInfoUser = u }
+            onInfo = { avatarUser = null; openProfileFor = u.uid; navController.navigate(Routes.chat(u.uid)) }
         )
     }
     avatarGroup?.let { g ->
@@ -172,29 +173,6 @@ fun AppNavigation(
             onVideoCall = { },
             onInfo = { val id = g.id; avatarGroup = null; navController.navigate(Routes.groupInfo(id)) }
         )
-    }
-    avatarInfoUser?.let { u ->
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { avatarInfoUser = null },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            com.creatix.chatapp.ui.screens.ContactProfileContent(
-                user = u,
-                lastSeenText = "",
-                media = emptyList(),
-                muted = false,
-                onToggleMute = { },
-                onOpenAllMedia = { avatarInfoUser = null },
-                onMessage = { avatarInfoUser = null; navController.navigate(Routes.chat(u.uid)) },
-                onCall = { avatarInfoUser = null; startAvatarCall(u, false) },
-                onVideoCall = { avatarInfoUser = null; startAvatarCall(u, true) },
-                onSearch = { avatarInfoUser = null },
-                onClearChat = { avatarInfoUser = null },
-                onBlock = { avatarInfoUser = null },
-                onReport = { avatarInfoUser = null },
-                onBack = { avatarInfoUser = null }
-            )
-        }
     }
 
     // لو جاي فاتح التطبيق من إشعار رسالة، نفتحله المحادثة بتاعة اللي بعتها على طول
@@ -398,6 +376,8 @@ fun AppNavigation(
                         chatViewModel = chatViewModel,
                         otherUser = u,
                         onBack = { navController.popBackStack() },
+                        openProfileOnStart = openProfileFor == u.uid,
+                        onProfileRequestConsumed = { openProfileFor = null },
                         onOpenProfilePhoto = {
                             navController.navigate(Routes.profilePhoto(u.uid, false))
                         },

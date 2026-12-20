@@ -106,6 +106,8 @@ fun ChatScreen(
     otherUser: ChatUser,
     onBack: () -> Unit,
     onOpenProfilePhoto: () -> Unit,
+    openProfileOnStart: Boolean = false,
+    onProfileRequestConsumed: () -> Unit = {},
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope
 ) {
@@ -454,7 +456,8 @@ fun ChatScreen(
     }
 
     // بروفايل جهة الاتصال: بيتفتح من الضغط على الاسم في الهيدر
-    var showContactProfile by remember { mutableStateOf(false) }
+    var showContactProfile by remember { mutableStateOf(openProfileOnStart) }
+    LaunchedEffect(Unit) { if (openProfileOnStart) onProfileRequestConsumed() }
     // نفس معاينة الصورة بتاعة قايمة الشات، بس من صورة البروفايل اللي فوق في هيدر الشات
     var showAvatarPreview by remember { mutableStateOf(false) }
     // الحظر والإبلاغ من بروفايل جهة الاتصال

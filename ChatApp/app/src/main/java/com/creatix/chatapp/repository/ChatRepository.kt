@@ -1115,6 +1115,7 @@ class ChatRepository {
             permInviteShare = perms["permInviteShare"] ?: "admins",
             permSendHistory = perms["permSendHistory"] ?: "all",
             permEditSettings = perms["permEditSettings"] ?: "all",
+            permAppointAdmins = perms["permAppointAdmins"] ?: "admins",
             onlyAdminsSend = perms["onlyAdminsSend"] == "admins",
             disappearMs = disappearMs,
             disappearSince = if (disappearMs > 0) System.currentTimeMillis() else 0L,

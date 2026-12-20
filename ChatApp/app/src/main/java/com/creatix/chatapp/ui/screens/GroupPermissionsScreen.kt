@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Share
@@ -35,7 +36,8 @@ private enum class GroupPerm(val field: String, val title: String, val icon: Ima
     INVITE_SHARE("permInviteShare", "مشاركة الدعوة للانضمام", Icons.Filled.Share, "من يمكنه مشاركة الدعوة"),
     SEND_MESSAGES("onlyAdminsSend", "إرسال رسائل جديدة", Icons.Filled.Send, "من يمكنه إرسال رسائل جديدة"),
     SEND_HISTORY("permSendHistory", "إرسال سجل الرسائل", Icons.Filled.History, "من يمكنه إرسال سجل الرسائل"),
-    EDIT_SETTINGS("permEditSettings", "تعديل إعدادات المجموعة", Icons.Filled.Edit, "من يمكنه تعديل إعدادات المجموعة")
+    EDIT_SETTINGS("permEditSettings", "تعديل إعدادات المجموعة", Icons.Filled.Edit, "من يمكنه تعديل إعدادات المجموعة"),
+    APPOINT_ADMINS("permAppointAdmins", "تعيين المشرفين", Icons.Filled.ManageAccounts, "من يمكنه تعيين المشرفين")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,6 +57,7 @@ fun GroupPermissionsScreen(
         GroupPerm.SEND_MESSAGES -> if (group.onlyAdminsSend) "admins" else "all"
         GroupPerm.SEND_HISTORY -> group.permSendHistory
         GroupPerm.EDIT_SETTINGS -> group.permEditSettings
+        GroupPerm.APPOINT_ADMINS -> group.permAppointAdmins
     }
 
     val target = editing
@@ -145,6 +148,7 @@ fun GroupPermissionsScreen(
             PermRow(GroupPerm.SEND_HISTORY, labelOf(valueOf(GroupPerm.SEND_HISTORY)), enabled = canEdit) { editing = GroupPerm.SEND_HISTORY }
             SectionLabel("إدارة المجموعة")
             PermRow(GroupPerm.EDIT_SETTINGS, labelOf(valueOf(GroupPerm.EDIT_SETTINGS)), enabled = canEdit) { editing = GroupPerm.EDIT_SETTINGS }
+            PermRow(GroupPerm.APPOINT_ADMINS, labelOf(valueOf(GroupPerm.APPOINT_ADMINS)), enabled = canEdit) { editing = GroupPerm.APPOINT_ADMINS }
             Spacer(Modifier.height(24.dp))
         }
     }

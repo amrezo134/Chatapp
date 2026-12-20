@@ -281,7 +281,7 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             "name", "photoUrl", "bio", "community", "inviteCode",
             "onlyAdminsSend", "joinApproval",
-            "permAddMembers", "permInviteShare", "permSendHistory", "permEditSettings"
+            "permAddMembers", "permInviteShare", "permSendHistory", "permEditSettings", "permAppointAdmins"
           ]) &&
           (request.auth.uid in resource.data.adminIds ||
            resource.data.get('permEditSettings', 'all') != 'admins')
@@ -311,10 +311,14 @@ service cloud.firestore {
           resource.data.get('adminIds', []).hasAll(request.resource.data.get('adminIds', [])) &&
           (request.auth.uid == resource.data.ownerId || !(request.auth.uid in request.resource.data.memberIds))
         ) ||
-        // صاحب الجروب بس يقدر يضيف مشرفين جدد (من غير ما يشيل حد موجود)
+        // تعيين/شيل مشرفين: المشرفين دايمًا، وأي عضو لو إذن "تعيين المشرفين" مفتوح للجميع.
+        // صاحب الجروب مايتشالش من المشرفين بأي حال.
         (
-          request.auth.uid == resource.data.ownerId &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(["adminIds"]) &&
+          (
+            request.auth.uid in resource.data.adminIds ||
+            resource.data.get('permAppointAdmins', 'admins') != 'admins'
+          ) &&
           request.resource.data.adminIds.hasAll([resource.data.ownerId])
         )
       );

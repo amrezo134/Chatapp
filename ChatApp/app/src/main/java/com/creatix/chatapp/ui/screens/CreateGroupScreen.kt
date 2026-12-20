@@ -70,7 +70,8 @@ fun CreateGroupScreen(
             "permInviteShare" to "admins",
             "permSendHistory" to "all",
             "permEditSettings" to "all",
-            "onlyAdminsSend" to "all"
+            "onlyAdminsSend" to "all",
+            "permAppointAdmins" to "admins"
         )
     }
 
@@ -297,7 +298,8 @@ private fun GroupPermDraftDialog(perms: MutableMap<String, String>, onDismiss: (
         Triple("permInviteShare", "مشاركة الدعوة للانضمام", "من يمكنه مشاركة الدعوة"),
         Triple("onlyAdminsSend", "إرسال رسائل جديدة", "من يمكنه إرسال رسائل جديدة"),
         Triple("permSendHistory", "إرسال سجل الرسائل", "من يمكنه إرسال سجل الرسائل"),
-        Triple("permEditSettings", "تعديل إعدادات المجموعة", "من يمكنه تعديل إعدادات المجموعة")
+        Triple("permEditSettings", "تعديل إعدادات المجموعة", "من يمكنه تعديل إعدادات المجموعة"),
+        Triple("permAppointAdmins", "تعيين المشرفين", "من يمكنه تعيين المشرفين")
     )
     var open by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     val cur = open

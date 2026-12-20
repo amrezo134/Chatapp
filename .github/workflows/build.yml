@@ -126,3 +126,19 @@ jobs:
         with:
           name: mail-debug
           path: MailApp/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish mail APK to the new account (ahmadorabon/RM)
+        env:
+          GH_TOKEN: ${{ secrets.NEW_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK=MailApp/app/build/outputs/apk/debug/app-debug.apk
+          ls -l "$APK"
+          VN=$(grep -oP 'versionName\s*=\s*"\K[^"]+' MailApp/app/build.gradle.kts | head -1)
+          cp "$APK" "/tmp/Rasl-Mail-v${VN}.apk"
+          if ! gh release view build-latest --repo ahmadorabon/RM >/dev/null 2>&1; then
+            gh release create build-latest --repo ahmadorabon/RM --target main \
+              --title "Rasl Mail build" --notes "أحدث بناء من الحساب القديم"
+          fi
+          gh release upload build-latest "/tmp/Rasl-Mail-v${VN}.apk" --repo ahmadorabon/RM --clobber
+          echo "published Rasl-Mail-v${VN}.apk to ahmadorabon/RM"

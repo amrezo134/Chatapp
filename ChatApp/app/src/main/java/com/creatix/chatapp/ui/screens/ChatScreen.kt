@@ -445,12 +445,20 @@ fun ChatScreen(
 
     com.creatix.chatapp.ui.AutoScrollToBottom(listState, messages.size)
 
+    // حالة الطرف التاني بتيجي من نبضات الأجهزة في RTDB، مش من علم "online" القديم في Firestore
+    // (العلم ده كان بيفضل true للأبد لو التطبيق اتقفل بالعافية أو التليفون اتطفي)
+    val presenceFlow = remember(otherUser.uid) { chatViewModel.presenceOf(otherUser.uid) }
+    val livePresence by presenceFlow.collectAsState(
+        initial = com.creatix.chatapp.repository.PresenceRepository.Presence(online = false, lastSeen = 0L)
+    )
+
     // سطر آخر ظهور تحت الاسم: متصل الآن / آخر ظهور ... / فاضي لو الطرف مخبّي حالته
     fun headerLastSeen(u: ChatUser): String = when {
         // المستخدم قافل عرض آخر ظهور: مايشوفش آخر ظهور حد، ومحدش يشوف آخر ظهوره
         !com.creatix.chatapp.util.LookPrefs.showLastSeen -> ""
         u.hideLastSeen || u.hideOnline -> ""
-        u.online -> "متصل الآن"
+        livePresence.online -> "متصل الآن"
+        livePresence.lastSeen > 0L -> "آخر ظهور " + chatTimeLabel(livePresence.lastSeen)
         u.lastSeen > 0L -> "آخر ظهور " + chatTimeLabel(u.lastSeen)
         else -> ""
     }

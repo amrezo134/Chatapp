@@ -40,6 +40,10 @@ class ChatViewModel(
     private val _presenceMap = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     val presenceMap: StateFlow<Map<String, Boolean>> = _presenceMap
 
+    /** حالة حساب واحد (متصل/آخر ظهور) — بتتحسب من نبضات الأجهزة، مش من علم قديم */
+    fun presenceOf(uid: String): kotlinx.coroutines.flow.Flow<com.creatix.chatapp.repository.PresenceRepository.Presence> =
+        presenceRepository.observePresence(uid)
+
     fun observePresence() {
         viewModelScope.launch {
             try {

@@ -4,6 +4,10 @@ name: Deploy mail web app to Cloudflare Pages
 # الـ workflow ده بيتشغّل من ريبو Chatapp لأنه هو اللي فيه مفاتيح Cloudflare.
 on:
   push:
+    # الديبلاي بيحصل على دفعة لفرع main بس. قبل كده كان بيحصل مع أي tag كمان،
+    # لأن عامل الـ paths لوحده بيطابق أي push — فوسم إصدار جديد كان بيعيد نشر الموقع بالغلط.
+    branches: [ main ]
+    tags-ignore: [ '**' ]
     paths:
       - '.github/workflows/mail-site-deploy.yml'
   workflow_dispatch:

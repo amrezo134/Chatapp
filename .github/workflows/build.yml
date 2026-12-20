@@ -48,11 +48,28 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleDebug
 
-      - name: Upload APK
+      - name: Upload APK (non-blocking - this account's artifact storage is full)
+        continue-on-error: true
         uses: actions/upload-artifact@v6
         with:
           name: app-debug
           path: ChatApp/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish APK to the new account (ahmadorabon/R)
+        env:
+          GH_TOKEN: ${{ secrets.NEW_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK=ChatApp/app/build/outputs/apk/debug/app-debug.apk
+          ls -l "$APK"
+          VN=$(grep -oP 'versionName\s*=\s*"\K[^"]+' ChatApp/app/build.gradle.kts | head -1)
+          cp "$APK" "/tmp/Rasl-v${VN}.apk"
+          if ! gh release view build-latest --repo ahmadorabon/R >/dev/null 2>&1; then
+            gh release create build-latest --repo ahmadorabon/R --target main \
+              --title "Rasl build" --notes "أحدث بناء من الحساب القديم"
+          fi
+          gh release upload build-latest "/tmp/Rasl-v${VN}.apk" --repo ahmadorabon/R --clobber
+          echo "published Rasl-v${VN}.apk to ahmadorabon/R"
 
   mail:
     runs-on: ubuntu-latest
@@ -103,7 +120,8 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleDebug
 
-      - name: Upload APK
+      - name: Upload APK (non-blocking - this account's artifact storage is full)
+        continue-on-error: true
         uses: actions/upload-artifact@v6
         with:
           name: mail-debug

@@ -131,13 +131,11 @@ fun ChatListScreen(
     val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     var gateKey by remember { mutableStateOf<String?>(null) }
     var gateOpen by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var gatePin by remember { mutableStateOf("") }
-    var gateWrong by remember { mutableStateOf(false) }
     val gateCtx = androidx.compose.ui.platform.LocalContext.current
     com.creatix.chatapp.util.ChatFlags.locked.load(gateCtx)
     fun gate(key: String, open: () -> Unit) {
         if (key in com.creatix.chatapp.util.ChatFlags.locked.keys && com.creatix.chatapp.ui.AppLock.isEnabled(gateCtx)) {
-            gatePin = ""; gateWrong = false; gateKey = key; gateOpen = open
+            gateKey = key; gateOpen = open
         } else open()
     }
     fun toggleChatLock(key: String) {
@@ -145,21 +143,9 @@ fun ChatListScreen(
             android.widget.Toast.makeText(gateCtx, "فعّل قفل التطبيق الأول من البروفايل", android.widget.Toast.LENGTH_LONG).show()
         } else com.creatix.chatapp.util.ChatFlags.locked.set(gateCtx, key, key !in com.creatix.chatapp.util.ChatFlags.locked.keys)
     }
-    if (gateKey != null) AlertDialog(
-        onDismissRequest = { gateKey = null },
-        title = { Text(" الشات مقفول") },
-        text = {
-            OutlinedTextField(value = gatePin, onValueChange = { gatePin = it.filter(Char::isDigit).take(8); gateWrong = false },
-                label = { Text("الكود") }, singleLine = true, isError = gateWrong,
-                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword))
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                if (com.creatix.chatapp.ui.AppLock.check(gateCtx, gatePin)) { val o = gateOpen; gateKey = null; o?.invoke() } else { gateWrong = true; gatePin = "" }
-            }) { Text("فتح") }
-        },
-        dismissButton = { TextButton(onClick = { gateKey = null }) { Text("إلغاء") } }
+    if (gateKey != null) com.creatix.chatapp.ui.ChatLockDialog(
+        onDismiss = { gateKey = null },
+        onUnlocked = { val o = gateOpen; gateKey = null; gateOpen = null; o?.invoke() }
     )
     var listPickTarget by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {

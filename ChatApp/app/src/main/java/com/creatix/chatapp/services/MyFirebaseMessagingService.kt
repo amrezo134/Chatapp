@@ -214,8 +214,10 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         if (isGroupNotif && !com.creatix.chatapp.util.NotifPrefs.groupsOn(applicationContext)) return
         if (!isGroupNotif && !com.creatix.chatapp.util.NotifPrefs.messagesOn(applicationContext)) return
         // الإشعار اللي جاي من السيرفر عام ("رسالة جديدة"): نص الرسالة بنجيبه إحنا على التليفون ونفكّه محليًا
+        // قفل التطبيق شغال = مفيش نص ولا ميديا في الإشعار: اسم اللي بعت بس + إن فيه رسالة
+        val lockOn = com.creatix.chatapp.ui.AppLock.isEnabled(applicationContext)
         var notifKind = NotifType.TEXT
-        val shownBody = if (com.creatix.chatapp.util.NotifPrefs.hideContent(applicationContext)) "رسالة جديدة" else {
+        val shownBody = if (lockOn || com.creatix.chatapp.util.NotifPrefs.hideContent(applicationContext)) "رسالة جديدة" else {
             val generic = body.isBlank() || body == "رسالة جديدة"
             val local = if (generic) fetchPreview(senderUid, groupKey, fromUid) else null
             if (local != null) notifKind = local.kind

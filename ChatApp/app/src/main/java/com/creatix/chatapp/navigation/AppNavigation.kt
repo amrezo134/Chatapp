@@ -118,6 +118,21 @@ fun AppNavigation(
         return
     }
 
+    // قفل المحادثة لازم يتطبّق كمان لو الدخول جاي من إشعار أو لينك chatapp://
+    var lockedTarget by remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun openIfUnlocked(key: String, action: () -> Unit) {
+        com.creatix.chatapp.util.ChatFlags.locked.load(context)
+        if (key in com.creatix.chatapp.util.ChatFlags.locked.keys && com.creatix.chatapp.ui.AppLock.isEnabled(context)) {
+            lockedTarget = action
+        } else action()
+    }
+    lockedTarget?.let {
+        com.creatix.chatapp.ui.ChatLockDialog(
+            onDismiss = { lockedTarget = null },
+            onUnlocked = { val a = lockedTarget; lockedTarget = null; a?.invoke() }
+        )
+    }
+
     // لو جاي فاتح التطبيق من إشعار رسالة، نفتحله المحادثة بتاعة اللي بعتها على طول
     LaunchedEffect(pendingChatUid) {
         val uid = pendingChatUid
@@ -127,8 +142,10 @@ fun AppNavigation(
             ?: chatViewModel.fetchUserByUid(uid)
 
         if (user != null) {
-            navController.navigate(Routes.chat(uid)) {
-                popUpTo(Routes.CHAT_LIST)
+            openIfUnlocked(com.creatix.chatapp.util.MuteStore.userKey(uid)) {
+                navController.navigate(Routes.chat(uid)) {
+                    popUpTo(Routes.CHAT_LIST)
+                }
             }
         }
         MyFirebaseMessagingService.clearConversation(
@@ -150,9 +167,13 @@ fun AppNavigation(
         val key = pendingGroupKey
         if (key.isNullOrBlank() || !authViewModel.isLoggedIn) return@LaunchedEffect
         if (key == "global_group") {
-            navController.navigate(Routes.GROUP_CHAT) { popUpTo(Routes.CHAT_LIST) }
+            openIfUnlocked(com.creatix.chatapp.util.MuteStore.groupKey(key)) {
+                navController.navigate(Routes.GROUP_CHAT) { popUpTo(Routes.CHAT_LIST) }
+            }
         } else if (key.startsWith("cg_")) {
-            navController.navigate(Routes.customGroup(key.removePrefix("cg_"))) { popUpTo(Routes.CHAT_LIST) }
+            openIfUnlocked(com.creatix.chatapp.util.MuteStore.groupKey(key)) {
+                navController.navigate(Routes.customGroup(key.removePrefix("cg_"))) { popUpTo(Routes.CHAT_LIST) }
+            }
         }
         MyFirebaseMessagingService.clearConversation(context, MyFirebaseMessagingService.keyForGroup(key))
         onPendingGroupKeyConsumed()

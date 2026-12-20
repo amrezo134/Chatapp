@@ -512,25 +512,24 @@ async function handleRecover(request, env, cors) {
     const bucket = Math.floor(Date.now() / 3600000);
     let okEm = false, okIp = false;
     try {
-      okEm = await durableBump(fsSa, fsToken, `em:${email}:${bucket}`, 100);
-      okIp = okEm ? await durableBump(fsSa, fsToken, `ip:${ip}:${bucket}`, 300) : true;
+      okEm = await durableBump(fsSa, fsToken, `em:${email}:${bucket}`, 5);
+      okIp = okEm ? await durableBump(fsSa, fsToken, `ip:${ip}:${bucket}`, 10) : true;
     } catch (e) {
-      const dbg = String((e && e.stack) || e).slice(0, 300);
-      return jr(dbg ? { error: "server", detail: dbg } : { error: "server" }, 500, cors);
+      return jr({ error: "server" }, 500, cors);
     }
     if (!okEm || !okIp) return jr({ error: "too_many" }, 429, cors);
     const lr = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${sa.project_id}/accounts:lookup`, {
       method: "POST", headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ email: [email] }),
     });
-    if (!lr.ok) return jr({ error: "server", detail: ("lookup " + lr.status + " " + (await lr.text()).slice(0, 200)) }, 500, cors);
+    if (!lr.ok) return jr({ error: "server" }, 500, cors);
     const lj = await lr.json();
     const uid = lj.users && lj.users[0] && lj.users[0].localId;
     if (!uid) return jr({ error: "bad_words" }, 401, cors);
     const dr = await fetch(`https://firestore.googleapis.com/v1/projects/${fsSa.project_id}/databases/(default)/documents/users/${uid}?mask.fieldPaths=mailPrivEnc`, {
       headers: { "Authorization": `Bearer ${fsToken}` },
     });
-    if (!dr.ok) return jr({ error: "server", detail: ("doc " + dr.status + " " + (await dr.text()).slice(0, 200)) }, 500, cors);
+    if (!dr.ok) return jr({ error: "server" }, 500, cors);
     const dj = await dr.json();
     const blob = dj.fields && dj.fields.mailPrivEnc && dj.fields.mailPrivEnc.stringValue;
     if (!blob) return jr({ error: "bad_words" }, 401, cors);
@@ -562,8 +561,7 @@ async function handleRecover(request, env, cors) {
     const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, enc.encode(`${header}.${claims}`));
     return jr({ customToken: `${header}.${claims}.${b64url(sig)}` }, 200, cors);
   } catch (e) {
-    const dbg = String((e && e.stack) || e).slice(0, 300);
-    return jr(dbg ? { error: "server", detail: dbg } : { error: "server" }, 500, cors);
+    return jr({ error: "server" }, 500, cors);
   }
 }
 

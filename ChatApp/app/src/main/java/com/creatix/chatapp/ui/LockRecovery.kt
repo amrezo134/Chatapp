@@ -47,5 +47,18 @@ object LockRecovery {
         return MessageDigest.isEqual(verifier.toByteArray(), hash(normalize(phrase), salt).toByteArray())
     }
 
+    /**
+     * التحقق مع مراعاة إن الكلمات ممكن تكون اتجدّدت في بريد رَسْل.
+     * لو الـ verifier المحفوظ بقى قديم، بنتحقق من mailPrivEnc مباشرة، ولو صح بنحدّث الـ verifier.
+     */
+    suspend fun verifyOrRefresh(c: Context, uid: String, phrase: String): Boolean {
+        if (verify(c, phrase)) return true
+        if (MailPhrase.verify(uid, phrase)) {
+            set(c, phrase)
+            return true
+        }
+        return false
+    }
+
     fun clear(c: Context) { p(c).edit().clear().commit() }
 }

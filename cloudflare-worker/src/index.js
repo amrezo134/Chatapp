@@ -436,6 +436,91 @@ async function handlePush(request, env, cors) {
   });
 }
 
+
+// ---------------- استرجاع الحساب بكلمات الاسترجاع ----------------
+// مقفول افتراضيًا: لازم RECOVERY_ENABLED=1 في الـ Worker. بيرجّع custom token بس، ومش بيلمس
+// باسورد حد. الكلمات بتتحقق على السيرفر بفك تشفير mailPrivEnc، ورد واحد لكل حالات الفشل عشان
+// مفيش تسريب لوجود الحساب.
+const recoverHits = new Map();
+
+function recoverLimited(key, limit, windowMs) {
+  const now = Date.now();
+  const arr = (recoverHits.get(key) || []).filter((t) => now - t < windowMs);
+  if (arr.length >= limit) { recoverHits.set(key, arr); return true; }
+  arr.push(now); recoverHits.set(key, arr);
+  return false;
+}
+
+function jr(obj, status, cors) {
+  return new Response(JSON.stringify(obj), { status, headers: { ...cors, "Content-Type": "application/json" } });
+}
+
+async function saFromEnv(env) {
+  if (!env.FCM_SA_JSON) throw new Error("no service account");
+  const raw = env.FCM_SA_JSON.trim();
+  return JSON.parse(raw.startsWith("{") ? raw : new TextDecoder().decode(Uint8Array.from(atob(raw), (c) => c.charCodeAt(0))));
+}
+
+async function handleRecover(request, env, cors) {
+  if (env.RECOVERY_ENABLED !== "1") return jr({ error: "disabled" }, 503, cors);
+  const ip = request.headers.get("CF-Connecting-IP") || "0.0.0.0";
+  if (recoverLimited(`ip:${ip}`, 10, 3600000)) return jr({ error: "too_many" }, 429, cors);
+  let body;
+  try { body = await request.json(); } catch { return jr({ error: "bad_request" }, 400, cors); }
+  const email = String(body.email || "").trim().toLowerCase();
+  const words = String(body.words || "").trim().toLowerCase().split(/\s+/).filter(Boolean).join(" ");
+  if (!email || !words) return jr({ error: "bad_request" }, 400, cors);
+  if (recoverLimited(`em:${email}`, 5, 3600000)) return jr({ error: "too_many" }, 429, cors);
+
+  try {
+    const sa = await saFromEnv(env);
+    const token = await googleAccessToken(sa, "https://www.googleapis.com/auth/cloud-platform");
+    const lr = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${sa.project_id}/accounts:lookup`, {
+      method: "POST", headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ email: [email] }),
+    });
+    const lj = await lr.json();
+    const uid = lj.users && lj.users[0] && lj.users[0].localId;
+    if (!uid) return jr({ error: "bad_words" }, 401, cors);
+    const dr = await fetch(`https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents/users/${uid}?mask.fieldPaths=mailPrivEnc`, {
+      headers: { "Authorization": `Bearer ${token}` },
+    });
+    if (!dr.ok) return jr({ error: "bad_words" }, 401, cors);
+    const dj = await dr.json();
+    const blob = dj.fields && dj.fields.mailPrivEnc && dj.fields.mailPrivEnc.stringValue;
+    if (!blob) return jr({ error: "bad_words" }, 401, cors);
+
+    const raw = Uint8Array.from(atob(blob), (c) => c.charCodeAt(0));
+    if (raw.length < 16 + 12 + 16) return jr({ error: "bad_words" }, 401, cors);
+    const salt = raw.slice(0, 16), iv = raw.slice(16, 28), ct = raw.slice(28);
+    const baseKey = await crypto.subtle.importKey("raw", enc.encode(words), "PBKDF2", false, ["deriveKey"]);
+    const aesKey = await crypto.subtle.deriveKey(
+      { name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" },
+      baseKey, { name: "AES-GCM", length: 256 }, false, ["decrypt"]
+    );
+    try {
+      await crypto.subtle.decrypt({ name: "AES-GCM", iv }, aesKey, ct);
+    } catch {
+      return jr({ error: "bad_words" }, 401, cors);
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+    const header = b64url(enc.encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
+    const claims = b64url(enc.encode(JSON.stringify({
+      iss: sa.client_email, sub: uid,
+      aud: "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit",
+      iat: now, exp: now + 3600,
+    })));
+    const pem = sa.private_key.replace(/-----[A-Z ]+-----/g, "").replace(/\s+/g, "");
+    const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+    const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, enc.encode(`${header}.${claims}`));
+    return jr({ customToken: `${header}.${claims}.${b64url(sig)}` }, 200, cors);
+  } catch (e) {
+    return jr({ error: "server" }, 500, cors);
+  }
+}
+
 export default {
   // كل نص ساعة (Cron Trigger مجاني) بنحدّث عدد الأعضاء
   async scheduled(event, env, ctx) {
@@ -457,6 +542,9 @@ export default {
     }
 
     if (url.pathname === "/push" && request.method === "POST") return handlePush(request, env, cors);
+
+    // استرجاع الحساب بكلمات الاسترجاع: مقفول افتراضيًا لحد ما المفتاح يتفعّل
+    if (url.pathname === "/auth/recover" && request.method === "POST") return handleRecover(request, env, cors);
 
     // مكتبة الملصقات العامة (قايمة، نشر، بلاغ، حذف، كلمات قريبة)
     if (url.pathname.startsWith("/sticker/")) {

@@ -761,7 +761,7 @@ fun CustomGroupChatScreen(
     }
     val currentViewingImage = viewingImageUrl
     if (currentViewingImage != null) {
-        ImageViewerDialog(url = currentViewingImage, onDismiss = { viewingImageUrl = null })
+        ImageViewerDialog(url = currentViewingImage, onDismiss = { viewingImageUrl = null }, noCache = currentViewingImage?.contains("_once_") == true)
     }
     val currentViewingVideo = viewingVideoUrl
     if (currentViewingVideo != null) {

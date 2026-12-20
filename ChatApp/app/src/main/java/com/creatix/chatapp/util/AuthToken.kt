@@ -3,7 +3,12 @@ package com.creatix.chatapp.util
 import android.net.Uri
 import android.os.Looper
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import java.io.File
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import java.util.concurrent.TimeUnit
@@ -57,8 +62,22 @@ object AuthToken {
      * مصدر وسائط لـ ExoPlayer: ملفات الـ Worker بتتفتح على OkHttp (مكتبة Media3 الرسمية) من غير redirect
      * ومعاها التوكن، وأي رابط تاني بيفضل على النقل العادي من غير أي توكن (شوف [RoutingMediaDataSource]).
      */
+    /** كاش الفيديو والصوت على القرص: الفيديو والستيكر المتحرك والرسايل الصوتية بتتحفظ أول مرة وبتتفرج بعدها أوفلاين */
+    @Volatile private var mediaCache: SimpleCache? = null
+
     @androidx.annotation.OptIn(UnstableApi::class)
-    fun mediaSourceFactory(context: android.content.Context): DefaultMediaSourceFactory =
-        DefaultMediaSourceFactory(context.applicationContext)
-            .setDataSourceFactory(AuthorizedMediaSources.factory(context))
+    fun mediaSourceFactory(context: android.content.Context): DefaultMediaSourceFactory {
+        val app = context.applicationContext
+        val cache = mediaCache ?: SimpleCache(
+            File(app.cacheDir, "media_cache"),
+            LeastRecentlyUsedCacheEvictor(300L * 1024 * 1024),
+            StandaloneDatabaseProvider(app)
+        ).also { mediaCache = it }
+        val cached = CacheDataSource.Factory()
+            .setCache(cache)
+            .setUpstreamDataSourceFactory(AuthorizedMediaSources.factory(app))
+            // لو الكاش بايظ ما نمنعش التشغيل: نكمّل من الشبكة
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        return DefaultMediaSourceFactory(app).setDataSourceFactory(cached)
+    }
 }

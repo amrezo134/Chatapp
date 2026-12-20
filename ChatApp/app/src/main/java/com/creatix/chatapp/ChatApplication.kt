@@ -25,9 +25,14 @@ class ChatApplication : Application(), ImageLoaderFactory {
         .diskCache {
             coil.disk.DiskCache.Builder()
                 .directory(cacheDir.resolve("image_cache"))
-                .maxSizePercent(0.02)
+                // ميزانية ثابتة بدل نسبة من القرص: الصور تفضل محفوظة لحد ما المساحة تحتاجها
+                .maxSizeBytes(300L * 1024 * 1024)
                 .build()
         }
+        // من غير ده Coil بيحترم Cache-Control اللي جاي من السيرفر (max-age=ساعة)،
+        // فالصور كانت بتترمي بعد ساعة وبتنزل تاني. الاستثناء الوحيد هو صور «مرة واحدة»
+        // ودي بتتظبط في طلبها نفسه بـ CachePolicy.DISABLED.
+        .respectCacheHeaders(false)
         .components {
             if (Build.VERSION.SDK_INT >= 28) add(ImageDecoderDecoder.Factory()) else add(GifDecoder.Factory())
         }

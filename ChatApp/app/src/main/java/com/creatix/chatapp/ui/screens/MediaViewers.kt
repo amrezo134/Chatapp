@@ -32,9 +32,13 @@ import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
+import coil.request.CachePolicy
+import coil.request.ImageRequest
 import com.creatix.chatapp.util.fileNameFromUrl
 import com.creatix.chatapp.util.rememberFileDownloader
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.creatix.chatapp.ui.theme.onSentBubble
 
 /**
@@ -95,7 +99,7 @@ private fun ViewerCircleButton(icon: Int, label: String, onClick: () -> Unit) {
  * فيوور صور بملء الشاشة: تكبير بالإصبعين، دبل تاب يكبّر ويرجّع، وتحميل من فوق.
  */
 @Composable
-fun ImageViewerDialog(url: String, onDismiss: () -> Unit) {
+fun ImageViewerDialog(url: String, onDismiss: () -> Unit, noCache: Boolean = false) {
     var scale by remember { mutableStateOf(1f) }
     var offsetX by remember { mutableStateOf(0f) }
     var offsetY by remember { mutableStateOf(0f) }
@@ -134,7 +138,12 @@ fun ImageViewerDialog(url: String, onDismiss: () -> Unit) {
                 }
         ) {
             AsyncImage(
-                model = url,
+                // صور «مرة واحدة» ما بتتحفظش لا في الذاكرة ولا على القرص
+                model = if (noCache) ImageRequest.Builder(LocalContext.current)
+                    .data(url)
+                    .diskCachePolicy(CachePolicy.DISABLED)
+                    .memoryCachePolicy(CachePolicy.DISABLED)
+                    .build() else url,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
@@ -265,10 +274,33 @@ fun DocumentViewerDialog(url: String, fileName: String, onDismiss: () -> Unit) {
 /**
  * مشغل صوت مضمّن جوه فقاعة الرسالة (تشغيل/إيقاف + شريط تقدّم + الوقت).
  */
+/**
+ * نسخة محلية من الرسالة الصوتية عشان تشتغل تاني من غير نت.
+ * الملف بيتحفظ في cacheDir/audio_cache باسم مشتق من الرابط.
+ */
+private fun cacheAudioFile(url: String, file: java.io.File) {
+    try {
+        if (file.exists() && file.length() > 0) return
+        val b = okhttp3.Request.Builder().url(url)
+        com.creatix.chatapp.util.AuthToken.headersFor(url).forEach { (k, v) -> b.header(k, v) }
+        okhttp3.OkHttpClient().newCall(b.build()).execute().use { r ->
+            if (!r.isSuccessful) return
+            file.parentFile?.mkdirs()
+            val body = r.body ?: return
+            body.byteStream().use { input -> file.outputStream().use { input.copyTo(it) } }
+        }
+    } catch (_: Exception) { }
+}
+
 @Composable
 fun AudioPlayerBubble(url: String, isMine: Boolean, fileName: String = "") {
     val context = LocalContext.current
     val download = rememberFileDownloader()
+    val scope = rememberCoroutineScope()
+    // نسخة محلية للصوت: أول تشغيل بينزّلها في الخلفية، وبعدها بتشتغل أوفلاين
+    val audioFile = remember(url) {
+        java.io.File(context.cacheDir, "audio_cache/" + Integer.toHexString(url.hashCode()) + ".audio")
+    }
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
     var isPrepared by remember { mutableStateOf(false) }
@@ -304,7 +336,12 @@ fun AudioPlayerBubble(url: String, isMine: Boolean, fileName: String = "") {
                 val mp = mediaPlayer
                 if (mp == null) {
                     val newMp = MediaPlayer().apply {
-                        setDataSource(context, Uri.parse(url), com.creatix.chatapp.util.AuthToken.headersFor(url))
+                        if (audioFile.exists() && audioFile.length() > 0) {
+                            setDataSource(audioFile.absolutePath)
+                        } else {
+                            setDataSource(context, Uri.parse(url), com.creatix.chatapp.util.AuthToken.headersFor(url))
+                            scope.launch(Dispatchers.IO) { cacheAudioFile(url, audioFile) }
+                        }
                         setOnPreparedListener {
                             isPrepared = true
                             duration = it.duration

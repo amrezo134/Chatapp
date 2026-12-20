@@ -116,6 +116,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
         com.creatix.chatapp.ui.AppLock.onColdStart(applicationContext)
         com.creatix.chatapp.ui.AppLock.clearLegacySecure(this)
+        com.creatix.chatapp.util.AccentPrefs.load(this)
         com.creatix.chatapp.ui.AppLock.applySecure(this)
         addContentView(androidx.compose.ui.platform.ComposeView(this).apply {
             setContent { ChatAppTheme { com.creatix.chatapp.ui.AppLockOverlay(this@MainActivity) } }

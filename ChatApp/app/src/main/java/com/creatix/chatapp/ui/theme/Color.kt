@@ -58,14 +58,15 @@ val SeenBlue = Color(0xFF2A9FD6)
 //  أسماء قديمة لسه مستخدمة في كام مكان — كلها بقت بتشاور على نفس التوكنز
 //  (عشان مفيش لون بنفسجي أو أزرق يفضل في التطبيق)
 // ============================================================
-val BrandPrimary = AccentGreen
-val BrandPrimaryDark = AccentGreenDark
-val BrandPrimaryLight = AccentGreenSoft
-val BrandSecondary = AccentGreenDark
-val BrandTertiary = AccentGreenSoft
-val GradientStart = AccentGreenDark
-val GradientMid = AccentGreen
-val GradientEnd = AccentGreen
+// كلها getters مش قيم ثابتة، عشان تتبع لون التطبيق اللي المستخدم اختاره
+val BrandPrimary: Color get() = AccentGreen
+val BrandPrimaryDark: Color get() = AccentGreenDark
+val BrandPrimaryLight: Color get() = AccentGreenSoft
+val BrandSecondary: Color get() = AccentGreenDark
+val BrandTertiary: Color get() = AccentGreenSoft
+val GradientStart: Color get() = AccentGreenDark
+val GradientMid: Color get() = AccentGreen
+val GradientEnd: Color get() = AccentGreen
 // الفقاعة الأغمق (اللي أنا ببعتها) بنص أبيض، في الوضعين
 val ReceivedNeutralLight = Color(0xFF44505C)
 val ReceivedPinkLight = Color(0xFFA62E5A)

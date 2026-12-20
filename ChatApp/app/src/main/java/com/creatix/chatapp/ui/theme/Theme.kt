@@ -11,16 +11,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-private val LightColors = lightColorScheme(
-    primary = AccentGreen,
+/** خلط لونين بنسبة — بيستخدم عشان درجات اللون الأساسي تتبع اختيار المستخدم */
+private fun mix(a: Color, b: Color, t: Float) = Color(
+    red = a.red * (1 - t) + b.red * t,
+    green = a.green * (1 - t) + b.green * t,
+    blue = a.blue * (1 - t) + b.blue * t,
+    alpha = 1f
+)
+
+private fun lightColors(accent: Color, accentDark: Color) = lightColorScheme(
+    primary = accent,
     onPrimary = OnAccent,
-    primaryContainer = Color(0xFFDFF3E6),
-    onPrimaryContainer = Color(0xFF0C3A24),
+    primaryContainer = mix(accent, Color.White, 0.85f),
+    onPrimaryContainer = mix(accent, Color.Black, 0.55f),
     secondary = LightOnSurfaceVariant,
     onSecondary = Color.White,
     secondaryContainer = Color(0xFFE7EBED),
     onSecondaryContainer = LightOnSurface,
-    tertiary = AccentGreenDark,
+    tertiary = accentDark,
     onTertiary = OnAccent,
     background = LightBackground,
     onBackground = LightOnSurface,
@@ -36,16 +44,16 @@ private val LightColors = lightColorScheme(
     inverseOnSurface = Color.White,
 )
 
-private val DarkColors = darkColorScheme(
-    primary = AccentGreen,
+private fun darkColors(accent: Color, accentSoft: Color) = darkColorScheme(
+    primary = accent,
     onPrimary = OnAccent,
-    primaryContainer = Color(0xFF173D2C),
-    onPrimaryContainer = Color(0xFFD8F3E1),
+    primaryContainer = mix(accent, Color.Black, 0.62f),
+    onPrimaryContainer = mix(accent, Color.White, 0.78f),
     secondary = DarkOnSurfaceVariant,
     onSecondary = Color(0xFF10141A),
     secondaryContainer = DarkSurfaceVariant,
     onSecondaryContainer = DarkOnSurface,
-    tertiary = AccentGreenSoft,
+    tertiary = accentSoft,
     onTertiary = Color(0xFF06281A),
     background = DarkBackground,
     onBackground = DarkOnSurface,
@@ -178,7 +186,8 @@ fun ChatAppTheme(
     darkTheme: Boolean = appIsDark(),
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) DarkColors else LightColors
+    // اللون الأساسي بيتقرا وقت الرسم، فأي تغيير في المظهر بيمشي على طول من غير إعادة تشغيل
+    val colorScheme = if (darkTheme) darkColors(AccentGreen, AccentGreenSoft) else lightColors(AccentGreen, AccentGreenDark)
 
     // ألوان شريط الحالة والنافيجيشن تتبع الوضع اللي شغال فعلًا (فاتح/داكن) مش إعدادات النظام بس
     val view = androidx.compose.ui.platform.LocalView.current

@@ -90,7 +90,7 @@ fun MessageActionsMenu(
     val menuCtx = androidx.compose.ui.platform.LocalContext.current
     val tools = ActiveChatTools.tools
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        if (onAddSticker != null) DropdownMenuItem(text = { Text("إضافة للمفضلة") }, onClick = { onDismiss(); onAddSticker() })
+        if (onAddSticker != null) DropdownMenuItem(text = { Text("احفظ الستيكر") }, onClick = { onDismiss(); onAddSticker() })
         if (onReact != null) {
             Row(
                 modifier = Modifier

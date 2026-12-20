@@ -425,11 +425,22 @@ fun replyPreviewText(t: String): String =
     if (t.startsWith("sticker") && t.contains('.')) "ملصق" else t
 
 
-/** "إضافة للمفضلة" لملصق وصلك: بيتحفظ في ملصقاتك على التليفون. */
+/**
+ * «احفظ الستيكر» لملصق وصلك: بيتحفظ في ستيكراتك الخاصة على تليفونك، ويفضل زي ما هو —
+ * صورة صورة، وفيديو فيديو (مش بيتحول لصورة ثابتة). نفس البايتات اللي على السيرفر،
+ * فمفيش نسخة تانية بتترفع، ومفيش حاجة بتتنشر في المكتبة العامة.
+ */
 fun addStickerAction(ctx: android.content.Context, url: String, name: String): () -> Unit = {
+    val video = isVideoSticker(url, name)
     com.creatix.chatapp.data.StickerStore.add(ctx, com.creatix.chatapp.data.Sticker(
-        id = "rx_" + Math.abs(url.hashCode()), url = url, isVideo = isVideoSticker(url, name), hasSound = false))
-    android.widget.Toast.makeText(ctx, "اتضاف لمفضلتك", android.widget.Toast.LENGTH_SHORT).show()
+        id = "rx_" + Math.abs(url.hashCode()),
+        url = url,
+        isVideo = video,
+        // ملصق الفيديو بيتحفظ بصوته: الرسالة نفسها مش بتسجل لو فيه صوت،
+        // فبنخليه مفعّل للفيديو (الفيديو الساكت مش هيتأثر) بدل ما نسلبه صوته.
+        hasSound = video
+    ))
+    android.widget.Toast.makeText(ctx, "اتحفظ في ستيكراتك", android.widget.Toast.LENGTH_SHORT).show()
 }
 
 /** صف في البوتوم شيت: أيقونة + اسم، بنفس المقاس في كل القوايم */

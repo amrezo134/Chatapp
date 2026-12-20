@@ -669,8 +669,14 @@ internal fun LanguageCard() {
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(6.dp))
-            LanguageOption("العربية", current == com.creatix.chatapp.i18n.I18n.AR) { pick(com.creatix.chatapp.i18n.I18n.AR) }
-            LanguageOption("English", current == com.creatix.chatapp.i18n.I18n.EN) { pick(com.creatix.chatapp.i18n.I18n.EN) }
+            LanguageOption(
+                com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.language_arabic),
+                current == com.creatix.chatapp.i18n.I18n.AR
+            ) { pick(com.creatix.chatapp.i18n.I18n.AR) }
+            LanguageOption(
+                com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.language_english),
+                current == com.creatix.chatapp.i18n.I18n.EN
+            ) { pick(com.creatix.chatapp.i18n.I18n.EN) }
             Text(
                 com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.language_note),
                 style = MaterialTheme.typography.bodySmall
@@ -884,7 +890,9 @@ internal fun ProfileAccountRows(themeLabel: String, onRow: (String) -> Unit) {
             ProfileRow(
                 com.creatix.chatapp.R.drawable.ic_app_globe,
                 com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.app_language),
-                if (com.creatix.chatapp.i18n.I18n.current() == com.creatix.chatapp.i18n.I18n.EN) "English" else "العربية"
+                if (com.creatix.chatapp.i18n.I18n.current() == com.creatix.chatapp.i18n.I18n.EN)
+                    com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.language_english)
+                else com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.language_arabic)
             ) { onRow("lang") }
             ProfileDivider()
             ProfileRow(com.creatix.chatapp.R.drawable.ic_app_info, I18n.s(R.string.about)) { onRow("about") }

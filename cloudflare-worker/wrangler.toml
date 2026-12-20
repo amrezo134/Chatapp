@@ -18,7 +18,7 @@ AGORA_APP_ID = "bcb596a776aa4806b861be52bab5416d"
 REQUIRE_FILE_AUTH = "1"
 # استرجاع الحساب بكلمات الاسترجاع من شاشة الدخول (custom token بعد التحقق من mailPrivEnc).
 # 0 معناها إن الـ endpoint بيرد 503 والتطبيقات بتقول إنه مش متاح.
-RECOVERY_ENABLED = "1"
+RECOVERY_ENABLED = "0"
 
 [triggers]
 crons = ["0 * * * *"]

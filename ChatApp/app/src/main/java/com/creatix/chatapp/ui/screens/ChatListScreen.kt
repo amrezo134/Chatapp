@@ -79,6 +79,14 @@ fun ChatListScreen(
     }
     val lastRows by lastRowsFlow.collectAsState(initial = emptyList())
     val lastByChat = remember(lastRows) { lastRows.associateBy { it.chatKey } }
+    // المساعد الذكي: تاريخ محادثاته على التليفون — بنعرض آخر محادثة كصف في القايمة
+    remember(myUid) { com.creatix.chatapp.data.local.AiDatabase.init(ctx) }
+    val aiDao = remember(myUid) { com.creatix.chatapp.data.local.AiDatabase.dao() }
+    val aiConversationsFlow: kotlinx.coroutines.flow.Flow<List<com.creatix.chatapp.data.local.AiConversationEntity>> =
+        remember(aiDao, myUid) {
+            aiDao?.observeConversations(myUid) ?: kotlinx.coroutines.flow.flowOf(emptyList())
+        }
+    val aiConversations by aiConversationsFlow.collectAsState(initial = emptyList())
     // وقت ومعاينة آخر رسالة من السيرفر: كل مستند شات فيه lastMessage و lastTimestamp بيتحدثوا مع كل رسالة.
     // كده القايمة بتعرض الوقت لكل المحادثات، مش بس اللي اتفتحت على الجهاز.
     val serverLastState = remember {
@@ -563,28 +571,28 @@ fun ChatListScreen(
                         }
                     }
                 }
-                if (groupsShown.isNotEmpty() && searchQuery.isBlank()) {
-                    // itemsIndexed بدل indexOf جوه كل عنصر: كان بيدوّر على العنصر في القايمة كلها لكل صف في كل رسم
-                    itemsIndexed(groupsShown, key = { _, g -> "group_${g.id}" }) { gi, group ->
-                        Column {
-                        if (group.community.isNotBlank() && (gi == 0 || groupsShown[gi - 1].community != group.community)) {
-                            SectionLabel(" ${group.community}")
-                        }
-                        CustomGroupRow(
-                            group = group,
-                            last = lastByChat["group:${group.id}"],
-                            unreadCount = customGroupUnreadCounts[group.id] ?: 0,
-                            onClick = { com.creatix.chatapp.util.ChatFlags.unreadMarks.set(appCtx, com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}"), false); gate(com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}")) { onOpenCustomGroup(group) } },
-                            onLongClick = { groupMuteTarget = group },
-                            muted = com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in mutedKeys,
-                            pinned = com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in pinnedKeys,
-                            onOpenPhoto = { onOpenGroupAvatarPreview(group) }
-                        )
-                        }
+                // قايمة واحدة: الأشخاص والجروبات والمساعد الذكي كلهم بنفس الترتيب —
+                // المثبت الأول، وبعده الأحدث رسالة فوق. مش الجروبات في بلوك لوحدها.
+                val aiLast = aiConversations.firstOrNull()
+                val entries = buildList {
+                    groupsShown.forEach { g ->
+                        val key = com.creatix.chatapp.util.MuteStore.groupKey("cg_${g.id}")
+                        add(ChatEntry(key, groupLastTs(g), key in pinnedKeys, null, g, false))
                     }
-                }
+                    usersShown.forEach { u ->
+                        val key = com.creatix.chatapp.util.MuteStore.userKey(u.uid)
+                        add(ChatEntry(key, lastFor(u)?.timestamp ?: 0L, key in pinnedKeys, u, null, false))
+                    }
+                    if (aiLast != null && passes("ai", 0, false) && (("ai" in archivedKeys) == showArchived)) {
+                        add(ChatEntry("ai", aiLast.updatedAt, "ai" in pinnedKeys, null, null, true))
+                    }
+                }.sortedWith(
+                    compareByDescending<ChatEntry> { it.pinned }
+                        .thenByDescending { it.ts }
+                        .thenBy { it.key }
+                )
 
-                if (usersShown.isEmpty()) {
+                if (entries.isEmpty()) {
                     item {
                         Box(
                             modifier = Modifier.fillMaxWidth().padding(32.dp),
@@ -609,33 +617,113 @@ fun ChatListScreen(
                     }
                 }
 
-                itemsIndexed(usersShown, key = { _, u -> u.uid }) { index, user ->
-                    AnimatedListRow(index = index) {
-                        if (index > 0) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = 70.dp),
-                                thickness = 0.6.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant
+                itemsIndexed(entries, key = { _, e -> "row_${e.key}" }) { index, e ->
+                    val group = e.group
+                    val user = e.user
+                    when {
+                        group != null -> {
+                            val prevCommunity = if (index > 0) entries[index - 1].group?.community.orEmpty() else ""
+                            Column {
+                                if (group.community.isNotBlank() && group.community != prevCommunity) {
+                                    SectionLabel(" ${group.community}")
+                                }
+                                CustomGroupRow(
+                                    group = group,
+                                    last = lastByChat["group:${group.id}"],
+                                    unreadCount = customGroupUnreadCounts[group.id] ?: 0,
+                                    onClick = {
+                                        com.creatix.chatapp.util.ChatFlags.unreadMarks.set(appCtx, com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}"), false)
+                                        gate(com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}")) { onOpenCustomGroup(group) }
+                                    },
+                                    onLongClick = { groupMuteTarget = group },
+                                    muted = com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in mutedKeys,
+                                    pinned = com.creatix.chatapp.util.MuteStore.groupKey("cg_${group.id}") in pinnedKeys,
+                                    onOpenPhoto = { onOpenGroupAvatarPreview(group) }
+                                )
+                            }
+                        }
+                        user != null -> AnimatedListRow(index = index) {
+                            if (index > 0) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 70.dp),
+                                    thickness = 0.6.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant
+                                )
+                            }
+                            UserRow(
+                                user = user,
+                                last = lastFor(user),
+                                isOnline = presenceMap[user.uid] == true && !user.hideOnline,
+                                isTyping = typingUsers[user.uid] == true,
+                                unread = unreadCounts[user.uid] ?: 0,
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = animatedVisibilityScope,
+                                onOpenProfilePhoto = onOpenProfilePhoto,
+                                onClick = {
+                                    com.creatix.chatapp.util.ChatFlags.unreadMarks.set(appCtx, com.creatix.chatapp.util.MuteStore.userKey(user.uid), false)
+                                    gate(com.creatix.chatapp.util.MuteStore.userKey(user.uid)) { onOpenChat(user) }
+                                },
+                                onLongClick = { blockTarget = user },
+                                muted = com.creatix.chatapp.util.MuteStore.userKey(user.uid) in mutedKeys,
+                                pinned = com.creatix.chatapp.util.MuteStore.userKey(user.uid) in pinnedKeys
                             )
                         }
-                        UserRow(
-                            user = user,
-                            last = lastFor(user),
-                            isOnline = presenceMap[user.uid] == true && !user.hideOnline,
-                            isTyping = typingUsers[user.uid] == true,
-                            unread = unreadCounts[user.uid] ?: 0,
-                            sharedTransitionScope = sharedTransitionScope,
-                            animatedVisibilityScope = animatedVisibilityScope,
-                            onOpenProfilePhoto = onOpenProfilePhoto,
-                            onClick = { com.creatix.chatapp.util.ChatFlags.unreadMarks.set(appCtx, com.creatix.chatapp.util.MuteStore.userKey(user.uid), false); gate(com.creatix.chatapp.util.MuteStore.userKey(user.uid)) { onOpenChat(user) } },
-                            onLongClick = { blockTarget = user },
-                            muted = com.creatix.chatapp.util.MuteStore.userKey(user.uid) in mutedKeys,
-                            pinned = com.creatix.chatapp.util.MuteStore.userKey(user.uid) in pinnedKeys
-                        )
+                        else -> AnimatedListRow(index = index) {
+                            AiChatRow(
+                                title = "المساعد الذكي",
+                                preview = aiLast?.title?.ifBlank { null } ?: "اسألني أي حاجة",
+                                time = e.ts,
+                                onClick = { gate("ai") { onOpenAiChat() } }
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/** صف واحد في القايمة: شخص، جروب، أو المساعد الذكي */
+private data class ChatEntry(
+    val key: String,
+    val ts: Long,
+    val pinned: Boolean,
+    val user: ChatUser?,
+    val group: ChatGroup?,
+    val isAi: Boolean
+)
+
+/** صف المساعد الذكي في القايمة — بيتحرك مع باقي المحادثات حسب آخر رسالة */
+@Composable
+private fun AiChatRow(title: String, preview: String, time: Long, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(46.dp).clip(CircleShape).background(AccentGreen.copy(alpha = 0.15f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_app_sparkle),
+                contentDescription = null,
+                tint = AccentGreen,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                preview,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(chatTimeLabel(time), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

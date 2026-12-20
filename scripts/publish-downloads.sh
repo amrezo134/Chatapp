@@ -204,7 +204,7 @@ mv="$(fetch_manifest mail-desktop.json version)"
 
 # روابط مباشرة لكل الأسماء التجارية الموجودة في الإصدار (مش بس اللي اترفعت في التشغيلة دي)
 branded="Rasl.apk Rasl-Setup.exe Rasl-Portable.zip Rasl-Mail.apk Rasl-Mail-Setup.exe Rasl-Mail-Portable.zip"
-present="$(curl -sS "${auth[@]}" "$API/repos/$DST/releases/$rid/assets?per_page=100" | jq -r '.name')"
+present="$(curl -sS "${auth[@]}" "$API/repos/$DST/releases/$rid/assets?per_page=100" | jq -r '.[].name')"
 links=""
 for a in $branded; do
   echo "$present" | grep -qx "$a" || continue

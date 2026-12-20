@@ -616,16 +616,22 @@ fun CustomGroupChatScreen(
 
     val currentForward = forwardTarget
     if (currentForward != null) {
+        // الملصق بيتبعت ملصق زي ما هو (نفس الملف والنوع)، مش اسم الملف كنص
+        val fwdSticker = currentForward.fileType == "sticker" && currentForward.fileUrl.isNotBlank()
+        val fwdText = if (fwdSticker) currentForward.fileName else currentForward.text
+        val fwdUrl = if (fwdSticker) currentForward.fileUrl else ""
+        val fwdName = if (fwdSticker) currentForward.fileName else ""
+        val fwdType = if (fwdSticker) "sticker" else ""
         ForwardDialog(
             users = allUsers,
             groups = myCustomGroups.filter { it.id != group.id },
             onDismiss = { forwardTarget = null },
             onForwardToGlobalGroup = {
-                chatViewModel.sendGroupMessage(context, myUid, myName, currentForward.text, forwarded = true)
+                chatViewModel.sendGroupMessage(context, myUid, myName, fwdText, forwarded = true, fileUrl = fwdUrl, fileName = fwdName, fileType = fwdType)
                 forwardTarget = null
             },
             onForwardToGroup = { targetGroup ->
-                chatViewModel.sendCustomGroupMessage(context, targetGroup.id, myUid, myName, currentForward.text, forwarded = true)
+                chatViewModel.sendCustomGroupMessage(context, targetGroup.id, myUid, myName, fwdText, forwarded = true, fileUrl = fwdUrl, fileName = fwdName, fileType = fwdType)
                 forwardTarget = null
             },
             onForwardToUser = { user ->
@@ -633,8 +639,11 @@ fun CustomGroupChatScreen(
                     context = context,
                     senderId = myUid,
                     receiverId = user.uid,
-                    text = currentForward.text,
-                    forwarded = true
+                    text = fwdText,
+                    forwarded = true,
+                    fileUrl = fwdUrl,
+                    fileName = fwdName,
+                    fileType = fwdType
                 )
                 forwardTarget = null
             }

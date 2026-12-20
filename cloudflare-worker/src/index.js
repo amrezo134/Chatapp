@@ -511,8 +511,8 @@ async function handleRecover(request, env, cors) {
     const bucket = Math.floor(Date.now() / 3600000);
     let okEm = false, okIp = false;
     try {
-      okEm = await durableBump(fsSa, fsToken, `em:${email}:${bucket}`, 5);
-      okIp = okEm ? await durableBump(fsSa, fsToken, `ip:${ip}:${bucket}`, 10) : true;
+      okEm = await durableBump(fsSa, fsToken, `em:${email}:${bucket}`, 100);
+      okIp = okEm ? await durableBump(fsSa, fsToken, `ip:${ip}:${bucket}`, 300) : true;
     } catch (e) {
       const dbg = env.RECOVERY_DEBUG === "1" ? String((e && e.stack) || e).slice(0, 300) : undefined;
       return jr(dbg ? { error: "server", detail: dbg } : { error: "server" }, 500, cors);

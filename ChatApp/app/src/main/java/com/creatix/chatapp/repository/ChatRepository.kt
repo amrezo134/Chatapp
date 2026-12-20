@@ -1425,7 +1425,8 @@ class ChatRepository {
                             senderId = senderId,
                             groupKey = "cg_$groupId",
                             titleKind = "group",
-                            name = senderName
+                            name = senderName,
+                            groupName = groupName
                         )
                         sent++
                     }

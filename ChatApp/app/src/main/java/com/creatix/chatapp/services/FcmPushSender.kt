@@ -64,7 +64,10 @@ object FcmPushSender {
         kind: String = "message",
         previewKind: String = "",
         previewArg: String = "",
-        emoji: String = ""
+        emoji: String = "",
+        titleKind: String = "",
+        name: String = "",
+        groupName: String = ""
     ) {
         if (targetToken.isBlank()) return
         val data = mutableMapOf("title" to title, "body" to body, "senderId" to senderId, "kind" to kind)
@@ -72,6 +75,9 @@ object FcmPushSender {
         if (previewKind.isNotBlank()) data["previewKind"] = previewKind
         if (previewArg.isNotBlank()) data["previewArg"] = previewArg
         if (emoji.isNotBlank()) data["emoji"] = emoji
+        if (titleKind.isNotBlank()) data["titleKind"] = titleKind
+        if (name.isNotBlank()) data["name"] = name
+        if (groupName.isNotBlank()) data["groupName"] = groupName
         post("token", targetToken, data)
     }
 

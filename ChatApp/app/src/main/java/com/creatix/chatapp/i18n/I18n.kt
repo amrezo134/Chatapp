@@ -44,14 +44,17 @@ object I18n {
 
     /** لازم تتنفذ مرة واحدة في Application.onCreate (وبعدها آمنة لو اتنادت تاني) */
     fun init(context: Context) {
-        val app = context.applicationContext
+        // في اختبارات الصور (LayoutLib) مفيش applicationContext — بنستخدم الـ context نفسه
+        val app = context.applicationContext ?: context
         // آمنة لو اتنادت كتير: أول مرة بتحمّل اللغة المحفوظة وبعد كده بترجع على طول
         if (loaded) return
         base = app
-        lang = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY, AR)
-            ?.let { if (it == EN) EN else AR }
-            ?: AR
+        lang = try {
+            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(KEY, AR)
+                ?.let { if (it == EN) EN else AR }
+                ?: AR
+        } catch (_: Throwable) { AR }
         loaded = true
         // اختبارات الصور (Paparazzi) بتحدد اللغة من برة عشان نرسم الشاشات في الاتجاهين
         val forced = System.getenv("RASL_SHOT_LANG") ?: System.getProperty("rasl.lang")
@@ -113,7 +116,7 @@ object I18n {
         val locale = if (code == EN) Locale.ENGLISH else Locale("ar", "EG")
         cfg.setLocale(locale)
         cfg.setLayoutDirection(locale)
-        val c = b.createConfigurationContext(cfg)
+        val c = try { b.createConfigurationContext(cfg) } catch (_: Throwable) { b }
         cachedContext = c
         cachedLang = code
         return c

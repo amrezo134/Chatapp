@@ -41,9 +41,12 @@ fun AvatarPreviewOverlay(
     onMessage: () -> Unit,
     onVoiceCall: () -> Unit,
     onVideoCall: () -> Unit,
-    onInfo: () -> Unit
+    onInfo: () -> Unit,
+    // من صفحة المعلومات بيفتح كبير على طول، ومن القايمة بيفتح صغير وبعدها يتكبّر بالضغط
+    startExpanded: Boolean = false
 ) {
     val ctx = LocalContext.current
+    var expanded by remember { mutableStateOf(startExpanded) }
     BackHandler { onDismiss() }
     // لقطات الشاشة: ممنوعة في معاينة صورة شخص، مسموحة في معاينة صورة جروب
     DisposableEffect(blockScreenshots) {
@@ -74,8 +77,9 @@ fun AvatarPreviewOverlay(
                         // (بعد ما نسيب مكان شريط الاسم وشريط الأزرار) — في العرض بتاخد الارتفاع،
                         // وفي الطول بتاخد العرض، وبتتعاد الحسبة لوحدها لما الشاشة تتقلب.
                         var aspect by remember(photoUrl) { mutableStateOf(1f) }
-                        val maxW = maxWidth * 0.94f
-                        val maxH = maxHeight * 0.82f
+                        // صغير ومتوسّط زي واتساب، وبيتكبّر لملء الشاشة بالضغط على الصورة
+                        val maxW = if (expanded) maxWidth * 0.94f else minOf(maxWidth * 0.26f, maxHeight * 0.34f)
+                        val maxH = if (expanded) maxHeight * 0.82f else maxHeight * 0.42f
                         val imgW = if (maxH * aspect <= maxW) maxH * aspect else maxW
                         val imgH = imgW / aspect
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.align(Alignment.Center)) {
@@ -94,7 +98,9 @@ fun AvatarPreviewOverlay(
                                         val sz = st.painter.intrinsicSize
                                         if (sz.width > 1f && sz.height > 1f) aspect = sz.width / sz.height
                                     },
-                                    modifier = Modifier.fillMaxSize()
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clickable(enabled = !expanded) { expanded = true }
                                 )
                             } else {
                                 Text(

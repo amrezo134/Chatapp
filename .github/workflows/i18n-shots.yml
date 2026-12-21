@@ -7,6 +7,9 @@ on:
     branches: [ feat/i18n-286 ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   shots:
     runs-on: ubuntu-latest
@@ -52,12 +55,28 @@ jobs:
           cp ChatApp/app/src/test/snapshots/images/*.png /tmp/shots/en/ 2>/dev/null || true
           ls /tmp/shots/en | wc -l
 
-      - uses: actions/upload-artifact@v4
+      - name: Show failures
         if: always()
-        with:
-          name: i18n-shots
-          path: |
-            /tmp/shots
-            ChatApp/app/build/test-results
-            ChatApp/app/build/reports/tests
-          if-no-files-found: warn
+        run: |
+          for f in ChatApp/app/build/test-results/testDebugUnitTest/*.xml; do
+            grep -h -m1 -A 25 'java.lang.StackOverflowError' "$f" 2>/dev/null && break
+          done
+          echo "---- first failure of each distinct test ----"
+          grep -h -m1 -A 8 '<failure' ChatApp/app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | head -60
+
+      # الصور بتتحفظ على الفرع نفسه (مفيش artifact: حصة التخزين في الريبو خلصت)
+      - name: Keep shots on the branch
+        if: always()
+        run: |
+          ls -la /tmp/shots/ar 2>/dev/null | head -3
+          ls -la /tmp/shots/en 2>/dev/null | head -3
+          rm -rf ChatApp/shots
+          mkdir -p ChatApp/shots
+          cp -r /tmp/shots/ar ChatApp/shots/ 2>/dev/null || true
+          cp -r /tmp/shots/en ChatApp/shots/ 2>/dev/null || true
+          git config user.name "i18n bot"
+          git config user.email "i18n-bot@users.noreply.github.com"
+          git add -f ChatApp/shots
+          git diff --cached --quiet && echo "no shots to keep" && exit 0
+          git commit -m "shots: ar + en [skip ci]"
+          git push origin HEAD:feat/i18n-286

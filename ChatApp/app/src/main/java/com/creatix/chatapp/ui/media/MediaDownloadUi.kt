@@ -72,6 +72,9 @@ fun DownloadableMedia(
         return
     }
 
+    // الكارت: أيقونة النوع والاسم والحجم في سطر واحد، والحالة تحتهم، وزرار التحميل في مكان ثابت
+    // على طرف السطر — نفس الشكل في الطول والعرض.
+    var error by remember(url) { mutableStateOf<String?>(null) }
     Column(
         modifier = modifier
             // عرض الكارت بياخد مساحة معقولة من الشاشة في الوضعين، مش عرض ثابت متحسوب من الطول
@@ -87,13 +90,7 @@ fun DownloadableMedia(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    painter = painterResource(
-                        when (fileType) {
-                            "video" -> R.drawable.ic_app_video
-                            "audio" -> R.drawable.ic_app_mic
-                            else -> R.drawable.ic_app_folder
-                        }
-                    ),
+                    painter = painterResource(iconFor(fileType, fileName)),
                     contentDescription = null,
                     tint = onColor,
                     modifier = Modifier.size(20.dp)
@@ -115,22 +112,26 @@ fun DownloadableMedia(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                // الحجم مع الاسم، والحالة (تنزيل/خطأ) في سطر تحته — حالة واحدة بس في كل مرة
                 Text(
-                    when {
-                        failed -> "مش قادر ينزّل الملف، دوس تاني"
-                        downloading -> "بينزل..."
-                        size > 0L -> DeviceMedia.sizeLabel(size)
-                        else -> "اضغط للتحميل"
-                    },
+                    DeviceMedia.sizeLabel(size).ifBlank { "اضغط للتحميل" },
                     fontSize = 11.sp,
                     color = subColor
                 )
+                val statusLine = when {
+                    downloading && progress > 0f -> "بينزل… ${(progress * 100).toInt()}%"
+                    downloading -> "بينزل…"
+                    failed -> error ?: "مش قادر ينزّل الملف"
+                    else -> ""
+                }
+                if (statusLine.isNotBlank()) Text(
+                    statusLine,
+                    fontSize = 11.sp,
+                    color = if (failed) MaterialTheme.colorScheme.error else subColor
+                )
             }
-        }
-        Spacer(Modifier.height(6.dp))
-        // زرار التحميل تحت الكارت: سهم، ولما يبدأ بيتحول دايرة تقدّم في نصها X للإلغاء
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
                 if (downloading) {
                     if (progress > 0f) {
                         CircularProgressIndicator(
@@ -164,21 +165,27 @@ fun DownloadableMedia(
                         tint = onColor,
                         modifier = Modifier.size(22.dp).clip(CircleShape).clickable {
                             failed = false
+                            error = null
                             downloading = true
                             progress = 0f
                             job = scope.launch {
                                 try {
                                     var last = 0f
-                                    val f = DeviceMedia.download(context, url, fileName, fileType) { p ->
-                                        if (p - last > 0.02f || p >= 1f) {
-                                            last = p
-                                            scope.launch { progress = p }
-                                        }
-                                    }
+                                    val f = DeviceMedia.download(
+                                        context, url, fileName, fileType,
+                                        onProgress = { p ->
+                                            if (p - last > 0.02f || p >= 1f) {
+                                                last = p
+                                                scope.launch { progress = p }
+                                            }
+                                        },
+                                        onError = { msg -> scope.launch { error = msg } }
+                                    )
                                     if (f != null) { progress = 1f; saved = f } else { failed = true }
                                 } catch (e: kotlinx.coroutines.CancellationException) {
                                     throw e
                                 } catch (e: Exception) {
+                                    error = e.message ?: "حصل خطأ في التنزيل"
                                     failed = true
                                 } finally {
                                     // مهما حصل، الحلقة مش بتفضل عالقة على الشاشة
@@ -192,6 +199,21 @@ fun DownloadableMedia(
         }
     }
 }
+
+/** أيقونة النوع من امتداد الملف: مستند / أرشيف / تطبيق / فيديو / صوت / صورة */
+private fun iconFor(fileType: String, fileName: String): Int {
+    val ext = fileName.substringAfterLast('.', "").lowercase()
+    return when {
+        fileType == "video" -> R.drawable.ic_app_video
+        fileType == "audio" -> R.drawable.ic_app_mic
+        fileType == "image" -> R.drawable.ic_app_image
+        ext in setOf("pdf", "doc", "docx", "txt", "rtf", "ppt", "pptx", "xls", "xlsx", "csv") -> R.drawable.ic_app_document
+        ext in setOf("zip", "rar", "7z", "tar", "gz", "bin") -> R.drawable.ic_app_archive
+        ext == "apk" || ext == "apks" || ext == "xapk" -> R.drawable.ic_app_apk
+        else -> R.drawable.ic_app_folder
+    }
+}
+
 
 /** صورة مصغّرة = أول فريم من الفيديو، وجواها زرار تشغيل */
 @Composable

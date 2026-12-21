@@ -104,19 +104,21 @@ object DeviceMedia {
         url: String,
         fileName: String = "",
         fileType: String = "",
-        onProgress: (Float) -> Unit = {}
+        onProgress: (Float) -> Unit = {},
+        onError: (String) -> Unit = {}
     ): File? = withContext(Dispatchers.IO) {
         // ١) مسار محلي: لو الملف موجود بنرجعه، ولو اتشال بندوّر على الرابط الأصلي المحفوظ جنبه
         localPathOf(url)?.let { local ->
             if (local.exists() && local.length() > 0L) return@withContext local
             val orig = E2eeMedia.originalFor(local.path)
-            if (orig != null) return@withContext download(context, orig, fileName, fileType, onProgress)
+            if (orig != null) return@withContext download(context, orig, fileName, fileType, onProgress, onError)
+            onError("الملف مش على التليفون، ومفيش نسخة على السيرفر")
             return@withContext null
         }
         // ٢) ملف مشفّر: لازم ينزل ويفك قبل ما يتحفظ، وإلا بيتحفظ مشفّر ومش بيفتح
         if (E2eeMedia.isEncrypted(url)) {
             val f = E2eeMedia.fetchToFile(context, url, fileName)
-            if (f != null) onProgress(1f)
+            if (f != null) onProgress(1f) else onError("مش قادر يفك تشفير الملف")
             return@withContext f
         }
         val dest = fileFor(context, url, fileName, fileType)
@@ -126,7 +128,17 @@ object DeviceMedia {
             val b = Request.Builder().url(url)
             AuthToken.headersFor(url).forEach { (k, v) -> b.header(k, v) }
             okhttp3.OkHttpClient().newCall(b.build()).execute().use { r ->
-                if (!r.isSuccessful) return@withContext null
+                if (!r.isSuccessful) {
+                    onError(
+                        when (r.code) {
+                            401, 403 -> "السيرفر رفض الطلب (${r.code})، جرّب تعمل دخول تاني"
+                            404, 410 -> "الملف مش موجود على السيرفر (${r.code})"
+                            413 -> "الملف كبير أوي"
+                            else -> "السيرفر رجّع خطأ ${r.code}"
+                        }
+                    )
+                    return@withContext null
+                }
                 val total = r.body?.contentLength() ?: -1L
                 if (total > 0) saveSize(context, url, total)
                 val body = r.body ?: return@withContext null
@@ -147,13 +159,17 @@ object DeviceMedia {
                 }
                 onProgress(1f)
             }
-            if (tmp.length() <= 0L) { tmp.delete(); return@withContext null }
+            if (tmp.length() <= 0L) { tmp.delete(); onError("الملف نزل فاضي"); return@withContext null }
             if (!tmp.renameTo(dest)) { tmp.copyTo(dest, overwrite = true); tmp.delete() }
             dest
         } catch (e: Exception) {
             tmp.delete()
             // الإلغاء مش خطأ: بنرميه زي ما هو عشان الواجهة تعرف إنه اتلغى
             if (e is kotlinx.coroutines.CancellationException) throw e
+            onError(
+                if (e is java.io.IOException) "مفيش نت أو الاتصال اتقطع"
+                else "حصل خطأ في التنزيل: " + (e.message ?: e.javaClass.simpleName)
+            )
             null
         }
     }

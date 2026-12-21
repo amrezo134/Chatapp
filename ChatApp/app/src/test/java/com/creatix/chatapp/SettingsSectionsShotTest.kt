@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.creatix.chatapp.ui.screens.AppearanceCard
 import com.creatix.chatapp.ui.screens.NotificationSwitchRows
 import com.creatix.chatapp.ui.screens.AboutCard
+import com.creatix.chatapp.ui.screens.LanguageCard
 import com.creatix.chatapp.ui.screens.ProfileAccountRows
 import com.creatix.chatapp.ui.theme.ChatAppTheme
 import org.junit.Rule
@@ -51,6 +52,12 @@ class SettingsSectionsShotTest {
 
     @Test
     fun aboutDark() = shot("settings-about-dark", true) { AboutCard() }
+
+    @Test
+    fun languageLight() = shot("settings-language-light", false) { LanguageCard() }
+
+    @Test
+    fun languageDark() = shot("settings-language-dark", true) { LanguageCard() }
 
     @Test
     fun iconsLight() = shot("settings-icons-light", false) { IconRow() }

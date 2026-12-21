@@ -91,6 +91,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         // أندرويد ١٠+ بيرسم طبقة رمادية فوق شريط التنقل الشفاف؛ بنلغيها عشان خلفية التطبيق تبان
         if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         super.onCreate(savedInstanceState)
+        // لو الاختيار «لغة الجهاز» ولغة الموبايل اتغيرت، بنتبعها على طول
+        com.creatix.chatapp.i18n.I18n.syncWithDevice()
         com.creatix.chatapp.util.CrashReporter.install(applicationContext)
         com.creatix.chatapp.util.CrashReporter.showIfAny(this)
         MyFirebaseMessagingService.ensureNotificationChannel(applicationContext)

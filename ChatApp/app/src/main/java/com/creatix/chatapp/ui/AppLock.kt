@@ -526,7 +526,7 @@ fun LockRecoveryDialog(onDismiss: () -> Unit, onRecovered: () -> Unit) {
                                 onRecovered()
                             }
                         } catch (e: Exception) {
-                            err = e.message ?: I18n.s(R.string.something_went_wrong_try_again_2)
+                            err = com.creatix.chatapp.util.friendlyError(e, I18n.s(R.string.something_went_wrong_try_again_2))
                         }
                         busy = false
                     }
@@ -594,7 +594,7 @@ fun AccountPasswordCard() {
                                 else { user.updatePassword(pw).await(); open = false }
                             }
                         } catch (e: Exception) {
-                            err = e.message ?: I18n.s(R.string.couldnt_change_password)
+                            err = com.creatix.chatapp.util.friendlyError(e, I18n.s(R.string.couldnt_change_password))
                         }
                         busy = false
                     }

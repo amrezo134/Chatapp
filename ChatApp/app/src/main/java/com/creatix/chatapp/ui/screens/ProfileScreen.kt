@@ -256,11 +256,11 @@ fun ProfileScreen(
                             when (sheet) {
                                 "notif" -> I18n.s(R.string.notifications_2)
                                 "privacy" -> I18n.s(R.string.privacy)
-                                "look" -> androidx.compose.ui.res.stringResource(com.creatix.chatapp.R.string.settings_appearance)
+                                "look" -> I18n.s(R.string.settings_appearance)
                                 "storage" -> I18n.s(R.string.storage)
                                 "security" -> I18n.s(R.string.security)
                                 "about" -> I18n.s(R.string.about)
-                                "lang" -> com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.app_language)
+                                "lang" -> com.creatix.chatapp.i18n.I18n.s(R.string.app_language)
                                 else -> I18n.s(R.string.call_log)
                             },
                             fontWeight = FontWeight.Bold,
@@ -632,28 +632,32 @@ internal fun MailAppCard() {
 @Composable
 internal fun LanguageCard() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    var current by remember { mutableStateOf(com.creatix.chatapp.i18n.I18n.current()) }
+    var current by remember { mutableStateOf(com.creatix.chatapp.i18n.I18n.mode()) }
     fun pick(code: String) {
         com.creatix.chatapp.i18n.I18n.set(ctx, code)
-        current = com.creatix.chatapp.i18n.I18n.current()
+        current = com.creatix.chatapp.i18n.I18n.mode()
     }
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text(
-                com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.app_language),
+                com.creatix.chatapp.i18n.I18n.s(R.string.app_language),
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(6.dp))
             LanguageOption(
-                com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.language_arabic),
+                com.creatix.chatapp.i18n.I18n.s(R.string.language_system),
+                current == com.creatix.chatapp.i18n.I18n.SYSTEM
+            ) { pick(com.creatix.chatapp.i18n.I18n.SYSTEM) }
+            LanguageOption(
+                com.creatix.chatapp.i18n.I18n.s(R.string.language_arabic),
                 current == com.creatix.chatapp.i18n.I18n.AR
             ) { pick(com.creatix.chatapp.i18n.I18n.AR) }
             LanguageOption(
-                com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.language_english),
+                com.creatix.chatapp.i18n.I18n.s(R.string.language_english),
                 current == com.creatix.chatapp.i18n.I18n.EN
             ) { pick(com.creatix.chatapp.i18n.I18n.EN) }
             Text(
-                com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.language_note),
+                com.creatix.chatapp.i18n.I18n.s(R.string.language_note),
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -681,11 +685,11 @@ internal fun AboutCard() {
             Spacer(Modifier.height(8.dp))
             Text(I18n.s(R.string.about), fontWeight = FontWeight.SemiBold)
             val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }
-            Text(ctx.getString(com.creatix.chatapp.R.string.app_version, ver), style = MaterialTheme.typography.bodySmall)
+            Text(I18n.s(R.string.app_version, ver), style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = {
                 val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(android.content.Intent.EXTRA_TEXT, ctx.getString(com.creatix.chatapp.R.string.invite_friend_text, "https://github.com/amrezo134/chatapp-downloads/releases/latest"))
+                    putExtra(android.content.Intent.EXTRA_TEXT, I18n.s(R.string.invite_friend_text, "https://github.com/amrezo134/chatapp-downloads/releases/latest"))
                 }
                 ctx.startActivity(android.content.Intent.createChooser(send, I18n.s(R.string.invite_friend)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             }) { Text(I18n.s(R.string.invite_friend)) }
@@ -706,14 +710,14 @@ internal fun AppearanceCard() {
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text(
-                androidx.compose.ui.res.stringResource(com.creatix.chatapp.R.string.settings_appearance),
+                I18n.s(R.string.settings_appearance),
                 fontWeight = FontWeight.SemiBold
             )
             FlowRow {
                 listOf(
-                    0 to androidx.compose.ui.res.stringResource(com.creatix.chatapp.R.string.theme_follow_system),
-                    1 to androidx.compose.ui.res.stringResource(com.creatix.chatapp.R.string.theme_light),
-                    2 to androidx.compose.ui.res.stringResource(com.creatix.chatapp.R.string.theme_dark)
+                    0 to I18n.s(R.string.theme_follow_system),
+                    1 to I18n.s(R.string.theme_light),
+                    2 to I18n.s(R.string.theme_dark)
                 ).forEach { (m, label) ->
                     FilterChip(
                         selected = mode == m,
@@ -921,7 +925,7 @@ internal fun ProfileAccountRows(themeLabel: String, onRow: (String) -> Unit) {
             ProfileDivider()
             ProfileRow(com.creatix.chatapp.R.drawable.ic_app_lock, I18n.s(R.string.privacy)) { onRow("privacy") }
             ProfileDivider()
-            ProfileRow(com.creatix.chatapp.R.drawable.ic_app_moon, androidx.compose.ui.res.stringResource(com.creatix.chatapp.R.string.settings_appearance), themeLabel) { onRow("look") }
+            ProfileRow(com.creatix.chatapp.R.drawable.ic_app_moon, I18n.s(R.string.settings_appearance), themeLabel) { onRow("look") }
             ProfileDivider()
             ProfileRow(com.creatix.chatapp.R.drawable.ic_app_folder, I18n.s(R.string.storage)) { onRow("storage") }
             ProfileDivider()
@@ -931,10 +935,8 @@ internal fun ProfileAccountRows(themeLabel: String, onRow: (String) -> Unit) {
             ProfileDivider()
             ProfileRow(
                 com.creatix.chatapp.R.drawable.ic_app_globe,
-                com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.app_language),
-                if (com.creatix.chatapp.i18n.I18n.current() == com.creatix.chatapp.i18n.I18n.EN)
-                    com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.language_english)
-                else com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.language_arabic)
+                com.creatix.chatapp.i18n.I18n.s(R.string.app_language),
+                com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.i18n.I18n.modeLabelRes())
             ) { onRow("lang") }
             ProfileDivider()
             ProfileRow(com.creatix.chatapp.R.drawable.ic_app_info, I18n.s(R.string.about)) { onRow("about") }

@@ -1,5 +1,6 @@
 package com.creatix.chatapp.ui.components
 
+import com.creatix.chatapp.i18n.I18n
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,14 +39,14 @@ fun SplitViewSetting(
 ) {
     Column(Modifier.fillMaxWidth()) {
         Text(
-            stringResource(R.string.split_view_title),
+            I18n.s(R.string.split_view_title),
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(
-                stringResource(R.string.split_view_hint),
+                I18n.s(R.string.split_view_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
@@ -59,7 +60,7 @@ fun SplitViewSetting(
         if (splitOn) {
             Spacer(Modifier.height(8.dp))
             Text(
-                stringResource(R.string.split_orientation_title),
+                I18n.s(R.string.split_orientation_title),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -73,13 +74,13 @@ fun SplitViewSetting(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 OrientationChip(
-                    label = stringResource(R.string.split_orientation_landscape),
+                    label = I18n.s(R.string.split_orientation_landscape),
                     selected = orientation == 0,
                     onClick = { onOrientation(0) },
                     modifier = Modifier.weight(1f)
                 )
                 OrientationChip(
-                    label = stringResource(R.string.split_orientation_both),
+                    label = I18n.s(R.string.split_orientation_both),
                     selected = orientation == 1,
                     onClick = { onOrientation(1) },
                     modifier = Modifier.weight(1f)

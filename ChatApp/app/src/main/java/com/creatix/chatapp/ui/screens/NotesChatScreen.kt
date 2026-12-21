@@ -77,7 +77,7 @@ fun NotesChatScreen(authViewModel: AuthViewModel, onBack: () -> Unit) {
                     fileType = "audio"
                 )
             )
-            refresh()
+            notes = NotesStore.load(ctx)
         } else {
             voiceFile.delete()
         }

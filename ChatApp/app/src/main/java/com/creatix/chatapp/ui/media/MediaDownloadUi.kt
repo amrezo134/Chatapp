@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.creatix.chatapp.R
+import com.creatix.chatapp.ui.theme.onSentBubble
 import com.creatix.chatapp.util.DeviceMedia
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

@@ -208,6 +208,42 @@ fun ChatScreen(
 
     // بيرفع الملف على Cloudflare وبيبعت الرسالة، وبيظهر رسالة خطأ لو فشل (كل ملف بيتبعت كرسالة مستقلة)
     var pendingCaption by remember { mutableStateOf("") }
+    // شاشة تأكيد الإرسال قبل ما أي ملف يتبعت: بتوريه اسمه وحجمه وعدد صفحاته وبيتكتب معاه شرح
+    var pendingPreview by remember { mutableStateOf<PendingFilePreview?>(null) }
+    suspend fun readPreview(uri: Uri): PendingFilePreview? {
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                var name = "ملف"
+                context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                    val i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (i >= 0 && c.moveToFirst()) name = c.getString(i) ?: name
+                }
+                val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                val size = context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+                var pages = 0
+                if (mime == "application/pdf" || name.endsWith(".pdf", true)) {
+                    pages = runCatching {
+                        context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+                            android.graphics.pdf.PdfRenderer(pfd).use { it.pageCount }
+                        } ?: 0
+                    }.getOrDefault(0)
+                }
+                val type = when {
+                    mime.startsWith("audio") -> "audio"
+                    mime.startsWith("image") -> "image"
+                    mime.startsWith("video") -> "video"
+                    else -> "document"
+                }
+                PendingFilePreview(uri, name, mime, type, if (size < 0) 0 else size, pages)
+            }.getOrNull()
+        }
+    }
+    suspend fun sendPreviewed(pv: PendingFilePreview) {
+        val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(pv.uri)?.readBytes() }
+        if (bytes == null) { uploadError = "تعذر قراءة الملف"; return }
+        sendNow(bytes, pv.name, pv.mime, pv.type)
+    }
+
     fun sendNow(bytes: ByteArray, fileNameIn: String, mimeType: String, fileType: String) {
         val once = (chatTools.viewOnceNext || EditOnce.on) && fileType == "image"
         val fileName = if (once) "once_$fileNameIn" else fileNameIn
@@ -220,7 +256,7 @@ fun ChatScreen(
                     context, "private", "", myUid, otherUser.uid, "",
                     bytes, fileName, mimeType, fileType
                 )
-                if (pendingCaption.isNotBlank() && (fileType == "image" || fileType == "video")) {
+                if (pendingCaption.isNotBlank()) {
                     val cap = pendingCaption
                     pendingCaption = ""
                     chatViewModel.sendMessage(context = context, senderId = myUid, receiverId = otherUser.uid, text = cap)
@@ -275,8 +311,12 @@ fun ChatScreen(
         contract = ActivityResultContracts.GetMultipleContents()
     ) { uris: List<Uri> ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        coroutineScope.launch {
-            uris.forEach { uri -> readAndUploadDocument(uri) }
+        if (uris.size == 1) {
+            coroutineScope.launch { pendingPreview = readPreview(uris.first()) }
+        } else {
+            coroutineScope.launch {
+                uris.forEach { uri -> readAndUploadDocument(uri) }
+            }
         }
     }
 
@@ -538,6 +578,21 @@ fun ChatScreen(
             onVideoCall = { startCall(context, otherUser, true) },
             onInfo = { showAvatarPreview = false; showContactProfile = true }
         )
+    }
+
+    pendingPreview?.let { pv ->
+        FileSendPreviewScreen(
+            fileName = pv.name,
+            sizeBytes = pv.size,
+            pageCount = pv.pages,
+            onBack = { pendingPreview = null },
+            onSend = { caption ->
+                pendingPreview = null
+                pendingCaption = caption
+                coroutineScope.launch { sendPreviewed(pv) }
+            }
+        )
+        return
     }
 
     Scaffold(
@@ -920,7 +975,7 @@ fun ChatScreen(
                         },
                         onOpenImage = { url -> viewingImageUrl = url },
                         onOpenVideo = { url -> viewingVideoUrl = url },
-                        onOpenDocument = { url, name -> viewingDocument = url to name },
+                        onOpenDocument = { url, name -> if (url.startsWith("/")) viewingDocumentFile = java.io.File(url) else viewingDocument = url to name },
                         quickEmojis = quickEmojis
                     )
                   }
@@ -1504,7 +1559,7 @@ private fun MessageBubble(
                                 isMine = isMine
                             ) { f ->
                                 com.creatix.chatapp.ui.media.VideoFirstFrame(file = f) {
-                                    viewingVideoUrl = android.net.Uri.fromFile(f).toString()
+                                    onOpenVideo(android.net.Uri.fromFile(f).toString())
                                 }
                             }
                         }
@@ -1530,7 +1585,7 @@ private fun MessageBubble(
                                 isMine = isMine
                             ) { f ->
                                 Row(
-                                    Modifier.clickable { viewingDocumentFile = f },
+                                    Modifier.clickable { onOpenDocument(f.absolutePath, message.fileName) },
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
@@ -1556,7 +1611,7 @@ private fun MessageBubble(
                                 isMine = isMine
                             ) { f ->
                                 Row(
-                                    Modifier.clickable { viewingDocumentFile = f },
+                                    Modifier.clickable { onOpenDocument(f.absolutePath, message.fileName) },
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
@@ -1743,3 +1798,13 @@ private fun MissedCallLine(at: Long, video: Boolean) {
         )
     }
 }
+
+/** ملف مستني تأكيد الإرسال من شاشة المعاينة. */
+data class PendingFilePreview(
+    val uri: Uri,
+    val name: String,
+    val mime: String,
+    val type: String,
+    val size: Long,
+    val pages: Int
+)

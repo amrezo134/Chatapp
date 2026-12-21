@@ -590,7 +590,7 @@ fun CustomGroupChatScreen(
                         },
                         onOpenImage = { url -> viewingImageUrl = url },
                         onOpenVideo = { url -> viewingVideoUrl = url },
-                        onOpenDocument = { url, name -> viewingDocument = url to name },
+                        onOpenDocument = { url, name -> if (url.startsWith("/")) viewingDocumentFile = java.io.File(url) else viewingDocument = url to name },
                         quickEmojis = quickEmojis
                     )
                 }
@@ -1020,7 +1020,7 @@ private fun CustomGroupMessageBubble(
                                 isMine = isMine
                             ) { f ->
                                 com.creatix.chatapp.ui.media.VideoFirstFrame(file = f) {
-                                    viewingVideoUrl = android.net.Uri.fromFile(f).toString()
+                                    onOpenVideo(android.net.Uri.fromFile(f).toString())
                                 }
                             }
                         }
@@ -1046,7 +1046,7 @@ private fun CustomGroupMessageBubble(
                                 isMine = isMine
                             ) { f ->
                                 Row(
-                                    Modifier.clickable { viewingDocumentFile = f },
+                                    Modifier.clickable { onOpenDocument(f.absolutePath, message.fileName) },
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
@@ -1072,7 +1072,7 @@ private fun CustomGroupMessageBubble(
                                 isMine = isMine
                             ) { f ->
                                 Row(
-                                    Modifier.clickable { viewingDocumentFile = f },
+                                    Modifier.clickable { onOpenDocument(f.absolutePath, message.fileName) },
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(

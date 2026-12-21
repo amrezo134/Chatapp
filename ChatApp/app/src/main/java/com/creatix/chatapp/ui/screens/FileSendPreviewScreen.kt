@@ -56,8 +56,10 @@ fun FileSendPreviewScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // الكيبورد وشريط التنقل بيتحسبوا صريح: الشريط بيفضل فوق الاتنين ومش بيتخفي
-                    .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+                    // الكيبورد وشريط التنقل والكاميرا الجانبية بيتحسبوا صريح:
+                    // الشريط بيفضل فوقهم ومش بيتخفي على أي مقاس شاشة
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                    .imePadding()
                     .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

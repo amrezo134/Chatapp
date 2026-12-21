@@ -404,6 +404,9 @@ internal fun ImageEditorDialog(
     // مغناطيس اللف: الزاوية بتثبت على خط الإرشاد (رأسي/أفقي/مائل) نص ثانية وبعدها بتتحرر
     // عشان مفيش تقل ولا عضّ في اللف، والخط بيبان بس وقت ما الشئ يوصل ليه
     // سلة الزبالة: بتظهر فوق شمال وقت السحب، وبتتفتح لما الشئ يقرب منها، وبتحذف لما تسيب فوقها
+    // ارتفاع شريط التعليق والأدوات: بيتقاس فعليًا عشان الصورة متتداخلش معاه على أي شاشة
+    var bottomBarHeightPx by remember { mutableIntStateOf(0) }
+    val edDensity2 = androidx.compose.ui.platform.LocalDensity.current
     var basketArmed by remember { mutableStateOf(false) }
     var draggingItem by remember { mutableStateOf(false) }
     var lastGestureAt by remember { mutableStateOf(0L) }
@@ -550,8 +553,11 @@ internal fun ImageEditorDialog(
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 return@Surface
             }
-            Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()
-                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
+            // كل هوامش النظام بتتحسب مرة واحدة هنا (شريط الحالة، شريط التنقل، الكاميرا، الكيبورد)
+            // عشان المحرر يبقى صح على أي مقاس شاشة: موبايل أو تابلت، طولي أو عرضي
+            Box(Modifier.fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .imePadding()) {
             Column(Modifier.fillMaxSize()) {
                 // الشريط العلوي زي الموكاب: إلغاء (يمين) / تراجع / إعادة / حفظ (شمال)
                 com.creatix.chatapp.ui.components.EditorTopBar(
@@ -653,7 +659,9 @@ internal fun ImageEditorDialog(
 
                 // منطقة الصورة
                 Box(
-                    Modifier.weight(1f).fillMaxWidth().onSizeChanged { boxSize = it },
+                    Modifier.weight(1f).fillMaxWidth()
+                        .padding(bottom = with(edDensity2) { bottomBarHeightPx.toDp() })
+                        .onSizeChanged { boxSize = it },
                     contentAlignment = Alignment.Center
                 ) {
                     val bw = b.width.toFloat(); val bh = b.height.toFloat()
@@ -947,8 +955,6 @@ internal fun ImageEditorDialog(
                     onDelete = { st -> com.creatix.chatapp.data.StickerStore.remove(ctx, st.id) },
                     onClose = { showStickerPicker = false }
                 )
-                // مساحة محجوزة للشريط السفلي المثبّت
-                Spacer(Modifier.height(132.dp))
             }
 
             if (showAllEmojis) {
@@ -968,10 +974,7 @@ internal fun ImageEditorDialog(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    // في الـ landscape شريط التنقل والكاميرا بقوا على الجنب: الهوامش الجانبية بتتحسب صريح
-                    .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal))
-                    .navigationBarsPadding()
-                    .imePadding()
+                    .onSizeChanged { bottomBarHeightPx = it.height }
             ) {
                 Column {
                 if (showAdjust) {
@@ -1145,7 +1148,10 @@ private fun VideoTrimDialog(source: ByteArray, onDone: (ByteArray) -> Unit, onSk
 
     Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize(), color = com.creatix.chatapp.ui.theme.ScrimBlack) {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(16.dp)) {
+            Column(Modifier.fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .imePadding()
+                .padding(16.dp)) {
                 Text(I18n.s(R.string.trim_video), color = com.creatix.chatapp.ui.theme.OnDark, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {

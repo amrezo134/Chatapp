@@ -48,13 +48,6 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleDebug
 
-      - name: Upload APK (non-blocking - this account's artifact storage is full)
-        continue-on-error: true
-        uses: actions/upload-artifact@v6
-        with:
-          name: app-debug
-          path: ChatApp/app/build/outputs/apk/debug/app-debug.apk
-
       - name: Publish APK to the new account (ahmadorabon/R)
         env:
           GH_TOKEN: ${{ secrets.NEW_REPO_TOKEN }}
@@ -119,13 +112,6 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleDebug
-
-      - name: Upload APK (non-blocking - this account's artifact storage is full)
-        continue-on-error: true
-        uses: actions/upload-artifact@v6
-        with:
-          name: mail-debug
-          path: MailApp/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Publish mail APK to the new account (ahmadorabon/RM)
         env:

@@ -135,7 +135,9 @@ if [ -z "$rid" ]; then
 fi
 
 # الرابط المنشور في المانيفست بيتقري قبل أي تبديل، عشان ما يتغيّرش أبدًا بعد كده
-prev_apk_url="$(curl -sSL "$base/latest.json" 2>/dev/null | jq -r '.apkUrl // empty' 2>/dev/null || true)"
+# (لازم base يكون معرّف قبل السطر ده، وإلا القراية بترجع فاضي والرابط بيتغيّر من غير ما حد ياخد باله)
+base="https://github.com/$DST/releases/download/latest"
+prev_apk_url="$(curl -sSL "$base/latest.json" 2>/dev/null | jq -r '.apkUrl // empty' 2>/dev/null || true)""
 
 echo "== تبديل الملفات في release latest"
 existing="$(curl -sS "${auth[@]}" "$API/repos/$DST/releases/$rid/assets?per_page=100")"

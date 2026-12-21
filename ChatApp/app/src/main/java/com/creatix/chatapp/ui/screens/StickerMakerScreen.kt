@@ -393,7 +393,7 @@ fun StickerMakerScreen(
                     )
                     Text(
                         I18n.s(R.string.selected_part, fmtTime(trimStartMs), fmtTime(trimEndMs)) +
-                            "(${"%.1f".format(clipLenMs / 1000.0)} ثانية من ${fmtTime(pickedDurationMs)}، الحد الأقصى ١٠ ثواني)",
+                            " " + I18n.s(R.string.seconds_of_max_10_seconds, "%.1f".format(clipLenMs / 1000.0), fmtTime(pickedDurationMs)),
                         style = MaterialTheme.typography.bodySmall
                     )
                     Spacer(Modifier.height(6.dp))

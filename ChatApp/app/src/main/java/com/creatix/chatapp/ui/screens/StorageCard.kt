@@ -44,7 +44,7 @@ fun StorageCard() {
                 Text(I18n.s(R.string.send_photos_in_high_quality_hd), modifier = Modifier.weight(1f))
                 Switch(colors = chatSwitchColors(), checked = hd, onCheckedChange = { hd = it; com.creatix.chatapp.util.LookPrefs.setHdPhotos(ctx, it) })
             }
-            Text("ملفات مؤقتة (صور مصغرة ومعاينات): ${if (cacheSize < 0) "..." else fmt(cacheSize)}", style = MaterialTheme.typography.bodySmall)
+            Text(I18n.s(R.string.temporary_files_thumbnails_previews, if (cacheSize < 0) "..." else fmt(cacheSize)), style = MaterialTheme.typography.bodySmall)
             Text(I18n.s(R.string.saved_stickers_2, fmt(stickerSize)), style = MaterialTheme.typography.bodySmall)
             Text(I18n.s(R.string.saved_message_voices, fmt(speechSize)), style = MaterialTheme.typography.bodySmall)
             Text(I18n.s(R.string.clearing_removes_temporary_files_only), style = MaterialTheme.typography.bodySmall)

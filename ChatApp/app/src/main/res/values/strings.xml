@@ -1023,4 +1023,5 @@
     <string name="reading_taking_longer_than_usual_try_again">القراءة واخدة وقت أطول من العادي، جرّب تاني</string>
     <string name="mb_value" formatted="false">%.1f م.ب</string>
     <string name="kb_value" formatted="false">%.0f ك.ب</string>
+    <string name="seconds_of_max_10_seconds">(%1$s ثانية من %2$s، الحد الأقصى ١٠ ثواني)</string>
 </resources>

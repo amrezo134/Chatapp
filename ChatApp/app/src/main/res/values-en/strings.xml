@@ -1019,4 +1019,5 @@
     <string name="reading_taking_longer_than_usual_try_again">Reading is taking longer than usual, try again</string>
     <string name="mb_value" formatted="false">%.1f MB</string>
     <string name="kb_value" formatted="false">%.0f KB</string>
+    <string name="seconds_of_max_10_seconds">(%1$s seconds of %2$s, max 10 seconds)</string>
 </resources>

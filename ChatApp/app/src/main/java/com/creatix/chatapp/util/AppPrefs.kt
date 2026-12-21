@@ -30,14 +30,21 @@ object ThemePrefs {
  */
 object AccentPrefs {
     /** لون واحد من الخمسة: id ثابت، الاسم اللي بيظهر، واللون */
-    data class Choice(val id: Int, val name: String, val color: androidx.compose.ui.graphics.Color)
+    data class Choice(
+        val id: Int,
+        val nameRes: Int,
+        val color: androidx.compose.ui.graphics.Color,
+        /** الاسم العربي للاستخدام في الكود من غير Composable (زي لوجز أو نصوص مبنية) */
+        val nameAr: String
+    )
 
+    // الأسماء بتوصف الدرجة نفسها مش اللون العام: زمردي، سماوي، أرجواني، كهرماني، وردي
     val choices = listOf(
-        Choice(0, "أخضر", androidx.compose.ui.graphics.Color(0xFF1FA463)),
-        Choice(1, "أزرق", androidx.compose.ui.graphics.Color(0xFF2F6FD0)),
-        Choice(2, "بنفسجي", androidx.compose.ui.graphics.Color(0xFF7A4FD0)),
-        Choice(3, "برتقالي", androidx.compose.ui.graphics.Color(0xFFC8621F)),
-        Choice(4, "وردي", androidx.compose.ui.graphics.Color(0xFFC2407F))
+        Choice(0, com.creatix.chatapp.R.string.accent_emerald, androidx.compose.ui.graphics.Color(0xFF1FA463), "زمردي"),
+        Choice(1, com.creatix.chatapp.R.string.accent_sky, androidx.compose.ui.graphics.Color(0xFF2F6FD0), "سماوي"),
+        Choice(2, com.creatix.chatapp.R.string.accent_violet, androidx.compose.ui.graphics.Color(0xFF7A4FD0), "أرجواني"),
+        Choice(3, com.creatix.chatapp.R.string.accent_amber, androidx.compose.ui.graphics.Color(0xFFC8621F), "كهرماني"),
+        Choice(4, com.creatix.chatapp.R.string.accent_rose, androidx.compose.ui.graphics.Color(0xFFC2407F), "وردي")
     )
 
     private var loaded = false

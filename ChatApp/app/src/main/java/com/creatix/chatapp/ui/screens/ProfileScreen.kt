@@ -710,7 +710,7 @@ internal fun AppearanceCard() {
                                 modifier = Modifier.size(16.dp)
                             )
                         }
-                        Text(ch.name, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(androidx.compose.ui.res.stringResource(ch.nameRes), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

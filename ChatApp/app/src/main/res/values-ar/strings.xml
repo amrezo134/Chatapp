@@ -55,4 +55,9 @@
     <string name="theme_follow_system">زي النظام</string>
     <string name="theme_light">فاتح</string>
     <string name="theme_dark">داكن (ليلي)</string>
+    <string name="accent_emerald">زمردي</string>
+    <string name="accent_sky">سماوي</string>
+    <string name="accent_violet">أرجواني</string>
+    <string name="accent_amber">كهرماني</string>
+    <string name="accent_rose">وردي</string>
 </resources>

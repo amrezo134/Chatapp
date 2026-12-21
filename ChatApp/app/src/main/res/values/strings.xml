@@ -53,4 +53,9 @@
     <string name="theme_follow_system">Follow system</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="accent_emerald">Emerald</string>
+    <string name="accent_sky">Sky</string>
+    <string name="accent_violet">Violet</string>
+    <string name="accent_amber">Amber</string>
+    <string name="accent_rose">Rose</string>
 </resources>

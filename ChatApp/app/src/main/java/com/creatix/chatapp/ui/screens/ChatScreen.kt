@@ -525,6 +525,8 @@ fun ChatScreen(
     LaunchedEffect(Unit) { if (openProfileOnStart) onProfileRequestConsumed() }
     // نفس معاينة الصورة بتاعة قايمة الشات، بس من صورة البروفايل اللي فوق في هيدر الشات
     var showAvatarPreview by remember { mutableStateOf(false) }
+    // صورة بملء الشاشة على طول (من صفحة المعلومات)
+    var showFullPhoto by remember { mutableStateOf(false) }
     // الحظر والإبلاغ من بروفايل جهة الاتصال
     val socialVm = androidx.lifecycle.viewmodel.compose.viewModel<com.creatix.chatapp.viewmodel.SocialViewModel>()
     var showReportReasons by remember { mutableStateOf(false) }
@@ -549,7 +551,7 @@ fun ChatScreen(
                     )
                 },
                 onOpenAllMedia = { showContactProfile = false },
-                onOpenPhoto = { showContactProfile = false; showAvatarPreview = true },
+                onOpenPhoto = { showContactProfile = false; showFullPhoto = true },
                 onMessage = { showContactProfile = false },
                 onCall = { showContactProfile = false; startCall(context, otherUser, video = false) },
                 onVideoCall = { showContactProfile = false; startCall(context, otherUser, video = true) },
@@ -588,7 +590,22 @@ fun ChatScreen(
         com.creatix.chatapp.ui.screens.AvatarPreviewOverlay(
             name = otherUser.displayName.ifBlank { otherUser.username.ifBlank { otherUser.email } },
             photoUrl = otherUser.photoUrl,
-            onDismiss = { showAvatarPreview = false }
+            isGroup = false,
+            onDismiss = { showAvatarPreview = false },
+            onMessage = { showAvatarPreview = false },
+            onVoiceCall = { startCall(context, otherUser, false) },
+            onVideoCall = { startCall(context, otherUser, true) },
+            onInfo = { showAvatarPreview = false; showContactProfile = true }
+        )
+    }
+    // من صفحة معلومات جهة الاتصال: الضغط على الصورة بيفتحها بملء الشاشة على طول
+    if (showFullPhoto) {
+        com.creatix.chatapp.ui.screens.AvatarPreviewOverlay(
+            name = otherUser.displayName.ifBlank { otherUser.username.ifBlank { otherUser.email } },
+            photoUrl = otherUser.photoUrl,
+            isGroup = false,
+            startExpanded = true,
+            onDismiss = { showFullPhoto = false }
         )
     }
 

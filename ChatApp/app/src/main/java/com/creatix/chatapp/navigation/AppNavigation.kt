@@ -141,20 +141,64 @@ fun AppNavigation(
     var avatarGroup by remember { mutableStateOf<ChatGroup?>(null) }
     // لو المستخدم طلب «معلومات» من المعاينة: بنفتح الشات وبعدها بروفايل جهة الاتصال الحقيقي
     var openProfileFor by remember { mutableStateOf<String?>(null) }
-    // صورة البروفايل بملء الشاشة: من قايمة الشات أو من صفحة المعلومات
+    // صفحة المعلومات: الضغط على الصورة بيفتحها بملء الشاشة على طول (من غير الكارت الصغير)
+    var fullPhotoUser by remember { mutableStateOf<ChatUser?>(null) }
+    var fullPhotoGroup by remember { mutableStateOf<ChatGroup?>(null) }
+    fun startAvatarCall(u: ChatUser, video: Boolean) {
+        if (u.uid.isBlank()) return
+        context.startActivity(
+            com.creatix.chatapp.call.CallActivity.outgoingIntent(
+                context = context,
+                peerUid = u.uid,
+                peerName = u.displayName.ifBlank { u.username.ifBlank { u.email } },
+                peerToken = u.fcmToken,
+                video = video
+            )
+        )
+    }
+    // قايمة الشات / هيدر الشات: كارت صغير الأول، والضغط عليه بيفتح الصورة بملء الشاشة
     avatarUser?.let { u ->
         com.creatix.chatapp.ui.screens.AvatarPreviewOverlay(
             name = u.displayName.ifBlank { u.username.ifBlank { u.email } },
             photoUrl = u.photoUrl,
-            onDismiss = { avatarUser = null }
+            isGroup = false,
+            onDismiss = { avatarUser = null },
+            onMessage = { val id = u.uid; avatarUser = null; navController.navigate(Routes.chat(id)) },
+            onVoiceCall = { startAvatarCall(u, false) },
+            onVideoCall = { startAvatarCall(u, true) },
+            onInfo = { avatarUser = null; openProfileFor = u.uid; navController.navigate(Routes.chat(u.uid)) }
         )
     }
     avatarGroup?.let { g ->
         com.creatix.chatapp.ui.screens.AvatarPreviewOverlay(
             name = g.name,
             photoUrl = g.photoUrl,
+            isGroup = true,
             blockScreenshots = false,
-            onDismiss = { avatarGroup = null }
+            onDismiss = { avatarGroup = null },
+            onMessage = { val id = g.id; avatarGroup = null; navController.navigate(Routes.customGroup(id)) },
+            onVoiceCall = { },
+            onVideoCall = { },
+            onInfo = { val id = g.id; avatarGroup = null; navController.navigate(Routes.groupInfo(id)) }
+        )
+    }
+    fullPhotoUser?.let { u ->
+        com.creatix.chatapp.ui.screens.AvatarPreviewOverlay(
+            name = u.displayName.ifBlank { u.username.ifBlank { u.email } },
+            photoUrl = u.photoUrl,
+            isGroup = false,
+            startExpanded = true,
+            onDismiss = { fullPhotoUser = null }
+        )
+    }
+    fullPhotoGroup?.let { g ->
+        com.creatix.chatapp.ui.screens.AvatarPreviewOverlay(
+            name = g.name,
+            photoUrl = g.photoUrl,
+            isGroup = true,
+            blockScreenshots = false,
+            startExpanded = true,
+            onDismiss = { fullPhotoGroup = null }
         )
     }
 
@@ -456,7 +500,7 @@ fun AppNavigation(
                         chatViewModel = chatViewModel,
                         group = group,
                         onBack = { navController.popBackStack() },
-                        onOpenGroupPhoto = { avatarGroup = group },
+                        onOpenGroupPhoto = { fullPhotoGroup = group },
                         onGroupDeleted = {
                             navController.navigate(Routes.CHAT_LIST) {
                                 popUpTo(Routes.CHAT_LIST) { inclusive = true }

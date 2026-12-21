@@ -341,9 +341,8 @@ fun StatusDialog(myUid: String, myName: String, onClose: () -> Unit) {
             ) {
                 when {
                     hasVideo -> StatusVideo(cur.videoUrl, onEnded = { next() })
-                    cur.imageUrl.isNotBlank() -> AsyncImage(
-                        model = cur.imageUrl, contentDescription = null,
-                        contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()
+                    cur.imageUrl.isNotBlank() -> com.creatix.chatapp.ui.screens.FittedImage(
+                        model = cur.imageUrl, contentDescription = null
                     )
                 }
                 if (cur.text.isNotBlank()) Text(cur.text, color = com.creatix.chatapp.ui.theme.OnDark, fontSize = 26.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(32.dp))

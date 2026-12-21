@@ -137,7 +137,7 @@ fun ImageViewerDialog(url: String, onDismiss: () -> Unit, noCache: Boolean = fal
                     )
                 }
         ) {
-            AsyncImage(
+            FittedImage(
                 // صور «مرة واحدة» ما بتتحفظش لا في الذاكرة ولا على القرص
                 model = if (noCache) ImageRequest.Builder(LocalContext.current)
                     .data(url)
@@ -145,15 +145,12 @@ fun ImageViewerDialog(url: String, onDismiss: () -> Unit, noCache: Boolean = fal
                     .memoryCachePolicy(CachePolicy.DISABLED)
                     .build() else url,
                 contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer(
-                        scaleX = scale,
-                        scaleY = scale,
-                        translationX = offsetX,
-                        translationY = offsetY
-                    )
+                modifier = Modifier.graphicsLayer(
+                    scaleX = scale,
+                    scaleY = scale,
+                    translationX = offsetX,
+                    translationY = offsetY
+                )
             )
             ViewerTopBar(title = fileName, onClose = onDismiss) {
                 ViewerCircleButton(R.drawable.ic_app_download, "تحميل الصورة") {
@@ -161,6 +158,45 @@ fun ImageViewerDialog(url: String, onDismiss: () -> Unit, noCache: Boolean = fal
                 }
             }
         }
+    }
+}
+
+
+/**
+ * صورة بتاخد أكبر مساحة ممكنة من الشاشة بنفس نسبتها، في الطول والعرض.
+ * المقاس بيتحسب من مساحة العرض الحقيقية (BoxWithConstraints) وبيتعاد حسابه لوحده
+ * لما الشاشة تتقلب أو مساحة الفيوور تتغير، عشان الصورة متبقاش شرطة رفيعة.
+ */
+@Composable
+fun FittedImage(
+    model: Any?,
+    contentDescription: String? = null,
+    modifier: Modifier = Modifier
+) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val boxW = maxWidth
+        val boxH = maxHeight
+        var aspect by remember(model) { mutableStateOf(0f) }
+        val fitted = if (aspect > 0f && boxW > 0.dp && boxH > 0.dp) {
+            val boxAspect = boxW / boxH
+            if (boxAspect > aspect) {
+                Modifier.height(boxH).width(boxH * aspect)
+            } else {
+                Modifier.width(boxW).height(boxW / aspect)
+            }
+        } else {
+            Modifier.fillMaxSize()
+        }
+        AsyncImage(
+            model = model,
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Fit,
+            onSuccess = { st ->
+                val sz = st.painter.intrinsicSize
+                if (sz.width > 1f && sz.height > 1f) aspect = sz.width / sz.height
+            },
+            modifier = Modifier.align(Alignment.Center).then(fitted)
+        )
     }
 }
 

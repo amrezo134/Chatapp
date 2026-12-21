@@ -98,17 +98,12 @@ fun ProfilePhotoScreen(
                 ) { onBack() }
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                AsyncImage(
+                // الصورة بتتحسب على مساحة الشاشة الحقيقية (بما فيها الوضع الأفقي والشاشة المقسومة).
+                // شيلنا الـ sharedElement من الصورة نفسها: كان بيسيب الصورة على مقياس الانتقال
+                // فتطلع شرطة رفيعة في وضع العرض بدل ما تتمدد.
+                com.creatix.chatapp.ui.screens.FittedImage(
                     model = photoUrl,
-                    contentDescription = displayName,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .align(Alignment.Center)
-                        .sharedElement(
-                            state = rememberSharedContentState(key = sharedKey),
-                            animatedVisibilityScope = animatedVisibilityScope
-                        )
+                    contentDescription = displayName
                 )
                 if (isUploadingPhoto) {
                     Box(modifier = Modifier.fillMaxSize().align(Alignment.Center), contentAlignment = Alignment.Center) {

@@ -69,12 +69,44 @@ object AccentPrefs {
         index = context.applicationContext.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
             .getInt("accent", 0).coerceIn(0, choices.size - 1)
         loaded = true
+        runCatching { applyLauncherIcon(context, index) }
     }
 
     fun set(context: Context, value: Int) {
         index = value.coerceIn(0, choices.size - 1)
         context.applicationContext.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
             .edit().putInt("accent", index).apply()
+        applyLauncherIcon(context, index)
+
+    // ===== أيقونة التطبيق بلون الأكسنت =====
+    // ٥ مداخل (activity-alias) في المانيفست، كل واحد بأيقونة بلون، وبنفعّل واحد بس.
+    // التغيير بياخد لحظة لحد ما اللانشر يحدّث الأيقونة، وممكن يحتاج يقفل الشاشة ويفتحها.
+    private val ALIASES = arrayOf(
+        "com.creatix.chatapp.AccentEmerald",
+        "com.creatix.chatapp.AccentSky",
+        "com.creatix.chatapp.AccentViolet",
+        "com.creatix.chatapp.AccentAmber",
+        "com.creatix.chatapp.AccentRose"
+    )
+
+    /** بيفعّل مدخل الأيقونة اللي بلون الأكسنت الحالي وبيقفل الباقي */
+    fun applyLauncherIcon(context: Context, value: Int) {
+        val pm = context.applicationContext.packageManager
+        val wanted = ALIASES.getOrElse(value.coerceIn(0, ALIASES.size - 1)) { ALIASES[0] }
+        ALIASES.forEach { name ->
+            val state = if (name == wanted)
+                android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            else
+                android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            runCatching {
+                pm.setComponentEnabledSetting(
+                    android.content.ComponentName(context.applicationContext.packageName, name),
+                    state,
+                    // من غير DONT_KILL_APP كان التطبيق بيتقفل كل مرة يتغير فيها اللون
+                    android.content.pm.PackageManager.DONT_KILL_APP
+                )
+            }
+        }
     }
 }
 

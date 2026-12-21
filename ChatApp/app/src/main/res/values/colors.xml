@@ -3,4 +3,9 @@
     <color name="notification_color">#1FA463</color>
     <color name="ic_launcher_background">#0F0F17</color>
     <color name="app_background">#F4F6F7</color>
+    <color name="ic_launcher_bg_emerald">#1FA463</color>
+    <color name="ic_launcher_bg_sky">#2F6FD0</color>
+    <color name="ic_launcher_bg_violet">#7A4FD0</color>
+    <color name="ic_launcher_bg_amber">#C8621F</color>
+    <color name="ic_launcher_bg_rose">#C2407F</color>
 </resources>

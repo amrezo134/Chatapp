@@ -170,6 +170,7 @@ fun CustomGroupChatScreen(
     var deleteTarget by remember { mutableStateOf<GroupMessage?>(null) }
     var viewingImageUrl by remember { mutableStateOf<String?>(null) }
     var viewingVideoUrl by remember { mutableStateOf<String?>(null) }
+    var viewingDocumentFile by remember { mutableStateOf<java.io.File?>(null) }
     var viewingDocument by remember { mutableStateOf<Pair<String, String>?>(null) }
     val listState = rememberLazyListState()
     val pinScope = rememberCoroutineScope()
@@ -767,6 +768,14 @@ fun CustomGroupChatScreen(
     if (currentViewingVideo != null) {
         VideoPlayerDialog(url = currentViewingVideo, onDismiss = { viewingVideoUrl = null })
     }
+    val currentDocumentFile = viewingDocumentFile
+    if (currentDocumentFile != null) {
+        com.creatix.chatapp.ui.media.InAppDocumentDialog(
+            file = currentDocumentFile,
+            fileName = currentDocumentFile.name,
+            onDismiss = { viewingDocumentFile = null }
+        )
+    }
     val currentViewingDocument = viewingDocument
     if (currentViewingDocument != null) {
         DocumentViewerDialog(
@@ -1004,19 +1013,51 @@ private fun CustomGroupMessageBubble(
                             if (message.fileType == "image") Spacer(Modifier.height(4.dp))
                         }
                         "video" -> {
-                            Text(
-                                text = " ${message.fileName.ifBlank { "فيديو" }} (اضغط للتشغيل)",
-                                color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
-                            )
+                            com.creatix.chatapp.ui.media.DownloadableMedia(
+                                url = message.fileUrl,
+                                fileName = message.fileName,
+                                fileType = "video",
+                                isMine = isMine
+                            ) { f ->
+                                com.creatix.chatapp.ui.media.VideoFirstFrame(file = f) {
+                                    viewingVideoUrl = android.net.Uri.fromFile(f).toString()
+                                }
+                            }
                         }
                         "audio" -> {
-                            AudioPlayerBubble(url = message.fileUrl, isMine = isMine, fileName = message.fileName)
+                            com.creatix.chatapp.ui.media.DownloadableMedia(
+                                url = message.fileUrl,
+                                fileName = message.fileName,
+                                fileType = "audio",
+                                isMine = isMine
+                            ) { f ->
+                                AudioPlayerBubble(
+                                    url = android.net.Uri.fromFile(f).toString(),
+                                    isMine = isMine,
+                                    fileName = message.fileName
+                                )
+                            }
                         }
                         "document" -> {
-                            Text(
-                                text = " ${message.fileName.ifBlank { "مستند" }} (اضغط للفتح)",
-                                color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
-                            )
+                            com.creatix.chatapp.ui.media.DownloadableMedia(
+                                url = message.fileUrl,
+                                fileName = message.fileName,
+                                fileType = "document",
+                                isMine = isMine
+                            ) { f ->
+                                Row(
+                                    Modifier.clickable { viewingDocumentFile = f },
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = message.fileName.ifBlank { "مستند" },
+                                        fontSize = 13.sp,
+                                        color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("افتح", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
                         }
                     }
                 }

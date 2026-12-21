@@ -81,7 +81,8 @@ fun NotesChatScreen(authViewModel: AuthViewModel, onBack: () -> Unit) {
                 receiverId = "",
                 text = n.text,
                 timestamp = n.ts,
-                fileUrl = n.filePath,
+                // مسار محلي: بنحوّله لـ file:// عشان الصور والملفات تفتح من الجهاز على طول
+                fileUrl = if (n.filePath.startsWith("/")) "file://" + n.filePath else n.filePath,
                 fileName = n.fileName,
                 fileType = when (n.fileType) {
                     "image" -> "image"

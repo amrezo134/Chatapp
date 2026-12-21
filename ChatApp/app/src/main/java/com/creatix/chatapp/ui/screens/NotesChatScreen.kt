@@ -54,6 +54,55 @@ fun NotesChatScreen(authViewModel: AuthViewModel, onBack: () -> Unit) {
     var viewingVideo by remember { mutableStateOf<String?>(null) }
     var viewingDoc by remember { mutableStateOf<File?>(null) }
     var viewingDocName by remember { mutableStateOf("") }
+    // تسجيل صوتي جوه الملاحظات بنفس مسجل الصوت بتاع الشات
+    var recorder by remember { mutableStateOf<android.media.MediaRecorder?>(null) }
+    var recording by remember { mutableStateOf(false) }
+    val voiceFile = remember { File(ctx.cacheDir, "note_voice.m4a") }
+
+    fun stopRecording(save: Boolean) {
+        try { recorder?.stop() } catch (_: Exception) { /* تسجيل قصير جدًا */ }
+        try { recorder?.release() } catch (_: Exception) { }
+        recorder = null
+        recording = false
+        if (save && voiceFile.exists() && voiceFile.length() > 0) {
+            val dest = File(NotesStore.dir(ctx), System.currentTimeMillis().toString() + "_voice.m4a")
+            runCatching { voiceFile.copyTo(dest, overwrite = true) }
+            voiceFile.delete()
+            NotesStore.add(
+                ctx,
+                Note(
+                    id = java.util.UUID.randomUUID().toString(),
+                    filePath = dest.absolutePath,
+                    fileName = "voice.m4a",
+                    fileType = "audio"
+                )
+            )
+            refresh()
+        } else {
+            voiceFile.delete()
+        }
+    }
+
+    fun startRecording() {
+        runCatching {
+            voiceFile.delete()
+            recorder = android.media.MediaRecorder().apply {
+                setAudioSource(android.media.MediaRecorder.AudioSource.MIC)
+                setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4)
+                setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC)
+                setAudioEncodingBitRate(64000)
+                setAudioSamplingRate(44100)
+                setOutputFile(voiceFile.absolutePath)
+                prepare()
+                start()
+            }
+            recording = true
+        }.onFailure { recording = false }
+    }
+
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startRecording()
+    }
 
     // أدوات الشات (نجوم/تحديد/بحث) بتشتغل هنا كمان عشان الشكل والسلوك يبقوا نفس المحادثة
     val chatTools = rememberChatTools("notes:self")
@@ -181,7 +230,31 @@ fun NotesChatScreen(authViewModel: AuthViewModel, onBack: () -> Unit) {
                     }
                 )
                 Spacer(Modifier.width(8.dp))
-                Box(
+                if (recording) {
+                    // تسجيل شغال: زرار إيقاف وإرسال + عدّاد
+                    var secs by remember { mutableStateOf(0) }
+                    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1000); secs++ } }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("$secs", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                        Spacer(Modifier.width(6.dp))
+                        Box(
+                            Modifier.size(46.dp).clip(CircleShape).background(MaterialTheme.colorScheme.error)
+                                .clickable { stopRecording(true) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(painterResource(R.drawable.ic_app_send), I18n.s(R.string.send), tint = com.creatix.chatapp.ui.theme.OnAccent, modifier = Modifier.size(20.dp))
+                        }
+                    }
+                } else if (draft.isBlank()) {
+                    IconButton(onClick = {
+                        val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                            ctx, android.Manifest.permission.RECORD_AUDIO
+                        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                        if (granted) startRecording() else micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+                    }) {
+                        Icon(painterResource(R.drawable.ic_app_mic), I18n.s(R.string.voice_message), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                } else Box(
                     Modifier.size(46.dp).clip(CircleShape).background(com.creatix.chatapp.ui.theme.AccentGreen)
                         .clickable(enabled = draft.isNotBlank()) {
                             if (draft.isNotBlank()) {

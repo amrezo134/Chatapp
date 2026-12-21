@@ -30,7 +30,7 @@ class SettingsSectionsShotTest {
 
     @get:Rule
     val paparazzi = Paparazzi(
-        deviceConfig = DeviceConfig.PIXEL_5.copy(locale = "ar-rEG"),
+        deviceConfig = DeviceConfig.PIXEL_5.copy(locale = shotLocale()),
         showSystemUi = false
     )
 

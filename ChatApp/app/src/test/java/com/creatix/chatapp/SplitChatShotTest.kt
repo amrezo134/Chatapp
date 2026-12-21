@@ -53,7 +53,7 @@ class SplitChatShotTest {
 
     @get:Rule
     val paparazzi = Paparazzi(
-        deviceConfig = DeviceConfig.NEXUS_10.copy(locale = "ar-rEG"),
+        deviceConfig = DeviceConfig.NEXUS_10.copy(locale = shotLocale()),
         showSystemUi = false
     )
 

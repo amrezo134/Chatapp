@@ -38,6 +38,8 @@ object I18n {
 
     @Volatile private var cachedLang: String? = null
     @Volatile private var cachedContext: Context? = null
+    /** في اختبارات الصور بنرسم بالـ context بتاع Paparazzi نفسه (locale بيجي من deviceConfig) */
+    @Volatile private var shotMode = false
 
     /** بيتقرا في s() عشان الكومبوزابل يتسجل على تغيير اللغة ويعيد رسم نفسه */
     private var revision by mutableIntStateOf(0)
@@ -58,7 +60,10 @@ object I18n {
         loaded = true
         // اختبارات الصور (Paparazzi) بتحدد اللغة من برة عشان نرسم الشاشات في الاتجاهين
         val forced = System.getenv("RASL_SHOT_LANG") ?: System.getProperty("rasl.lang")
-        if (!forced.isNullOrBlank()) lang = if (forced == EN) EN else AR
+        if (!forced.isNullOrBlank()) {
+            lang = if (forced == EN) EN else AR
+            shotMode = true
+        }
         cachedContext = null
         cachedLang = null
     }
@@ -113,6 +118,8 @@ object I18n {
     private fun contextFor(code: String): Context? {
         // مهم: ممنوع ننده I18n.s() هنا — لو base فاضي هيحصل لف لا نهائي وStackOverflowError
         val b = base ?: return null
+        // LayoutLib (Paparazzi) بيعمل context فاضي من createConfigurationContext، فبنستخدم base
+        if (shotMode) return b
         val cached = cachedContext
         if (cached != null && cachedLang == code) return cached
         // في اختبارات الصور (LayoutLib) مفيش Resources حقيقية — بنرجع للـ context نفسه

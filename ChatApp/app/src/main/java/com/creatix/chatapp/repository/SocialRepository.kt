@@ -12,6 +12,8 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /** طلب صداقة جاي ليا */
 data class FriendRequest(
@@ -45,17 +47,17 @@ class SocialRepository {
     /** يحجز اليوزرنيم (دايم ومينفعش يتغير). بيرجع null لو نجح، أو رسالة الخطأ */
     suspend fun claimUsername(uid: String, raw: String, displayName: String, photoUrl: String): String? {
         val name = normalize(raw)
-        if (!USERNAME_REGEX.matches(name)) return "اليوزرنيم 3 لـ 20 حرف: حروف إنجليزي صغيرة وأرقام و _ و . بس"
+        if (!USERNAME_REGEX.matches(name)) return I18n.s(R.string.username_3_20_characters_lowercase_english)
         return try {
             val ref = db.collection("usernames").document(name)
-            if (ref.get().await().exists()) return "اليوزرنيم ده مأخود، جرب غيره"
+            if (ref.get().await().exists()) return I18n.s(R.string.username_taken_try_another)
             val batch = db.batch()
             batch.set(ref, mapOf("uid" to uid, "displayName" to displayName, "photoUrl" to photoUrl))
             batch.set(db.collection("users").document(uid), mapOf("username" to name), SetOptions.merge())
             batch.commit().await()
             null
         } catch (e: Exception) {
-            "ما قدرناش نحجز اليوزرنيم (ممكن يكون اتاخد دلوقتي). جرب تاني"
+            I18n.s(R.string.couldnt_reserve_username_may_have_just)
         }
     }
 
@@ -86,30 +88,30 @@ class SocialRepository {
      */
     suspend fun sendRequest(me: ChatUser, toUid: String): String? {
         val myUid = FirebaseAuth.getInstance().currentUser?.uid?.takeIf { it.isNotBlank() } ?: me.uid
-        if (myUid.isBlank()) return "لازم تسجل دخول تاني"
-        if (toUid.isBlank()) return "مفيش حد باليوزرنيم ده"
-        if (toUid == myUid) return "مش ينفع تضيف نفسك كصاحب"
+        if (myUid.isBlank()) return I18n.s(R.string.sign_in_again)
+        if (toUid.isBlank()) return I18n.s(R.string.no_one_has_username)
+        if (toUid == myUid) return I18n.s(R.string.cant_add_yourself_friend)
         val myUsername = me.username.ifBlank {
             try { db.collection("users").document(myUid).get().await().getString("username").orEmpty() } catch (e: Exception) { "" }
         }
-        if (myUsername.isBlank()) return "اعمل يوزرنيم الأول"
+        if (myUsername.isBlank()) return I18n.s(R.string.set_username_first)
         return try {
             if (db.collection("users").document(myUid).collection("friends").document(toUid).get().await().exists())
-                return "انتوا أصحاب بالفعل"
+                return I18n.s(R.string.youre_already_friends)
             if (db.collection("users").document(myUid).collection("blocked").document(toUid).get().await().exists())
-                return "أنت حاظر الشخص ده، شيل الحظر الأول من الإعدادات"
+                return I18n.s(R.string.blocked_person_unblock_them_in_settings)
             val mine = docOrNull(db.collection("requests").document("${myUid}_$toUid"))
             if (mine != null && mine.exists()) when (mine.getString("status")) {
-                "pending" -> return "الطلب اتبعت قبل كده وفي انتظار الرد"
-                "accepted" -> return "انتوا أصحاب بالفعل"
+                "pending" -> return I18n.s(R.string.request_already_sent_waiting_reply)
+                "accepted" -> return I18n.s(R.string.youre_already_friends)
                 "declined" -> {
                     val days = (System.currentTimeMillis() - (mine.getLong("declinedAt") ?: 0L)) / 86_400_000L
-                    if (days < 7) return "الطلب اترفض قريب، تقدر تبعت تاني بعد ${7 - days} يوم"
+                    if (days < 7) return I18n.s(R.string.request_was_declined_recently_can_try, 7 - days)
                 }
             }
             val theirs = docOrNull(db.collection("requests").document("${toUid}_$myUid"))
             if (theirs != null && theirs.exists() && theirs.getString("status") == "pending")
-                return "عندك طلب صداقة منه مستني موافقتك، افتح طلبات الصداقة واقبله"
+                return I18n.s(R.string.they_sent_friend_request_open_friend)
             db.collection("requests").document("${myUid}_$toUid").set(mapOf(
                 "from" to myUid, "to" to toUid, "status" to "pending",
                 "fromName" to me.displayName, "fromUsername" to myUsername, "fromPhoto" to me.photoUrl,
@@ -119,13 +121,13 @@ class SocialRepository {
         } catch (e: FirebaseFirestoreException) {
             android.util.Log.w("SocialRepository", "sendRequest failed: ${e.code} ${e.message}")
             when (e.code) {
-                FirebaseFirestoreException.Code.PERMISSION_DENIED -> "مش مسموح بطلب صداقة للشخص ده"
+                FirebaseFirestoreException.Code.PERMISSION_DENIED -> I18n.s(R.string.cant_send_friend_request_person)
                 FirebaseFirestoreException.Code.UNAVAILABLE,
-                FirebaseFirestoreException.Code.DEADLINE_EXCEEDED -> "مفيش نت، جرب تاني"
-                else -> "حصلت مشكلة، جرب تاني"
+                FirebaseFirestoreException.Code.DEADLINE_EXCEEDED -> I18n.s(R.string.no_connection_try_again)
+                else -> I18n.s(R.string.something_went_wrong_try_again)
             }
         } catch (e: Exception) {
-            "حصلت مشكلة، جرب تاني"
+            I18n.s(R.string.something_went_wrong_try_again)
         }
     }
 

@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /** وضع الشكل: 0 = زي النظام، 1 = فاتح، 2 = داكن. محفوظ على الجهاز. */
 object ThemePrefs {
@@ -33,11 +35,11 @@ object AccentPrefs {
     data class Choice(val id: Int, val name: String, val color: androidx.compose.ui.graphics.Color)
 
     val choices = listOf(
-        Choice(0, "أخضر", androidx.compose.ui.graphics.Color(0xFF1FA463)),
-        Choice(1, "أزرق", androidx.compose.ui.graphics.Color(0xFF2F6FD0)),
-        Choice(2, "بنفسجي", androidx.compose.ui.graphics.Color(0xFF7A4FD0)),
-        Choice(3, "برتقالي", androidx.compose.ui.graphics.Color(0xFFC8621F)),
-        Choice(4, "وردي", androidx.compose.ui.graphics.Color(0xFFC2407F))
+        Choice(0, I18n.s(R.string.green), androidx.compose.ui.graphics.Color(0xFF1FA463)),
+        Choice(1, I18n.s(R.string.blue), androidx.compose.ui.graphics.Color(0xFF2F6FD0)),
+        Choice(2, I18n.s(R.string.purple), androidx.compose.ui.graphics.Color(0xFF7A4FD0)),
+        Choice(3, I18n.s(R.string.orange), androidx.compose.ui.graphics.Color(0xFFC8621F)),
+        Choice(4, I18n.s(R.string.pink_2), androidx.compose.ui.graphics.Color(0xFFC2407F))
     )
 
     private var loaded = false

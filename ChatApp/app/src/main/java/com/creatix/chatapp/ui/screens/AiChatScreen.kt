@@ -68,6 +68,7 @@ import com.creatix.chatapp.ui.theme.onReceivedBubble
 import com.creatix.chatapp.ui.theme.onSentBubble
 import com.creatix.chatapp.viewmodel.AiChatViewModel
 import kotlinx.coroutines.launch
+import com.creatix.chatapp.i18n.I18n
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -158,7 +159,7 @@ fun AiChatScreen(
             }
             recorder = r; recFile = f; recording = true
         } catch (e: Exception) {
-            android.widget.Toast.makeText(ctx, "ما قدرتش أبدأ التسجيل", android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(ctx, I18n.s(R.string.couldnt_start_recording), android.widget.Toast.LENGTH_SHORT).show()
         }
     }
     fun stopRecording() {
@@ -186,7 +187,7 @@ fun AiChatScreen(
             ) {
                 TopAppBar(
                     navigationIcon = {
-                        TipIconButton(R.drawable.ic_app_back, "رجوع", onBack)
+                        TipIconButton(R.drawable.ic_app_back, I18n.s(R.string.back), onBack)
                     },
                     title = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -202,7 +203,7 @@ fun AiChatScreen(
                             Spacer(Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    currentTitle ?: "المساعد الذكي",
+                                    currentTitle ?: I18n.s(R.string.assistant),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     color = MaterialTheme.colorScheme.onSurface,
@@ -210,7 +211,7 @@ fun AiChatScreen(
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 Text(
-                                    if (isSending) "بيكتب الآن..." else "متاح دايمًا",
+                                    if (isSending) I18n.s(R.string.typing) else I18n.s(R.string.always_available),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.bodySmall
                                 )
@@ -219,12 +220,12 @@ fun AiChatScreen(
                     },
                     actions = {
                         IconButton(onClick = { showVoiceCall = true }, enabled = !isSending) {
-                            Icon(painterResource(R.drawable.ic_app_phone), contentDescription = "مكالمة صوت مع المساعد", tint = MaterialTheme.colorScheme.onSurface)
+                            Icon(painterResource(R.drawable.ic_app_phone), contentDescription = I18n.s(R.string.voice_call_assistant), tint = MaterialTheme.colorScheme.onSurface)
                         }
                         IconButton(onClick = { viewModel.newConversation() }, enabled = !isSending) {
-                            Icon(painterResource(R.drawable.ic_app_plus), contentDescription = "محادثة جديدة", tint = MaterialTheme.colorScheme.onSurface)
+                            Icon(painterResource(R.drawable.ic_app_plus), contentDescription = I18n.s(R.string.new_chat), tint = MaterialTheme.colorScheme.onSurface)
                         }
-                        TipIconButton(R.drawable.ic_app_folder, "السجل", { showHistory = true })
+                        TipIconButton(R.drawable.ic_app_folder, I18n.s(R.string.history), { showHistory = true })
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
                 )
@@ -259,7 +260,7 @@ fun AiChatScreen(
                             Spacer(Modifier.width(8.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    if (q.isFromUser) "بترد على سؤالك" else "بترد على رد المساعد",
+                                    if (q.isFromUser) I18n.s(R.string.replying_question) else I18n.s(R.string.replying_assistant),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -272,7 +273,7 @@ fun AiChatScreen(
                             }
                             IconButton(onClick = { replyTo = null }, modifier = Modifier.size(34.dp)) {
                                 Icon(painterResource(R.drawable.ic_app_close),
-                                    contentDescription = "إلغاء الرد",
+                                    contentDescription = I18n.s(R.string.cancel_reply),
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -286,14 +287,14 @@ fun AiChatScreen(
                     ) {
                         Text(
                             when {
-                                recording -> " بسجّل... اضغط على الميكروفون تاني عشان توقف"
-                                isTranscribing -> "بحوّل الصوت لنص..."
-                                else -> " صورة جاهزة للإرسال"
+                                recording -> I18n.s(R.string.recording_tap_mic_again_stop)
+                                isTranscribing -> I18n.s(R.string.turning_speech_into_text)
+                                else -> I18n.s(R.string.photo_ready_send)
                             },
                             style = MaterialTheme.typography.labelMedium,
                             modifier = Modifier.weight(1f)
                         )
-                        if (pendingImage != null) TextButton(onClick = { viewModel.clearImage() }) { Text("إلغاء") }
+                        if (pendingImage != null) TextButton(onClick = { viewModel.clearImage() }) { Text(I18n.s(R.string.cancel)) }
                     }
                 }
                 Row(
@@ -308,7 +309,7 @@ fun AiChatScreen(
                             pickImage.launch(androidx.activity.result.PickVisualMediaRequest(
                                 androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
                         }
-                    ) { Icon(painterResource(R.drawable.ic_app_image), contentDescription = "إرفاق صورة") }
+                    ) { Icon(painterResource(R.drawable.ic_app_image), contentDescription = I18n.s(R.string.attach_photo)) }
                     IconButton(
                         enabled = !isSending && !isTranscribing,
                         onClick = {
@@ -320,14 +321,14 @@ fun AiChatScreen(
                     ) {
                         Icon(
                             painterResource(if (recording) R.drawable.ic_app_stop else R.drawable.ic_app_mic),
-                            contentDescription = "تسجيل صوتي",
+                            contentDescription = I18n.s(R.string.voice_recording),
                             tint = if (recording) MaterialTheme.colorScheme.error else LocalContentColor.current
                         )
                     }
                     OutlinedTextField(
                         value = inputText,
                         onValueChange = { inputText = it },
-                        placeholder = { Text("اكتب سؤالك هنا...") },
+                        placeholder = { Text(I18n.s(R.string.type_question_here)) },
                         shape = RoundedCornerShape(20.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -367,7 +368,7 @@ fun AiChatScreen(
                             enabled = canSend
                         ) {
                             Icon(painterResource(R.drawable.ic_app_send),
-                                contentDescription = "إرسال",
+                                contentDescription = I18n.s(R.string.send),
                                 tint = if (canSend) com.creatix.chatapp.ui.theme.OnAccent else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -392,12 +393,12 @@ fun AiChatScreen(
                     onCopy = {
                         val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                         cm.setPrimaryClip(android.content.ClipData.newPlainText("message", AiQuote.split(message.text).second))
-                        android.widget.Toast.makeText(context, "اتنسخت الرسالة", android.widget.Toast.LENGTH_SHORT).show()
+                        android.widget.Toast.makeText(context, I18n.s(R.string.message_copied), android.widget.Toast.LENGTH_SHORT).show()
                     },
                     onReply = { replyTo = message },
                     onDelete = {
                         viewModel.deleteMessage(message.id)
-                        android.widget.Toast.makeText(context, "اتمسحت الرسالة", android.widget.Toast.LENGTH_SHORT).show()
+                        android.widget.Toast.makeText(context, I18n.s(R.string.message_deleted), android.widget.Toast.LENGTH_SHORT).show()
                     }
                 )
             }
@@ -526,17 +527,17 @@ private fun AiMessageBubble(
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(
-                            text = { Text("نسخ") },
+                            text = { Text(I18n.s(R.string.copy)) },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_app_copy), contentDescription = null) },
                             onClick = { menuOpen = false; onCopy() }
                         )
                         DropdownMenuItem(
-                            text = { Text("رد") },
+                            text = { Text(I18n.s(R.string.answer)) },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_app_reply), contentDescription = null) },
                             onClick = { menuOpen = false; onReply() }
                         )
                         DropdownMenuItem(
-                            text = { Text("حذف") },
+                            text = { Text(I18n.s(R.string.delete)) },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_app_trash), contentDescription = null) },
                             onClick = { menuOpen = false; onDelete() }
                         )
@@ -555,12 +556,12 @@ private fun AiMessageBubble(
                                 speechState.messageId == message.id && speechState.loading ->
                                     CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
                                 busyHere -> Icon(painterResource(R.drawable.ic_app_stop),
-                                    contentDescription = "وقف القراءة",
+                                    contentDescription = I18n.s(R.string.stop_reading),
                                     modifier = Modifier.size(16.dp),
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                                 else -> Icon(painterResource(R.drawable.ic_app_volume),
-                                    contentDescription = "اقرأ الرد بصوت",
+                                    contentDescription = I18n.s(R.string.read_reply_aloud),
                                     modifier = Modifier.size(16.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -634,7 +635,7 @@ private fun UsageBar(usage: com.creatix.chatapp.repository.AiUsage?) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
-                " Groq: متبقي $remaining من ${usage.limit} طلب",
+                I18n.s(R.string.groq_requests_left, remaining, usage.limit),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -654,7 +655,7 @@ private fun UsageBar(usage: com.creatix.chatapp.repository.AiUsage?) {
         if (reset != null) {
             Spacer(Modifier.height(3.dp))
             Text(
-                "الحد بيرجع بعد $reset",
+                I18n.s(R.string.limit_resets_in, reset),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -670,9 +671,9 @@ private fun resetLabel(raw: String): String? {
     val total = num("h") * 3600 + num("m") * 60 + num("s")
     if (total <= 0) return null
     return when {
-        total < 60 -> "${total.toInt()} ثانية"
-        total < 3600 -> "${(total / 60).toInt()} دقيقة"
-        else -> "${(total / 3600).toInt()} ساعة و ${((total % 3600) / 60).toInt()} دقيقة"
+        total < 60 -> I18n.s(R.string.seconds, total.toInt())
+        total < 3600 -> I18n.s(R.string.minutes, (total / 60).toInt())
+        else -> I18n.s(R.string.h_min, (total / 3600).toInt(), ((total % 3600) / 60).toInt())
     }
 }
 
@@ -680,9 +681,9 @@ private fun resetLabel(raw: String): String? {
 private fun lastSeenLabel(savedAt: Long): String {
     val mins = ((System.currentTimeMillis() - savedAt) / 60_000).coerceAtLeast(0)
     return when {
-        mins < 1 -> "آخر رد حالًا"
-        mins < 60 -> "آخر رد من $mins دقيقة"
-        else -> "آخر رد من ${mins / 60} ساعة"
+        mins < 1 -> I18n.s(R.string.replied_just_now)
+        mins < 60 -> I18n.s(R.string.last_reply_min_ago, mins)
+        else -> I18n.s(R.string.last_reply_h_ago, mins / 60)
     }
 }
 
@@ -705,11 +706,11 @@ private fun AiHistoryScreen(
             Box(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
                 TopAppBar(
                     navigationIcon = {
-                        TipIconButton(R.drawable.ic_app_back, "رجوع", onClose)
+                        TipIconButton(R.drawable.ic_app_back, I18n.s(R.string.back), onClose)
                     },
-                    title = { Text("سجل المحادثات", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold) },
+                    title = { Text(I18n.s(R.string.chat_history), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold) },
                     actions = {
-                        TipIconButton(R.drawable.ic_app_plus, "محادثة جديدة", onNew)
+                        TipIconButton(R.drawable.ic_app_plus, I18n.s(R.string.new_chat), onNew)
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
                 )
@@ -718,7 +719,7 @@ private fun AiHistoryScreen(
     ) { padding ->
         if (conversations.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Text("مفيش محادثات محفوظة لسه", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(I18n.s(R.string.no_saved_chats_yet), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             LazyColumn(
@@ -739,7 +740,7 @@ private fun AiHistoryScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    c.title.ifBlank { "محادثة" },
+                                    c.title.ifBlank { I18n.s(R.string.chat) },
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -750,7 +751,7 @@ private fun AiHistoryScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            TipIconButton(R.drawable.ic_app_trash, "حذف", { toDelete = c })
+                            TipIconButton(R.drawable.ic_app_trash, I18n.s(R.string.delete), { toDelete = c })
                         }
                     }
                 }
@@ -761,13 +762,13 @@ private fun AiHistoryScreen(
     toDelete?.let { c ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
-            title = { Text("حذف المحادثة؟") },
-            text = { Text("\"${c.title}\" هتتمسح نهائيًا من التليفون.") },
+            title = { Text(I18n.s(R.string.delete_chat)) },
+            text = { Text(I18n.s(R.string.will_permanently_deleted_phone, c.title)) },
             confirmButton = {
-                TextButton(onClick = { onDelete(c.id); toDelete = null }) { Text("حذف") }
+                TextButton(onClick = { onDelete(c.id); toDelete = null }) { Text(I18n.s(R.string.delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { toDelete = null }) { Text("إلغاء") }
+                TextButton(onClick = { toDelete = null }) { Text(I18n.s(R.string.cancel)) }
             }
         )
     }

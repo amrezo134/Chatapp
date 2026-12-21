@@ -22,16 +22,18 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /** تنسيق عدد الأعضاء بالجمع العربي الصح */
 fun memberCountLabel(n: Int): String = memberCountLabel(n.toLong())
 
 fun memberCountLabel(n: Long): String = when {
-    n <= 0L -> "لا يوجد أعضاء"
-    n == 1L -> "عضو واحد"
-    n == 2L -> "عضوان"
-    n in 3L..10L -> "$n أعضاء"
-    else -> "$n عضو"
+    n <= 0L -> I18n.s(R.string.no_members)
+    n == 1L -> I18n.s(R.string.member_one)
+    n == 2L -> I18n.s(R.string.members_two)
+    n in 3L..10L -> I18n.s(R.string.members, n)
+    else -> I18n.s(R.string.members_2, n)
 }
 
 private sealed class MdBlock {

@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * الموقع المباشر: صاحب الموقع بيكتب موقعه كل شوية في users/{uid}/live/current لمدة 15 دقيقة،
@@ -69,10 +71,10 @@ fun rememberLiveLocationStarter(onText: (String) -> Unit): () -> Unit {
     val cb = rememberUpdatedState(onText)
     fun go() {
         LiveLocationSender.start(ctx)
-        cb.value("\uD83D\uDCCD بدأت أشارك موقعي المباشر لمدة 15 دقيقة (هتشوفه فوق الشات)")
+        cb.value(I18n.s(R.string.i_started_sharing_live_location_15_minutes))
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) go() else Toast.makeText(ctx, "محتاج إذن الموقع", Toast.LENGTH_SHORT).show()
+        if (ok) go() else Toast.makeText(ctx, I18n.s(R.string.location_permission_needed), Toast.LENGTH_SHORT).show()
     }
     return {
         if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) go()
@@ -99,6 +101,6 @@ fun LiveLocationBanner(otherUid: String, otherName: String, modifier: Modifier =
         val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://maps.google.com/?q=${l.first},${l.second}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { ctx.startActivity(i) }
     }) {
-        Text("\uD83D\uDCCD $otherName بيشارك موقعه المباشر. اضغط لفتح الخريطة", modifier = Modifier.padding(10.dp), style = MaterialTheme.typography.bodyMedium)
+        Text(I18n.s(R.string.sharing_their_live_location_tap_open_map, otherName), modifier = Modifier.padding(10.dp), style = MaterialTheme.typography.bodyMedium)
     }
 }

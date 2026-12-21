@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import com.creatix.chatapp.ui.theme.AccentGreen
 import com.creatix.chatapp.viewmodel.AuthViewModel
 import com.creatix.chatapp.viewmodel.ChatViewModel
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * الحسابات الجديدة بتتعمل من رَسْل بريد بس، فالشاشة دي بتشرح الطريق وتفتح التطبيق.
@@ -46,10 +47,10 @@ fun RegisterScreen(
     ) {
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TipIconButton(R.drawable.ic_app_back, "رجوع", onGoToLogin)
+            TipIconButton(R.drawable.ic_app_back, I18n.s(R.string.back), onGoToLogin)
             Spacer(Modifier.width(6.dp))
             Text(
-                "حساب جديد",
+                I18n.s(R.string.new_account),
                 fontSize = 17.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground
@@ -74,14 +75,14 @@ fun RegisterScreen(
         }
         Spacer(Modifier.height(16.dp))
         Text(
-            "الحساب بيتعمل من رَسْل بريد",
+            I18n.s(R.string.accounts_created_in_rasl_mail),
             fontSize = 19.sp,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onBackground
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "افتح رَسْل بريد، اعمل إيميل جديد باسمك وتاريخ ميلادك، وبعدين ارجع هنا وادخل بنفس الإيميل والباسورد.",
+            I18n.s(R.string.open_rasl_mail_create_new_email_name_birth),
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             lineHeight = 20.sp
@@ -96,7 +97,7 @@ fun RegisterScreen(
             modifier = Modifier.fillMaxWidth().height(50.dp)
         ) {
             Text(
-                if (mailInstalled) "افتح رَسْل بريد" else "نزّل رَسْل بريد",
+                if (mailInstalled) I18n.s(R.string.open_rasl_mail) else I18n.s(R.string.download_rasl_mail),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold
             )
@@ -107,7 +108,7 @@ fun RegisterScreen(
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth().height(50.dp)
         ) {
-            Text("عندي حساب، دخول", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(I18n.s(R.string.i_have_account_sign_in), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
         }
 
         Spacer(Modifier.weight(1.2f))

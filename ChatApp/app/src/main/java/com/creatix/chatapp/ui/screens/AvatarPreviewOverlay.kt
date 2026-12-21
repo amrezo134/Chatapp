@@ -24,6 +24,7 @@ import coil.compose.AsyncImage
 import com.creatix.chatapp.R
 import com.creatix.chatapp.ui.AppLock
 import com.creatix.chatapp.ui.theme.AccentGreen
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * معاينة صورة البروفايل من قايمة الشات (زي واتساب):
@@ -119,12 +120,12 @@ fun AvatarPreviewOverlay(
                             horizontalArrangement = Arrangement.SpaceEvenly,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            PreviewAction(R.drawable.ic_app_chat, "رسالة") { onDismiss(); onMessage() }
+                            PreviewAction(R.drawable.ic_app_chat, I18n.s(R.string.message)) { onDismiss(); onMessage() }
                             if (!isGroup) {
-                                PreviewAction(R.drawable.ic_app_phone, "مكالمة") { onDismiss(); onVoiceCall() }
-                                PreviewAction(R.drawable.ic_app_video, "فيديو") { onDismiss(); onVideoCall() }
+                                PreviewAction(R.drawable.ic_app_phone, I18n.s(R.string.call)) { onDismiss(); onVoiceCall() }
+                                PreviewAction(R.drawable.ic_app_video, I18n.s(R.string.video)) { onDismiss(); onVideoCall() }
                             }
-                            PreviewAction(R.drawable.ic_app_info, "معلومات") { onDismiss(); onInfo() }
+                            PreviewAction(R.drawable.ic_app_info, I18n.s(R.string.info)) { onDismiss(); onInfo() }
                         }
                     }
                 }

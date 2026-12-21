@@ -33,6 +33,7 @@ import com.creatix.chatapp.ui.theme.bubbleSent
 import com.creatix.chatapp.ui.theme.onSentBubble
 import java.io.File
 import java.util.UUID
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * «ملاحظاتي»: مكان خاص تكتب فيه لنفسك — نص أو أي ملف.
@@ -51,7 +52,7 @@ fun NotesScreen(onBack: () -> Unit) {
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val name = queryName(context, uri) ?: "ملف"
+        val name = queryName(context, uri) ?: I18n.s(R.string.file)
         val mime = context.contentResolver.getType(uri)
         val (path, safeName) = NotesStore.importAttachment(context, uri, name, NotesStore.typeOf(name, mime))
         notes = NotesStore.add(
@@ -85,14 +86,14 @@ fun NotesScreen(onBack: () -> Unit) {
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 navigationIcon = {
                     com.creatix.chatapp.ui.components.TipIconButton(
-                        R.drawable.ic_app_back, "رجوع", onBack, tint = MaterialTheme.colorScheme.onBackground
+                        R.drawable.ic_app_back, I18n.s(R.string.back), onBack, tint = MaterialTheme.colorScheme.onBackground
                     )
                 },
                 title = {
                     if (searchOpen) {
                         OutlinedTextField(
                             value = search, onValueChange = { search = it },
-                            placeholder = { Text("دور في ملاحظاتك") },
+                            placeholder = { Text(I18n.s(R.string.search_notes)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -103,14 +104,14 @@ fun NotesScreen(onBack: () -> Unit) {
                                 tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(20.dp)
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text("ملاحظاتي", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground)
+                            Text(I18n.s(R.string.notes), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground)
                         }
                     }
                 },
                 actions = {
                     com.creatix.chatapp.ui.components.TipIconButton(
                         if (searchOpen) R.drawable.ic_app_close else R.drawable.ic_app_search,
-                        if (searchOpen) "قفل البحث" else "بحث",
+                        if (searchOpen) I18n.s(R.string.close_search_2) else I18n.s(R.string.search),
                         {
                             searchOpen = !searchOpen
                             if (!searchOpen) search = ""
@@ -126,13 +127,13 @@ fun NotesScreen(onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 com.creatix.chatapp.ui.components.TipIconButton(
-                    R.drawable.ic_app_attach, "إضافة ملف",
+                    R.drawable.ic_app_attach, I18n.s(R.string.add_file),
                     { picker.launch(arrayOf("*/*")) },
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 OutlinedTextField(
                     value = draft, onValueChange = { draft = it },
-                    placeholder = { Text("اكتب ملاحظة لنفسك") },
+                    placeholder = { Text(I18n.s(R.string.write_note_yourself)) },
                     shape = RoundedCornerShape(22.dp),
                     maxLines = 4,
                     modifier = Modifier.weight(1f)
@@ -144,7 +145,7 @@ fun NotesScreen(onBack: () -> Unit) {
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        painterResource(R.drawable.ic_app_send), contentDescription = "حفظ",
+                        painterResource(R.drawable.ic_app_send), contentDescription = I18n.s(R.string.save),
                         tint = OnAccent, modifier = Modifier.size(22.dp)
                     )
                 }
@@ -161,7 +162,7 @@ fun NotesScreen(onBack: () -> Unit) {
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        if (search.isBlank()) "اكتب لنفسك أي حاجة: ملاحظة، صورة، ملف." else "مفيش نتايج",
+                        if (search.isBlank()) I18n.s(R.string.write_anything_yourself_note_photo_file) else I18n.s(R.string.no_results_2),
                         fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -263,7 +264,7 @@ private fun NoteRow(
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    "مسح", fontSize = 11.sp,
+                    I18n.s(R.string.erase), fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.8f),
                     modifier = Modifier.clickable { onDelete() }
                 )

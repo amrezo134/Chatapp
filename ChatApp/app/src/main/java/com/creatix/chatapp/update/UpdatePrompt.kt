@@ -17,6 +17,8 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.launch
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * بيتنادى مرة واحدة جوه شجرة الواجهة. بيسأل عن تحديث أول ما التطبيق يفتح، ولو فيه نسخة أحدث
@@ -43,18 +45,18 @@ fun UpdatePrompt() {
             stage = "downloading"
             val id = UpdateChecker.startDownload(context, u)
             if (id == null) {
-                errorText = "مش قادر أبدأ التحميل"
+                errorText = I18n.s(R.string.cant_start_download)
                 stage = "error"
                 return@launch
             }
             if (!UpdateChecker.awaitDownload(context, id)) {
-                errorText = "التحميل فشل أو وقف في النص"
+                errorText = I18n.s(R.string.download_failed_stopped_partway)
                 stage = "error"
                 return@launch
             }
             val file = UpdateChecker.downloadedFile(context, u)
             if (file == null) {
-                errorText = "الملف مش موجود بعد التحميل"
+                errorText = I18n.s(R.string.file_isnt_there_after_downloading)
                 stage = "error"
                 return@launch
             }
@@ -63,7 +65,7 @@ fun UpdatePrompt() {
                 val actual = UpdateChecker.sha256Of(file)
                 if (!actual.equals(u.sha256, ignoreCase = true)) {
                     file.delete()
-                    errorText = "الملف اللي اتنزّل مش سليم، اتمسح. جرب تاني"
+                    errorText = I18n.s(R.string.downloaded_file_was_broken_deleted_try)
                     stage = "error"
                     return@launch
                 }
@@ -72,7 +74,7 @@ fun UpdatePrompt() {
             try {
                 UpdateChecker.install(context, file)
             } catch (e: Exception) {
-                errorText = "مش قادر أفتح شاشة التثبيت"
+                errorText = I18n.s(R.string.cant_open_install_screen)
                 stage = "error"
             }
         }
@@ -95,13 +97,13 @@ fun UpdatePrompt() {
     when (stage) {
         "idle" -> AlertDialog(
             onDismissRequest = { info = null }, // "لاحقًا" بالضغط بره كمان
-            title = { Text("تحديث متاح — نسخة ${u.versionName}") },
+            title = { Text(I18n.s(R.string.update_available_version, u.versionName)) },
             text = {
                 Text(
                     buildString {
                         if (u.notes.isNotBlank()) append(u.notes.trim().take(600)).append("\n\n")
-                        if (u.size > 0) append("الحجم: ${UpdateChecker.sizeLabel(u.size)}\n")
-                        append("هيتحمّل جوه التطبيق، وبعدها شاشة التثبيت بتاعة أندرويد زي أي تحديث عادي.")
+                        if (u.size > 0) append(I18n.s(R.string.size_n, UpdateChecker.sizeLabel(u.size)))
+                        append(I18n.s(R.string.downloads_inside_app_then_androids_install))
                     }
                 )
             },
@@ -112,51 +114,51 @@ fun UpdatePrompt() {
                         stage = "perm"
                         UpdateChecker.openInstallPermissionSettings(context)
                     }
-                }) { Text("تحديث الآن") }
+                }) { Text(I18n.s(R.string.update_now)) }
             },
             dismissButton = {
-                TextButton(onClick = { info = null }) { Text("لاحقًا") }
+                TextButton(onClick = { info = null }) { Text(I18n.s(R.string.later_2)) }
             }
         )
 
         "perm" -> AlertDialog(
             onDismissRequest = { stage = "idle" },
-            title = { Text("محتاجين إذن مرة واحدة") },
+            title = { Text(I18n.s(R.string.one_permission_needed)) },
             text = {
                 Text(
-                    "أندرويد لازم يسمح لتطبيق Chatapp إنه يثبّت التحديث. في الشاشة اللي فتحت " +
-                        "شغّل \"السماح من المصدر ده\" وارجع، والتحميل هيكمل لوحده.\n\n" +
-                        "دي مرة واحدة بس، ومش بتأثر على أي حاجة تانية."
+                    I18n.s(R.string.android_needs_let_chatapp_install_update) +
+                        I18n.s(R.string.turn_allow_source_come_back_download) +
+                        I18n.s(R.string.its_one_time_only_doesnt_affect_anything)
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     UpdateChecker.openInstallPermissionSettings(context)
-                }) { Text("افتح الإعدادات") }
+                }) { Text(I18n.s(R.string.open_settings)) }
             },
             dismissButton = {
-                TextButton(onClick = { stage = "idle" }) { Text("مش دلوقتي") }
+                TextButton(onClick = { stage = "idle" }) { Text(I18n.s(R.string.not_now)) }
             }
         )
 
         "downloading" -> AlertDialog(
             onDismissRequest = { }, // مش بنقفلها وهو بينزّل
-            title = { Text("بيحمّل التحديث") },
-            text = { Text("سايبه ينزّل في الخلفية. لما يخلص هتفتح شاشة التثبيت لوحده.") },
+            title = { Text(I18n.s(R.string.downloading_update)) },
+            text = { Text(I18n.s(R.string.keeps_downloading_in_background_when_its)) },
             confirmButton = {
-                TextButton(onClick = { stage = "idle"; info = null }) { Text("تمام") }
+                TextButton(onClick = { stage = "idle"; info = null }) { Text(I18n.s(R.string.ok_2)) }
             }
         )
 
         "error" -> AlertDialog(
             onDismissRequest = { stage = "idle" },
-            title = { Text("التحديث مكملش") },
-            text = { Text(errorText.ifBlank { "حصل خطأ غير متوقع" }) },
+            title = { Text(I18n.s(R.string.update_didnt_finish)) },
+            text = { Text(errorText.ifBlank { I18n.s(R.string.something_unexpected_happened) }) },
             confirmButton = {
-                TextButton(onClick = { beginDownload(u) }) { Text("حاول تاني") }
+                TextButton(onClick = { beginDownload(u) }) { Text(I18n.s(R.string.try_again_3)) }
             },
             dismissButton = {
-                TextButton(onClick = { stage = "idle"; info = null }) { Text("قفل") }
+                TextButton(onClick = { stage = "idle"; info = null }) { Text(I18n.s(R.string.close_2)) }
             }
         )
     }

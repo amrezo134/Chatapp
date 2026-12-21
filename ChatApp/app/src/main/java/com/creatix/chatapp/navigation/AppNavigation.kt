@@ -27,6 +27,8 @@ import com.creatix.chatapp.services.MyFirebaseMessagingService
 import com.creatix.chatapp.ui.screens.*
 import com.creatix.chatapp.viewmodel.AuthViewModel
 import com.creatix.chatapp.viewmodel.ChatViewModel
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * مهم: المسارات بتحمل الـ id بتاع الشاشة (chat/{uid} إلخ) مش حالة في الذاكرة.
@@ -67,9 +69,9 @@ private fun LoadingPane() {
 private fun RetryPane(onRetry: () -> Unit, onBack: () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            androidx.compose.material3.Text("مش قادر أحمّل المحادثة دلوقتي")
-            androidx.compose.material3.Button(onClick = onRetry) { androidx.compose.material3.Text("إعادة المحاولة") }
-            androidx.compose.material3.TextButton(onClick = onBack) { androidx.compose.material3.Text("رجوع") }
+            androidx.compose.material3.Text(I18n.s(R.string.cant_load_chat_right_now))
+            androidx.compose.material3.Button(onClick = onRetry) { androidx.compose.material3.Text(I18n.s(R.string.try_again)) }
+            androidx.compose.material3.TextButton(onClick = onBack) { androidx.compose.material3.Text(I18n.s(R.string.back)) }
         }
     }
 }

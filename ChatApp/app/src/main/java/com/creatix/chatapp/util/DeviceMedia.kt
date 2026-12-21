@@ -11,6 +11,8 @@ import okhttp3.Request
 import java.io.File
 import java.security.MessageDigest
 import kotlin.coroutines.coroutineContext
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * الملفات اللي بتنزل على التليفون: الفيديو والمستندات والرسايل الصوتية.
@@ -75,9 +77,9 @@ object DeviceMedia {
     /** نص الحجم بالعربي: ٤٩ م.ب / ٩٠٠ ك.ب */
     fun sizeLabel(bytes: Long): String = when {
         bytes <= 0L -> ""
-        bytes >= 1024L * 1024L -> "%.1f م.ب".format(bytes / 1048576.0)
-        bytes >= 1024L -> "%.0f ك.ب".format(bytes / 1024.0)
-        else -> "$bytes بايت"
+        bytes >= 1024L * 1024L -> I18n.s(R.string.mb_value).format(bytes / 1048576.0)
+        bytes >= 1024L -> I18n.s(R.string.kb_value).format(bytes / 1024.0)
+        else -> I18n.s(R.string.bytes, bytes)
     }
 
     // ---- التنزيل ----

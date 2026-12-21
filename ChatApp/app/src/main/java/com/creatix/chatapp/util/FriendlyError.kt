@@ -1,14 +1,16 @@
 package com.creatix.chatapp.util
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /** رسالة خطأ ودودة بالعربي: مفيش نصوص تقنية ولا أسماء سيرفرات بتظهر للمستخدم. */
-fun friendlyError(e: Throwable?, fallback: String = "حصل خطأ، حاول تاني"): String {
+fun friendlyError(e: Throwable?, fallback: String = I18n.s(R.string.something_went_wrong_try_again_4)): String {
     var t: Throwable? = e
     while (t != null) {
         val m = (t.message ?: "").lowercase()
         if (t is java.net.UnknownHostException || t is java.net.SocketTimeoutException || t is java.net.ConnectException ||
             t is javax.net.ssl.SSLException || t.javaClass.simpleName.contains("FirebaseNetwork") ||
             m.contains("unable to resolve host") || m.contains("network") || m.contains("timeout") || m.contains("unavailable") || m.contains("failed to connect"))
-            return "مفيش اتصال بالإنترنت، اتأكد من النت وحاول تاني"
+            return I18n.s(R.string.no_internet_check_connection_try_again)
         t = t.cause
     }
     // السيرفر رفض العملية (Firestore rules): رسالة واضحة بدل الخطأ التقني
@@ -16,7 +18,7 @@ fun friendlyError(e: Throwable?, fallback: String = "حصل خطأ، حاول ت
     while (q != null) {
         val mm = (q.message ?: "").lowercase()
         if (mm.contains("permission_denied") || mm.contains("permission denied") || mm.contains("insufficient permissions"))
-            return "مش مسموح لك بالخطوة دي في الجروب. الإذن ده بيتظبط من مشرف الجروب."
+            return I18n.s(R.string.youre_not_allowed_do_in_group_permission)
         q = q.cause
     }
     val msg = e?.message.orEmpty()

@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import com.creatix.chatapp.R
 import com.creatix.chatapp.ui.theme.AccentGreen
 import com.creatix.chatapp.ui.theme.OnAccent
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * شاشة تأكيد قبل إرسال أي ملف: كارت الملف (النوع والاسم والحجم وعدد الصفحات لو PDF)،
@@ -43,11 +44,11 @@ fun FileSendPreviewScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 navigationIcon = {
                     com.creatix.chatapp.ui.components.TipIconButton(
-                        R.drawable.ic_app_back, "رجوع", onBack, tint = MaterialTheme.colorScheme.onBackground
+                        R.drawable.ic_app_back, I18n.s(R.string.back), onBack, tint = MaterialTheme.colorScheme.onBackground
                     )
                 },
                 title = {
-                    Text("إرسال ملف", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground)
+                    Text(I18n.s(R.string.send_file), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground)
                 }
             )
         },
@@ -63,7 +64,7 @@ fun FileSendPreviewScreen(
                 OutlinedTextField(
                     value = caption,
                     onValueChange = { caption = it },
-                    placeholder = { Text("إضافة شرح توضيحي") },
+                    placeholder = { Text(I18n.s(R.string.add_caption_2)) },
                     shape = RoundedCornerShape(22.dp),
                     maxLines = 4,
                     modifier = Modifier.weight(1f)
@@ -76,7 +77,7 @@ fun FileSendPreviewScreen(
                 ) {
                     Icon(
                         painterResource(R.drawable.ic_app_send),
-                        contentDescription = "إرسال",
+                        contentDescription = I18n.s(R.string.send),
                         tint = OnAccent,
                         modifier = Modifier.size(22.dp)
                     )
@@ -111,7 +112,7 @@ fun FileSendPreviewScreen(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        fileName.ifBlank { "ملف" },
+                        fileName.ifBlank { I18n.s(R.string.file) },
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -121,7 +122,7 @@ fun FileSendPreviewScreen(
                     Text(
                         buildString {
                             append(com.creatix.chatapp.util.DeviceMedia.sizeLabel(sizeBytes))
-                            if (pageCount > 0) append(if (isEmpty()) "PDF" else " · PDF · $pageCount صفحة")
+                            if (pageCount > 0) append(if (isEmpty()) "PDF" else I18n.s(R.string.pdf_page_s, pageCount))
                         },
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

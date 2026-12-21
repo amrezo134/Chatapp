@@ -13,6 +13,8 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * مكالمة جماعية (سقف 8 أفراد):
@@ -36,9 +38,9 @@ object GroupCall {
         myName: String
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            val me = FirebaseAuth.getInstance().currentUser?.uid ?: return@withContext Result.failure(Exception("مش مسجل دخول"))
+            val me = FirebaseAuth.getInstance().currentUser?.uid ?: return@withContext Result.failure(Exception(I18n.s(R.string.not_signed_in)))
             val members = (listOf(me) + memberUids.filter { it != me }).distinct().take(MAX_PARTICIPANTS)
-            if (members.size < 2) return@withContext Result.failure(Exception("اختار حد واحد على الأقل"))
+            if (members.size < 2) return@withContext Result.failure(Exception(I18n.s(R.string.pick_least_one_person)))
             val callId = newId()
             val channel = "call_g_$callId"
             FirebaseFirestore.getInstance().collection("calls").document(callId).set(

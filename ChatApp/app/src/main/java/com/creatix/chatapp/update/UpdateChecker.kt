@@ -19,6 +19,8 @@ import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /** بيانات أحدث نسخة منشورة على GitHub (بنجيبها من الـ Worker عشان نتجنب حد الـ GitHub). */
 data class UpdateInfo(
@@ -118,8 +120,8 @@ object UpdateChecker {
     fun startDownload(context: Context, info: UpdateInfo): Long? = try {
         cleanupOldApks(context)
         val request = DownloadManager.Request(Uri.parse(info.apkUrl))
-            .setTitle("تحديث Chatapp ${info.versionName}")
-            .setDescription("بيحمّل النسخة الجديدة")
+            .setTitle(I18n.s(R.string.chatapp_update, info.versionName))
+            .setDescription(I18n.s(R.string.downloading_new_version))
             .setMimeType("application/vnd.android.package-archive")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, fileName(info))
@@ -205,5 +207,5 @@ object UpdateChecker {
     }
 
     fun sizeLabel(bytes: Long): String =
-        if (bytes <= 0) "" else "%.1f ميجا".format(bytes / 1024.0 / 1024.0)
+        if (bytes <= 0) "" else I18n.s(R.string.size_mb).format(bytes / 1024.0 / 1024.0)
 }

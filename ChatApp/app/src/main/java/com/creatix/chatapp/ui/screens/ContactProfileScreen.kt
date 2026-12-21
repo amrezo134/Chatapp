@@ -42,6 +42,7 @@ import com.creatix.chatapp.ui.components.TipIconButton
 import com.creatix.chatapp.ui.theme.AccentGreen
 import com.creatix.chatapp.ui.theme.OnAccent
 import com.creatix.chatapp.ui.theme.chatSwitchColors
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * بروفايل جهة الاتصال: شكله زي صفحة جهة الاتصال في واتساب، بس بالحاجات اللي موجودة عندنا.
@@ -71,10 +72,10 @@ fun ContactProfileContent(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TipIconButton(R.drawable.ic_app_back, "رجوع", onBack, tint = MaterialTheme.colorScheme.onBackground)
+            TipIconButton(R.drawable.ic_app_back, I18n.s(R.string.back), onBack, tint = MaterialTheme.colorScheme.onBackground)
             Spacer(Modifier.width(6.dp))
             Text(
-                "جهة الاتصال",
+                I18n.s(R.string.contact_3),
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground,
                 fontSize = 17.sp
@@ -143,28 +144,28 @@ fun ContactProfileContent(
             }
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                ProfileAction(R.drawable.ic_app_chat, "رسالة", onMessage)
-                ProfileAction(R.drawable.ic_app_phone, "مكالمة", onCall)
-                ProfileAction(R.drawable.ic_app_video, "فيديو", onVideoCall)
-                ProfileAction(R.drawable.ic_app_search, "بحث", onSearch)
+                ProfileAction(R.drawable.ic_app_chat, I18n.s(R.string.message), onMessage)
+                ProfileAction(R.drawable.ic_app_phone, I18n.s(R.string.call), onCall)
+                ProfileAction(R.drawable.ic_app_video, I18n.s(R.string.video), onVideoCall)
+                ProfileAction(R.drawable.ic_app_search, I18n.s(R.string.search), onSearch)
             }
             Spacer(Modifier.height(18.dp))
             AppCard {
                 Column(Modifier.padding(14.dp).fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "الوسائط المشتركة",
+                            I18n.s(R.string.shared_media),
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f)
                         )
                         if (media.isNotEmpty()) {
-                            TextButton(onClick = onOpenAllMedia) { Text("عرض الكل") }
+                            TextButton(onClick = onOpenAllMedia) { Text(I18n.s(R.string.see_all)) }
                         }
                     }
                     if (media.isEmpty()) {
                         Text(
-                            "لسه مفيش صور أو فيديوهات في المحادثة دي",
+                            I18n.s(R.string.no_photos_videos_in_chat_yet),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -206,7 +207,7 @@ fun ContactProfileContent(
                 Column(Modifier.fillMaxWidth()) {
                     SettingRow(
                         icon = R.drawable.ic_app_bell,
-                        label = "إشعارات المحادثة",
+                        label = I18n.s(R.string.chat_notifications),
                         trailing = {
                             Switch(
                                 colors = chatSwitchColors(),
@@ -218,20 +219,20 @@ fun ContactProfileContent(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                     SettingRow(
                         icon = R.drawable.ic_app_trash,
-                        label = "مسح المحادثة",
+                        label = I18n.s(R.string.clear_chat),
                         onClick = onClearChat
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                     SettingRow(
                         icon = R.drawable.ic_app_shield,
-                        label = "حظر",
+                        label = I18n.s(R.string.block),
                         danger = true,
                         onClick = onBlock
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                     SettingRow(
                         icon = R.drawable.ic_app_flag,
-                        label = "إبلاغ",
+                        label = I18n.s(R.string.report_2),
                         danger = true,
                         onClick = onReport
                     )

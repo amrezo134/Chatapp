@@ -206,12 +206,16 @@ fun ChatAppTheme(
     }
 
     val lookCtx = androidx.compose.ui.platform.LocalContext.current
+    // شبكة أمان لو الثيم اشتغل قبل Application (اختبارات الصور)
+    com.creatix.chatapp.i18n.I18n.init(lookCtx)
     com.creatix.chatapp.util.LookPrefs.load(lookCtx)
     val baseDensity = androidx.compose.ui.platform.LocalDensity.current
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
             baseDensity.density, baseDensity.fontScale * com.creatix.chatapp.util.LookPrefs.fontScale
-        )
+        ),
+        // اتجاه الشاشة بيتبع لغة التطبيق: عربي من اليمين، إنجليزي من الشمال
+        androidx.compose.ui.platform.LocalLayoutDirection provides com.creatix.chatapp.i18n.appLayoutDirection()
     ) {
         androidx.compose.runtime.CompositionLocalProvider(LocalIsDark provides darkTheme) {
             MaterialTheme(

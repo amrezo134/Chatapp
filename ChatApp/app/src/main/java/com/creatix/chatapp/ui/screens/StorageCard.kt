@@ -8,6 +8,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.io.File
 import com.creatix.chatapp.ui.theme.chatSwitchColors
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 private fun dirSize(f: File): Long =
     if (f.isFile) f.length() else (f.listFiles()?.sumOf { dirSize(it) } ?: 0L)
@@ -36,16 +38,16 @@ fun StorageCard() {
     }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text("التخزين", fontWeight = FontWeight.SemiBold)
+            Text(I18n.s(R.string.storage_2), fontWeight = FontWeight.SemiBold)
             var hd by remember { mutableStateOf(com.creatix.chatapp.util.LookPrefs.hdPhotos(ctx)) }
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("إرسال الصور بجودة عالية (HD)", modifier = Modifier.weight(1f))
+                Text(I18n.s(R.string.send_photos_in_high_quality_hd), modifier = Modifier.weight(1f))
                 Switch(colors = chatSwitchColors(), checked = hd, onCheckedChange = { hd = it; com.creatix.chatapp.util.LookPrefs.setHdPhotos(ctx, it) })
             }
             Text("ملفات مؤقتة (صور مصغرة ومعاينات): ${if (cacheSize < 0) "..." else fmt(cacheSize)}", style = MaterialTheme.typography.bodySmall)
-            Text("الاستيكرز المحفوظة: ${fmt(stickerSize)}", style = MaterialTheme.typography.bodySmall)
-            Text("أصوات الرسايل المحفوظة: ${fmt(speechSize)}", style = MaterialTheme.typography.bodySmall)
-            Text("المسح بيشيل الملفات المؤقتة بس. الرسايل والصور المستلمة مش بتتمس.", style = MaterialTheme.typography.bodySmall)
+            Text(I18n.s(R.string.saved_stickers_2, fmt(stickerSize)), style = MaterialTheme.typography.bodySmall)
+            Text(I18n.s(R.string.saved_message_voices, fmt(speechSize)), style = MaterialTheme.typography.bodySmall)
+            Text(I18n.s(R.string.clearing_removes_temporary_files_only), style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = {
                 val me = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
                 if (me != null) {
@@ -53,9 +55,9 @@ fun StorageCard() {
                         type = "text/plain"
                         putExtra(android.content.Intent.EXTRA_TEXT, ctx.getString(com.creatix.chatapp.R.string.share_contact_text, "chatapp://chat/$me"))
                     }
-                    ctx.startActivity(android.content.Intent.createChooser(send, "شارك لينك الشات").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    ctx.startActivity(android.content.Intent.createChooser(send, I18n.s(R.string.share_chat_link)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
-            }) { Text("شارك لينك للاتصال بيا") }
+            }) { Text(I18n.s(R.string.share_link_reach)) }
             TextButton(onClick = {
                 Thread {
                     ctx.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
@@ -63,7 +65,7 @@ fun StorageCard() {
                     com.creatix.chatapp.voice.AiSpeech.clearCache(ctx)
                 }.start()
                 cacheSize = -1L
-            }) { Text("امسح الملفات المؤقتة") }
+            }) { Text(I18n.s(R.string.clear_temporary_files)) }
         }
     }
 }

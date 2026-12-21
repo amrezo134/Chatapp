@@ -5,6 +5,8 @@ import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * ملاحظاتي: مكان خاص بالمستخدم يكتب فيه لنفسه — نص أو أي ملف.
@@ -80,7 +82,7 @@ object NotesStore {
 
     /** بينسخ الملف المختار جوه مجلد الملاحظات ويرجّع المسار والاسم */
     fun importAttachment(context: Context, uri: Uri, fileName: String, fileType: String): Pair<String, String> {
-        val safeName = fileName.ifBlank { "ملف" }
+        val safeName = fileName.ifBlank { I18n.s(R.string.file) }
         val dest = File(dir(context), System.currentTimeMillis().toString() + "_" + safeName)
         context.contentResolver.openInputStream(uri)?.use { input ->
             dest.outputStream().use { out -> input.copyTo(out) }

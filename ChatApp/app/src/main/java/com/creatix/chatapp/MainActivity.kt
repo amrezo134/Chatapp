@@ -45,6 +45,8 @@ import com.creatix.chatapp.services.MyFirebaseMessagingService
 import com.creatix.chatapp.viewmodel.AuthViewModel
 import com.creatix.chatapp.repository.AiChatRepository
 import com.creatix.chatapp.data.local.ChatDatabase
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 class MainActivity : androidx.fragment.app.FragmentActivity() {
 
@@ -180,9 +182,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                                 try { ChatRepository().setBackupEnabled(uid, true) } catch (e: Exception) { e.printStackTrace() }
                                 try {
                                     val n = DriveBackupManager.backupNow(context, uid)
-                                    Toast.makeText(context, "اتعملت أول نسخة احتياطية ($n رسالة)", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, I18n.s(R.string.first_backup_done_messages, n), Toast.LENGTH_LONG).show()
                                 } catch (e: Exception) {
-                                    Toast.makeText(context, "الباك اب اتفعّل، بس أول نسخة فشلت: ${friendlyError(e)}", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, I18n.s(R.string.backup_but_first_copy_failed, friendlyError(e)), Toast.LENGTH_LONG).show()
                                 }
                             }
                         }
@@ -194,7 +196,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                         val uid = loggedInUid.value ?: return@LaunchedEffect
                         if (DriveBackupManager.signedInAccount(context) != null) {
                             DriveBackupManager.restoreIfEmpty(context)?.let { n ->
-                                Toast.makeText(context, "اتسترجعت $n رسالة من النسخة الاحتياطية", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, I18n.s(R.string.restored_messages_backup, n), Toast.LENGTH_LONG).show()
                             }
                         }
                         val enabled = try { ChatRepository().isBackupEnabled(uid) } catch (e: Exception) { false }
@@ -209,12 +211,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     if (showBackupPrompt) {
                         AlertDialog(
                             onDismissRequest = { /* لازم يختار: تفعيل أو تخطي صريح */ },
-                            title = { Text("نسخ احتياطي للرسايل؟") },
+                            title = { Text(I18n.s(R.string.back_up_messages)) },
                             text = {
                                 Text(
-                                    "نحفظ نسخة من رسايلك في Google Drive (مجلد مخفي خاص بالتطبيق، محدش غيرك يقدر يشوفه) " +
-                                        "عشان ترجعها لو التليفون ضاع أو سطبت التطبيق من جديد. ده مهم لأن الرسايل بتتمسح " +
-                                        "من السيرفر بعد ما توصل للطرف التاني."
+                                    I18n.s(R.string.we_keep_copy_messages_in_google_drive) +
+                                        I18n.s(R.string.so_can_bring_them_back_if_phone_lost_app) +
+                                        I18n.s(R.string.server_once_they_reach_other_side)
                                 )
                             },
                             confirmButton = {
@@ -223,13 +225,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                                     DriveBackupManager.markPromptShown(context)
                                     val client = GoogleSignIn.getClient(context, DriveBackupManager.signInOptions())
                                     driveSignInLauncher.launch(client.signInIntent)
-                                }) { Text("فعّل النسخ الاحتياطي") }
+                                }) { Text(I18n.s(R.string.turn_backup)) }
                             },
                             dismissButton = {
                                 TextButton(onClick = {
                                     showBackupPrompt = false
                                     DriveBackupManager.markPromptShown(context)
-                                }) { Text("تخطي") }
+                                }) { Text(I18n.s(R.string.skip)) }
                             }
                         )
                     }

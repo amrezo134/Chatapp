@@ -37,6 +37,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.creatix.chatapp.data.ChatGroup
 import com.creatix.chatapp.data.ChatUser
+import com.creatix.chatapp.i18n.I18n
 
 /** الإيموجيهات السريعة اللي بتظهر لما تعمل ضغطة طويلة على أي رسالة */
 val QUICK_REACTION_EMOJIS = listOf("👍", "❤️", "😂", "😮", "😢", "🙏")
@@ -73,24 +74,24 @@ fun MessageActionsMenu(
     if (translation != null) {
         AlertDialog(
             onDismissRequest = { translation = null },
-            title = { Text("الترجمة") },
+            title = { Text(I18n.s(R.string.translation)) },
             text = { Text(translation ?: "") },
-            confirmButton = { TextButton(onClick = { translation = null }) { Text("إغلاق") } }
+            confirmButton = { TextButton(onClick = { translation = null }) { Text(I18n.s(R.string.close)) } }
         )
     }
     var showInfo by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     if (showInfo && infoText != null) {
         AlertDialog(
             onDismissRequest = { showInfo = false },
-            title = { Text("معلومات الرسالة") },
+            title = { Text(I18n.s(R.string.message_info)) },
             text = { Text(infoText) },
-            confirmButton = { TextButton(onClick = { showInfo = false }) { Text("إغلاق") } }
+            confirmButton = { TextButton(onClick = { showInfo = false }) { Text(I18n.s(R.string.close)) } }
         )
     }
     val menuCtx = androidx.compose.ui.platform.LocalContext.current
     val tools = ActiveChatTools.tools
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        if (onAddSticker != null) DropdownMenuItem(text = { Text("احفظ الستيكر") }, onClick = { onDismiss(); onAddSticker() })
+        if (onAddSticker != null) DropdownMenuItem(text = { Text(I18n.s(R.string.save_sticker)) }, onClick = { onDismiss(); onAddSticker() })
         if (onReact != null) {
             Row(
                 modifier = Modifier
@@ -132,7 +133,7 @@ fun MessageActionsMenu(
         }
         if (onReply != null) {
             DropdownMenuItem(
-                text = { Text("رد") },
+                text = { Text(I18n.s(R.string.answer)) },
                 onClick = {
                     onDismiss()
                     onReply()
@@ -140,7 +141,7 @@ fun MessageActionsMenu(
             )
         }
         DropdownMenuItem(
-            text = { Text("نسخ") },
+            text = { Text(I18n.s(R.string.copy)) },
             onClick = {
                 onDismiss()
                 onCopy()
@@ -148,21 +149,21 @@ fun MessageActionsMenu(
         )
         if (!translateText.isNullOrBlank()) {
             DropdownMenuItem(
-                text = { Text(if (translating) "بترجم..." else "ترجمة") },
+                text = { Text(if (translating) I18n.s(R.string.translating) else I18n.s(R.string.translate)) },
                 onClick = {
                     onDismiss()
                     translating = true
                     trScope.launch {
                         translation = try {
                             com.creatix.chatapp.repository.AiChatRepository.translate(translateText)
-                        } catch (e: Exception) { "تعذرت الترجمة دلوقتي. جرّب تاني." }
+                        } catch (e: Exception) { I18n.s(R.string.couldnt_translate_right_now_try_again) }
                         translating = false
                     }
                 }
             )
         }
         DropdownMenuItem(
-            text = { Text("إعادة توجيه") },
+            text = { Text(I18n.s(R.string.forward)) },
             onClick = {
                 onDismiss()
                 onForward()
@@ -170,7 +171,7 @@ fun MessageActionsMenu(
         )
         if (onPin != null) {
             DropdownMenuItem(
-                text = { Text("تثبيت") },
+                text = { Text(I18n.s(R.string.pin)) },
                 onClick = {
                     onDismiss()
                     onPin()
@@ -180,44 +181,44 @@ fun MessageActionsMenu(
         if (tools != null && !messageId.isNullOrBlank()) {
             val starred = tools.isStarred(messageId)
             DropdownMenuItem(
-                text = { Text(if (starred) "شيل النجمة" else "نجمة") },
+                text = { Text(if (starred) I18n.s(R.string.remove_star) else I18n.s(R.string.star_2)) },
                 onClick = { onDismiss(); tools.toggleStar(messageId) }
             )
             if (onPin == null && tools.onPinMessage != null) DropdownMenuItem(
-                text = { Text("تثبيت") },
+                text = { Text(I18n.s(R.string.pin)) },
                 onClick = { onDismiss(); tools.onPinMessage?.invoke(messageId) }
             )
             if (infoText != null) DropdownMenuItem(
-                text = { Text("معلومات") },
+                text = { Text(I18n.s(R.string.info)) },
                 onClick = { onDismiss(); showInfo = true }
             )
             DropdownMenuItem(
-                text = { Text("تحديد") },
+                text = { Text(I18n.s(R.string.select)) },
                 onClick = { onDismiss(); tools.startSelect(messageId) }
             )
             DropdownMenuItem(
-                text = { Text("حذف عندي بس") },
+                text = { Text(I18n.s(R.string.delete_only)) },
                 onClick = { onDismiss(); tools.hideForMe(messageId) }
             )
         }
         val me = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
         if (tools != null && !messageId.isNullOrBlank() && !senderId.isNullOrBlank() && me != null && senderId != me) {
             DropdownMenuItem(
-                text = { Text("إبلاغ عن الرسالة", color = MaterialTheme.colorScheme.error) },
+                text = { Text(I18n.s(R.string.report_message), color = MaterialTheme.colorScheme.error) },
                 onClick = {
                     onDismiss()
                     com.google.firebase.firestore.FirebaseFirestore.getInstance().collection("reports").add(
-                        mapOf("reporter" to me, "target" to senderId, "reason" to "رسالة", "messageId" to tools.key(messageId),
+                        mapOf("reporter" to me, "target" to senderId, "reason" to I18n.s(R.string.message), "messageId" to tools.key(messageId),
                             "at" to System.currentTimeMillis())
                     ).addOnSuccessListener {
-                        android.widget.Toast.makeText(menuCtx, "تم إرسال البلاغ للأدمن", android.widget.Toast.LENGTH_SHORT).show()
+                        android.widget.Toast.makeText(menuCtx, I18n.s(R.string.report_sent_admin), android.widget.Toast.LENGTH_SHORT).show()
                     }
                 }
             )
         }
         if (canEdit) {
             DropdownMenuItem(
-                text = { Text("تعديل") },
+                text = { Text(I18n.s(R.string.adjust)) },
                 onClick = {
                     onDismiss()
                     onEdit()
@@ -226,7 +227,7 @@ fun MessageActionsMenu(
         }
         if (canDelete) {
             DropdownMenuItem(
-                text = { Text("حذف", color = MaterialTheme.colorScheme.error) },
+                text = { Text(I18n.s(R.string.delete), color = MaterialTheme.colorScheme.error) },
                 onClick = {
                     onDismiss()
                     onDelete()
@@ -249,14 +250,14 @@ fun ForwardDialog(
     onForwardToUser: (ChatUser) -> Unit
 ) {
     PeoplePickerSheet(
-        title = "إعادة توجيه إلى",
+        title = I18n.s(R.string.forward_2),
         people = users,
         groups = groups,
         searchable = true,
         extraTop = {
             PickerRow(
-                name = "الجروب العام",
-                sub = "كل مستخدمي التطبيق",
+                name = I18n.s(R.string.global_group_2),
+                sub = I18n.s(R.string.all_app_users),
                 photoUrl = "",
                 isGroup = true,
                 selected = false,
@@ -352,11 +353,11 @@ fun FullEmojiPickerDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "اختر إيموجي",
+                        text = I18n.s(R.string.pick_emoji),
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp
                     )
-                    TipIconButton(R.drawable.ic_app_close, "إغلاق", onDismiss)
+                    TipIconButton(R.drawable.ic_app_close, I18n.s(R.string.close), onDismiss)
                 }
 
                 OutlinedTextField(
@@ -365,7 +366,7 @@ fun FullEmojiPickerDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp),
-                    placeholder = { Text("دوّر أو الصق إيموجي…") },
+                    placeholder = { Text(I18n.s(R.string.search_paste_emoji)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     shape = RoundedCornerShape(12.dp)
@@ -397,7 +398,7 @@ fun FullEmojiPickerDialog(
 
                 if (displayedEmojis.isEmpty()) {
                     Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        Text("لا يوجد نتائج", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(I18n.s(R.string.no_results), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else {
                     LazyVerticalGrid(
@@ -438,16 +439,16 @@ fun DeleteMessageConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("حذف الرسالة") },
-        text = { Text("هل أنت متأكد إنك عايز تحذف الرسالة دي؟") },
+        title = { Text(I18n.s(R.string.delete_message)) },
+        text = { Text(I18n.s(R.string.sure_want_delete_message)) },
         confirmButton = {
             TextButton(onClick = {
                 onDismiss()
                 onConfirm()
-            }) { Text("حذف", color = MaterialTheme.colorScheme.error) }
+            }) { Text(I18n.s(R.string.delete), color = MaterialTheme.colorScheme.error) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("إلغاء") }
+            TextButton(onClick = onDismiss) { Text(I18n.s(R.string.cancel)) }
         }
     )
 }
@@ -455,10 +456,10 @@ fun DeleteMessageConfirmDialog(
 /** نص "معلومات الرسالة": وقت الإرسال والحالة. seen = null يعني جروب (مفيش تتبع قراءة لكل واحد). */
 fun messageInfoText(timestamp: Long, edited: Boolean, seen: Boolean?, isMine: Boolean, reactions: Int, hideSeen: Boolean = false): String {
     val fmt = { t: Long -> android.text.format.DateFormat.format("yyyy-MM-dd hh:mm a", t).toString() }
-    val sb = StringBuilder("الوقت: ${fmt(timestamp)}")
-    if (edited) sb.append("\nاتعدلت")
-    if (isMine && seen != null) sb.append(if (seen && !hideSeen) "\nالحالة: اتقرت" else "\nالحالة: وصلت")
-    if (isMine && seen == null) sb.append("\nالجروب مبيسجلش مين قرأ ولا وقت القراءة")
-    if (reactions > 0) sb.append("\nالتفاعلات: $reactions")
+    val sb = StringBuilder(I18n.s(R.string.time, fmt(timestamp)))
+    if (edited) sb.append(I18n.s(R.string.nedited))
+    if (isMine && seen != null) sb.append(if (seen && !hideSeen) I18n.s(R.string.nstatus_read) else I18n.s(R.string.nstatus_delivered))
+    if (isMine && seen == null) sb.append(I18n.s(R.string.ngroups_dont_record_who_read_when))
+    if (reactions > 0) sb.append(I18n.s(R.string.nreactions, reactions))
     return sb.toString()
 }

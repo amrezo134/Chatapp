@@ -1,4 +1,6 @@
 package com.creatix.chatapp.ui.screens
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * قاعدة بيانات الإيموجي بتاعة التطبيق - مخزّنة محليًا جوه الأبليك
@@ -13,7 +15,7 @@ data class EmojiCategory(
 
 val EMOJI_CATEGORIES: List<EmojiCategory> = listOf(
     EmojiCategory(
-        title = "سمايلز ومشاعر",
+        title = I18n.s(R.string.smileys_people),
         icon = "😀",
         emojis = listOf(
             "😀", "😃", "😄", "😁", "😆", "😅", "🤣", "😂", "🙂", "🙃",
@@ -33,7 +35,7 @@ val EMOJI_CATEGORIES: List<EmojiCategory> = listOf(
         )
     ),
     EmojiCategory(
-        title = "الأشخاص",
+        title = I18n.s(R.string.people),
         icon = "🙌",
         emojis = listOf(
             "👋", "🤚", "🖐️", "✋", "🖖", "🫱", "🫲", "🫳", "🫴", "👌",
@@ -51,7 +53,7 @@ val EMOJI_CATEGORIES: List<EmojiCategory> = listOf(
         )
     ),
     EmojiCategory(
-        title = "الحيوانات والطبيعة",
+        title = I18n.s(R.string.animals_nature),
         icon = "🐶",
         emojis = listOf(
             "🐶", "🐱", "🐭", "🐹", "🐰", "🦊", "🐻", "🐼", "🐻‍❄️", "🐨",
@@ -73,7 +75,7 @@ val EMOJI_CATEGORIES: List<EmojiCategory> = listOf(
         )
     ),
     EmojiCategory(
-        title = "الطعام والشراب",
+        title = I18n.s(R.string.food_drink),
         icon = "🍔",
         emojis = listOf(
             "🍏", "🍎", "🍐", "🍊", "🍋", "🍌", "🍉", "🍇", "🍓", "🫐",
@@ -91,7 +93,7 @@ val EMOJI_CATEGORIES: List<EmojiCategory> = listOf(
         )
     ),
     EmojiCategory(
-        title = "الأنشطة",
+        title = I18n.s(R.string.activity),
         icon = "⚽",
         emojis = listOf(
             "⚽", "🏀", "🏈", "⚾", "🥎", "🎾", "🏐", "🏉", "🥏", "🎱",
@@ -106,7 +108,7 @@ val EMOJI_CATEGORIES: List<EmojiCategory> = listOf(
         )
     ),
     EmojiCategory(
-        title = "السفر والأماكن",
+        title = I18n.s(R.string.travel_places),
         icon = "✈️",
         emojis = listOf(
             "🚗", "🚕", "🚙", "🚌", "🚎", "🏎️", "🚓", "🚑", "🚒", "🚐",
@@ -124,7 +126,7 @@ val EMOJI_CATEGORIES: List<EmojiCategory> = listOf(
         )
     ),
     EmojiCategory(
-        title = "الأشياء",
+        title = I18n.s(R.string.objects),
         icon = "💡",
         emojis = listOf(
             "⌚", "📱", "💻", "⌨️", "🖥️", "🖨️", "🖱️", "🖲️", "🕹️", "🗜️",
@@ -144,7 +146,7 @@ val EMOJI_CATEGORIES: List<EmojiCategory> = listOf(
         )
     ),
     EmojiCategory(
-        title = "الرموز",
+        title = I18n.s(R.string.symbols),
         icon = "✅",
         emojis = listOf(
             "✅", "❌", "❎", "➕", "➖", "➗", "✖️", "♾️", "‼️", "⁉️",
@@ -161,7 +163,7 @@ val EMOJI_CATEGORIES: List<EmojiCategory> = listOf(
         )
     ),
     EmojiCategory(
-        title = "الأعلام",
+        title = I18n.s(R.string.flags),
         icon = "🏳️",
         emojis = listOf(
             "🏳️", "🏴", "🏁", "🚩", "🇺🇳", "🇪🇬", "🇸🇦", "🇦🇪",

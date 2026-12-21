@@ -67,11 +67,14 @@ fun AvatarPreviewOverlay(
                     .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { }
             ) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    // المقاس بيتحسب من المساحة الحقيقية: في العرض بياخد ارتفاع الشاشة،
+                    // وفي الطول بياخد عرضها — بدل ما يفضل على عرض بورتريه ضيق
+                    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                        val side = minOf(maxWidth * 0.92f, maxHeight * 0.96f)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.align(Alignment.Center)) {
                         Box(
                             Modifier
-                                .fillMaxWidth(0.44f)
-                                .aspectRatio(1f)
+                                .size(side)
                                 .background(Color.Black)
                         ) {
                             if (photoUrl.isNotBlank()) {
@@ -113,7 +116,7 @@ fun AvatarPreviewOverlay(
                         // شريط الأزرار: بعرض الصورة بالظبط وتحتها على طول
                         Row(
                             Modifier
-                                .fillMaxWidth(0.44f)
+                                .width(side)
                                 .background(Color(0xFF1E1E1E))
                                 .padding(vertical = 12.dp),
                             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -126,6 +129,7 @@ fun AvatarPreviewOverlay(
                             }
                             PreviewAction(R.drawable.ic_app_info, "معلومات") { onDismiss(); onInfo() }
                         }
+                    }
                     }
                 }
             }

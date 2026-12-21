@@ -12,11 +12,11 @@
     <string name="channel_messages_silent">Messages (silent)</string>
     <string name="channel_ai_replies">Assistant replies</string>
     <string name="channel_incoming_calls">Incoming calls</string>
-    <string name="channel_incoming_calls_desc">Ringtone for incoming calls (the ringtone comes from the app itself)</string>
+    <string name="channel_incoming_calls_desc">Ringtone for incoming calls (played by the app)</string>
     <string name="channel_ongoing_call">Ongoing call</string>
 
     <!-- تطبيق البريد لازم يكون متسطب عشان الكود يوصل -->
-    <string name="mail_missing_notice">You need the RASL Mail app to receive the code. It is not installed on this phone.</string>
+    <string name="mail_missing_notice">You need the RASL Mail app to receive the code. It isn't installed on this phone.</string>
     <string name="mail_download_button">Download the mail app</string>
 
     <!-- صف تطبيق البريد في الإعدادات -->
@@ -29,7 +29,7 @@
 
     <!-- إعداد الشاشة المقسومة -->
     <string name="split_view_title">Side-by-side layout</string>
-    <string name="split_view_hint">The chat list and the conversation next to each other on a wide screen.</string>
+    <string name="split_view_hint">The chat list and the conversation side by side on a wide screen.</string>
     <string name="split_orientation_title">When should it be side by side?</string>
     <string name="split_orientation_landscape">Landscape only</string>
     <string name="split_orientation_both">Landscape and portrait</string>
@@ -37,7 +37,7 @@
     <!-- إشعار المكالمات بملء الشاشة -->
     <string name="call_fullscreen_title">Full-screen call notifications</string>
     <string name="call_fullscreen_allowed">Allowed</string>
-    <string name="call_fullscreen_blocked">Not allowed - calls show as a normal notification</string>
+    <string name="call_fullscreen_blocked">Not allowed. Calls show as a normal notification</string>
     <string name="call_fullscreen_open">Allow</string>
     <string name="call_fullscreen_hint">Android needs this permission for an incoming call to take over the screen. Without it the call still rings with answer and decline buttons.</string>
 
@@ -62,7 +62,7 @@
     <string name="blocked_person_unblock_them_in_settings">You blocked this person. Unblock them in settings first.</string>
     <string name="request_already_sent_waiting_reply">Request already sent, waiting for a reply.</string>
     <string name="request_was_declined_recently_can_try">Request was declined recently. You can try again in %1$s days.</string>
-    <string name="they_sent_friend_request_open_friend">They sent you a friend request. Open friend requests and accept it.</string>
+    <string name="they_sent_friend_request_open_friend">They sent you a friend request. Open your friend requests and accept it.</string>
     <string name="cant_send_friend_request_person">You can\'t send a friend request to this person.</string>
     <string name="no_connection_try_again">No connection. Try again.</string>
     <string name="something_went_wrong_try_again">Something went wrong. Try again.</string>
@@ -73,7 +73,7 @@
     <string name="event">Event</string>
     <string name="attachment">Attachment</string>
     <string name="write_reply">Write your reply</string>
-    <string name="local_database_not_ready">Local database not ready</string>
+    <string name="local_database_not_ready">The local database isn't ready</string>
     <string name="data_too_large">Data is too large</string>
     <string name="upload_failed">Upload failed</string>
     <string name="chats_copy_web">Your chats copy for the web</string>
@@ -84,7 +84,7 @@
     <string name="seconds">%1$s seconds</string>
     <string name="minutes">%1$s minutes</string>
     <string name="hours">%1$s hours</string>
-    <string name="open_chatapp">Open Chatapp</string>
+    <string name="open_chatapp">Open RASL</string>
     <string name="use_code">Use the code</string>
     <string name="app_locked">App locked</string>
     <string name="code">Code</string>
@@ -163,7 +163,7 @@
     <string name="voice_call_assistant">Voice call with the assistant</string>
     <string name="new_chat">New chat</string>
     <string name="history">History</string>
-    <string name="replying_question">Replying to your question</string>
+    <string name="replying_question">Answering your question</string>
     <string name="replying_assistant">Replying to the assistant</string>
     <string name="cancel_reply">Cancel reply</string>
     <string name="recording_tap_mic_again_stop">Recording... tap the mic again to stop</string>
@@ -198,12 +198,12 @@
     <string name="replying">Replying...</string>
     <string name="sound_isnt_working_right_now">Sound isn\'t working right now</string>
     <string name="speaker">Speaker</string>
-    <string name="first_backup_done_messages">First backup done (%1$s messages)</string>
+    <string name="first_backup_done_messages">First backup created (%1$s messages)</string>
     <string name="backup_but_first_copy_failed">Backup is on, but the first copy failed: %1$s</string>
     <string name="restored_messages_backup">Restored %1$s messages from the backup</string>
     <string name="back_up_messages">Back up your messages?</string>
-    <string name="we_keep_copy_messages_in_google_drive">We keep a copy of your messages in Google Drive (a hidden folder only the app can see)</string>
-    <string name="so_can_bring_them_back_if_phone_lost_app">so you can bring them back if the phone is lost or the app is reinstalled. This matters because messages are deleted</string>
+    <string name="we_keep_copy_messages_in_google_drive">We keep a copy of your messages in Google Drive (a hidden folder only the app can see) </string>
+    <string name="so_can_bring_them_back_if_phone_lost_app">so you can bring them back if the phone is lost or the app is reinstalled. This matters because messages are deleted </string>
     <string name="server_once_they_reach_other_side">from the server once they reach the other side.</string>
     <string name="turn_backup">Turn on backup</string>
     <string name="skip">Skip</string>
@@ -248,7 +248,7 @@
     <string name="not_signed_in">Not signed in</string>
     <string name="sign_in_token_isnt_available">Sign-in token isn\'t available</string>
     <string name="incoming_call">Incoming call</string>
-    <string name="chatapp_ringtone">Chatapp ringtone</string>
+    <string name="chatapp_ringtone">RASL ringtone</string>
     <string name="ringtone">Ringtone</string>
     <string name="call_in_progress">Call in progress</string>
     <string name="tap_go_back_call">Tap to go back to the call</string>
@@ -267,7 +267,7 @@
     <string name="try_again">Try again</string>
     <string name="back">Back</string>
     <string name="i_didnt_get_can_explain_bit_more">I didn\'t get that. Can you explain a bit more?</string>
-    <string name="bot_still_getting_ready_try_again_in">The bot is still getting ready. Try again in a moment.</string>
+    <string name="bot_still_getting_ready_try_again_in">The assistant is still getting ready. Try again in a moment.</string>
     <string name="couldnt_create_account">Couldn\'t create the account</string>
     <string name="account_has_no_email">This account has no email</string>
     <string name="wrong_password">Wrong password</string>
@@ -352,7 +352,7 @@
     <string name="mute_notifications">Mute notifications</string>
     <string name="notification_sound_tap_change">Notification sound: %1$s (tap to change)</string>
     <string name="report_user">Report user</string>
-    <string name="block_removed_friends">Block (removed from your friends)</string>
+    <string name="block_removed_friends">Block (removes them from your friends)</string>
     <string name="close">Close</string>
     <string name="spam">Spam</string>
     <string name="abuse_threats">Abuse or threats</string>
@@ -523,7 +523,7 @@
     <string name="linked_browsers">Linked browsers</string>
     <string name="any_linked_browser_takes_private_messages">Any linked browser takes your private messages and confirms it got them, then the server copy is deleted. If you unlink it, nothing new reaches it.</string>
     <string name="no_linked_browsers">No linked browsers</string>
-    <string name="browser_linked">Browser linked %1$s</string>
+    <string name="browser_linked">Browser linked: %1$s</string>
     <string name="browser_linked_2">Browser linked</string>
     <string name="remove_2">Remove</string>
     <string name="smileys_people">Smileys and people</string>
@@ -551,7 +551,7 @@
     <string name="bio">Bio</string>
     <string name="edit_bio">Edit bio</string>
     <string name="no_bio_yet">No bio yet</string>
-    <string name="who_can_add_send_edit_like_whatsapp">Who can add, send and edit, like WhatsApp</string>
+    <string name="who_can_add_send_edit_like_whatsapp">Who can add, send and edit (like WhatsApp)</string>
     <string name="members_4">Members (%1$s)</string>
     <string name="leave_group_2">Leave group</string>
     <string name="community">Community:</string>
@@ -585,7 +585,7 @@
     <string name="invite_code">Invite code</string>
     <string name="no_code_yet_create_one_send_anyone_who">No code yet. Create one and send it to anyone who wants to join.</string>
     <string name="create_code">Create code</string>
-    <string name="join_group_chatapp_main_list_pick_join">Join the group \"%1$s\" on Chatapp. From the main list pick Join with a code and paste: %2$s</string>
+    <string name="join_group_chatapp_main_list_pick_join">Join the group "%1$s" on RASL. From the main list, pick Join with a code and paste: %2$s</string>
     <string name="share_code">Share the code</string>
     <string name="share">Share</string>
     <string name="new_code">New code</string>
@@ -597,7 +597,7 @@
     <string name="paste_code">Paste the code</string>
     <string name="were_added_group">You were added to the group</string>
     <string name="request_sent_get_in_once_admin_approves">Request sent. You get in once an admin approves.</string>
-    <string name="wrong_code_closed">Wrong code or closed</string>
+    <string name="wrong_code_closed">Wrong code, or it's closed</string>
     <string name="join">Join</string>
     <string name="these_permissions_set_whoever_allowed_edit">These permissions are set by whoever is allowed to edit the group settings.</string>
     <string name="joining_group">Joining the group</string>
@@ -713,7 +713,7 @@
     <string name="delete_3">Delete</string>
     <string name="delete_account">Delete account</string>
     <string name="sign_out_2">Sign out</string>
-    <string name="hide_online">Hide online</string>
+    <string name="hide_online">Hide online status</string>
     <string name="hide_last_seen">Hide last seen</string>
     <string name="turn_off_read_receipts_people_messaging">Turn off read receipts for people messaging me</string>
     <string name="hide_photo_friends">Hide my photo from friends</string>
@@ -729,7 +729,7 @@
     <string name="call_ringtone">Call ringtone</string>
     <string name="ringtone_2">Ringtone: %1$s</string>
     <string name="change_2">Change</string>
-    <string name="default_chatapp_tone_can_change_any_tone">The default is the Chatapp tone, and you can change it to any tone on your phone. It respects silent and vibrate: if the phone is silent it won\'t ring.</string>
+    <string name="default_chatapp_tone_can_change_any_tone">The default is the RASL tone, and you can change it to any tone on your phone. It respects silent and vibrate: if the phone is silent it won't ring.</string>
     <string name="call_ringtone_2">Call ringtone</string>
     <string name="default_tone">Default tone</string>
     <string name="notifications_phone">Notifications (on this phone)</string>
@@ -767,7 +767,7 @@
     <string name="i_have_account_sign_in">I have an account, sign in</string>
     <string name="couldnt_send_file">Couldn\'t send a file</string>
     <string name="sent">Sent</string>
-    <string name="sent_except_files">Sent, except %1$s files</string>
+    <string name="sent_except_files">Sent, except for %1$s files</string>
     <string name="files_3">%1$s files</string>
     <string name="send_2">Send to...</string>
     <string name="set_username_privacy">Set a username for your privacy</string>
@@ -844,7 +844,7 @@
     <string name="move_crop_area">Move the crop area</string>
     <string name="mute_sticker">Mute the sticker</string>
     <string name="selected_part">Selected part: from %1$s to %2$s</string>
-    <string name="sec_max_10_seconds">(%1$s sec of %2$s, max 10 seconds)</string>
+    <string name="sec_max_10_seconds">(%1$s seconds of %2$s, max 10 seconds)</string>
     <string name="use_part">Use this part</string>
     <string name="processing">Processing...</string>
     <string name="save_sticker_2">Save sticker</string>
@@ -865,7 +865,7 @@
     <string name="send_photos_in_high_quality_hd">Send photos in high quality (HD)</string>
     <string name="temporary_files_thumbnails_previews">Temporary files (thumbnails and previews): %1$s</string>
     <string name="saved_stickers_2">Saved stickers: %1$s</string>
-    <string name="saved_message_voices">Saved message voices: %1$s</string>
+    <string name="saved_message_voices">Saved voice messages: %1$s</string>
     <string name="clearing_removes_temporary_files_only">Clearing removes temporary files only. Messages and received photos aren\'t touched.</string>
     <string name="share_chat_link">Share the chat link</string>
     <string name="share_link_reach">Share a link to reach me</string>
@@ -895,7 +895,7 @@
     <string name="clear_drawn_icons_instead_symbols_emoji">Clear drawn icons instead of symbols and emoji</string>
     <string name="long_press_any_icon_its_name_shows_under">Long press any icon and its name shows under it</string>
     <string name="light_dark_mode_each_tuned_its_own">Light and dark mode, each tuned on its own</string>
-    <string name="chatapp_update">Chatapp update %1$s</string>
+    <string name="chatapp_update">RASL update %1$s</string>
     <string name="downloading_new_version">Downloading the new version</string>
     <string name="size_mb" formatted="false">%.1f MB</string>
     <string name="cant_start_download">Can\'t start the download</string>
@@ -903,13 +903,13 @@
     <string name="file_isnt_there_after_downloading">The file isn\'t there after downloading</string>
     <string name="downloaded_file_was_broken_deleted_try">The downloaded file was broken and deleted. Try again.</string>
     <string name="cant_open_install_screen">Can\'t open the install screen</string>
-    <string name="update_available_version">Update available — version %1$s</string>
+    <string name="update_available_version">Update available: version %1$s</string>
     <string name="size_n">Size: %1$s\n</string>
     <string name="downloads_inside_app_then_androids_install">It downloads inside the app, then Android\'s install screen opens like any normal update.</string>
     <string name="update_now">Update now</string>
     <string name="later_2">Later</string>
     <string name="one_permission_needed">One permission needed</string>
-    <string name="android_needs_let_chatapp_install_update">Android needs to let Chatapp install the update. On the screen that opened</string>
+    <string name="android_needs_let_chatapp_install_update">Android needs to let RASL install the update. On the screen that opened </string>
     <string name="turn_allow_source_come_back_download">turn on \"Allow from this source\" and come back, and the download continues by itself.\n\n</string>
     <string name="its_one_time_only_doesnt_affect_anything">It\'s one time only and doesn\'t affect anything else.</string>
     <string name="open_settings">Open settings</string>
@@ -946,7 +946,7 @@
     <string name="please_enter_email_password">Please enter the email and password</string>
     <string name="something_went_wrong_signing_in">Something went wrong signing in</string>
     <string name="accounts_created_in_rasl_mail_app_only">Accounts are created in the RASL Mail app only</string>
-    <string name="make_sure_name_filled_password_least_6">Make sure the name is filled and the password is at least 6 characters</string>
+    <string name="make_sure_name_filled_password_least_6">Enter a name and a password of at least 6 characters</string>
     <string name="something_went_wrong_creating_account">Something went wrong creating the account</string>
     <string name="couldnt_update_profile_photo">Couldn\'t update the profile photo</string>
     <string name="couldnt_update_bio">Couldn\'t update the bio</string>
@@ -978,9 +978,9 @@
     <string name="only_admins_can_pin">Only admins can pin</string>
     <string name="theres_no_text_i_can_read_in_message">There\'s no text I can read in this message</string>
     <string name="cant_get_voice_right_now_try_again">Can\'t get the voice right now. Try again.</string>
-    <string name="audio_file_came_out_broken_tap_again">The audio file came out broken. Tap again.</string>
+    <string name="audio_file_came_out_broken_tap_again">The audio file is corrupted. Tap again.</string>
     <string name="sound_wont_play_phone">The sound won\'t play on the phone</string>
-    <string name="wait_minute_try_again_voice_sent_in_parts">Wait a minute and try again, the voice is sent in parts</string>
+    <string name="wait_minute_try_again_voice_sent_in_parts">Wait a minute and try again. Voice is sent in parts.</string>
     <string name="daily_voice_limit_used_up_wait_bit_try">The daily voice limit is used up. Wait a bit and try again.</string>
     <string name="voice_isnt_set_up_server_right_now">The voice isn\'t set up on the server right now</string>
     <string name="app_language">App language</string>

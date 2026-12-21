@@ -16,21 +16,21 @@
 
     <!-- تطبيق البريد لازم يكون متسطب عشان الكود يوصل -->
     <string name="mail_missing_notice">تحتاج تطبيق رَسْل بريد ليصل الكود. غير مثبَّت على هذا الهاتف.</string>
-    <string name="mail_download_button">نزّل تطبيق البريد</string>
+    <string name="mail_download_button">حمّل تطبيق البريد</string>
 
     <!-- صف تطبيق البريد في الإعدادات -->
     <string name="mail_app_row_title">تطبيق رَسْل بريد</string>
     <string name="mail_app_installed">متسطب</string>
     <string name="mail_app_missing">غير مثبَّت</string>
     <string name="mail_app_open">افتح</string>
-    <string name="mail_app_download">نزّل</string>
+    <string name="mail_app_download">تحميل</string>
     <string name="mail_app_row_hint">يصل كود الدخول داخل هذا التطبيق.</string>
 
     <!-- إعداد الشاشة المقسومة -->
     <string name="split_view_title">الشاشة المقسومة</string>
     <string name="split_view_hint">قايمة المحادثات والمحادثة جنب بعض على الشاشة العريضة.</string>
     <string name="split_orientation_title">تتقسّم إمتى؟</string>
-    <string name="split_orientation_landscape">بالعرض بس</string>
+    <string name="split_orientation_landscape">بالعرض فقط</string>
     <string name="split_orientation_both">بالعرض والطول</string>
 
     <!-- إشعار المكالمات بملء الشاشة -->
@@ -86,16 +86,16 @@
     <string name="seconds">%1$s ثانية</string>
     <string name="minutes">%1$s دقيقة</string>
     <string name="hours">%1$s ساعة</string>
-    <string name="open_chatapp">افتح Chatapp</string>
+    <string name="open_chatapp">افتح RASL</string>
     <string name="use_code">استخدم الكود</string>
-    <string name="app_locked">التطبيق مقفول</string>
+    <string name="app_locked">التطبيق مقفل</string>
     <string name="code">الكود</string>
     <string name="wait_before_trying_again">انتظر %1$s قبل المحاولة مرة أخرى</string>
     <string name="wrong_code">الكود غلط</string>
     <string name="open">فتح</string>
     <string name="use_fingerprint">استخدم البصمة</string>
     <string name="forgot_code">نسيت الكود؟</string>
-    <string name="chat_locked">" الشات مقفول"</string>
+    <string name="chat_locked">" المحادثة مقفلة"</string>
     <string name="cancel">إلغاء</string>
     <string name="app_lock">قفل التطبيق</string>
     <string name="lock_app_code">اقفل التطبيق بكود</string>
@@ -109,7 +109,7 @@
     <string name="confirm_recovery_words_before_turning_wipe">لازم تتأكد من كلمات الاسترجاع الأول قبل ما تشغّل المسح.</string>
     <string name="off">مقفول</string>
     <string name="locks_when_app_stays_in_background_more">يُقفل إذا بقي التطبيق في الخلفية أكثر من 20 ثانية. الاستعادة بكلمات الاستعادة الخاصة بك (12 كلمة)؛ بدون الكود أو الكلمات لا توجد طريقة أخرى للدخول إلى التطبيق.</string>
-    <string name="choose_code_4_digits_more">اختار كود (4 أرقام أو أكتر)</string>
+    <string name="choose_code_4_digits_more">اختر كودًا (4 أرقام أو أكثر)</string>
     <string name="next">التالي</string>
     <string name="recovery_words">كلمات الاسترجاع</string>
     <string name="type_12_recovery_words_rasl_mail_we_check">اكتب كلمات الاستعادة الخاصة بك (12 كلمة) من بريد رَسْل. نتحقق من صحتها قبل تفعيل القفل حتى تستطيع العودة إذا نسيت الكود.</string>
@@ -158,8 +158,8 @@
     <string name="redo">إعادة</string>
     <string name="save">حفظ</string>
     <string name="text_color">لون النص</string>
-    <string name="pick_chat_list">اختار محادثة من القايمة</string>
-    <string name="couldnt_start_recording">ما قدرتش أبدأ التسجيل</string>
+    <string name="pick_chat_list">اختر محادثة من القائمة</string>
+    <string name="couldnt_start_recording">لم نتمكن من بدء التسجيل</string>
     <string name="typing">بيكتب الآن...</string>
     <string name="always_available">متاح دايمًا</string>
     <string name="voice_call_assistant">مكالمة صوت مع المساعد</string>
@@ -169,7 +169,7 @@
     <string name="replying_assistant">بترد على رد المساعد</string>
     <string name="cancel_reply">إلغاء الرد</string>
     <string name="recording_tap_mic_again_stop"> جارٍ التسجيل... اضغط على الميكروفون مرة أخرى للإيقاف</string>
-    <string name="turning_speech_into_text">بحوّل الصوت لنص...</string>
+    <string name="turning_speech_into_text">جارٍ تحويل الصوت إلى نص...</string>
     <string name="photo_ready_send">" صورة جاهزة للإرسال"</string>
     <string name="attach_photo">إرفاق صورة</string>
     <string name="voice_recording">تسجيل صوتي</string>
@@ -195,7 +195,7 @@
     <string name="i_need_mic_permission_so_we_can_talk">أحتاج إلى إذن الميكروفون حتى نتحدث</string>
     <string name="talk_im_listening">اتكلم... سامعك</string>
     <string name="i_didnt_hear_anything_say_again">لم أسمع شيئًا، قُل مرة أخرى</string>
-    <string name="thinking">بفكر...</string>
+    <string name="thinking">جارٍ التفكير...</string>
     <string name="i_cant_hear_well_say_again">لا أسمعك جيدًا، قُل مرة أخرى</string>
     <string name="replying">جارٍ الرد...</string>
     <string name="sound_isnt_working_right_now">الصوت لا يعمل الآن</string>
@@ -225,10 +225,10 @@
     <string name="flip">تبديل</string>
     <string name="end">إنهاء</string>
     <string name="incoming_group_call">مكالمة جماعية واردة</string>
-    <string name="calling_group">بترن على الجروب...</string>
+    <string name="calling_group">جارٍ الاتصال بالمجموعة...</string>
     <string name="incoming_video_call">مكالمة فيديو واردة</string>
     <string name="incoming_voice_call">مكالمة صوتية واردة</string>
-    <string name="calling">بيتصل...</string>
+    <string name="calling">جارٍ الاتصال...</string>
     <string name="connecting">جاري الاتصال...</string>
     <string name="call_ended">انتهت المكالمة</string>
     <string name="participant">مشارك</string>
@@ -250,11 +250,11 @@
     <string name="not_signed_in">غير مسجّل الدخول</string>
     <string name="sign_in_token_isnt_available">رمز الدخول غير متاح</string>
     <string name="incoming_call">مكالمة واردة</string>
-    <string name="chatapp_ringtone">نغمة Chatapp</string>
+    <string name="chatapp_ringtone">نغمة RASL</string>
     <string name="ringtone">نغمة</string>
     <string name="call_in_progress">مكالمة جارية</string>
     <string name="tap_go_back_call">اضغط للرجوع للمكالمة</string>
-    <string name="pick_least_one_person">اختار حد واحد على الأقل</string>
+    <string name="pick_least_one_person">اختر شخصًا واحدًا على الأقل</string>
     <string name="sticker_file_was_deleted_phone">تم حذف ملف الملصق من الهاتف</string>
     <string name="sign_in_first">لازم تسجل دخول الأول</string>
     <string name="something_went_wrong_try_again_3">حدث خطأ (%1$s)، حاول مرة أخرى</string>
@@ -298,7 +298,7 @@
     <string name="sign_in_again">يجب تسجيل الدخول مرة أخرى</string>
     <string name="no_one_has_username">لا أحد بهذا اسم المستخدم</string>
     <string name="cant_add_yourself_friend">لا يمكن إضافة نفسك كصديق</string>
-    <string name="set_username_first">اعمل يوزرنيم الأول</string>
+    <string name="set_username_first">عيّن اسم مستخدم أولاً</string>
     <string name="youre_already_friends">انتوا أصحاب بالفعل</string>
     <string name="earpiece">ودن</string>
     <string name="switch_earpiece">حوّل الصوت على الودن</string>
@@ -374,7 +374,7 @@
     <string name="type_message">اكتب رسالة...</string>
     <string name="chats">الشات</string>
     <string name="search">بحث</string>
-    <string name="search_any_chat">دوّر على أي محادثة</string>
+    <string name="search_any_chat">ابحث في أي محادثة</string>
     <string name="clear_search">مسح البحث</string>
     <string name="friend_requests">طلبات صداقة (%1$s)</string>
     <string name="back_chats">رجوع للمحادثات</string>
@@ -398,7 +398,7 @@
     <string name="file">ملف</string>
     <string name="files">ملفات</string>
     <string name="stickers">ملصقات</string>
-    <string name="recording_voice">بيسجّل صوت...</string>
+    <string name="recording_voice">جارٍ تسجيل الصوت...</string>
     <string name="stop_send">إيقاف وإرسال</string>
     <string name="record_voice">تسجيل صوت</string>
     <string name="couldnt_send_sticker">فشل إرسال الملصق</string>
@@ -426,7 +426,7 @@
     <string name="star">" نجمة"</string>
     <string name="delete_2">حذف عندي</string>
     <string name="search_messages">دور في الرسايل...</string>
-    <string name="favorites_only">المفضلة بس</string>
+    <string name="favorites_only">المفضلة فقط</string>
     <string name="close_search">إغلاق البحث</string>
     <string name="disappearing_messages">رسايل بتختفي</string>
     <string name="off_2">إيقاف</string>
@@ -457,7 +457,7 @@
     <string name="in_1_hour">بعد ساعة</string>
     <string name="in_3_hours">بعد 3 ساعات</string>
     <string name="tomorrow_9_am">غدًا 9 صباحًا</string>
-    <string name="saved_stickers">اتحفظ في ستيكراتك</string>
+    <string name="saved_stickers">تم الحفظ في ملصقاتك</string>
     <string name="contact_3">جهة الاتصال</string>
     <string name="shared_media">الوسائط المشتركة</string>
     <string name="see_all">عرض الكل</string>
@@ -505,7 +505,7 @@
     <string name="typing_3">%1$s يكتب الآن...</string>
     <string name="typing_4">%1$s يكتبون الآن...</string>
     <string name="list_separator">"، "</string>
-    <string name="live_location_works_in_private_chats_only">الموقع المباشر متاح في الشات الخاص بس</string>
+    <string name="live_location_works_in_private_chats_only">الموقع المباشر متاح في المحادثات الخاصة فقط</string>
     <string name="group_info">معلومات الجروب</string>
     <string name="experimental_encryption_e2ee">" التشفير التجريبي (E2EE)"</string>
     <string name="experimental_encrypts_text_messages_in">نسخة تجريبية: تُشفّر الرسائل النصية في المحادثة الخاصة فقط. جرّبها على هاتفين قبل الاعتماد عليها. الصور والملفات والمجموعات غير مشفَّرة.</string>
@@ -525,7 +525,7 @@
     <string name="linked_browsers">" المتصفحات المربوطة"</string>
     <string name="any_linked_browser_takes_private_messages">أي متصفح مرتبط يستلم رسائلك الخاصة ويؤكد استلامها، ثم تُمسح نسخة الخادم. وإذا أزلت الربط لن يصله جديد.</string>
     <string name="no_linked_browsers">لا متصفحات مرتبطة</string>
-    <string name="browser_linked">متصفح اتضاف %1$s</string>
+    <string name="browser_linked">متصفح مرتبط: %1$s</string>
     <string name="browser_linked_2">متصفح مربوط</string>
     <string name="remove_2">إزالة</string>
     <string name="smileys_people">رموز تعبيرية ومشاعر</string>
@@ -543,7 +543,7 @@
     <string name="later">بعدين</string>
     <string name="profile_photo">صورة الحساب</string>
     <string name="change_photo">غيّر الصورة</string>
-    <string name="pick_photo">اختار صورة</string>
+    <string name="pick_photo">اختر صورة</string>
     <string name="name">اسمك</string>
     <string name="bio_optional">نبذة عنك (اختياري)</string>
     <string name="mute_group">اكتم الجروب</string>
@@ -587,8 +587,8 @@
     <string name="invite_code">كود الدعوة</string>
     <string name="no_code_yet_create_one_send_anyone_who">لا يوجد كود. أنشئ كودًا وأرسله إلى أي شخص يرغب في الانضمام.</string>
     <string name="create_code">إنشاء كود</string>
-    <string name="join_group_chatapp_main_list_pick_join">انضم لجروب \"%1$s\" على Chatapp. من القايمة الرئيسية اختار انضم بكود والصق: %2$s</string>
-    <string name="share_code">شارك الكود</string>
+    <string name="join_group_chatapp_main_list_pick_join">انضم للمجموعة "%1$s" على RASL. من القائمة الرئيسية اختر «انضم بكود» والصق: %2$s</string>
+    <string name="share_code">مشاركة الكود</string>
     <string name="share">مشاركة</string>
     <string name="new_code">كود جديد</string>
     <string name="admin_approval_join">موافقة المشرف على الانضمام</string>
@@ -596,7 +596,7 @@
     <string name="accept">قبول</string>
     <string name="invite_qr">QR الدعوة</string>
     <string name="join_group_code">انضم لجروب بكود</string>
-    <string name="paste_code">الصق الكود</string>
+    <string name="paste_code">لصق الكود</string>
     <string name="were_added_group">اتضفت للجروب</string>
     <string name="request_sent_get_in_once_admin_approves">أُرسل الطلب. ستدخل بمجرد موافقة مشرف.</string>
     <string name="wrong_code_closed">الكود غلط أو متقفل</string>
@@ -636,7 +636,7 @@
     <string name="type_text">اكتب النص</string>
     <string name="trim_video">قص الفيديو</string>
     <string name="from_to_of">من %1$s لـ %2$s (%3$s من %4$s)</string>
-    <string name="preparing_video">بجهّز الفيديو...</string>
+    <string name="preparing_video">جارٍ تجهيز الفيديو...</string>
     <string name="send_all">إرسال كله</string>
     <string name="couldnt_trim_video_try_again_send_all">لم نتمكن من قص الفيديو، حاول مرة أخرى أو أرسله كاملاً</string>
     <string name="trim_send">قص وإرسال</string>
@@ -674,7 +674,7 @@
     <string name="forward_2">إعادة توجيه إلى</string>
     <string name="all_app_users">كل مستخدمي التطبيق</string>
     <string name="pick_emoji">اختر إيموجي</string>
-    <string name="search_paste_emoji">دوّر أو الصق إيموجي…</string>
+    <string name="search_paste_emoji">ابحث أو الصق إيموجي…</string>
     <string name="no_results">لا يوجد نتائج</string>
     <string name="delete_message">حذف الرسالة</string>
     <string name="sure_want_delete_message">هل أنت متأكد من حذف هذه الرسالة؟</string>
@@ -731,7 +731,7 @@
     <string name="call_ringtone">نغمة المكالمات</string>
     <string name="ringtone_2">نغمة الرنين: %1$s</string>
     <string name="change_2">تغيير</string>
-    <string name="default_chatapp_tone_can_change_any_tone">الافتراضي نغمة Chatapp، ويمكنك تغييرها إلى أي نغمة على هاتفك. تحترم الرنة الوضع الصامت والاهتزاز: إذا كان الهاتف صامتًا فلن ترن.</string>
+    <string name="default_chatapp_tone_can_change_any_tone">الافتراضي نغمة RASL، ويمكنك تغييرها إلى أي نغمة على هاتفك. تحترم الرنة الوضع الصامت والاهتزاز: إذا كان الهاتف صامتًا فلن ترن.</string>
     <string name="call_ringtone_2">نغمة رنين المكالمات</string>
     <string name="default_tone">الرنة الافتراضية</string>
     <string name="notifications_phone">الإشعارات (على هذا الجهاز)</string>
@@ -765,17 +765,17 @@
     <string name="accounts_created_in_rasl_mail">الحساب بيتعمل من رَسْل بريد</string>
     <string name="open_rasl_mail_create_new_email_name_birth">افتح رَسْل بريد، وأنشئ بريدًا جديدًا باسمك وتاريخ ميلادك، ثم عُد إلى هنا وسجّل الدخول بالبريد وكلمة المرور نفسيهما.</string>
     <string name="open_rasl_mail">افتح رَسْل بريد</string>
-    <string name="download_rasl_mail">نزّل رَسْل بريد</string>
+    <string name="download_rasl_mail">حمّل رَسْل بريد</string>
     <string name="i_have_account_sign_in">لدي حساب، تسجيل الدخول</string>
     <string name="couldnt_send_file">فشل إرسال ملف</string>
     <string name="sent">أُرسلت</string>
     <string name="sent_except_files">أُرسلت ما عدا %1$s ملف</string>
     <string name="files_3">%1$s ملف</string>
     <string name="send_2">ابعت لـ...</string>
-    <string name="set_username_privacy">اعمل يوزرنيم لخصوصيتك</string>
+    <string name="set_username_privacy">عيّن اسم مستخدم لحماية خصوصيتك</string>
     <string name="without_username_can_only_read_cant_send">بدون اسم مستخدم يمكنك القراءة فقط ولن تتمكن من إرسال الرسائل. صار الناس يضيفونك باسم المستخدم بدل أن يرى أحد اسمك وبريدك. اسم المستخدم دائم ولا يمكن تغييره.</string>
-    <string name="set_username">اعمل يوزرنيم</string>
-    <string name="pick_username">اختار يوزرنيم</string>
+    <string name="set_username">تعيين اسم مستخدم</string>
+    <string name="pick_username">اختر اسم مستخدم</string>
     <string name="permanent_cant_changed_later_3_20">دائم ولا يمكن تغييره بعد ذلك. من 3 إلى 20 حرفًا إنجليزيًا صغيرًا وأرقام و _ و .</string>
     <string name="reserve">حجز</string>
     <string name="add_friend_username">إضافة صاحب بالـ يوزرنيم</string>
@@ -787,7 +787,7 @@
     <string name="couldnt_upload_status_video_try_shorter">فشل رفع فيديو الحالة. جرّب فيديو أقصر.</string>
     <string name="cant_read_photo">لا يمكن قراءة الصورة</string>
     <string name="cant_open_camera">لا يمكن فتح الكاميرا</string>
-    <string name="uploading_status">برفع الحالة...</string>
+    <string name="uploading_status">جارٍ رفع الحالة...</string>
     <string name="statuses_disappear_after_24_hours_only">تختفي الحالة بعد 24 ساعة، ولا يراها إلا أصدقاؤك.</string>
     <string name="no_statuses_right_now">لا حالات الآن</string>
     <string name="status">حالتي</string>
@@ -800,17 +800,17 @@
     <string name="photo_status">حالة صورة</string>
     <string name="video_status">حالة فيديو</string>
     <string name="camera_2">تصوير</string>
-    <string name="couldnt_load_library">ما قدرتش أحمّل المكتبة</string>
+    <string name="couldnt_load_library">لم نتمكن من تحميل المكتبة</string>
     <string name="sticker_library">مكتبة الملصقات</string>
     <string name="tap_send_long_press_report">ضغطة تبعت · ضغطة طويلة للإبلاغ</string>
-    <string name="search_word_laugh_sad_cat">دوّر بكلمة: ضحك، حزين، cat...</string>
+    <string name="search_word_laugh_sad_cat">ابحث بكلمة: ضحك، حزين، cat...</string>
     <string name="library_still_empty">المكتبة فارغة بعد</string>
     <string name="no_stickers_close">لا ملصقات قريبة من \"%1$s\"</string>
     <string name="publish_first_sticker_shows_here">انشر أول ملصق وسيظهر هنا</string>
     <string name="try_another_word">جرّب كلمة أخرى</string>
     <string name="sticker_2">ملصقك</string>
     <string name="sticker_in_library">ملصق في المكتبة</string>
-    <string name="can_delete_library_its_removed_everyone">تقدر تحذفه من المكتبة (بيتمسح للكل).</string>
+    <string name="can_delete_library_its_removed_everyone">يمكنك حذفه من المكتبة (يُمسح للجميع).</string>
     <string name="if_sticker_isnt_appropriate_report_after_3">إذا كان الملصق غير مناسب فأبلغ عنه. بعد ٣ بلاغات من ٣ أشخاص مختلفين يختفي.</string>
     <string name="delete_library">احذف من المكتبة</string>
     <string name="deleted_library">حُذف من المكتبة</string>
@@ -821,15 +821,15 @@
     <string name="couldnt_prepare_part_video_try_another">لم نتمكن من تجهيز هذا الجزء من الفيديو، جرّب فيديو آخر</string>
     <string name="part_still_too_big_after_compressing_try">هذا الجزء ما زال كبيرًا بعد التصغير، جرّب جزءًا آخر</string>
     <string name="couldnt_cut_background_in_photo_try">لم نتمكن من قص الخلفية في هذه الصورة، جرّب صورة أخرى</string>
-    <string name="couldnt_save_sticker">ما قدرتش أحفظ الملصق: %1$s</string>
-    <string name="video_sticker_over_6_mb_make_part_shorter">ملصق الفيديو أكبر من 6 ميجا، قصّر الجزء أو احتفظ بيه ليك بس</string>
+    <string name="couldnt_save_sticker">لم نتمكن من حفظ الملصق: %1$s</string>
+    <string name="video_sticker_over_6_mb_make_part_shorter">ملصق الفيديو أكبر من 6 ميجابايت، اجعل الجزء أقصر أو احتفظ به لك فقط</string>
     <string name="couldnt_grab_frame_video">لم نتمكن من أخذ لقطة من الفيديو</string>
     <string name="publishing_failed_try_again">فشل النشر، حاول مرة أخرى</string>
     <string name="publish_sticker_public_library">تنشر الملصق في المكتبة العامة؟</string>
     <string name="public_anyone_in_app_can_find_use_its">العام: أي شخص في التطبيق يمكنه إيجاده واستخدامه، ويُحلَّل بالذكاء الاصطناعي للبحث (بحد أقصى ١٠ ملصقات يوميًا).\n\n</string>
     <string name="just_its_saved_phone_only_isnt_sent_anyone">لي فقط: يُحفظ على هاتفك فقط ولا يُرسل إلى أحد إلا عندما ترسله.</string>
     <string name="publish_library">انشره في المكتبة</string>
-    <string name="keep_only">احتفظ بيه ليا بس</string>
+    <string name="keep_only">احتفظ به لي فقط</string>
     <string name="photo_can_cut_background_any_video_pick_10">من صورة (تقدر تقص الخلفية) أو من أي فيديو: بتختار منه ١٠ ثواني بصوت.</string>
     <string name="short_video">فيديو قصير</string>
     <string name="sticker_preview">معاينة الملصق</string>
@@ -848,7 +848,7 @@
     <string name="selected_part">"الجزء المختار: من %1$s لـ %2$s "</string>
     <string name="sec_max_10_seconds">(%1$s ثانية من %2$s، الحد الأقصى ١٠ ثوانٍ)</string>
     <string name="use_part">استخدام هذا الجزء</string>
-    <string name="processing">بمعالجة...</string>
+    <string name="processing">جارٍ المعالجة...</string>
     <string name="save_sticker_2">حفظ الملصق</string>
     <string name="cut_background">قص الخلفية</string>
     <string name="edit">تحرير</string>
@@ -869,8 +869,8 @@
     <string name="saved_stickers_2">الاستيكرز المحفوظة: %1$s</string>
     <string name="saved_message_voices">أصوات الرسايل المحفوظة: %1$s</string>
     <string name="clearing_removes_temporary_files_only">المسح يزيل الملفات المؤقتة فقط. الرسائل والصور المستلمة لا تُمسّ.</string>
-    <string name="share_chat_link">شارك لينك الشات</string>
-    <string name="share_link_reach">شارك لينك للاتصال بيا</string>
+    <string name="share_chat_link">مشاركة رابط المحادثة</string>
+    <string name="share_link_reach">مشاركة رابط للتواصل معي</string>
     <string name="clear_temporary_files">امسح الملفات المؤقتة</string>
     <string name="cant_prepare_video_try_shorter_video">لا يمكن تجهيز الفيديو. جرّب فيديو أقصر.</string>
     <string name="video_came_out_mb_limit_20_mb_trim_shorter">الفيديو الناتج %1$s ميجابايت، والحد ٢٠ ميجابايت. اقصر منه وحاول مرة أخرى.</string>
@@ -881,7 +881,7 @@
     <string name="ok_2">تمام</string>
     <string name="max_length">أقص مدة %1$s</string>
     <string name="erase">مسح</string>
-    <string name="background_changed">اتغيرت الخلفية</string>
+    <string name="background_changed">تم تغيير الخلفية</string>
     <string name="cant_use_photo_try_another_one">لا يمكن استخدام هذه الصورة، جرّب صورة أخرى</string>
     <string name="chat_background_all_chats">خلفية الشات لكل المحادثات</string>
     <string name="pick_photo_gallery_leave_app_pattern_photo">اختر صورة من معرضك، أو اتركها على نمط التطبيق. تُحفظ الصورة على هاتفك فقط.</string>
@@ -890,14 +890,14 @@
     <string name="same_general_setting_2">مثل الإعداد العام</string>
     <string name="default_pattern">• النمط الافتراضي</string>
     <string name="default_pattern_2">النمط الافتراضي</string>
-    <string name="saving">بيحفظ...</string>
-    <string name="app_looks_different">الواجهة اتغيرت</string>
+    <string name="saving">جارٍ الحفظ...</string>
+    <string name="app_looks_different">تغيّرت الواجهة</string>
     <string name="new_look_easier_use">واجهة جديدة، استخدام أسهل</string>
     <string name="calmer_new_look_green_now_one_color_across">مظهر جديد أهدأ، والأخضر صار لونًا واحدًا في التطبيق كله</string>
     <string name="clear_drawn_icons_instead_symbols_emoji">أيقونات مرسومة واضحة بدل الرموز والإيموجي</string>
     <string name="long_press_any_icon_its_name_shows_under">اضغط مطوّل على أي أيقونة، اسم وظيفتها يظهر تحت منها</string>
     <string name="light_dark_mode_each_tuned_its_own">وضع فاتح ووضع داكن، وكل واحد مظبوط لوحده</string>
-    <string name="chatapp_update">تحديث Chatapp %1$s</string>
+    <string name="chatapp_update">تحديث RASL %1$s</string>
     <string name="downloading_new_version">بيحمّل النسخة الجديدة</string>
     <string name="size_mb" formatted="false">%.1f ميجا</string>
     <string name="cant_start_download">لا يمكن بدء التحميل</string>
@@ -911,7 +911,7 @@
     <string name="update_now">تحديث الآن</string>
     <string name="later_2">لاحقًا</string>
     <string name="one_permission_needed">نحتاج إلى إذن مرة واحدة</string>
-    <string name="android_needs_let_chatapp_install_update">\"يجب أن يسمح أندرويد لتطبيق Chatapp بتثبيت التحديث. في الشاشة التي فُتحت \"</string>
+    <string name="android_needs_let_chatapp_install_update">"يجب أن يسمح أندرويد لتطبيق RASL بتثبيت التحديث. في الشاشة التي فُتحت "</string>
     <string name="turn_allow_source_come_back_download">شغّل \"السماح من هذا المصدر\" وعُد، وسيكتمل التحميل تلقائيًا.\n\n</string>
     <string name="its_one_time_only_doesnt_affect_anything">هذه مرة واحدة فقط، ولا تؤثر على أي شيء آخر.</string>
     <string name="open_settings">افتح الإعدادات</string>
@@ -926,9 +926,9 @@
     <string name="silent_vibrate">صامت (اهتزاز)</string>
     <string name="app_crashed_last_time">التطبيق وقف آخر مرة</string>
     <string name="copy_error">نسخ الخطأ</string>
-    <string name="copied_send_developer">اتنسخ. ابعته للمطوّر</string>
+    <string name="copied_send_developer">تم النسخ. أرسله إلى المطوّر</string>
     <string name="ignore">تجاهل</string>
-    <string name="saved_in">اتحفظ في %1$s</string>
+    <string name="saved_in">تم الحفظ في %1$s</string>
     <string name="couldnt_save_file">تعذر حفظ الملف: %1$s</string>
     <string name="downloading_file">جاري تحميل الملف...</string>
     <string name="downloading_file_downloads">جارٍ تحميل الملف إلى مجلد التنزيلات</string>
@@ -947,13 +947,13 @@
     <string name="whats_in_photo">ايه الموجود في الصورة دي؟</string>
     <string name="please_enter_email_password">من فضلك اكتب الإيميل والباسورد</string>
     <string name="something_went_wrong_signing_in">حصل خطأ في تسجيل الدخول</string>
-    <string name="accounts_created_in_rasl_mail_app_only">إنشاء الحسابات من تطبيق رَسْل بريد بس</string>
+    <string name="accounts_created_in_rasl_mail_app_only">إنشاء الحسابات من تطبيق رَسْل بريد فقط</string>
     <string name="make_sure_name_filled_password_least_6">تأكد إن الاسم مكتوب والباسورد 6 حروف على الأقل</string>
     <string name="something_went_wrong_creating_account">حصل خطأ في إنشاء الحساب</string>
     <string name="couldnt_update_profile_photo">فشل تحديث صورة البروفايل</string>
     <string name="couldnt_update_bio">فشل تحديث البايو</string>
     <string name="give_group_name_first">اكتب اسم للجروب الأول</string>
-    <string name="pick_least_one_member">اختار عضو واحد على الأقل</string>
+    <string name="pick_least_one_member">اختر عضوًا واحدًا على الأقل</string>
     <string name="couldnt_update_group_photo">فشل تحديث صورة الجروب</string>
     <string name="couldnt_change_group_name">لم نتمكن من تغيير اسم المجموعة</string>
     <string name="couldnt_update_group_bio">فشل تحديث بايو الجروب</string>
@@ -977,7 +977,7 @@
     <string name="blocked_2">تم الحظر</string>
     <string name="couldnt_block_try_again">لم نتمكن من الحظر، حاول مرة أخرى</string>
     <string name="pinned_3">"تم التثبيت "</string>
-    <string name="only_admins_can_pin">التثبيت للأدمن بس</string>
+    <string name="only_admins_can_pin">التثبيت للمشرفين فقط</string>
     <string name="theres_no_text_i_can_read_in_message">لا يوجد نص يمكن قراءته في هذه الرسالة</string>
     <string name="cant_get_voice_right_now_try_again">لا يمكن الحصول على الصوت الآن، حاول مرة أخرى</string>
     <string name="audio_file_came_out_broken_tap_again">الملف الصوتي غير سليم، اضغط مرة أخرى</string>
@@ -1003,8 +1003,8 @@
     <string name="write_yourself_note_photo_file">اكتب لنفسك: ملاحظة، صورة، ملف</string>
     <string name="couldnt_read_file">تعذر قراءة الملف</string>
     <string name="sending">جارٍ الإرسال</string>
-    <string name="read">اتقريت</string>
-    <string name="delivered">اتسلّمت</string>
+    <string name="read">تمت القراءة</string>
+    <string name="delivered">تم التسليم</string>
     <string name="sent_2">أُرسلت</string>
     <string name="send_file">إرسال ملف</string>
     <string name="add_caption_2">إضافة شرح توضيحي</string>
@@ -1019,7 +1019,7 @@
     <string name="purple">بنفسجي</string>
     <string name="orange">برتقالي</string>
     <string name="bytes">%1$s بايت</string>
-    <string name="phone_has_no_english_voice_installed">لا يوجد صوت عربي على الهاتف. نزّل صوتًا عربيًا من إعدادات الهاتف: الإعدادات ← اللغة والإدخال ← تحويل النص إلى كلام ← تثبيت البيانات الصوتية، ثم اضغط زر السماعة مرة أخرى.</string>
+    <string name="phone_has_no_english_voice_installed">لا يوجد صوت عربي على الهاتف. حمّل صوتًا عربيًا من إعدادات الهاتف: الإعدادات ← اللغة والإدخال ← تحويل النص إلى كلام ← تثبيت البيانات الصوتية، ثم اضغط زر السماعة مرة أخرى.</string>
     <string name="reading_taking_longer_than_usual_try_again">القراءة تستغرق وقتًا أطول من المعتاد، حاول مرة أخرى</string>
     <string name="mb_value" formatted="false">%.1f م.ب</string>
     <string name="kb_value" formatted="false">%.0f ك.ب</string>

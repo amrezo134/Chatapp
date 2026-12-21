@@ -112,11 +112,14 @@ object I18n {
         val b = base ?: throw IllegalStateException(I18n.s(R.string.i18n_init_must_run_first))
         val cached = cachedContext
         if (cached != null && cachedLang == code) return cached
-        val cfg = Configuration(b.resources.configuration)
-        val locale = if (code == EN) Locale.ENGLISH else Locale("ar", "EG")
-        cfg.setLocale(locale)
-        cfg.setLayoutDirection(locale)
-        val c = try { b.createConfigurationContext(cfg) } catch (_: Throwable) { b }
+        // في اختبارات الصور (LayoutLib) مفيش Resources حقيقية — بنرجع للـ context نفسه
+        val c = try {
+            val cfg = Configuration(b.resources.configuration)
+            val locale = if (code == EN) Locale.ENGLISH else Locale("ar", "EG")
+            cfg.setLocale(locale)
+            cfg.setLayoutDirection(locale)
+            b.createConfigurationContext(cfg)
+        } catch (_: Throwable) { b }
         cachedContext = c
         cachedLang = code
         return c

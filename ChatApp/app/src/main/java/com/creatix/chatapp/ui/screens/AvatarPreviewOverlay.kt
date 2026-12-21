@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -177,7 +178,10 @@ private fun SmallPreviewCard(
                                 )
                             }
                         }
-                        // شريط الأزرار: بعرض الصورة بالظبط وتحتها على طول
+                        // شريط الأزرار: بعرض الصورة بالظبط وتحتها على طول.
+                        // مقاس الزرار بيتحسب من عرض الشريط، عشان الأربع أزرار (شخص) ميتقصّوش زي ما كان بيحصل.
+                        val actionsCount = if (isGroup) 2 else 4
+                        val actionBox = (imgW / actionsCount).coerceAtMost(46.dp)
                         Row(
                             Modifier
                                 .width(imgW)
@@ -186,12 +190,12 @@ private fun SmallPreviewCard(
                             horizontalArrangement = Arrangement.SpaceEvenly,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            PreviewAction(R.drawable.ic_app_chat, I18n.s(R.string.message)) { onDismiss(); onMessage() }
+                            PreviewAction(R.drawable.ic_app_chat, I18n.s(R.string.message), actionBox) { onDismiss(); onMessage() }
                             if (!isGroup) {
-                                PreviewAction(R.drawable.ic_app_phone, I18n.s(R.string.call)) { onDismiss(); onVoiceCall() }
-                                PreviewAction(R.drawable.ic_app_video, I18n.s(R.string.video)) { onDismiss(); onVideoCall() }
+                                PreviewAction(R.drawable.ic_app_phone, I18n.s(R.string.call), actionBox) { onDismiss(); onVoiceCall() }
+                                PreviewAction(R.drawable.ic_app_video, I18n.s(R.string.video), actionBox) { onDismiss(); onVideoCall() }
                             }
-                            PreviewAction(R.drawable.ic_app_info, I18n.s(R.string.info)) { onDismiss(); onInfo() }
+                            PreviewAction(R.drawable.ic_app_info, I18n.s(R.string.info), actionBox) { onDismiss(); onInfo() }
                         }
                     }
                 }
@@ -250,10 +254,10 @@ internal fun AvatarPhotoContent(name: String, photoUrl: String) {
 }
 
 @Composable
-private fun PreviewAction(icon: Int, label: String, onClick: () -> Unit) {
+private fun PreviewAction(icon: Int, label: String, box: Dp, onClick: () -> Unit) {
     Box(
         Modifier
-            .size(46.dp)
+            .size(box)
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
@@ -261,7 +265,7 @@ private fun PreviewAction(icon: Int, label: String, onClick: () -> Unit) {
             painterResource(icon),
             contentDescription = label,
             tint = AccentGreen,
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier.size((box.value * 0.55f).dp)
         )
     }
 }

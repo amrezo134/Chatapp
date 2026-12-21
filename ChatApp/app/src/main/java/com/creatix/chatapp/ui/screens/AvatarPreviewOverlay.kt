@@ -70,18 +70,30 @@ fun AvatarPreviewOverlay(
                     // المقاس بيتحسب من المساحة الحقيقية: في العرض بياخد ارتفاع الشاشة،
                     // وفي الطول بياخد عرضها — بدل ما يفضل على عرض بورتريه ضيق
                     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-                        val side = minOf(maxWidth * 0.92f, maxHeight * 0.96f)
+                        // نسبة الصورة بتتقرا من الصورة نفسها، والمقاس بيتحسب من المساحة المتاحة
+                        // (بعد ما نسيب مكان شريط الاسم وشريط الأزرار) — في العرض بتاخد الارتفاع،
+                        // وفي الطول بتاخد العرض، وبتتعاد الحسبة لوحدها لما الشاشة تتقلب.
+                        var aspect by remember(photoUrl) { mutableStateOf(1f) }
+                        val maxW = maxWidth * 0.94f
+                        val maxH = maxHeight * 0.82f
+                        val imgW = if (maxH * aspect <= maxW) maxH * aspect else maxW
+                        val imgH = imgW / aspect
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.align(Alignment.Center)) {
                         Box(
                             Modifier
-                                .size(side)
+                                .width(imgW)
+                                .height(imgH)
                                 .background(Color.Black)
                         ) {
                             if (photoUrl.isNotBlank()) {
                                 AsyncImage(
                                     model = photoUrl,
                                     contentDescription = name,
-                                    contentScale = ContentScale.Crop,
+                                    contentScale = ContentScale.Fit,
+                                    onSuccess = { st ->
+                                        val sz = st.painter.intrinsicSize
+                                        if (sz.width > 1f && sz.height > 1f) aspect = sz.width / sz.height
+                                    },
                                     modifier = Modifier.fillMaxSize()
                                 )
                             } else {
@@ -116,7 +128,7 @@ fun AvatarPreviewOverlay(
                         // شريط الأزرار: بعرض الصورة بالظبط وتحتها على طول
                         Row(
                             Modifier
-                                .width(side)
+                                .width(imgW)
                                 .background(Color(0xFF1E1E1E))
                                 .padding(vertical = 12.dp),
                             horizontalArrangement = Arrangement.SpaceEvenly,

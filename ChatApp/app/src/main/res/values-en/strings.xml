@@ -16,7 +16,7 @@
     <string name="channel_ongoing_call">Ongoing call</string>
 
     <!-- تطبيق البريد لازم يكون متسطب عشان الكود يوصل -->
-    <string name="mail_missing_notice">You need the RASL Mail app to receive the code. It isn't installed on this phone.</string>
+    <string name="mail_missing_notice">You need the RASL Mail app to receive the code. It isn\'t installed on this phone.</string>
     <string name="mail_download_button">Download the mail app</string>
 
     <!-- صف تطبيق البريد في الإعدادات -->
@@ -73,7 +73,7 @@
     <string name="event">Event</string>
     <string name="attachment">Attachment</string>
     <string name="write_reply">Write your reply</string>
-    <string name="local_database_not_ready">The local database isn't ready</string>
+    <string name="local_database_not_ready">The local database isn\'t ready</string>
     <string name="data_too_large">Data is too large</string>
     <string name="upload_failed">Upload failed</string>
     <string name="chats_copy_web">Your chats copy for the web</string>
@@ -597,7 +597,7 @@
     <string name="paste_code">Paste the code</string>
     <string name="were_added_group">You were added to the group</string>
     <string name="request_sent_get_in_once_admin_approves">Request sent. You get in once an admin approves.</string>
-    <string name="wrong_code_closed">Wrong code, or it's closed</string>
+    <string name="wrong_code_closed">Wrong code, or it\'s closed</string>
     <string name="join">Join</string>
     <string name="these_permissions_set_whoever_allowed_edit">These permissions are set by whoever is allowed to edit the group settings.</string>
     <string name="joining_group">Joining the group</string>
@@ -729,7 +729,7 @@
     <string name="call_ringtone">Call ringtone</string>
     <string name="ringtone_2">Ringtone: %1$s</string>
     <string name="change_2">Change</string>
-    <string name="default_chatapp_tone_can_change_any_tone">The default is the RASL tone, and you can change it to any tone on your phone. It respects silent and vibrate: if the phone is silent it won't ring.</string>
+    <string name="default_chatapp_tone_can_change_any_tone">The default is the RASL tone, and you can change it to any tone on your phone. It respects silent and vibrate: if the phone is silent it won\'t ring.</string>
     <string name="call_ringtone_2">Call ringtone</string>
     <string name="default_tone">Default tone</string>
     <string name="notifications_phone">Notifications (on this phone)</string>

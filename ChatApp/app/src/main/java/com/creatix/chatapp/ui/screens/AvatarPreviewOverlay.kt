@@ -129,11 +129,13 @@ private fun SmallPreviewCard(
                     val imgW = if (maxH * aspect <= maxW) maxH * aspect else maxW
                     val imgH = imgW / aspect
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.align(Alignment.Center)) {
+                        // الضغطة على الصورة نفسها بس هي اللي بتفتحها بملء الشاشة (مش الخلفية)
                         Box(
                             Modifier
                                 .width(imgW)
                                 .height(imgH)
                                 .background(Color.Black)
+                                .clickable { onExpand() }
                         ) {
                             if (photoUrl.isNotBlank()) {
                                 AsyncImage(
@@ -144,9 +146,7 @@ private fun SmallPreviewCard(
                                         val sz = st.painter.intrinsicSize
                                         if (sz.width > 1f && sz.height > 1f) aspect = sz.width / sz.height
                                     },
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clickable { onExpand() }
+                                    modifier = Modifier.fillMaxSize()
                                 )
                             } else {
                                 Text(
@@ -154,9 +154,7 @@ private fun SmallPreviewCard(
                                     color = Color.White,
                                     fontSize = 64.sp,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier
-                                        .align(Alignment.Center)
-                                        .clickable { onExpand() }
+                                    modifier = Modifier.align(Alignment.Center)
                                 )
                             }
                             // اسم الشخص/الجروب جوه الصورة نفسها: شريط شفاف فوق

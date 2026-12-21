@@ -14,6 +14,15 @@ class ChatApplication : Application(), ImageLoaderFactory {
         com.creatix.chatapp.util.E2ee.appContext = applicationContext
         // لغة التطبيق (عربي/إنجليزي) لازم تتقرا قبل أي نص يظهر للمستخدم
         com.creatix.chatapp.i18n.I18n.init(applicationContext)
+        // اللون المشترك بين الشات والبريد: بنسمع عليه من أول ما التطبيق يفتح
+        runCatching {
+            com.creatix.chatapp.util.AccentPrefs.load(this)
+            com.google.firebase.auth.FirebaseAuth.getInstance().addAuthStateListener { a ->
+                if (a.currentUser != null) com.creatix.chatapp.util.AccentPrefs.startSync(this)
+            }
+            if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null)
+                com.creatix.chatapp.util.AccentPrefs.startSync(this)
+        }
         try { com.creatix.chatapp.util.AuthToken.init() } catch (_: Exception) { }
         com.creatix.chatapp.data.StickerLibrary.appContext = applicationContext
         com.creatix.chatapp.repository.PresenceRepository.appContext = applicationContext

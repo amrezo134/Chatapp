@@ -75,9 +75,61 @@ object AccentPrefs {
 
     fun set(context: Context, value: Int) {
         index = value.coerceIn(0, choices.size - 1)
-        context.applicationContext.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-            .edit().putInt("accent", index).apply()
-        applyLauncherIcon(context, index)
+        val app = context.applicationContext
+        app.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+            .edit().putInt("accent", index).putInt(KEY_PENDING, index).apply()
+        applyLauncherIcon(app, index)
+        pushRemote(app, index)
+    }
+
+    // ===== اللون مشترك بين التطبيقين =====
+    // الاختيار بيتحفظ في users/{uid}.accent في نفس مشروع فايربيز، والتطبيقين بيسمعوا عليه،
+    // فلو غيّرت اللون في واحد التاني بيتغير لوحده. كاش محلي عشان يفتح صح من غير نت،
+    // والكتابة اللي فشلت بتتحفظ في طابور وب تتكرر أول ما النت يرجع.
+
+    private const val KEY_PENDING = "accent_pending"
+    private var syncing = false
+
+    private fun prefsOf(context: Context) = context.applicationContext.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+
+    /** يبدأ الاستماع على اللون المشترك — بيتنادى مرة واحدة بعد الدخول */
+    fun startSync(context: Context) {
+        if (syncing) return
+        val uid = runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid }.getOrNull() ?: return
+        syncing = true
+        runCatching {
+            com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                .collection("users").document(uid)
+                .addSnapshotListener { snap, _ ->
+                    val remote = snap?.getLong("accent")?.toInt() ?: return@addSnapshotListener
+                    applyRemote(context, remote)
+                }
+        }
+    }
+
+    /** اللون اللي جاي من التطبيق التاني: بيفضل المحلي لو لسه في كتابة معلّقة، ويصلّح الاتنين لو اختلفوا */
+    fun applyRemote(context: Context, remote: Int) {
+        val app = context.applicationContext
+        val pending = prefsOf(app).getInt(KEY_PENDING, -1)
+        if (pending >= 0) {
+            if (pending != remote) pushRemote(app, pending) else prefsOf(app).edit().remove(KEY_PENDING).apply()
+            return
+        }
+        val v = remote.coerceIn(0, choices.size - 1)
+        if (v == index) return
+        index = v
+        prefsOf(app).edit().putInt("accent", v).apply()
+        applyLauncherIcon(app, v)
+    }
+
+    private fun pushRemote(context: Context, value: Int) {
+        val uid = runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid }.getOrNull() ?: return
+        runCatching {
+            com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                .collection("users").document(uid)
+                .update("accent", value)
+                .addOnSuccessListener { prefsOf(context).edit().remove(KEY_PENDING).apply() }
+        }
     }
 
     // ===== أيقونة التطبيق بلون الأكسنت =====

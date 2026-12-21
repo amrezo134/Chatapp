@@ -25,24 +25,28 @@ jobs:
           gradle-version: 8.7
 
       - name: Render Arabic
+        continue-on-error: true
         working-directory: ChatApp
         env:
           RASL_SHOT_LANG: ar
         run: gradle :app:recordPaparazziDebug --no-daemon --console=plain --rerun-tasks -Pandroid.enableJetifier=false
 
       - name: Keep Arabic
+        if: always()
         run: |
           mkdir -p /tmp/shots/ar
           cp ChatApp/app/src/test/snapshots/images/*.png /tmp/shots/ar/ 2>/dev/null || true
           ls /tmp/shots/ar | wc -l
 
       - name: Render English
+        continue-on-error: true
         working-directory: ChatApp
         env:
           RASL_SHOT_LANG: en
         run: gradle :app:recordPaparazziDebug --no-daemon --console=plain --rerun-tasks -Pandroid.enableJetifier=false
 
       - name: Keep English
+        if: always()
         run: |
           mkdir -p /tmp/shots/en
           cp ChatApp/app/src/test/snapshots/images/*.png /tmp/shots/en/ 2>/dev/null || true
@@ -52,5 +56,8 @@ jobs:
         if: always()
         with:
           name: i18n-shots
-          path: /tmp/shots
+          path: |
+            /tmp/shots
+            ChatApp/app/build/test-results
+            ChatApp/app/build/reports/tests
           if-no-files-found: warn

@@ -402,6 +402,36 @@ internal fun ImageEditorDialog(
 
     // مغناطيس اللف: الزاوية بتثبت على خط الإرشاد (رأسي/أفقي/مائل) نص ثانية وبعدها بتتحرر
     // عشان مفيش تقل ولا عضّ في اللف، والخط بيبان بس وقت ما الشئ يوصل ليه
+    // سلة الزبالة: بتظهر فوق شمال وقت السحب، وبتتفتح لما الشئ يقرب منها، وبتحذف لما تسيب فوقها
+    var basketArmed by remember { mutableStateOf(false) }
+    var draggingItem by remember { mutableStateOf(false) }
+    var lastGestureAt by remember { mutableStateOf(0L) }
+    val edDensity = androidx.compose.ui.platform.LocalDensity.current
+    val basketPx = with(edDensity) { 52.dp.toPx() }
+    val basketGapPx = with(edDensity) { 12.dp.toPx() }
+    val basketCenter = Offset(basketPx / 2f + basketGapPx, basketPx / 2f + basketGapPx)
+    fun nearBasket(sx: Float, sy: Float): Boolean =
+        kotlin.math.hypot(sx - basketCenter.x, sy - basketCenter.y) < basketPx * 1.35f
+
+    // لما اللمسة تخلص: لو الشئ فوق السلة بيتحذف، ولو بعيد بيفضل زي ما هو
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(90)
+            if (draggingItem && System.currentTimeMillis() - lastGestureAt > 150) {
+                draggingItem = false
+                if (basketArmed) {
+                    when (val sel = selectedOverlay) {
+                        is EText -> { val it0 = sel; if (texts.remove(it0)) redoStack.add { texts.add(it0) } }
+                        is ESticker -> { val it0 = sel; if (stickers.remove(it0)) redoStack.add { stickers.add(it0) } }
+                        else -> {}
+                    }
+                    selectedOverlay = null
+                }
+                basketArmed = false
+            }
+        }
+    }
+
     var magnetAngle by remember { mutableStateOf(0f) }
     var magnetUntil by remember { mutableStateOf(0L) }
     var magnetArmed by remember { mutableStateOf(true) }
@@ -632,6 +662,29 @@ internal fun ImageEditorDialog(
 
                     fun norm(p: Offset) = Offset(((p.x - ox) / dw).coerceIn(0f, 1f), ((p.y - oy) / dh).coerceIn(0f, 1f))
 
+                    // سلة الزبالة: بتظهر وقت السحب، وبتكبر وتتلون لما الشئ يقرب منها
+                    if (mode == EMode.TEXT && (draggingItem || basketArmed)) {
+                        Box(
+                            Modifier
+                                .align(Alignment.TopStart)
+                                .padding(start = 12.dp, top = 12.dp)
+                                .size(if (basketArmed) 62.dp else 52.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (basketArmed) com.creatix.chatapp.ui.theme.AccentGreen
+                                    else com.creatix.chatapp.ui.theme.ScrimBlack.copy(alpha = 0.55f)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_app_trash),
+                                contentDescription = "حذف",
+                                tint = androidx.compose.ui.graphics.Color.White,
+                                modifier = Modifier.size(if (basketArmed) 28.dp else 24.dp)
+                            )
+                        }
+                    }
+
                     Canvas(
                         Modifier.fillMaxSize()
                             .pointerInput(mode, color, thick, bmp) {
@@ -681,6 +734,9 @@ internal fun ImageEditorDialog(
                                                     } else {
                                                         tg.x = (tg.x + pan.x / dw).coerceIn(0f, 1f)
                                                         tg.y = (tg.y + pan.y / dh).coerceIn(0f, 1f)
+                                                        draggingItem = true
+                                                        lastGestureAt = System.currentTimeMillis()
+                                                        basketArmed = nearBasket(ox + tg.x * dw, oy + tg.y * dh)
                                                         if (zoom != 1f) tg.size = (tg.size * zoom).coerceIn(0.02f, 20f) // مفيش ليمت للتكبير
                                                         if (rotation != 0f) {
                                                             tg.rot = magnetAngleFor((tg.rot + rotation) % 360f)
@@ -701,6 +757,9 @@ internal fun ImageEditorDialog(
                                                     } else {
                                                         tg.x = (tg.x + pan.x / dw).coerceIn(0f, 1f)
                                                         tg.y = (tg.y + pan.y / dh).coerceIn(0f, 1f)
+                                                        draggingItem = true
+                                                        lastGestureAt = System.currentTimeMillis()
+                                                        basketArmed = nearBasket(ox + tg.x * dw, oy + tg.y * dh)
                                                         if (zoom != 1f) tg.scale = (tg.scale * zoom).coerceIn(0.05f, 20f) // مفيش ليمت للتكبير
                                                         if (rotation != 0f) {
                                                             tg.rot = magnetAngleFor((tg.rot + rotation) % 360f)
@@ -796,6 +855,19 @@ internal fun ImageEditorDialog(
                                         color = com.creatix.chatapp.ui.theme.AccentGreen,
                                         radius = 9f,
                                         center = Offset(ox + hp.first * dw, oy + hp.second * dh)
+                                    )
+                                }
+                                // خط الإرشاد بيبان بس لما الشئ يوصل بالدوران لاتجاه (رأسي/أفقي/مائل)، وعلى الناحيتين
+                                guideDeg?.let { gd ->
+                                    val rad = Math.toRadians(gd.toDouble())
+                                    val dx = Math.cos(rad).toFloat(); val dy = Math.sin(rad).toFloat()
+                                    val ccx = ox + cx * dw; val ccy = oy + cy * dh
+                                    val len = size.width + size.height
+                                    drawLine(
+                                        com.creatix.chatapp.ui.theme.AccentGreen.copy(alpha = 0.9f),
+                                        Offset(ccx - dx * len, ccy - dy * len),
+                                        Offset(ccx + dx * len, ccy + dy * len),
+                                        strokeWidth = 1.6f
                                     )
                                 }
                             }

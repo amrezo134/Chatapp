@@ -407,6 +407,33 @@ internal fun ImageEditorDialog(
     // ارتفاع شريط التعليق والأدوات: بيتقاس فعليًا عشان الصورة متتداخلش معاه على أي شاشة
     var bottomBarHeightPx by remember { mutableIntStateOf(0) }
     val edDensity2 = androidx.compose.ui.platform.LocalDensity.current
+    // المحرر شغال في Dialog ملء الشاشة (edge-to-edge): أحيانًا الـ insets اللي Compose بيقراها
+    // جوه الـ Dialog بتيجي صفر، فالشريط السفلي (التعليق وزرار الإرسال) ينزل تحت شريط التنقل ويبان مقصوص.
+    // هنا بنقيس شريط النظام الحقيقي من نافذة الـ Dialog نفسها ونضيف الفرق بس، عشان مايحصلش padding مكرر.
+    val editorRootView = androidx.compose.ui.platform.LocalView.current
+    var realBarsTopPx by remember { mutableIntStateOf(0) }
+    var realBarsBottomPx by remember { mutableIntStateOf(0) }
+    DisposableEffect(editorRootView) {
+        val listener = androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(editorRootView) { _, ins ->
+            val bars = ins.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                    androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+            )
+            realBarsTopPx = bars.top
+            realBarsBottomPx = bars.bottom
+            ins
+        }
+        androidx.core.view.ViewCompat.requestApplyInsets(editorRootView)
+        onDispose {
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(editorRootView, null)
+        }
+    }
+    val composeBarsTopDp = with(edDensity2) { WindowInsets.safeDrawing.getTop(edDensity2).toDp() }
+    val composeBarsBottomDp = with(edDensity2) { WindowInsets.safeDrawing.getBottom(edDensity2).toDp() }
+    val realBarsTopDp = with(edDensity2) { realBarsTopPx.toDp() }
+    val realBarsBottomDp = with(edDensity2) { realBarsBottomPx.toDp() }
+    val extraTopDp = (realBarsTopDp - composeBarsTopDp).coerceAtLeast(0.dp)
+    val extraBottomDp = (realBarsBottomDp - composeBarsBottomDp).coerceAtLeast(0.dp)
     var basketArmed by remember { mutableStateOf(false) }
     var draggingItem by remember { mutableStateOf(false) }
     var lastGestureAt by remember { mutableStateOf(0L) }
@@ -557,6 +584,7 @@ internal fun ImageEditorDialog(
             // عشان المحرر يبقى صح على أي مقاس شاشة: موبايل أو تابلت، طولي أو عرضي
             Box(Modifier.fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(top = extraTopDp)
                 .imePadding()) {
             Column(Modifier.fillMaxSize()) {
                 // الشريط العلوي زي الموكاب: إلغاء (يمين) / تراجع / إعادة / حفظ (شمال)
@@ -974,6 +1002,9 @@ internal fun ImageEditorDialog(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    // شريط النظام السفلي (زرار التنقل) بيتحسب هنا كمان، عشان شريط التعليق
+                    // وزرار الإرسال يقعدوا فوقه بالكامل ومفيش حاجة تبان نصها مقصوص
+                    .padding(bottom = extraBottomDp)
                     .onSizeChanged { bottomBarHeightPx = it.height }
             ) {
                 Column {

@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * نجمة + "حذف عندي بس": محفوظين على الجهاز بس (SharedPreferences)، من غير أي كتابة على السيرفر
@@ -114,7 +115,7 @@ fun rememberChatTools(chatKey: String): ChatTools {
 fun ChatSearchAction(tools: ChatTools) {
     TipIconButton(
         icon = R.drawable.ic_app_search,
-        label = "بحث في المحادثة",
+        label = I18n.s(R.string.search_in_chat),
         onClick = { tools.searching = !tools.searching; if (!tools.searching) { tools.query = ""; tools.starredOnly = false } },
         active = tools.searching
     )
@@ -131,12 +132,12 @@ fun ChatToolsBar(tools: ChatTools, modifier: Modifier = Modifier) {
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(" ${if (tools.pins.size > 1) "(${tools.pins.size}) " else ""}", fontSize = 13.sp)
                 Text(
-                    pin["text"].orEmpty().ifBlank { "رسالة" },
+                    pin["text"].orEmpty().ifBlank { I18n.s(R.string.message) },
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).clickable { pin["id"]?.let { tools.scrollTo?.invoke(it) } }
                 )
-                TextButton(onClick = { pin["id"]?.let { tools.onUnpin?.invoke(it) } }) { Text("شيل") }
+                TextButton(onClick = { pin["id"]?.let { tools.onUnpin?.invoke(it) } }) { Text(I18n.s(R.string.remove)) }
             }
         }
     }
@@ -147,18 +148,18 @@ fun ChatToolsBar(tools: ChatTools, modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TipIconButton(R.drawable.ic_app_close, "إلغاء التحديد", { tools.clearSelection() })
-                Text("${tools.selected.size} متحددة", modifier = Modifier.weight(1f))
+                TipIconButton(R.drawable.ic_app_close, I18n.s(R.string.cancel_selection), { tools.clearSelection() })
+                Text(I18n.s(R.string.selected, tools.selected.size), modifier = Modifier.weight(1f))
                 TextButton(onClick = {
                     val ids = tools.selected.toList()
                     val allStarred = ids.all { tools.isStarred(it) }
                     ids.forEach { if (tools.isStarred(it) == allStarred) tools.toggleStar(it) }
                     tools.clearSelection()
-                }) { Text(" نجمة") }
+                }) { Text(I18n.s(R.string.star)) }
                 TextButton(onClick = {
                     tools.selected.toList().forEach { tools.hideForMe(it) }
                     tools.clearSelection()
-                }) { Text("حذف عندي", color = MaterialTheme.colorScheme.error) }
+                }) { Text(I18n.s(R.string.delete_2), color = MaterialTheme.colorScheme.error) }
             }
         } else {
             Row(
@@ -168,7 +169,7 @@ fun ChatToolsBar(tools: ChatTools, modifier: Modifier = Modifier) {
                 OutlinedTextField(
                     value = tools.query,
                     onValueChange = { tools.query = it },
-                    placeholder = { Text("دور في الرسايل...") },
+                    placeholder = { Text(I18n.s(R.string.search_messages)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions.Default,
                     modifier = Modifier.weight(1f)
@@ -179,13 +180,13 @@ fun ChatToolsBar(tools: ChatTools, modifier: Modifier = Modifier) {
                     label = {
                         Icon(
                             painter = androidx.compose.ui.res.painterResource(R.drawable.ic_app_star),
-                            contentDescription = "المفضلة بس",
+                            contentDescription = I18n.s(R.string.favorites_only),
                             modifier = Modifier.size(16.dp)
                         )
                     },
                     modifier = Modifier.padding(start = 6.dp)
                 )
-                TipIconButton(R.drawable.ic_app_close, "إغلاق البحث", { tools.searching = false; tools.query = ""; tools.starredOnly = false })
+                TipIconButton(R.drawable.ic_app_close, I18n.s(R.string.close_search), { tools.searching = false; tools.query = ""; tools.starredOnly = false })
             }
         }
     }
@@ -197,7 +198,7 @@ fun DisappearAction(tools: ChatTools, canChange: Boolean = true) {
     var show by remember { mutableStateOf(false) }
     TipIconButton(
         icon = com.creatix.chatapp.R.drawable.ic_app_hourglass,
-        label = "رسايل بتختفي",
+        label = I18n.s(R.string.disappearing_messages),
         onClick = { show = true },
         active = tools.disappearMs > 0
     )
@@ -208,22 +209,22 @@ fun DisappearAction(tools: ChatTools, canChange: Boolean = true) {
 @Composable
 fun DisappearDialog(tools: ChatTools, canChange: Boolean = true, onDismiss: () -> Unit) {
     run {
-        val opts = listOf(0L to "إيقاف", 86_400_000L to "24 ساعة", 7 * 86_400_000L to "7 أيام", 90 * 86_400_000L to "90 يوم")
+        val opts = listOf(0L to I18n.s(R.string.off_2), 86_400_000L to I18n.s(R.string.hours_24), 7 * 86_400_000L to I18n.s(R.string.days_7), 90 * 86_400_000L to I18n.s(R.string.days_90))
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("رسايل بتختفي") },
+            title = { Text(I18n.s(R.string.disappearing_messages)) },
             text = {
                 Column {
-                    Text("الرسايل الجديدة بس هتختفي من الشاشة بعد المدة. الرسايل القديمة مش بتتأثر.", style = MaterialTheme.typography.bodySmall)
+                    Text(I18n.s(R.string.only_new_messages_disappear_screen_after), style = MaterialTheme.typography.bodySmall)
                     opts.forEach { (ms, label) ->
                         TextButton(enabled = canChange, onClick = { tools.onSetDisappear?.invoke(ms); onDismiss() }) {
                             Text((if (tools.disappearMs == ms) " " else "") + label)
                         }
                     }
-                    if (!canChange) Text("المشرفين بس يقدروا يغيروها في الجروب", style = MaterialTheme.typography.bodySmall)
+                    if (!canChange) Text(I18n.s(R.string.only_admins_can_change_in_group), style = MaterialTheme.typography.bodySmall)
                 }
             },
-            confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } }
+            confirmButton = { TextButton(onClick = onDismiss) { Text(I18n.s(R.string.close)) } }
         )
     }
 }
@@ -252,7 +253,7 @@ fun ChatMenuAction(
     var showWallpaper by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var showMedia by remember { mutableStateOf(false) }
-    TipIconButton(icon = R.drawable.ic_app_more, label = "خيارات المحادثة", onClick = { open = true })
+    TipIconButton(icon = R.drawable.ic_app_more, label = I18n.s(R.string.chat_options), onClick = { open = true })
     // قائمة كاملة (بوتوم شيت) بأيقونات وأسماء، مش دروب داون صغير
     if (open) {
         val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -264,40 +265,40 @@ fun ChatMenuAction(
                 Modifier.fillMaxWidth().padding(bottom = 18.dp)
             ) {
                 Text(
-                    "خيارات المحادثة",
+                    I18n.s(R.string.chat_options),
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp,
                     modifier = Modifier.padding(start = 20.dp, top = 4.dp, bottom = 8.dp)
                 )
-                SheetMenuItem(com.creatix.chatapp.R.drawable.ic_app_download, "تصدير المحادثة") {
+                SheetMenuItem(com.creatix.chatapp.R.drawable.ic_app_download, I18n.s(R.string.export_chat)) {
                     open = false
                     val txt = onExport()
                     val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                         type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, txt)
                     }
-                    ctx.startActivity(android.content.Intent.createChooser(send, "تصدير المحادثة").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    ctx.startActivity(android.content.Intent.createChooser(send, I18n.s(R.string.export_chat)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
                 if (onScheduleClick != null) {
-                    SheetMenuItem(com.creatix.chatapp.R.drawable.ic_app_clock, "جدولة رسالة") { open = false; onScheduleClick() }
+                    SheetMenuItem(com.creatix.chatapp.R.drawable.ic_app_clock, I18n.s(R.string.schedule_message)) { open = false; onScheduleClick() }
                 }
                 if (onDisappearClick != null) {
-                    SheetMenuItem(com.creatix.chatapp.R.drawable.ic_app_hourglass, "رسايل بتختفي") { open = false; onDisappearClick() }
+                    SheetMenuItem(com.creatix.chatapp.R.drawable.ic_app_hourglass, I18n.s(R.string.disappearing_messages)) { open = false; onDisappearClick() }
                 }
                 if (muteKey != null) {
                     val mutedNow = com.creatix.chatapp.util.MuteStore.isMuted(ctx, muteKey)
                     SheetMenuItem(
                         if (mutedNow) com.creatix.chatapp.R.drawable.ic_app_bell_off else com.creatix.chatapp.R.drawable.ic_app_bell,
-                        if (mutedNow) "اتفعلت الإشعارات" else "اكتم الإشعارات"
+                        if (mutedNow) I18n.s(R.string.notifications) else I18n.s(R.string.mute_notifications_2)
                     ) {
                         open = false
                         com.creatix.chatapp.util.MuteStore.setMuted(ctx, muteKey, !mutedNow)
                     }
                 }
                 if (wallpaperKey != null) {
-                    SheetMenuItem(com.creatix.chatapp.R.drawable.ic_app_image, "خلفية الشات") { open = false; showWallpaper = true }
+                    SheetMenuItem(com.creatix.chatapp.R.drawable.ic_app_image, I18n.s(R.string.chat_background)) { open = false; showWallpaper = true }
                 }
-                SheetMenuItem(com.creatix.chatapp.R.drawable.ic_app_folder, "الوسائط والملفات والروابط") { open = false; showMedia = true }
-                SheetMenuItem(com.creatix.chatapp.R.drawable.ic_app_trash, "مسح المحادثة (عندي بس)", danger = true) { open = false; confirmClear = true }
+                SheetMenuItem(com.creatix.chatapp.R.drawable.ic_app_folder, I18n.s(R.string.media_files_links)) { open = false; showMedia = true }
+                SheetMenuItem(com.creatix.chatapp.R.drawable.ic_app_trash, I18n.s(R.string.clear_chat_only), danger = true) { open = false; confirmClear = true }
             }
         }
     }
@@ -306,17 +307,17 @@ fun ChatMenuAction(
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("تمسح كل الرسايل عندك؟") },
-            text = { Text("بتتمسح من الشاشة عندك بس، وعند الطرف التاني زي ما هي.") },
-            confirmButton = { TextButton(onClick = { confirmClear = false; onClear() }) { Text("امسح", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("إلغاء") } }
+            title = { Text(I18n.s(R.string.clear_all_messages)) },
+            text = { Text(I18n.s(R.string.theyre_removed_screen_only_other_side)) },
+            confirmButton = { TextButton(onClick = { confirmClear = false; onClear() }) { Text(I18n.s(R.string.clear), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(I18n.s(R.string.cancel)) } }
         )
     }
 }
 
 fun exportLine(ts: Long, sender: String, text: String, fileName: String): String {
-    val t = android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", ts)
-    return "[$t] $sender: " + text.ifBlank { if (fileName.isNotBlank()) "[ملف: $fileName]" else "[مرفق]" }
+    val t = android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", ts).toString()
+    return "[$t] $sender: " + text.ifBlank { if (fileName.isNotBlank()) I18n.s(R.string.file_2, fileName) else I18n.s(R.string.attachment_3) }
 }
 
 data class MediaEntry(val kind: String, val url: String, val name: String, val text: String)
@@ -344,9 +345,9 @@ fun MediaListDialog(items: List<MediaEntry>, onClose: () -> Unit) {
         onDismissRequest = onClose,
         title = {
             Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = tab == 0, onClick = { tab = 0 }, label = { Text("صور (${images.size})") })
-                FilterChip(selected = tab == 1, onClick = { tab = 1 }, label = { Text("ملفات (${files.size})") })
-                FilterChip(selected = tab == 2, onClick = { tab = 2 }, label = { Text("روابط (${links.size})") })
+                FilterChip(selected = tab == 0, onClick = { tab = 0 }, label = { Text(I18n.s(R.string.photos, images.size)) })
+                FilterChip(selected = tab == 1, onClick = { tab = 1 }, label = { Text(I18n.s(R.string.files_2, files.size)) })
+                FilterChip(selected = tab == 2, onClick = { tab = 2 }, label = { Text(I18n.s(R.string.links, links.size)) })
             }
         },
         text = {
@@ -360,7 +361,7 @@ fun MediaListDialog(items: List<MediaEntry>, onClose: () -> Unit) {
                     }
                     1 -> androidx.compose.foundation.lazy.LazyColumn {
                         items(files.size) { i ->
-                            Text(files[i].name.ifBlank { "ملف" }, modifier = Modifier.fillMaxWidth().clickable { download(files[i].url, files[i].name) }.padding(vertical = 10.dp))
+                            Text(files[i].name.ifBlank { I18n.s(R.string.file) }, modifier = Modifier.fillMaxWidth().clickable { download(files[i].url, files[i].name) }.padding(vertical = 10.dp))
                         }
                     }
                     else -> androidx.compose.foundation.lazy.LazyColumn {
@@ -371,7 +372,7 @@ fun MediaListDialog(items: List<MediaEntry>, onClose: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("إغلاق") } }
+        confirmButton = { TextButton(onClick = onClose) { Text(I18n.s(R.string.close)) } }
     )
 }
 
@@ -392,7 +393,7 @@ fun ScheduleMessageDialog(onSchedule: (text: String, delayMs: Long) -> Unit, onD
         fun pick(ms: Long) {
             if (text.isBlank()) return
             onSchedule(text.trim(), ms)
-            android.widget.Toast.makeText(ctx, "الرسالة اتجدولت", android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(ctx, I18n.s(R.string.message_scheduled), android.widget.Toast.LENGTH_SHORT).show()
             onDismiss()
         }
         fun tomorrow9(): Long {
@@ -402,19 +403,19 @@ fun ScheduleMessageDialog(onSchedule: (text: String, delayMs: Long) -> Unit, onD
         }
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("جدولة رسالة") },
+            title = { Text(I18n.s(R.string.schedule_message)) },
             text = {
                 Column {
-                    OutlinedTextField(value = text, onValueChange = { text = it }, placeholder = { Text("اكتب الرسالة...") })
+                    OutlinedTextField(value = text, onValueChange = { text = it }, placeholder = { Text(I18n.s(R.string.type_message_2)) })
                     Spacer(Modifier.height(8.dp))
-                    TextButton(onClick = { pick(15 * 60_000L) }) { Text("بعد 15 دقيقة") }
-                    TextButton(onClick = { pick(60 * 60_000L) }) { Text("بعد ساعة") }
-                    TextButton(onClick = { pick(3 * 60 * 60_000L) }) { Text("بعد 3 ساعات") }
-                    TextButton(onClick = { pick(tomorrow9()) }) { Text("بكرة 9 الصبح") }
+                    TextButton(onClick = { pick(15 * 60_000L) }) { Text(I18n.s(R.string.in_15_minutes)) }
+                    TextButton(onClick = { pick(60 * 60_000L) }) { Text(I18n.s(R.string.in_1_hour)) }
+                    TextButton(onClick = { pick(3 * 60 * 60_000L) }) { Text(I18n.s(R.string.in_3_hours)) }
+                    TextButton(onClick = { pick(tomorrow9()) }) { Text(I18n.s(R.string.tomorrow_9_am)) }
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
+            dismissButton = { TextButton(onClick = onDismiss) { Text(I18n.s(R.string.cancel)) } }
         )
     }
 }
@@ -422,7 +423,7 @@ fun ScheduleMessageDialog(onSchedule: (text: String, delayMs: Long) -> Unit, onD
 
 /** نص مختصر للرد على رسالة: الملصق بيتكتب "ملصق" مش اسم الملف. */
 fun replyPreviewText(t: String): String =
-    if (t.startsWith("sticker") && t.contains('.')) "ملصق" else t
+    if (t.startsWith("sticker") && t.contains('.')) I18n.s(R.string.sticker) else t
 
 
 /**
@@ -440,7 +441,7 @@ fun addStickerAction(ctx: android.content.Context, url: String, name: String): (
         // فبنخليه مفعّل للفيديو (الفيديو الساكت مش هيتأثر) بدل ما نسلبه صوته.
         hasSound = video
     ))
-    android.widget.Toast.makeText(ctx, "اتحفظ في ستيكراتك", android.widget.Toast.LENGTH_SHORT).show()
+    android.widget.Toast.makeText(ctx, I18n.s(R.string.saved_stickers), android.widget.Toast.LENGTH_SHORT).show()
 }
 
 /** صف في البوتوم شيت: أيقونة + اسم، بنفس المقاس في كل القوايم */

@@ -17,6 +17,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * أدوات تحميل الملفات المرسلة (صور / فيديو / مستندات / صوت) لمجلد التنزيلات بتاع الجهاز.
@@ -43,16 +45,16 @@ fun downloadFileToDevice(context: Context, url: String, fileName: String) {
             val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: return
             val dst = java.io.File(dir, safeName)
             src.copyTo(dst, overwrite = true)
-            Toast.makeText(context, "اتحفظ في ${dst.absolutePath}", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, I18n.s(R.string.saved_in, dst.absolutePath), Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
-            Toast.makeText(context, "تعذر حفظ الملف: ${friendlyError(e)}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, I18n.s(R.string.couldnt_save_file, friendlyError(e)), Toast.LENGTH_SHORT).show()
         }
         return
     }
     try {
         val request = DownloadManager.Request(Uri.parse(url))
             .setTitle("Chatapp")
-            .setDescription("جاري تحميل الملف...")
+            .setDescription(I18n.s(R.string.downloading_file))
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, safeName)
             .setAllowedOverMetered(true)
@@ -60,9 +62,9 @@ fun downloadFileToDevice(context: Context, url: String, fileName: String) {
         com.creatix.chatapp.util.AuthToken.headersFor(url).forEach { (k, v) -> request.addRequestHeader(k, v) }
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         manager.enqueue(request)
-        Toast.makeText(context, "جاري تحميل الملف إلى مجلد التنزيلات", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, I18n.s(R.string.downloading_file_downloads), Toast.LENGTH_SHORT).show()
     } catch (e: Exception) {
-        Toast.makeText(context, "تعذر تحميل الملف: ${friendlyError(e)}", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, I18n.s(R.string.couldnt_download_file, friendlyError(e)), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -83,7 +85,7 @@ fun rememberFileDownloader(): (String, String) -> Unit {
         if (granted && pending != null) {
             downloadFileToDevice(context, pending.first, pending.second)
         } else if (!granted) {
-            Toast.makeText(context, "محتاجين صلاحية التخزين عشان ننزل الملف", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, I18n.s(R.string.storage_permission_needed_download_file), Toast.LENGTH_SHORT).show()
         }
     }
 

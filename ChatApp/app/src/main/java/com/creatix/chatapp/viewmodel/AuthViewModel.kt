@@ -9,6 +9,8 @@ import com.creatix.chatapp.repository.PresenceRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 sealed class AuthState {
     object Idle : AuthState()
@@ -31,7 +33,7 @@ class AuthViewModel(
 
     fun login(email: String, password: String) {
         if (email.isBlank() || password.isBlank()) {
-            _authState.value = AuthState.Error("من فضلك اكتب الإيميل والباسورد")
+            _authState.value = AuthState.Error(I18n.s(R.string.please_enter_email_password))
             return
         }
         _authState.value = AuthState.Loading
@@ -42,16 +44,16 @@ class AuthViewModel(
                     presenceRepository.goOnline()
                     AuthState.Success
                 },
-                onFailure = { AuthState.Error(friendlyError(it, "حصل خطأ في تسجيل الدخول")) }
+                onFailure = { AuthState.Error(friendlyError(it, I18n.s(R.string.something_went_wrong_signing_in))) }
             )
         }
     }
 
     fun register(email: String, password: String, displayName: String, photoUrl: String = "", bio: String = "", username: String = "") {
         // التسجيل من Chatapp اتقفل: الحسابات الجديدة بتتعمل من رَسْل بريد بس
-        if (true) { _authState.value = AuthState.Error("إنشاء الحسابات من تطبيق رَسْل بريد بس"); return }
+        if (true) { _authState.value = AuthState.Error(I18n.s(R.string.accounts_created_in_rasl_mail_app_only)); return }
         if (email.isBlank() || password.length < 6 || displayName.isBlank()) {
-            _authState.value = AuthState.Error("تأكد إن الاسم مكتوب والباسورد 6 حروف على الأقل")
+            _authState.value = AuthState.Error(I18n.s(R.string.make_sure_name_filled_password_least_6))
             return
         }
         _authState.value = AuthState.Loading
@@ -69,7 +71,7 @@ class AuthViewModel(
                     }
                     AuthState.Success
                 },
-                onFailure = { AuthState.Error(friendlyError(it, "حصل خطأ في إنشاء الحساب")) }
+                onFailure = { AuthState.Error(friendlyError(it, I18n.s(R.string.something_went_wrong_creating_account))) }
             )
         }
     }
@@ -81,7 +83,7 @@ class AuthViewModel(
                 presenceRepository.goOffline()
                 _authState.value = AuthState.Idle
                 onDone(null)
-            } else onDone(r.exceptionOrNull()?.message ?: "حصل خطأ")
+            } else onDone(r.exceptionOrNull()?.message ?: I18n.s(R.string.something_went_wrong))
         }
     }
 

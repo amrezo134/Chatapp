@@ -18,6 +18,8 @@ import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import com.creatix.chatapp.ui.theme.chatSwitchColors
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 private fun newCode(): String {
     val chars = "abcdefghijkmnpqrstuvwxyz23456789"
@@ -56,38 +58,38 @@ fun GroupInviteCard(group: ChatGroup, myUid: String = "") {
     var requests by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     DisposableEffect(group.id) {
         val reg = ref.collection("joinRequests").addSnapshotListener { s, _ ->
-            requests = s?.documents?.map { it.id to (it.getString("name") ?: "مستخدم") } ?: emptyList()
+            requests = s?.documents?.map { it.id to (it.getString("name") ?: I18n.s(R.string.user)) } ?: emptyList()
         }
         onDispose { reg.remove() }
     }
     val full = group.id + "." + code
     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(16.dp)) {
-            Text("كود الدعوة", style = MaterialTheme.typography.titleSmall)
+            Text(I18n.s(R.string.invite_code), style = MaterialTheme.typography.titleSmall)
             if (code.isBlank()) {
-                Text("مفيش كود. اعمل كود وابعته لأي حد يحب ينضم.", style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = { inviteRef.set(mapOf("code" to newCode())) }) { Text("إنشاء كود") }
+                Text(I18n.s(R.string.no_code_yet_create_one_send_anyone_who), style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = { inviteRef.set(mapOf("code" to newCode())) }) { Text(I18n.s(R.string.create_code)) }
             } else {
                 SelectionContainer { Text(full, style = MaterialTheme.typography.bodySmall) }
                 Row {
                     TextButton(onClick = {
                         val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                            type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, "انضم لجروب \"${group.name}\" على Chatapp. من القايمة الرئيسية اختار انضم بكود والصق: $full")
+                            type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, I18n.s(R.string.join_group_chatapp_main_list_pick_join, group.name, full))
                         }
-                        ctx.startActivity(android.content.Intent.createChooser(send, "شارك الكود").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }) { Text("مشاركة") }
+                        ctx.startActivity(android.content.Intent.createChooser(send, I18n.s(R.string.share_code)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }) { Text(I18n.s(R.string.share)) }
                     TextButton(onClick = { showQr = true }) { Text("QR") }
-                    TextButton(onClick = { inviteRef.set(mapOf("code" to newCode())) }) { Text("كود جديد") }
-                    TextButton(onClick = { inviteRef.set(mapOf("code" to "")) }) { Text("إيقاف", color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { inviteRef.set(mapOf("code" to newCode())) }) { Text(I18n.s(R.string.new_code)) }
+                    TextButton(onClick = { inviteRef.set(mapOf("code" to "")) }) { Text(I18n.s(R.string.off_2), color = MaterialTheme.colorScheme.error) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("موافقة المشرف على الانضمام", modifier = Modifier.weight(1f))
+                    Text(I18n.s(R.string.admin_approval_join), modifier = Modifier.weight(1f))
                     Switch(colors = chatSwitchColors(), checked = group.joinApproval, onCheckedChange = { ref.update("joinApproval", it) })
                 }
             }
             if (requests.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                Text("طلبات الانضمام", style = MaterialTheme.typography.titleSmall)
+                Text(I18n.s(R.string.join_requests), style = MaterialTheme.typography.titleSmall)
                 requests.forEach { (uid, name) ->
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Text(name, modifier = Modifier.weight(1f))
@@ -98,8 +100,8 @@ fun GroupInviteCard(group: ChatGroup, myUid: String = "") {
                                     "memberSince.$uid" to System.currentTimeMillis()
                                 )
                             ).addOnSuccessListener { ref.collection("joinRequests").document(uid).delete() }
-                        }) { Text("قبول") }
-                        TextButton(onClick = { ref.collection("joinRequests").document(uid).delete() }) { Text("رفض") }
+                        }) { Text(I18n.s(R.string.accept)) }
+                        TextButton(onClick = { ref.collection("joinRequests").document(uid).delete() }) { Text(I18n.s(R.string.decline)) }
                     }
                 }
             }
@@ -108,9 +110,9 @@ fun GroupInviteCard(group: ChatGroup, myUid: String = "") {
     if (showQr && code.isNotBlank()) {
         AlertDialog(
             onDismissRequest = { showQr = false },
-            title = { Text("QR الدعوة") },
+            title = { Text(I18n.s(R.string.invite_qr)) },
             text = { Image(bitmap = remember(full) { qrBitmap(full).asImageBitmap() }, contentDescription = "QR", modifier = Modifier.size(240.dp)) },
-            confirmButton = { TextButton(onClick = { showQr = false }) { Text("إغلاق") } }
+            confirmButton = { TextButton(onClick = { showQr = false }) { Text(I18n.s(R.string.close)) } }
         )
     }
 }
@@ -124,10 +126,10 @@ fun JoinByCodeDialog(myUid: String, myName: String, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("انضم لجروب بكود") },
+        title = { Text(I18n.s(R.string.join_group_code)) },
         text = {
             Column {
-                OutlinedTextField(value = code, onValueChange = { code = it.trim() }, singleLine = true, label = { Text("الصق الكود") })
+                OutlinedTextField(value = code, onValueChange = { code = it.trim() }, singleLine = true, label = { Text(I18n.s(R.string.paste_code)) })
                 msg?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
         },
@@ -142,15 +144,15 @@ fun JoinByCodeDialog(myUid: String, myName: String, onDismiss: () -> Unit) {
                         try {
                             ref.update("memberIds", FieldValue.arrayUnion(myUid)).await()
                             ref.collection("joinRequests").document(myUid).delete()
-                            msg = "اتضفت للجروب"
+                            msg = I18n.s(R.string.were_added_group)
                         } catch (e: Exception) {
-                            msg = "الطلب اتبعت. هتدخل لما مشرف يوافق."
+                            msg = I18n.s(R.string.request_sent_get_in_once_admin_approves)
                         }
-                    } catch (e: Exception) { msg = "الكود غلط أو متقفل" }
+                    } catch (e: Exception) { msg = I18n.s(R.string.wrong_code_closed) }
                     busy = false
                 }
-            }) { Text("انضم") }
+            }) { Text(I18n.s(R.string.join)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(I18n.s(R.string.close)) } }
     )
 }

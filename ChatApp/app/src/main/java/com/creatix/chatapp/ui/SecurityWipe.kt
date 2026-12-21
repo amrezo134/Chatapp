@@ -14,6 +14,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.io.File
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * المسح بعد عدد محاولات كود غلط.
@@ -131,11 +133,11 @@ object SecurityWipe {
      * اللي المسح ما بيقدرش يمسحه من التطبيق. مكتوب هنا عشان يفضل قدامنا.
      */
     fun limits(): List<String> = listOf(
-        "الملفات المرفوعة على الـ Worker تحت /file/: الـ Worker مالوش endpoint حذف، فالملفات بتفضل موجودة ومتاحة باللينك. محتاج endpoint من الـ Worker.",
-        "كلمات الاسترجاع بتتمسح مع المسح، وأول ما يحط كود جديد بتتولّد كلمات جديدة.",
-        "الطرف التاني: رسايله هو بتفضل، وبس رسايل صاحب الحساب اللي بتتمسح. ولو عنده نسخة محفوظة على تليفونه، النسخة دي ما تتأثرش.",
-        "الباك اب على Drive بيتمسح للحساب اللي عمل الباك اب على الجهاز ده بس. لو عمل باك اب بحساب جوجل تاني، النسخة دي بتفضل.",
-        "المسح بيشتغل من التطبيق نفسه. عميل معدّل (modified client) يقدر يتخطاه، وده اللي محتاج العدّاد يبقى على السيرفر.",
-        "لو التطبيق أوفلاين وقت المسح، أوامر الحذف بتتنفذ لما النت يرجع.",
+        I18n.s(R.string.files_uploaded_worker_under_file_worker),
+        I18n.s(R.string.recovery_words_wiped_wipe_new_ones),
+        I18n.s(R.string.other_side_their_own_messages_stay_only),
+        I18n.s(R.string.drive_backup_deleted_account_made_backup),
+        I18n.s(R.string.wipe_runs_app_itself_modified_client_can),
+        I18n.s(R.string.if_app_offline_during_wipe_delete_commands),
     )
 }

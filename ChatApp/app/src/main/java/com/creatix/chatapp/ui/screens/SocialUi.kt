@@ -18,6 +18,8 @@ import coil.compose.AsyncImage
 import com.creatix.chatapp.repository.FriendRequest
 import com.creatix.chatapp.repository.SocialRepository
 import com.creatix.chatapp.viewmodel.SocialViewModel
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /** بانر للي لسه معندوش يوزرنيم (زي بانر النسخ الاحتياطي): يقرا بس لحد ما يعمل واحد */
 @Composable
@@ -28,14 +30,14 @@ fun UsernameBanner(onClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
     ) {
         Column(Modifier.padding(14.dp)) {
-            Text("اعمل يوزرنيم لخصوصيتك", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onErrorContainer)
+            Text(I18n.s(R.string.set_username_privacy), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onErrorContainer)
             Spacer(Modifier.height(4.dp))
             Text(
-                "من غير يوزرنيم تقدر تقرا بس ومش هتقدر تبعت رسايل. الناس بقت بتضيفك باليوزرنيم بدل ما حد يشوف اسمك وإيميلك. اليوزرنيم دايم ومينفعش يتغير.",
+                I18n.s(R.string.without_username_can_only_read_cant_send),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer
             )
             Spacer(Modifier.height(8.dp))
-            Button(onClick = onClick) { Text("اعمل يوزرنيم") }
+            Button(onClick = onClick) { Text(I18n.s(R.string.set_username)) }
         }
     }
 }
@@ -46,10 +48,10 @@ fun CreateUsernameDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     val valid = SocialRepository.USERNAME_REGEX.matches(value)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("اختار يوزرنيم") },
+        title = { Text(I18n.s(R.string.pick_username)) },
         text = {
             Column {
-                Text("دايم ومينفعش يتغير بعد كده. 3 لـ 20 حرف إنجليزي صغير وأرقام و _ و .")
+                Text(I18n.s(R.string.permanent_cant_changed_later_3_20))
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = value,
@@ -58,8 +60,8 @@ fun CreateUsernameDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
                 )
             }
         },
-        confirmButton = { TextButton(enabled = valid, onClick = { onConfirm(value) }) { Text("حجز") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
+        confirmButton = { TextButton(enabled = valid, onClick = { onConfirm(value) }) { Text(I18n.s(R.string.reserve)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(I18n.s(R.string.cancel)) } }
     )
 }
 
@@ -70,15 +72,15 @@ fun AddFriendDialog(vm: SocialViewModel, onDismiss: () -> Unit) {
     var value by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = { vm.clearLookup(); onDismiss() },
-        title = { Text("إضافة صاحب بالـ يوزرنيم") },
+        title = { Text(I18n.s(R.string.add_friend_username)) },
         text = {
             Column {
                 OutlinedTextField(
                     value = value, onValueChange = { value = it.trim() }, prefix = { Text("@") },
-                    singleLine = true, placeholder = { Text("اليوزرنيم بالظبط") }
+                    singleLine = true, placeholder = { Text(I18n.s(R.string.exact_username)) }
                 )
                 Spacer(Modifier.height(8.dp))
-                Button(enabled = value.isNotBlank(), onClick = { vm.search(value) }) { Text("بحث") }
+                Button(enabled = value.isNotBlank(), onClick = { vm.search(value) }) { Text(I18n.s(R.string.search)) }
                 result?.let { r ->
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -89,16 +91,16 @@ fun AddFriendDialog(vm: SocialViewModel, onDismiss: () -> Unit) {
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(r.displayName, fontWeight = FontWeight.Bold)
-                            Text("@${r.username}", style = MaterialTheme.typography.bodySmall)
+                            Text(com.creatix.chatapp.i18n.Bidi.ltr("@${r.username}"), style = MaterialTheme.typography.bodySmall)
                         }
                         val self = r.uid == com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
-                        if (self) Text("ده حسابك أنت", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                        Button(enabled = !self, onClick = { vm.sendRequest(context, r.uid) }) { Text("إضافة") }
+                        if (self) Text(I18n.s(R.string.thats_own_account), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        Button(enabled = !self, onClick = { vm.sendRequest(context, r.uid) }) { Text(I18n.s(R.string.add)) }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { vm.clearLookup(); onDismiss() }) { Text("قفل") } }
+        confirmButton = { TextButton(onClick = { vm.clearLookup(); onDismiss() }) { Text(I18n.s(R.string.close_2)) } }
     )
 }
 
@@ -111,10 +113,10 @@ fun RequestRow(req: FriendRequest, onAccept: () -> Unit, onDecline: () -> Unit) 
         } else Box(Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(req.fromName.ifBlank { "مستخدم" }, fontWeight = FontWeight.Bold)
-            Text("@${req.fromUsername} عايز يضيفك", style = MaterialTheme.typography.bodySmall)
+            Text(req.fromName.ifBlank { I18n.s(R.string.user) }, fontWeight = FontWeight.Bold)
+            Text(I18n.s(R.string.wants_add, req.fromUsername), style = MaterialTheme.typography.bodySmall)
         }
-        TextButton(onClick = onDecline) { Text("رفض") }
-        Button(onClick = onAccept) { Text("قبول") }
+        TextButton(onClick = onDecline) { Text(I18n.s(R.string.decline)) }
+        Button(onClick = onAccept) { Text(I18n.s(R.string.accept)) }
     }
 }

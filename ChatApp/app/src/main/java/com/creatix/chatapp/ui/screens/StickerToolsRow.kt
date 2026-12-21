@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.creatix.chatapp.R
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * أدوات الملصق بعد ما الصورة تتحط: قص الخلفية، والتحرير بمحرر الصور نفسه
@@ -49,21 +50,21 @@ fun StickerToolsRow(
     ) {
         StickerTool(
             icon = R.drawable.ic_app_crop,
-            label = "قص الخلفية",
+            label = I18n.s(R.string.cut_background),
             enabled = enabled,
             onClick = onCutout,
             modifier = Modifier.weight(1f)
         )
         StickerTool(
             icon = R.drawable.ic_app_brush,
-            label = "تحرير",
+            label = I18n.s(R.string.edit),
             enabled = enabled,
             onClick = onEdit,
             modifier = Modifier.weight(1f)
         )
         StickerTool(
             icon = R.drawable.ic_app_undo,
-            label = "استرجاع",
+            label = I18n.s(R.string.restore),
             enabled = enabled && canRestore,
             onClick = onRestore,
             modifier = Modifier.weight(1f)

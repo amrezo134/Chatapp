@@ -12,6 +12,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.creatix.chatapp.R
+import com.creatix.chatapp.i18n.I18n
 
 /** إشعار المكالمة الواردة (شكل مكالمة: رنة + شاشة كاملة لو النظام سمح) */
 object CallNotifications {
@@ -69,8 +70,8 @@ object CallNotifications {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val title = fromName.ifBlank { "مكالمة واردة" }
-        val text = if (video) "مكالمة فيديو واردة" else "مكالمة صوتية واردة"
+        val title = fromName.ifBlank { I18n.s(R.string.incoming_call) }
+        val text = if (video) I18n.s(R.string.incoming_video_call) else I18n.s(R.string.incoming_voice_call)
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_rasl_notification)
@@ -97,8 +98,8 @@ object CallNotifications {
                 NotificationCompat.CallStyle.forIncomingCall(caller, decline, answer)
             )
         } else {
-            builder.addAction(0, "رد", answer)
-                .addAction(0, "رفض", decline)
+            builder.addAction(0, I18n.s(R.string.answer), answer)
+                .addAction(0, I18n.s(R.string.decline), decline)
         }
         val notification = builder.build()
 

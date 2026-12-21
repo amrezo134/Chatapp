@@ -9,6 +9,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * بيبعت إشعارات Push عن طريق الـ Worker بتاعنا (مفتاح FCM بقى سر على السيرفر، مش جوه التطبيق).
@@ -20,7 +22,7 @@ class PushHttpException(val code: Int, val detail: String = "") : Exception("pus
 
 object FcmPushSender {
 
-    private const val GENERIC_BODY = "رسالة جديدة"
+    private val GENERIC_BODY: String get() = I18n.s(R.string.new_message)
 
     private suspend fun post(kind: String, target: String, data: Map<String, String>) = withContext(Dispatchers.IO) {
         val idToken = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token.orEmpty()
@@ -50,15 +52,31 @@ object FcmPushSender {
 
     /** إشعار لتوكن معين. النص بيتخفي (إلا تنبيهات التفاعل اللي مش فيها نص رسالة). */
     @Suppress("UNUSED_PARAMETER")
+    /**
+     * إشعار رسالة/تفاعل. النص اللي بيظهر بيتحدد على جهاز اللي هيستقبله حسب لغته هو:
+     * بنبعت نوع الإشعار ونوع المعاينة، وبنبعت body كمان كنسخة احتياطية للنسخ القديمة.
+     */
     suspend fun sendNotification(
         context: Context, projectId: String, targetToken: String,
         title: String, body: String, senderId: String,
-        groupKey: String? = null
+        groupKey: String? = null,
+        kind: String = "message",
+        previewKind: String = "",
+        previewArg: String = "",
+        emoji: String = "",
+        titleKind: String = "",
+        name: String = "",
+        groupName: String = ""
     ) {
         if (targetToken.isBlank()) return
-        val safeBody = if (body.startsWith("تفاعل")) body else GENERIC_BODY
-        val data = mutableMapOf("title" to title, "body" to safeBody, "senderId" to senderId)
+        val data = mutableMapOf("title" to title, "body" to body, "senderId" to senderId, "kind" to kind)
         if (!groupKey.isNullOrBlank()) data["groupKey"] = groupKey
+        if (previewKind.isNotBlank()) data["previewKind"] = previewKind
+        if (previewArg.isNotBlank()) data["previewArg"] = previewArg
+        if (emoji.isNotBlank()) data["emoji"] = emoji
+        if (titleKind.isNotBlank()) data["titleKind"] = titleKind
+        if (name.isNotBlank()) data["name"] = name
+        if (groupName.isNotBlank()) data["groupName"] = groupName
         post("token", targetToken, data)
     }
 
@@ -73,8 +91,15 @@ object FcmPushSender {
     @Suppress("UNUSED_PARAMETER")
     suspend fun sendToTopic(
         context: Context, projectId: String, topic: String,
-        title: String, body: String, senderId: String
+        title: String, body: String, senderId: String,
+        titleKind: String = "", name: String = ""
     ) {
-        post("topic", topic, mapOf("title" to title, "body" to GENERIC_BODY, "fromUid" to senderId, "groupKey" to topic))
+        val data = mutableMapOf(
+            "title" to title, "body" to GENERIC_BODY, "fromUid" to senderId,
+            "groupKey" to topic, "kind" to "message"
+        )
+        if (titleKind.isNotBlank()) data["titleKind"] = titleKind
+        if (name.isNotBlank()) data["name"] = name
+        post("topic", topic, data)
     }
 }

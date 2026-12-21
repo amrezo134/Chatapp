@@ -47,6 +47,7 @@ import coil.compose.AsyncImage
 import com.creatix.chatapp.call.CallActivity
 import com.creatix.chatapp.call.CallLog
 import com.creatix.chatapp.data.ChatUser
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * تبويب/شيت المكالمات: قائمة كاملة (مش دروب داون صغير) فيها الأصحاب بصورهم وأسمائهم
@@ -90,27 +91,27 @@ internal fun CallsContent(
 ) {
     Column(Modifier.fillMaxWidth()) {
         Text(
-            "المكالمات",
+            I18n.s(R.string.calls),
             fontWeight = FontWeight.Bold,
             fontSize = 20.sp,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
         )
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
-            item { SectionTitle("الأصحاب") }
+            item { SectionTitle(I18n.s(R.string.friends)) }
             if (friends.isEmpty()) {
-                item { EmptyRow("مفيش أصحاب لسه. ضيف حد الأول.") }
+                item { EmptyRow(I18n.s(R.string.no_friends_yet_add_someone_first)) }
             }
             items(friends, key = { it.uid }) { u ->
                 CallPersonRow(
                     name = u.displayName.ifBlank { u.email },
-                    sub = if (u.username.isNotBlank()) "@${u.username}" else u.email,
+                    sub = if (u.username.isNotBlank()) com.creatix.chatapp.i18n.Bidi.ltr("@${u.username}") else u.email,
                     photoUrl = u.photoUrl,
                     onCall = { onCall(u, false) },
                     onVideo = { onCall(u, true) }
                 )
             }
             if (recent.isNotEmpty()) {
-                item { SectionTitle("آخر المكالمات") }
+                item { SectionTitle(I18n.s(R.string.recent_calls)) }
                 items(recent, key = { it.at.toString() + it.peerName }) { e ->
                     val match = friends.firstOrNull {
                         it.displayName.equals(e.peerName, true) || it.username.equals(e.peerName, true)
@@ -188,7 +189,7 @@ fun CallPersonRow(
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(name.ifBlank { "مستخدم" }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name.ifBlank { I18n.s(R.string.user) }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (sub.isNotBlank()) {
                 Text(
                     sub,
@@ -199,8 +200,8 @@ fun CallPersonRow(
                 )
             }
         }
-        TipIconButton(R.drawable.ic_app_phone, "مكالمة صوتية", onCall, tint = MaterialTheme.colorScheme.onSurface)
-        TipIconButton(R.drawable.ic_app_video, "مكالمة فيديو", onVideo, tint = MaterialTheme.colorScheme.onSurface)
+        TipIconButton(R.drawable.ic_app_phone, I18n.s(R.string.voice_call), onCall, tint = MaterialTheme.colorScheme.onSurface)
+        TipIconButton(R.drawable.ic_app_video, I18n.s(R.string.video_call), onVideo, tint = MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -214,15 +215,17 @@ private fun RecentCallRow(
     val missed = entry.incoming && entry.outcome == "missed"
     val declined = entry.incoming && entry.outcome == "declined"
     val dir = when {
-        missed -> "مكالمة فائتة"
-        declined -> "مرفوضة"
-        entry.incoming -> "واردة"
-        else -> "صادرة"
+        missed -> I18n.s(R.string.missed_call)
+        declined -> I18n.s(R.string.declined)
+        entry.incoming -> I18n.s(R.string.incoming)
+        else -> I18n.s(R.string.outgoing)
     }
-    val kind = if (entry.video) "فيديو" else "صوت"
+    val kind = if (entry.video) I18n.s(R.string.video) else I18n.s(R.string.voice)
     val whenText = try {
-        java.text.SimpleDateFormat("d MMM  HH:mm", java.util.Locale.getDefault())
-            .format(java.util.Date(entry.at))
+        com.creatix.chatapp.i18n.Bidi.ltr(
+            java.text.SimpleDateFormat("d MMM  HH:mm", java.util.Locale.getDefault())
+                .format(java.util.Date(entry.at))
+        )
     } catch (e: Exception) { "" }
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
@@ -246,7 +249,7 @@ private fun RecentCallRow(
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(entry.peerName.ifBlank { "مكالمة" }, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(entry.peerName.ifBlank { I18n.s(R.string.call) }, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 "$dir • $kind${if (whenText.isNotBlank()) " • $whenText" else ""}",
                 fontSize = 12.sp,
@@ -257,7 +260,7 @@ private fun RecentCallRow(
         }
         IconButton(onClick = onCallAgain, enabled = canCallBack) {
             Icon(painterResource(R.drawable.ic_app_phone),
-                contentDescription = "اتصل تاني",
+                contentDescription = I18n.s(R.string.call_again),
                 tint = if (canCallBack) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
             )
         }

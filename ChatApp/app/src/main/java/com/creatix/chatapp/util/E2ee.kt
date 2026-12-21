@@ -16,6 +16,8 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * تشفير تجريبي (E2EE) للرسايل النصية في الشات الخاص بس.
@@ -27,7 +29,8 @@ object E2ee {
     @Volatile var appContext: Context? = null
     private const val PREFS = "e2ee_prefs"
     const val PREFIX = "enc1:"
-    const val LOCKED_TEXT = " رسالة مشفرة (المفتاح مش موجود على الجهاز ده)"
+    // نص متغير مش ثابت: بيتقرأ بلغة الجهاز وقت الاستخدام
+    val LOCKED_TEXT: String get() = I18n.s(R.string.encrypted_message_key_isnt_phone)
 
     internal fun p(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     internal fun b64(b: ByteArray) = Base64.encodeToString(b, Base64.NO_WRAP)

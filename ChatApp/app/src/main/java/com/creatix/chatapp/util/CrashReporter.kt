@@ -9,6 +9,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.io.File
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * بيسجل آخر كراش في ملف على التليفون (من غير إنترنت ومن غير أي خدمة). أول ما التطبيق يفتح تاني
@@ -42,15 +44,15 @@ object CrashReporter {
         }
         val sv = ScrollView(activity).apply { addView(tv) }
         AlertDialog.Builder(activity)
-            .setTitle("التطبيق وقف آخر مرة")
+            .setTitle(I18n.s(R.string.app_crashed_last_time))
             .setView(sv)
-            .setPositiveButton("نسخ الخطأ") { _, _ ->
+            .setPositiveButton(I18n.s(R.string.copy_error)) { _, _ ->
                 val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("crash", text))
-                Toast.makeText(activity, "اتنسخ. ابعته للمطوّر", Toast.LENGTH_LONG).show()
+                Toast.makeText(activity, I18n.s(R.string.copied_send_developer), Toast.LENGTH_LONG).show()
                 f.delete()
             }
-            .setNegativeButton("تجاهل") { _, _ -> f.delete() }
+            .setNegativeButton(I18n.s(R.string.ignore)) { _, _ -> f.delete() }
             .setOnCancelListener { f.delete() }
             .show()
     }

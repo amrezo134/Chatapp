@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.creatix.chatapp.R
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * شاشة "الجديد": بتظهر أول مرة بس بعد التحديث ده، وبعد كده مابترجعش تاني
@@ -59,22 +60,22 @@ fun WhatsNewOverlay(onDismiss: () -> Unit) {
         ) {
             Column(modifier = Modifier.padding(22.dp)) {
                 Text(
-                    "الواجهة اتغيرت",
+                    I18n.s(R.string.app_looks_different),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "واجهة جديدة، استخدام أسهل",
+                    I18n.s(R.string.new_look_easier_use),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(18.dp))
-                WhatsNewRow(R.drawable.ic_app_sparkle, "شكل جديد أهدى، والأخضر بقى لون واحد في التطبيق كله")
-                WhatsNewRow(R.drawable.ic_app_grid, "أيقونات مرسومة واضحة بدل الرموز والإيموجي")
-                WhatsNewRow(R.drawable.ic_app_bell, "اضغط مطوّل على أي أيقونة، اسم وظيفتها يظهر تحت منها")
-                WhatsNewRow(R.drawable.ic_app_moon, "وضع فاتح ووضع داكن، وكل واحد مظبوط لوحده")
+                WhatsNewRow(R.drawable.ic_app_sparkle, I18n.s(R.string.calmer_new_look_green_now_one_color_across))
+                WhatsNewRow(R.drawable.ic_app_grid, I18n.s(R.string.clear_drawn_icons_instead_symbols_emoji))
+                WhatsNewRow(R.drawable.ic_app_bell, I18n.s(R.string.long_press_any_icon_its_name_shows_under))
+                WhatsNewRow(R.drawable.ic_app_moon, I18n.s(R.string.light_dark_mode_each_tuned_its_own))
             }
         }
     }

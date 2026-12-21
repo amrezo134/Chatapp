@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.creatix.chatapp.data.ChatUser
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * عنوان المحادثة في الهيدر: الصورة والاسم بس.
@@ -83,7 +85,7 @@ fun ChatHeaderTitle(
             // لو الطرف التاني مخبّي حالته بييجي نص فاضي، فالسطر ما بيظهرش خالص.
             when {
                 typing -> Text(
-                    "بيكتب دلوقتي...",
+                    I18n.s(R.string.typing_2),
                     fontSize = 12.sp,
                     fontStyle = FontStyle.Italic,
                     color = MaterialTheme.colorScheme.primary,

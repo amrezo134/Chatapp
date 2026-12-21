@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /** وضع الشكل: 0 = زي النظام، 1 = فاتح، 2 = داكن. محفوظ على الجهاز. */
 object ThemePrefs {
@@ -32,19 +34,18 @@ object AccentPrefs {
     /** لون واحد من الخمسة: id ثابت، الاسم اللي بيظهر، واللون */
     data class Choice(
         val id: Int,
-        val nameRes: Int,
-        val color: androidx.compose.ui.graphics.Color,
-        /** الاسم العربي للاستخدام في الكود من غير Composable (زي لوجز أو نصوص مبنية) */
-        val nameAr: String
+        /** الاسم بلغة التطبيق الحالية — من I18n عشان يتغير على طول من غير إعادة تشغيل */
+        val name: String,
+        val color: androidx.compose.ui.graphics.Color
     )
 
     // الأسماء بتوصف الدرجة نفسها مش اللون العام: زمردي، سماوي، أرجواني، كهرماني، وردي
     val choices = listOf(
-        Choice(0, com.creatix.chatapp.R.string.accent_emerald, androidx.compose.ui.graphics.Color(0xFF1FA463), "زمردي"),
-        Choice(1, com.creatix.chatapp.R.string.accent_royal_blue, androidx.compose.ui.graphics.Color(0xFF2F6FD0), "أزرق ملكي"),
-        Choice(2, com.creatix.chatapp.R.string.accent_violet, androidx.compose.ui.graphics.Color(0xFF7A4FD0), "أرجواني"),
-        Choice(3, com.creatix.chatapp.R.string.accent_burnt_orange, androidx.compose.ui.graphics.Color(0xFFC8621F), "برتقالي محروق"),
-        Choice(4, com.creatix.chatapp.R.string.accent_rose, androidx.compose.ui.graphics.Color(0xFFC2407F), "وردي")
+        Choice(0, I18n.s(R.string.accent_emerald), androidx.compose.ui.graphics.Color(0xFF1FA463)),
+        Choice(1, I18n.s(R.string.accent_royal_blue), androidx.compose.ui.graphics.Color(0xFF2F6FD0)),
+        Choice(2, I18n.s(R.string.accent_violet), androidx.compose.ui.graphics.Color(0xFF7A4FD0)),
+        Choice(3, I18n.s(R.string.accent_burnt_orange), androidx.compose.ui.graphics.Color(0xFFC8621F)),
+        Choice(4, I18n.s(R.string.accent_rose), androidx.compose.ui.graphics.Color(0xFFC2407F))
     )
 
     private var loaded = false

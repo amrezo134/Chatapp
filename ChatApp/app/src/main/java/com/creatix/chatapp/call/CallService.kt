@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.creatix.chatapp.R
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * خدمة أمامية بسيطة بتخلي النظام ما يقتلش المكالمة لما الشاشة تتقفل
@@ -27,8 +28,8 @@ class CallService : Service() {
 
     private fun buildNotification() = NotificationCompat.Builder(this, CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_rasl_notification)
-        .setContentTitle("مكالمة جارية")
-        .setContentText("اضغط للرجوع للمكالمة")
+        .setContentTitle(I18n.s(R.string.call_in_progress))
+        .setContentText(I18n.s(R.string.tap_go_back_call))
         .setOngoing(true)
         .setPriority(NotificationCompat.PRIORITY_LOW)
         .setContentIntent(

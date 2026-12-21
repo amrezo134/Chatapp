@@ -30,7 +30,7 @@ class SettingsSectionsShotTest {
 
     @get:Rule
     val paparazzi = Paparazzi(
-        deviceConfig = DeviceConfig.PIXEL_5.copy(locale = "ar-rEG"),
+        deviceConfig = DeviceConfig.PIXEL_5.copy(locale = shotLocale()),
         showSystemUi = false
     )
 
@@ -60,12 +60,12 @@ class SettingsSectionsShotTest {
 
     @Test
     fun accountRowsLight() = shot("settings-account-rows-light", false) {
-        ProfileAccountRows(themeLabel = "داكن", onRow = {})
+        ProfileAccountRows(themeLabel = com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.dark), onRow = {})
     }
 
     @Test
     fun accountRowsDark() = shot("settings-account-rows-dark", true) {
-        ProfileAccountRows(themeLabel = "داكن", onRow = {})
+        ProfileAccountRows(themeLabel = com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.dark), onRow = {})
     }
 
     @Composable

@@ -49,6 +49,7 @@ import com.creatix.chatapp.voice.AiCallAudio
 import com.creatix.chatapp.voice.AiSpeech
 import com.creatix.chatapp.voice.VoiceRecorder
 import kotlinx.coroutines.delay
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * مكالمة صوت مع المساعد: بتتكلم، الكلام بيتحول نص، المساعد بيرد، والرد بيتقرا بصوت.
@@ -71,7 +72,7 @@ fun AiVoiceCallScreen(
                 PackageManager.PERMISSION_GRANTED
         )
     }
-    var phase by remember { mutableStateOf("لسه ببدأ...") }
+    var phase by remember { mutableStateOf(I18n.s(R.string.starting)) }
     var heard by remember { mutableStateOf("") }
     var reply by remember { mutableStateOf("") }
     var problem by remember { mutableStateOf("") }
@@ -104,34 +105,34 @@ fun AiVoiceCallScreen(
 
     LaunchedEffect(granted) {
         if (!granted) {
-            phase = "محتاج إذن الميكروفون عشان نكلم بعض"
+            phase = I18n.s(R.string.i_need_mic_permission_so_we_can_talk)
             return@LaunchedEffect
         }
         while (active) {
             problem = ""
-            phase = "اتكلم... سامعك"
+            phase = I18n.s(R.string.talk_im_listening)
             val file = VoiceRecorder.recordUntilSilence(context)
             if (!active) break
             if (file == null) {
-                phase = "مسمعتش حاجة، قول تاني"
+                phase = I18n.s(R.string.i_didnt_hear_anything_say_again)
                 delay(500)
                 continue
             }
-            phase = "بفكر..."
+            phase = I18n.s(R.string.thinking)
             val answer = viewModel.callTurn(file)
             if (!active) break
             if (answer.isNullOrBlank()) {
-                phase = "مش سامعك كويس، قول تاني"
+                phase = I18n.s(R.string.i_cant_hear_well_say_again)
                 delay(400)
                 continue
             }
             heard = ""
             reply = answer
-            phase = "برد عليك..."
+            phase = I18n.s(R.string.replying)
             val err = AiSpeech.speakAwait(context, answer)
             if (err != null) {
                 problem = err
-                phase = "الصوت مش شغال دلوقتي"
+                phase = I18n.s(R.string.sound_isnt_working_right_now)
                 delay(1500)
             }
         }
@@ -187,7 +188,7 @@ fun AiCallContent(
             )
         }
         Spacer(Modifier.height(18.dp))
-        Text("المساعد الذكي", color = OnDark, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(I18n.s(R.string.assistant), color = OnDark, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Text(phase, color = OnDark.copy(alpha = 0.8f), fontSize = 15.sp)
         Spacer(Modifier.height(18.dp))
@@ -208,16 +209,16 @@ fun AiCallContent(
         Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
             CallRoundButton(
                 icon = if (speakerOn) R.drawable.ic_app_volume else R.drawable.ic_app_earpiece,
-                label = if (speakerOn) "سماعة" else "ودن",
-                description = if (speakerOn) "حوّل الصوت على الودن" else "حوّل الصوت على السماعة",
+                label = if (speakerOn) I18n.s(R.string.speaker) else I18n.s(R.string.earpiece),
+                description = if (speakerOn) I18n.s(R.string.switch_earpiece) else I18n.s(R.string.switch_speaker),
                 container = if (speakerOn) AccentGreen else OnDark.copy(alpha = 0.10f),
                 tint = if (speakerOn) OnAccent else OnDark,
                 onClick = onToggleSpeaker
             )
             CallRoundButton(
                 icon = R.drawable.ic_app_phone,
-                label = "إنهاء المكالمة",
-                description = "إنهاء المكالمة",
+                label = I18n.s(R.string.end_call),
+                description = I18n.s(R.string.end_call),
                 container = ErrorRed,
                 tint = OnDark,
                 onClick = onEnd

@@ -24,6 +24,8 @@ import com.creatix.chatapp.util.Wallpapers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * اختيار خلفية الشات: صورة من معرض المستخدم، أو الرجوع للنمط الافتراضي.
@@ -46,7 +48,7 @@ fun WallpaperPickerDialog(chatKey: String?, onDismiss: () -> Unit) {
             busy = false
             Toast.makeText(
                 ctx,
-                if (ok) "اتغيرت الخلفية" else "مش قادر أستخدم الصورة دي، جرّب صورة تانية",
+                if (ok) I18n.s(R.string.background_changed) else I18n.s(R.string.cant_use_photo_try_another_one),
                 Toast.LENGTH_SHORT
             ).show()
             if (ok) { tick++; onDismiss() }
@@ -58,35 +60,35 @@ fun WallpaperPickerDialog(chatKey: String?, onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (chatKey == null) "خلفية الشات لكل المحادثات" else "خلفية الشات") },
+        title = { Text(if (chatKey == null) I18n.s(R.string.chat_background_all_chats) else I18n.s(R.string.chat_background)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    "اختار صورة من معرضك، أو سيبها على نمط التطبيق. الصورة بتتحفظ على تليفونك بس.",
+                    I18n.s(R.string.pick_photo_gallery_leave_app_pattern_photo),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (chatKey == null) {
                     if (globalSet) {
                         TextButton(onClick = { Wallpapers.clearGlobal(ctx); tick++; onDismiss() }) {
-                            Text("رجّع النمط الافتراضي")
+                            Text(I18n.s(R.string.back_default_pattern))
                         }
                     }
                 } else {
                     TextButton(onClick = {
                         Wallpapers.followGlobal(ctx, chatKey); tick++; onDismiss()
-                    }) { Text(if (mode == "inherit") "• زي الإعداد العام" else "زي الإعداد العام") }
+                    }) { Text(if (mode == "inherit") I18n.s(R.string.same_general_setting) else I18n.s(R.string.same_general_setting_2)) }
                     TextButton(onClick = {
                         Wallpapers.chatDefaultPattern(ctx, chatKey); tick++; onDismiss()
-                    }) { Text(if (mode == "none") "• النمط الافتراضي" else "النمط الافتراضي") }
+                    }) { Text(if (mode == "none") I18n.s(R.string.default_pattern) else I18n.s(R.string.default_pattern_2)) }
                 }
             }
         },
         confirmButton = {
             TextButton(enabled = !busy, onClick = { pick.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (busy) "بيحفظ..." else "صورة من المعرض")
+                Text(if (busy) I18n.s(R.string.saving) else I18n.s(R.string.photo_gallery))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(I18n.s(R.string.close)) } }
     )
 }

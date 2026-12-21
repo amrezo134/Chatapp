@@ -17,19 +17,26 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 class AiChatViewModel : ViewModel() {
 
     private companion object {
-        /** في المكالمة بس: ردود قصيرة عشان تتقري بسرعة وتدخل في حدود الـ TTS */
-        const val CALL_SYSTEM_EXTRA =
-            "انت في مكالمة صوت. خلي ردك جملة أو جملتين قصيرين بالكتير، " +
-                "بأسلوب كلام مصري طبيعي، من غير نقاط ولا ماركداون ولا رموز، " +
-                "ومفيش أي حاجة مش هتتقال بصوت عالي."
+        /** في المكالمة بس: ردود قصيرة عشان تتقري بسرعة وتدخل في حدود الـ TTS — بلغة التطبيق */
+        val CALL_SYSTEM_EXTRA: String
+            get() = if (I18n.current() == I18n.EN)
+                "You are in a voice call. Keep the reply to one or two short sentences at most, " +
+                    "in natural spoken English, with no punctuation marks, no markdown and no symbols, " +
+                    "and nothing that wouldn't be said out loud."
+            else
+                "انت في مكالمة صوت. خلي ردك جملة أو جملتين قصيرين بالكتير، " +
+                    "بأسلوب كلام مصري طبيعي، من غير نقاط ولا ماركداون ولا رموز، " +
+                    "ومفيش أي حاجة مش هتتقال بصوت عالي."
     }
 
     private val greeting = AiChatMessage(
-        text = "أهلاً! أنا مساعدك الذكي جوه التطبيق، اسألني أي حاجة ",
+        text = I18n.s(R.string.hi_im_assistant_in_app_ask_anything),
         isFromUser = false
     )
 
@@ -113,7 +120,7 @@ class AiChatViewModel : ViewModel() {
         viewModelScope.launch {
             d.upsertConversation(
                 AiConversationEntity(
-                    id = cid, ownerUid = uid, title = "مكالمة صوت مع المساعد",
+                    id = cid, ownerUid = uid, title = I18n.s(R.string.voice_call_assistant),
                     titleGenerated = true, createdAt = now, updatedAt = now
                 )
             )
@@ -155,7 +162,7 @@ class AiChatViewModel : ViewModel() {
             },
             onFailure = { error ->
                 val m = AiChatMessage(
-                    text = friendlyError(error, "حصل خطأ، حاول تاني"),
+                    text = friendlyError(error, I18n.s(R.string.something_went_wrong_try_again_4)),
                     isFromUser = false,
                     isError = true
                 )
@@ -241,9 +248,9 @@ class AiChatViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 val t = AiChatRepository.transcribe(file)
-                if (t.isBlank()) _notice.value = "ما سمعتش كلام واضح، جرب تاني" else _transcript.value = t
+                if (t.isBlank()) _notice.value = I18n.s(R.string.i_didnt_catch_try_again) else _transcript.value = t
             } catch (e: Exception) {
-                _notice.value = "ما قدرتش أحوّل الصوت لنص، جرب تاني"
+                _notice.value = I18n.s(R.string.couldnt_turn_voice_into_text_try_again)
             } finally {
                 _isTranscribing.value = false
                 file.delete()
@@ -254,7 +261,7 @@ class AiChatViewModel : ViewModel() {
     fun sendMessage(text: String, quote: String? = null) {
         val image = _pendingImage.value
         val typed = text.trim()
-        val trimmed = if (typed.isBlank() && image != null) "ايه الموجود في الصورة دي؟" else typed
+        val trimmed = if (typed.isBlank() && image != null) I18n.s(R.string.whats_in_photo) else typed
         if (trimmed.isBlank() || _isSending.value) return
         _pendingImage.value = null
 
@@ -299,7 +306,7 @@ class AiChatViewModel : ViewModel() {
                 aiProvider = reply.provider
             }.onFailure { error ->
                 val m = AiChatMessage(
-                    text = friendlyError(error, "حصل خطأ، حاول تاني"),
+                    text = friendlyError(error, I18n.s(R.string.something_went_wrong_try_again_4)),
                     isFromUser = false,
                     isError = true
                 )

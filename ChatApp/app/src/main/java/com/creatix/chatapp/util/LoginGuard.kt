@@ -5,6 +5,8 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.tasks.await
 import java.security.SecureRandom
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * حماية الدخول بكود: لو اتفعّلت، أي دخول من جهاز جديد بيطلب كود من ٦ أرقام بيوصل لتطبيق رَسْل بريد.
@@ -91,10 +93,10 @@ object LoginGuard {
 
     /** null = صح، غير كده رسالة الخطأ. */
     fun check(c: Context, uid: String, input: String): String? {
-        if (code.isBlank()) return "اطلب كود جديد"
-        if (System.currentTimeMillis() > expires) { code = ""; return "الكود خلص (١٠ دقايق)، اطلب كود جديد" }
-        if (tries >= MAX_TRIES) { code = ""; return "محاولات كتير، اطلب كود جديد" }
-        if (input.trim() != code) { tries++; return "الكود غلط" }
+        if (code.isBlank()) return I18n.s(R.string.request_new_code)
+        if (System.currentTimeMillis() > expires) { code = ""; return I18n.s(R.string.code_expired_10_minutes_request_new_one) }
+        if (tries >= MAX_TRIES) { code = ""; return I18n.s(R.string.too_many_tries_request_new_code) }
+        if (input.trim() != code) { tries++; return I18n.s(R.string.wrong_code) }
         code = ""
         setTrusted(c, uid, true)
         return null

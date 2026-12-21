@@ -13,6 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 @SuppressLint("MissingPermission")
 private fun bestLocation(ctx: Context): Location? {
@@ -29,13 +31,13 @@ fun rememberLocationSharer(onText: (String) -> Unit): () -> Unit {
     fun go() {
         val l = bestLocation(ctx)
         if (l == null) {
-            Toast.makeText(ctx, "مش قادر أحدد موقعك. شغّل الـ GPS وجرّب تاني", Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, I18n.s(R.string.cant_find_location_turn_gps_try_again), Toast.LENGTH_LONG).show()
         } else {
-            cb.value("\uD83D\uDCCD موقعي: https://maps.google.com/?q=${l.latitude},${l.longitude}")
+            cb.value(I18n.s(R.string.location_https_maps_google_com_q, l.latitude, l.longitude))
         }
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) go() else Toast.makeText(ctx, "محتاج إذن الموقع", Toast.LENGTH_SHORT).show()
+        if (ok) go() else Toast.makeText(ctx, I18n.s(R.string.location_permission_needed), Toast.LENGTH_SHORT).show()
     }
     return {
         if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) go()

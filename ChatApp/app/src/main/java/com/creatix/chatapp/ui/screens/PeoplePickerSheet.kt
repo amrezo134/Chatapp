@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.creatix.chatapp.data.ChatGroup
 import com.creatix.chatapp.data.ChatUser
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * قايمة اختيار أشخاص/جروبات موحّدة: بوتوم شيت كامل، كل صف بصورة (أو حرف) + اسم + يوزرنيم.
@@ -57,7 +59,7 @@ fun PeoplePickerSheet(
     header: String = "",
     searchable: Boolean = false,
     multiSelect: Boolean = false,
-    confirmLabel: String = "تم",
+    confirmLabel: String = I18n.s(R.string.done),
     preselect: Set<String> = emptySet(),
     extraTop: (@Composable () -> Unit)? = null,
     onPickPerson: (ChatUser) -> Unit = {},
@@ -93,7 +95,7 @@ internal fun PeoplePickerContent(
     header: String = "",
     searchable: Boolean = false,
     multiSelect: Boolean = false,
-    confirmLabel: String = "تم",
+    confirmLabel: String = I18n.s(R.string.done),
     preselect: Set<String> = emptySet(),
     extraTop: (@Composable () -> Unit)? = null,
     onPickPerson: (ChatUser) -> Unit = {},
@@ -131,7 +133,7 @@ internal fun PeoplePickerContent(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("دور بالاسم أو اليوزرنيم...") },
+                placeholder = { Text(I18n.s(R.string.search_name_username)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
             )
@@ -139,11 +141,11 @@ internal fun PeoplePickerContent(
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
             extraTop?.let { item { it() } }
             if (filteredGroups.isNotEmpty()) {
-                item { PickerSectionTitle("الجروبات") }
+                item { PickerSectionTitle(I18n.s(R.string.groups)) }
                 items(filteredGroups, key = { "g" + it.id }) { g ->
                     PickerRow(
-                        name = g.name.ifBlank { "جروب" },
-                        sub = "${g.memberIds.size} عضو",
+                        name = g.name.ifBlank { I18n.s(R.string.group) },
+                        sub = I18n.s(R.string.members_2, g.memberIds.size),
                         photoUrl = g.photoUrl,
                         isGroup = true,
                         selected = multiSelect && selected.value.contains(g.id),
@@ -157,11 +159,11 @@ internal fun PeoplePickerContent(
                 }
             }
             if (filteredPeople.isNotEmpty()) {
-                item { PickerSectionTitle("الأشخاص") }
+                item { PickerSectionTitle(I18n.s(R.string.people)) }
                 items(filteredPeople, key = { "p" + it.uid }) { u ->
                     PickerRow(
                         name = u.displayName.ifBlank { u.email },
-                        sub = if (u.username.isNotBlank()) "@${u.username}" else u.email,
+                        sub = if (u.username.isNotBlank()) com.creatix.chatapp.i18n.Bidi.ltr("@${u.username}") else u.email,
                         photoUrl = u.photoUrl,
                         isGroup = false,
                         selected = multiSelect && selected.value.contains(u.uid),
@@ -177,7 +179,7 @@ internal fun PeoplePickerContent(
             if (filteredPeople.isEmpty() && filteredGroups.isEmpty()) {
                 item {
                     Text(
-                        "مفيش نتايج",
+                        I18n.s(R.string.no_results_2),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 13.sp,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)
@@ -249,7 +251,7 @@ fun PickerRow(
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(name.ifBlank { "مستخدم" }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name.ifBlank { I18n.s(R.string.user) }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (sub.isNotBlank()) {
                 Text(
                     sub,

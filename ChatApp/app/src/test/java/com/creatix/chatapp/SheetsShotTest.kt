@@ -28,7 +28,7 @@ class SheetsShotTest {
 
     @get:Rule
     val paparazzi = Paparazzi(
-        deviceConfig = DeviceConfig.PIXEL_5.copy(locale = "ar-rEG"),
+        deviceConfig = DeviceConfig.PIXEL_5.copy(locale = shotLocale()),
         showSystemUi = false
     )
 
@@ -54,13 +54,13 @@ class SheetsShotTest {
     @Test
     fun peopleLight() = shot("sheets-people-light", false) {
         PeoplePickerContent(
-            title = "ضيف أعضاء",
+            title = com.creatix.chatapp.i18n.I18n.s(R.string.add_members),
             people = people,
             groups = groups,
-            header = "اختار واحد أو أكتر",
+            header = com.creatix.chatapp.i18n.I18n.s(R.string.pick_least_one_person),
             searchable = true,
             multiSelect = true,
-            confirmLabel = "ضيف",
+            confirmLabel = com.creatix.chatapp.i18n.I18n.s(R.string.add),
             preselect = setOf("u2")
         )
     }
@@ -68,13 +68,13 @@ class SheetsShotTest {
     @Test
     fun peopleDark() = shot("sheets-people-dark", true) {
         PeoplePickerContent(
-            title = "ضيف أعضاء",
+            title = com.creatix.chatapp.i18n.I18n.s(R.string.add_members),
             people = people,
             groups = groups,
-            header = "اختار واحد أو أكتر",
+            header = com.creatix.chatapp.i18n.I18n.s(R.string.pick_least_one_person),
             searchable = true,
             multiSelect = true,
-            confirmLabel = "ضيف",
+            confirmLabel = com.creatix.chatapp.i18n.I18n.s(R.string.add),
             preselect = setOf("u2")
         )
     }

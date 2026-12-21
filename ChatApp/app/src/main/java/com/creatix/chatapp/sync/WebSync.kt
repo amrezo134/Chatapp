@@ -40,6 +40,8 @@ import javax.crypto.Cipher
 import javax.crypto.KeyAgreement
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * نسخ تاريخ المحادثات الخاصة من الموبايل للويب (بعد موافقتك على الموبايل).
@@ -60,7 +62,7 @@ object WebSync {
     private fun obj(s: String) = try { JSONObject(s) } catch (e: Exception) { JSONObject() }
 
     suspend fun export(uid: String, reqId: String, webPubB64: String): Int = withContext(Dispatchers.IO) {
-        val dao = ChatDatabase.dao() ?: throw Exception("مفيش قاعدة محلية")
+        val dao = ChatDatabase.dao() ?: throw Exception(I18n.s(R.string.local_database_not_ready))
         val list = dao.getAll().filter { it.chatKey.startsWith("chat:") && !it.pending }
         val out = JSONArray()
         for (m in list) {
@@ -87,14 +89,14 @@ object WebSync {
         val iv = ByteArray(12).also { SecureRandom().nextBytes(it) }
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, aes, GCMParameterSpec(128, iv)) }
         val blob = iv + c.doFinal(bos.toByteArray())
-        if (blob.size > 19 * 1024 * 1024) throw Exception("التاريخ كبير أوي")
+        if (blob.size > 19 * 1024 * 1024) throw Exception(I18n.s(R.string.data_too_large))
         val token = AuthToken.current() 
         val req = Request.Builder().url("$WORKER/upload")
             .addHeader("Authorization", "Bearer $token")
             .addHeader("X-File-Name", "sync_$reqId.bin").addHeader("X-File-Type", "application/octet-stream")
             .post(blob.toRequestBody("application/octet-stream".toMediaTypeOrNull())).build()
         val key = http.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) throw Exception("الرفع فشل")
+            if (!r.isSuccessful) throw Exception(I18n.s(R.string.upload_failed))
             JSONObject(r.body?.string().orEmpty()).getString("key")
         }
         val db = FirebaseFirestore.getInstance()
@@ -129,26 +131,26 @@ fun WebSyncPrompt() {
     if (r != null && uid != null) {
         AlertDialog(
             onDismissRequest = { },
-            title = { Text("نسخة محادثاتك للويب") },
-            text = { Text("الويب بيطلب نسخة من محادثاتك الخاصة المحفوظة على الموبايل ده. لازم رقم التأكيد يكون زي اللي على الويب: ${r.third}\nبتتشفر وبتتمسح من السيرفر بعد ما الويب ياخدها. وافق بس لو أنت اللي طلبت.") },
+            title = { Text(I18n.s(R.string.chats_copy_web)) },
+            text = { Text(I18n.s(R.string.web_asking_copy_private_chats_saved_phone, r.third)) },
             confirmButton = {
                 TextButton(enabled = !busy, onClick = {
                     busy = true
                     scope.launch {
                         try {
                             val n = WebSync.export(uid, r.first, r.second)
-                            Toast.makeText(context, "اتبعت $n رسالة للويب", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, I18n.s(R.string.sent_messages_web, n), Toast.LENGTH_LONG).show()
                         } catch (e: Exception) {
-                            Toast.makeText(context, "معرفتش أبعت النسخة، جرب تاني", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, I18n.s(R.string.couldnt_send_copy_try_again), Toast.LENGTH_LONG).show()
                         }
                         busy = false
                     }
-                }) { Text(if (busy) "..." else "موافق") }
+                }) { Text(if (busy) "..." else I18n.s(R.string.approve)) }
             },
             dismissButton = {
                 TextButton(enabled = !busy, onClick = {
                     FirebaseFirestore.getInstance().collection("users").document(uid).update("webSyncReq", FieldValue.delete())
-                }) { Text("رفض") }
+                }) { Text(I18n.s(R.string.decline)) }
             }
         )
     }

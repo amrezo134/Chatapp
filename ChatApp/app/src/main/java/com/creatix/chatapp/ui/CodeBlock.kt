@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * صندوق كود زي ChatGPT/Gemini: خلفية غامقة، اسم اللغة، زر نسخ،
@@ -105,13 +107,13 @@ fun CodeBlock(code: String, lang: String, modifier: Modifier = Modifier) {
                     painter = androidx.compose.ui.res.painterResource(
                         if (copied) com.creatix.chatapp.R.drawable.ic_app_check else com.creatix.chatapp.R.drawable.ic_app_copy
                     ),
-                    contentDescription = "نسخ الكود",
+                    contentDescription = I18n.s(R.string.copy_code),
                     tint = if (copied) StringColor else MutedColor,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(Modifier.width(5.dp))
                 Text(
-                    if (copied) "تم النسخ" else "نسخ",
+                    if (copied) I18n.s(R.string.copied) else I18n.s(R.string.copy),
                     color = if (copied) StringColor else MutedColor,
                     fontSize = 11.sp
                 )
@@ -140,7 +142,7 @@ fun CodeBlock(code: String, lang: String, modifier: Modifier = Modifier) {
 
 /** اسم اللغة اللي بيتعرض فوق الصندوق */
 fun languageLabel(lang: String): String = when (lang.trim().lowercase()) {
-    "", "code", "text", "txt", "plain" -> "كود"
+    "", "code", "text", "txt", "plain" -> I18n.s(R.string.code_2)
     "kt", "kotlin" -> "Kotlin"
     "java" -> "Java"
     "js", "javascript" -> "JavaScript"

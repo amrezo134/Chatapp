@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import com.creatix.chatapp.R
 import com.creatix.chatapp.ui.theme.AccentGreen
 import com.creatix.chatapp.ui.theme.OnDark
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * شريط محرر الصور العلوي: إلغاء، (مرة واحدة)، تراجع، إعادة، حفظ.
@@ -45,18 +46,18 @@ fun EditorTopBar(
         Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        TipIconButton(R.drawable.ic_app_close, "إلغاء", onCancel, tint = OnDark)
+        TipIconButton(R.drawable.ic_app_close, I18n.s(R.string.cancel), onCancel, tint = OnDark)
         if (allowOnce) {
             FilterChip(
                 selected = once,
                 onClick = onToggleOnce,
-                label = { Text(if (once) "مرة واحدة" else "عادي", fontSize = 11.sp) }
+                label = { Text(if (once) I18n.s(R.string.view_once) else I18n.s(R.string.normal), fontSize = 11.sp) }
             )
         }
         androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-        TipIconButton(R.drawable.ic_app_undo, "تراجع", onUndo, tint = OnDark)
-        TipIconButton(R.drawable.ic_app_redo, "إعادة", onRedo, tint = OnDark)
-        TipIconButton(R.drawable.ic_app_check, "حفظ", onSave, tint = OnDark)
+        TipIconButton(R.drawable.ic_app_undo, I18n.s(R.string.undo), onUndo, tint = OnDark)
+        TipIconButton(R.drawable.ic_app_redo, I18n.s(R.string.redo), onRedo, tint = OnDark)
+        TipIconButton(R.drawable.ic_app_check, I18n.s(R.string.save), onSave, tint = OnDark)
     }
 }
 
@@ -76,7 +77,7 @@ fun TextColorRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("لون النص", color = OnDark, fontSize = 12.sp)
+        Text(I18n.s(R.string.text_color), color = OnDark, fontSize = 12.sp)
         palette.forEach { c ->
             Box(
                 Modifier.size(26.dp).clip(CircleShape).background(Color(c))

@@ -35,6 +35,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * ميديا مش على التليفون: زرار تحميل بالحجم، ولما يبدأ التحميل بيبقى دايرة تقدّم
@@ -101,9 +102,9 @@ fun DownloadableMedia(
                 Text(
                     fileName.ifBlank {
                         when (fileType) {
-                            "video" -> "فيديو"
-                            "audio" -> "رسالة صوتية"
-                            else -> "ملف"
+                            "video" -> I18n.s(R.string.video)
+                            "audio" -> I18n.s(R.string.voice_message)
+                            else -> I18n.s(R.string.file)
                         }
                     },
                     fontSize = 13.sp,
@@ -114,14 +115,14 @@ fun DownloadableMedia(
                 )
                 // الحجم مع الاسم، والحالة (تنزيل/خطأ) في سطر تحته — حالة واحدة بس في كل مرة
                 Text(
-                    DeviceMedia.sizeLabel(size).ifBlank { "اضغط للتحميل" },
+                    DeviceMedia.sizeLabel(size).ifBlank { I18n.s(R.string.tap_download) },
                     fontSize = 11.sp,
                     color = subColor
                 )
                 val statusLine = when {
-                    downloading && progress > 0f -> "بينزل… ${(progress * 100).toInt()}%"
-                    downloading -> "بينزل…"
-                    failed -> error ?: "مش قادر ينزّل الملف"
+                    downloading && progress > 0f -> I18n.s(R.string.downloading) + " ${(progress * 100).toInt()}%"
+                    downloading -> I18n.s(R.string.downloading)
+                    failed -> error ?: I18n.s(R.string.download_didnt_finish_try_again)
                     else -> ""
                 }
                 if (statusLine.isNotBlank()) Text(
@@ -149,7 +150,7 @@ fun DownloadableMedia(
                     }
                     Icon(
                         painter = painterResource(R.drawable.ic_app_close),
-                        contentDescription = "إلغاء التحميل",
+                        contentDescription = I18n.s(R.string.cancel_download),
                         tint = onColor,
                         modifier = Modifier.size(14.dp).clip(CircleShape).clickable {
                             job?.cancel()
@@ -161,7 +162,7 @@ fun DownloadableMedia(
                 } else {
                     Icon(
                         painter = painterResource(R.drawable.ic_app_download),
-                        contentDescription = "تحميل",
+                        contentDescription = I18n.s(R.string.download),
                         tint = onColor,
                         modifier = Modifier.size(22.dp).clip(CircleShape).clickable {
                             failed = false
@@ -246,7 +247,7 @@ fun VideoFirstFrame(file: File, onClick: () -> Unit) {
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_app_play),
-                contentDescription = "تشغيل",
+                contentDescription = I18n.s(R.string.play),
                 tint = androidx.compose.ui.graphics.Color.White,
                 modifier = Modifier.size(26.dp)
             )
@@ -275,10 +276,10 @@ fun InAppDocumentDialog(file: File, fileName: String, onDismiss: () -> Unit) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onDismiss) {
-                    Icon(painterResource(R.drawable.ic_app_back), contentDescription = "رجوع", tint = MaterialTheme.colorScheme.onBackground)
+                    Icon(painterResource(R.drawable.ic_app_back), contentDescription = I18n.s(R.string.back), tint = MaterialTheme.colorScheme.onBackground)
                 }
                 Text(
-                    fileName.ifBlank { "مستند" },
+                    fileName.ifBlank { I18n.s(R.string.document) },
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onBackground,
@@ -294,12 +295,12 @@ fun InAppDocumentDialog(file: File, fileName: String, onDismiss: () -> Unit) {
                         Column {
                             Image(
                                 bitmap = bmp.asImageBitmap(),
-                                contentDescription = "صفحة ${i + 1}",
+                                contentDescription = I18n.s(R.string.page, i + 1),
                                 contentScale = ContentScale.FillWidth,
                                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
                             )
                             Text(
-                                "صفحة ${i + 1} من ${pages.size}",
+                                I18n.s(R.string.page_2, i + 1, pages.size),
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(top = 4.dp)
@@ -312,10 +313,10 @@ fun InAppDocumentDialog(file: File, fileName: String, onDismiss: () -> Unit) {
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("الملف محفوظ على التليفون.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Text(I18n.s(R.string.file_saved_phone), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "النوع ده مش بيتعرض جوه التطبيق.",
+                        I18n.s(R.string.file_type_cant_opened_in_app),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

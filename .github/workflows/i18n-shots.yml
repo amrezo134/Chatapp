@@ -1,0 +1,84 @@
+name: i18n shots (branch only)
+
+# رسم الشاشات في العربي والإنجليزي لمراجعة الاتجاه — مفيش ريلليز ومفيش APK.
+on:
+  # مؤقتًا: بيتشغّل مع أي دفعة على فرع اللغة (workflow_dispatch مش متاح قبل ما الملف يوصل الفرع الافتراضي)
+  push:
+    branches: [ feat/i18n-286 ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: 8.7
+
+      - name: Render Arabic
+        continue-on-error: true
+        working-directory: ChatApp
+        env:
+          RASL_SHOT_LANG: ar
+        run: gradle :app:recordPaparazziDebug --no-daemon --console=plain --rerun-tasks -Pandroid.enableJetifier=false
+
+      - name: Keep Arabic
+        if: always()
+        run: |
+          mkdir -p /tmp/shots/ar
+          cp ChatApp/app/src/test/snapshots/images/*.png /tmp/shots/ar/ 2>/dev/null || true
+          ls /tmp/shots/ar | wc -l
+
+      - name: Render English
+        continue-on-error: true
+        working-directory: ChatApp
+        env:
+          RASL_SHOT_LANG: en
+        run: gradle :app:recordPaparazziDebug --no-daemon --console=plain --rerun-tasks -Pandroid.enableJetifier=false
+
+      - name: Keep English
+        if: always()
+        run: |
+          mkdir -p /tmp/shots/en
+          cp ChatApp/app/src/test/snapshots/images/*.png /tmp/shots/en/ 2>/dev/null || true
+          ls /tmp/shots/en | wc -l
+
+      - name: Show failures
+        if: always()
+        run: |
+          for f in ChatApp/app/build/test-results/testDebugUnitTest/*.xml; do
+            grep -h -m1 -A 25 'java.lang.StackOverflowError' "$f" 2>/dev/null && break
+          done
+          echo "---- first failure of each distinct test ----"
+          grep -h -m1 -A 8 '<failure' ChatApp/app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | head -60
+
+      # الصور بتتحفظ على الفرع نفسه (مفيش artifact: حصة التخزين في الريبو خلصت)
+      - name: Keep shots on the branch
+        if: always()
+        run: |
+          ls -la /tmp/shots/ar 2>/dev/null | head -3
+          ls -la /tmp/shots/en 2>/dev/null | head -3
+          rm -rf ChatApp/shots
+          mkdir -p ChatApp/shots
+          cp -r /tmp/shots/ar ChatApp/shots/ 2>/dev/null || true
+          cp -r /tmp/shots/en ChatApp/shots/ 2>/dev/null || true
+          git config user.name "i18n bot"
+          git config user.email "i18n-bot@users.noreply.github.com"
+          git add -f ChatApp/shots
+          git diff --cached --quiet && echo "no shots to keep" && exit 0
+          # فرع مؤقت للصور بس — عمره ما بيتبعت على فرع الشغل ولا على 2.86 ولا main
+          git checkout -B shots-tmp
+          git commit -m "shots: ar + en"
+          git push -f origin shots-tmp

@@ -53,7 +53,7 @@ class DesignGalleryTest {
     @get:Rule
     // لغة عربية عشان الرسم يطلع من اليمين للشمال زي التطبيق بالظبط
     val paparazzi = Paparazzi(
-        deviceConfig = DeviceConfig.PIXEL_5.copy(locale = "ar-rEG"),
+        deviceConfig = DeviceConfig.PIXEL_5.copy(locale = shotLocale()),
         showSystemUi = false
     )
 

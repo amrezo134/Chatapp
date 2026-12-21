@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.creatix.chatapp.i18n.I18n
 
 /** نوع الإرفاق - بيتبعت لـ onSelect لما المستخدم يدوس على أي زرار */
 enum class AttachmentType {
@@ -46,17 +47,17 @@ private data class AttachmentItem(
 )
 
 private val attachmentItems = listOf(
-    AttachmentItem(AttachmentType.DOCUMENT, "مستند", R.drawable.ic_app_folder),
-    AttachmentItem(AttachmentType.MEDIA, "الصور ومقاطع الفيديو", R.drawable.ic_app_image),
-    AttachmentItem(AttachmentType.CAMERA, "الكاميرا", R.drawable.ic_app_camera),
-    AttachmentItem(AttachmentType.VIDEO_NOTE, "فيديو نوت", R.drawable.ic_app_camera),
-    AttachmentItem(AttachmentType.AUDIO, "مقطع صوتي", R.drawable.ic_app_volume),
-    AttachmentItem(AttachmentType.CONTACT, "جهة اتصال", R.drawable.ic_app_user),
-    AttachmentItem(AttachmentType.POLL, "استطلاع رأي", R.drawable.ic_app_sliders),
-    AttachmentItem(AttachmentType.EVENT, "مناسبة", R.drawable.ic_app_star),
-    AttachmentItem(AttachmentType.LOCATION, "الموقع", R.drawable.ic_app_pin),
-    AttachmentItem(AttachmentType.LIVE_LOCATION, "موقع مباشر", R.drawable.ic_app_pin),
-    AttachmentItem(AttachmentType.STICKER, "ملصق جديد", R.drawable.ic_app_emoji),
+    AttachmentItem(AttachmentType.DOCUMENT, I18n.s(R.string.document), R.drawable.ic_app_folder),
+    AttachmentItem(AttachmentType.MEDIA, I18n.s(R.string.photos_videos), R.drawable.ic_app_image),
+    AttachmentItem(AttachmentType.CAMERA, I18n.s(R.string.camera), R.drawable.ic_app_camera),
+    AttachmentItem(AttachmentType.VIDEO_NOTE, I18n.s(R.string.video_note), R.drawable.ic_app_camera),
+    AttachmentItem(AttachmentType.AUDIO, I18n.s(R.string.voice_note), R.drawable.ic_app_volume),
+    AttachmentItem(AttachmentType.CONTACT, I18n.s(R.string.contact), R.drawable.ic_app_user),
+    AttachmentItem(AttachmentType.POLL, I18n.s(R.string.poll_3), R.drawable.ic_app_sliders),
+    AttachmentItem(AttachmentType.EVENT, I18n.s(R.string.event), R.drawable.ic_app_star),
+    AttachmentItem(AttachmentType.LOCATION, I18n.s(R.string.location), R.drawable.ic_app_pin),
+    AttachmentItem(AttachmentType.LIVE_LOCATION, I18n.s(R.string.live_location), R.drawable.ic_app_pin),
+    AttachmentItem(AttachmentType.STICKER, I18n.s(R.string.new_sticker), R.drawable.ic_app_emoji),
 )
 
 /**
@@ -91,13 +92,13 @@ internal fun AttachmentMenuContent(onSelect: (AttachmentType) -> Unit) {
                 .padding(horizontal = 20.dp)
         ) {
             Text(
-                "إرفاق",
+                I18n.s(R.string.attach),
                 style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                "اختار نوع اللي عايز تبعته",
+                I18n.s(R.string.pick_what_want_send),
                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                 color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
             )

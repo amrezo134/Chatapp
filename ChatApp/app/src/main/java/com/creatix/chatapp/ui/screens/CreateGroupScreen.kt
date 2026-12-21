@@ -37,6 +37,7 @@ import com.creatix.chatapp.viewmodel.CreateGroupState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * شاشة "مجموعة جديدة" زي واتساب: صورة الجروب، الاسم، الرسائل ذاتية الاختفاء،
@@ -107,7 +108,7 @@ fun CreateGroupScreen(
 
     val filteredUsers = remember(users) { users.filter { !it.noGroupAdds } }
     val selectedUsers = remember(users, selectedMemberIds.toList()) {
-        selectedMemberIds.map { id -> users.find { it.uid == id } ?: ChatUser(uid = id, displayName = "مستخدم") }
+        selectedMemberIds.map { id -> users.find { it.uid == id } ?: ChatUser(uid = id, displayName = I18n.s(R.string.user)) }
     }
 
     Scaffold(
@@ -117,10 +118,10 @@ fun CreateGroupScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 navigationIcon = {
                     com.creatix.chatapp.ui.components.TipIconButton(
-                        R.drawable.ic_app_back, "رجوع", onBack, tint = MaterialTheme.colorScheme.onBackground
+                        R.drawable.ic_app_back, I18n.s(R.string.back), onBack, tint = MaterialTheme.colorScheme.onBackground
                     )
                 },
-                title = { Text("مجموعة جديدة", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground) }
+                title = { Text(I18n.s(R.string.new_group_2), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground) }
             )
         },
         floatingActionButton = {
@@ -134,7 +135,7 @@ fun CreateGroupScreen(
                 contentColor = OnAccent
             ) {
                 if (createState == CreateGroupState.Loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = OnAccent)
-                else Icon(Icons.Filled.Check, contentDescription = "إنشاء")
+                else Icon(Icons.Filled.Check, contentDescription = I18n.s(R.string.create))
             }
         }
     ) { padding ->
@@ -150,14 +151,14 @@ fun CreateGroupScreen(
                     if (uri != null) {
                         AsyncImage(model = uri, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     } else {
-                        Icon(Icons.Filled.PhotoCamera, contentDescription = "صورة الجروب", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Filled.PhotoCamera, contentDescription = I18n.s(R.string.group_photo), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Spacer(Modifier.width(12.dp))
                 OutlinedTextField(
                     value = groupName,
                     onValueChange = { groupName = it },
-                    placeholder = { Text("اسم المجموعة") },
+                    placeholder = { Text(I18n.s(R.string.group_name)) },
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     modifier = Modifier.weight(1f)
@@ -167,15 +168,15 @@ fun CreateGroupScreen(
 
             // الرسائل ذاتية الاختفاء
             SettingLine(
-                title = "الرسائل ذاتية الاختفاء",
+                title = I18n.s(R.string.disappearing_messages_2),
                 value = disappearLabel(disappearMs)
             ) { disappearMs = nextDisappear(disappearMs) }
 
             // قناة: المشرفين بس اللي بينشروا
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("اعمله قناة", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
-                    Text("أنت بس اللي بتنشر والباقي بيقروا. بيتعمل كود دعوة تلقائي.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(I18n.s(R.string.make_channel), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Text(I18n.s(R.string.only_post_everyone_else_reads_invite_code), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(colors = chatSwitchColors(), checked = isChannel, onCheckedChange = { isChannel = it })
             }
@@ -183,23 +184,23 @@ fun CreateGroupScreen(
             // إشعارات المجموعة
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("إشعارات المجموعة", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
-                    Text(if (notify) "يعمل" else "متوقف", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(I18n.s(R.string.group_notifications), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Text(if (notify) I18n.s(R.string.on) else I18n.s(R.string.off_3), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(colors = chatSwitchColors(), checked = notify, onCheckedChange = { notify = it })
             }
 
             // أدونات المجموعة
             SettingLine(
-                title = "أدونات المجموعة",
-                value = "مين يقدر يضيف ويبعت ويعدّل"
+                title = I18n.s(R.string.group_permissions),
+                value = I18n.s(R.string.who_can_add_send_edit)
             ) { permTarget = "menu" }
 
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("الأعضاء", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text(I18n.s(R.string.members_3), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                 if (selectedUsers.isEmpty()) {
-                    Text("لا يوجد", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(I18n.s(R.string.none), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (selectedUsers.isEmpty()) {
@@ -207,9 +208,9 @@ fun CreateGroupScreen(
                     Box(
                         Modifier.size(52.dp).clip(CircleShape).background(AccentGreen).clickable { showAddMembers = true },
                         contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Filled.PersonAdd, contentDescription = "إضافة", tint = OnAccent) }
+                    ) { Icon(Icons.Filled.PersonAdd, contentDescription = I18n.s(R.string.add), tint = OnAccent) }
                 }
-                Text("إضافة", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
+                Text(I18n.s(R.string.add), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
             } else {
                 Column(Modifier.weight(1f).padding(top = 6.dp)) {
                     selectedUsers.forEach { u ->
@@ -217,16 +218,16 @@ fun CreateGroupScreen(
                             UserAvatar(u)
                             Spacer(Modifier.width(12.dp))
                             Text(u.displayName.ifBlank { u.email }, modifier = Modifier.weight(1f), fontSize = 15.sp)
-                            TextButton(onClick = { selectedMemberIds.remove(u.uid) }) { Text("شيل") }
+                            TextButton(onClick = { selectedMemberIds.remove(u.uid) }) { Text(I18n.s(R.string.remove)) }
                         }
                     }
                     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             Modifier.size(40.dp).clip(CircleShape).background(AccentGreen).clickable { showAddMembers = true },
                             contentAlignment = Alignment.Center
-                        ) { Icon(Icons.Filled.PersonAdd, contentDescription = "إضافة", tint = OnAccent) }
+                        ) { Icon(Icons.Filled.PersonAdd, contentDescription = I18n.s(R.string.add), tint = OnAccent) }
                         Spacer(Modifier.width(12.dp))
-                        Text("إضافة أعضاء", fontSize = 15.sp)
+                        Text(I18n.s(R.string.add_members), fontSize = 15.sp)
                     }
                 }
             }
@@ -239,12 +240,12 @@ fun CreateGroupScreen(
 
     if (showAddMembers) {
         PeoplePickerSheet(
-            title = "إضافة أعضاء",
+            title = I18n.s(R.string.add_members),
             people = filteredUsers,
             searchable = true,
             multiSelect = true,
             preselect = selectedMemberIds.toSet(),
-            confirmLabel = "إضافة",
+            confirmLabel = I18n.s(R.string.add),
             onConfirm = { ids ->
                 selectedMemberIds.clear()
                 selectedMemberIds.addAll(ids)
@@ -265,10 +266,10 @@ fun CreateGroupScreen(
 }
 
 private fun disappearLabel(ms: Long): String = when {
-    ms <= 0L -> "إيقاف"
-    ms < 86_400_000L -> "24 ساعة"
-    ms < 7L * 86_400_000L -> "7 أيام"
-    else -> "90 يوم"
+    ms <= 0L -> I18n.s(R.string.off_2)
+    ms < 86_400_000L -> I18n.s(R.string.hours_24)
+    ms < 7L * 86_400_000L -> I18n.s(R.string.days_7)
+    else -> I18n.s(R.string.days_90)
 }
 
 private fun nextDisappear(ms: Long): Long = when {
@@ -295,12 +296,12 @@ private fun SettingLine(title: String, value: String, onClick: () -> Unit) {
 @Composable
 private fun GroupPermDraftDialog(perms: MutableMap<String, String>, onDismiss: () -> Unit) {
     val rows = listOf(
-        Triple("permAddMembers", "إضافة أعضاء جدد", "من يمكنه إضافة أعضاء جدد"),
-        Triple("permInviteShare", "مشاركة الدعوة للانضمام", "من يمكنه مشاركة الدعوة"),
-        Triple("onlyAdminsSend", "إرسال رسائل جديدة", "من يمكنه إرسال رسائل جديدة"),
-        Triple("permSendHistory", "إرسال سجل الرسائل", "من يمكنه إرسال سجل الرسائل"),
-        Triple("permEditSettings", "تعديل إعدادات المجموعة", "من يمكنه تعديل إعدادات المجموعة"),
-        Triple("permAppointAdmins", "تعيين المشرفين", "من يمكنه تعيين المشرفين")
+        Triple("permAddMembers", I18n.s(R.string.add_new_members), I18n.s(R.string.who_can_add_new_members)),
+        Triple("permInviteShare", I18n.s(R.string.share_invite_link), I18n.s(R.string.who_can_share_invite)),
+        Triple("onlyAdminsSend", I18n.s(R.string.send_new_messages), I18n.s(R.string.who_can_send_new_messages)),
+        Triple("permSendHistory", I18n.s(R.string.send_message_history), I18n.s(R.string.who_can_send_message_history)),
+        Triple("permEditSettings", I18n.s(R.string.edit_group_settings), I18n.s(R.string.who_can_edit_group_settings)),
+        Triple("permAppointAdmins", I18n.s(R.string.appoint_admins), I18n.s(R.string.who_can_appoint_admins))
     )
     var open by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     val cur = open
@@ -310,8 +311,8 @@ private fun GroupPermDraftDialog(perms: MutableMap<String, String>, onDismiss: (
             title = { Text(cur.third) },
             text = {
                 Column {
-                    val opts = if (cur.first == "permAppointAdmins") listOf("admins" to "أي مشرف", "owner" to "صاحب المجموعة")
-                               else listOf("all" to "الجميع", "admins" to "المشرفون فقط")
+                    val opts = if (cur.first == "permAppointAdmins") listOf("admins" to I18n.s(R.string.any_admin), "owner" to I18n.s(R.string.group_owner))
+                               else listOf("all" to I18n.s(R.string.everyone), "admins" to I18n.s(R.string.admins_only))
                     opts.forEach { (v, label) ->
                         Row(
                             Modifier.fillMaxWidth().clickable { perms[cur.first] = v; open = null }.padding(vertical = 10.dp),
@@ -323,13 +324,13 @@ private fun GroupPermDraftDialog(perms: MutableMap<String, String>, onDismiss: (
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { open = null }) { Text("رجوع") } }
+            confirmButton = { TextButton(onClick = { open = null }) { Text(I18n.s(R.string.back)) } }
         )
         return
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("أدونات المجموعة") },
+        title = { Text(I18n.s(R.string.group_permissions)) },
         text = {
             Column {
                 rows.forEach { (k, title, header) ->
@@ -340,8 +341,8 @@ private fun GroupPermDraftDialog(perms: MutableMap<String, String>, onDismiss: (
                         Column(Modifier.weight(1f)) {
                             Text(title, fontSize = 14.sp)
                             Text(
-                                if (k == "permAppointAdmins") (if (perms[k] == "owner") "صاحب المجموعة" else "أي مشرف")
-                                else (if (perms[k] == "admins") "المشرفون فقط" else "الجميع"),
+                                if (k == "permAppointAdmins") (if (perms[k] == "owner") I18n.s(R.string.group_owner) else I18n.s(R.string.any_admin))
+                                else (if (perms[k] == "admins") I18n.s(R.string.admins_only) else I18n.s(R.string.everyone)),
                                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -349,7 +350,7 @@ private fun GroupPermDraftDialog(perms: MutableMap<String, String>, onDismiss: (
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("تم") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(I18n.s(R.string.done)) } }
     )
 }
 

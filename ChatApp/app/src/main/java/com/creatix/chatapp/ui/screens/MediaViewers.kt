@@ -40,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.creatix.chatapp.ui.theme.onSentBubble
+import com.creatix.chatapp.i18n.I18n
 
 /**
  * شريط علوي واحد لكل الفيوورز: قفل على الشمال، اسم الملف في النص، والشغلات على اليمين.
@@ -59,7 +60,7 @@ private fun ViewerTopBar(
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ViewerCircleButton(R.drawable.ic_app_close, "إغلاق", onClose)
+        ViewerCircleButton(R.drawable.ic_app_close, I18n.s(R.string.close), onClose)
         Spacer(Modifier.width(12.dp))
         Text(
             text = title,
@@ -153,7 +154,7 @@ fun ImageViewerDialog(url: String, onDismiss: () -> Unit, noCache: Boolean = fal
                 )
             )
             ViewerTopBar(title = fileName, onClose = onDismiss) {
-                ViewerCircleButton(R.drawable.ic_app_download, "تحميل الصورة") {
+                ViewerCircleButton(R.drawable.ic_app_download, I18n.s(R.string.download_photo)) {
                     download(url, fileName)
                 }
             }
@@ -231,7 +232,7 @@ fun VideoPlayerDialog(url: String, onDismiss: () -> Unit) {
             )
             Column(modifier = Modifier.fillMaxSize()) {
                 ViewerTopBar(title = fileName, onClose = onDismiss) {
-                    ViewerCircleButton(R.drawable.ic_app_download, "تحميل الفيديو") {
+                    ViewerCircleButton(R.drawable.ic_app_download, I18n.s(R.string.download_video)) {
                         download(url, fileName)
                     }
                 }
@@ -248,7 +249,7 @@ fun VideoPlayerDialog(url: String, onDismiss: () -> Unit) {
 @Composable
 fun DocumentViewerDialog(url: String, fileName: String, onDismiss: () -> Unit) {
     val download = rememberFileDownloader()
-    val name = fileName.ifBlank { "مستند" }
+    val name = fileName.ifBlank { I18n.s(R.string.document) }
     Dialog(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -282,7 +283,7 @@ fun DocumentViewerDialog(url: String, fileName: String, onDismiss: () -> Unit) {
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "الملف بيتحفظ في مجلد التنزيلات وتفتحه من هناك.",
+                text = I18n.s(R.string.file_saved_in_downloads_folder_open_there),
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -290,7 +291,7 @@ fun DocumentViewerDialog(url: String, fileName: String, onDismiss: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = onDismiss) {
-                    Text("إلغاء", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(I18n.s(R.string.cancel), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Button(
                     onClick = { download(url, fileName.ifBlank { "document" }); onDismiss() },
@@ -300,7 +301,7 @@ fun DocumentViewerDialog(url: String, fileName: String, onDismiss: () -> Unit) {
                         contentColor = com.creatix.chatapp.ui.theme.OnAccent
                     )
                 ) {
-                    Text("تحميل", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(I18n.s(R.string.download), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -411,7 +412,7 @@ fun AudioPlayerBubble(url: String, isMine: Boolean, fileName: String = "") {
                 painter = painterResource(
                     if (isPlaying) R.drawable.ic_app_pause else R.drawable.ic_app_play
                 ),
-                contentDescription = if (isPlaying) "إيقاف مؤقت" else "تشغيل",
+                contentDescription = if (isPlaying) I18n.s(R.string.pause) else I18n.s(R.string.play),
                 tint = tint,
                 modifier = Modifier.size(18.dp)
             )
@@ -450,7 +451,7 @@ fun AudioPlayerBubble(url: String, isMine: Boolean, fileName: String = "") {
             }
             Spacer(Modifier.height(2.dp))
             Text(
-                text = if (isPrepared) "${formatMs(currentPos)} / ${formatMs(duration)}" else " مقطع صوتي",
+                text = if (isPrepared) "${formatMs(currentPos)} / ${formatMs(duration)}" else I18n.s(R.string.voice_note_2),
                 fontSize = 11.sp,
                 color = tint.copy(alpha = 0.85f)
             )
@@ -473,7 +474,7 @@ fun AudioPlayerBubble(url: String, isMine: Boolean, fileName: String = "") {
         ) { Text(if (speed == 1f) "1x" else if (speed == 1.5f) "1.5x" else "2x", fontSize = 11.sp, color = tint) }
         TipIconButton(
             icon = R.drawable.ic_app_download,
-            label = "تحميل المقطع",
+            label = I18n.s(R.string.download_clip),
             onClick = { download(url, fileName.ifBlank { fileNameFromUrl(url, "audio.m4a") }) },
             tint = tint,
             size = 32.dp,

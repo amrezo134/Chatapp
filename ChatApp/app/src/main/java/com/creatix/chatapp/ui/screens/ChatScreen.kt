@@ -97,6 +97,7 @@ import kotlin.math.roundToInt
 import com.creatix.chatapp.ui.theme.onReceivedBubble
 import com.creatix.chatapp.ui.theme.onSentBubble
 import com.creatix.chatapp.ui.theme.bubbleReceived
+import com.creatix.chatapp.i18n.I18n
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -143,7 +144,7 @@ fun ChatScreen(
         chatTools.onSetDisappear = { ms -> ref.update(mapOf("disappearMs" to ms, "disappearSince" to System.currentTimeMillis())) }
         chatTools.onPinMessage = { id ->
             messages.firstOrNull { it.id == id }?.let { m ->
-                val np = (chatTools.pins.filter { it["id"] != id } + mapOf("id" to id, "text" to m.text.ifBlank { " مرفق" }.take(80), "by" to myUid)).takeLast(3)
+                val np = (chatTools.pins.filter { it["id"] != id } + mapOf("id" to id, "text" to m.text.ifBlank { I18n.s(R.string.attachment_2) }.take(80), "by" to myUid)).takeLast(3)
                 ref.update("pins", np)
             }
         }
@@ -213,7 +214,7 @@ fun ChatScreen(
     suspend fun readPreview(uri: Uri): PendingFilePreview? {
         return withContext(Dispatchers.IO) {
             runCatching {
-                var name = "ملف"
+                var name = I18n.s(R.string.file)
                 context.contentResolver.query(uri, null, null, null, null)?.use { c ->
                     val i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                     if (i >= 0 && c.moveToFirst()) name = c.getString(i) ?: name
@@ -240,7 +241,7 @@ fun ChatScreen(
     }
     suspend fun sendPreviewed(pv: PendingFilePreview) {
         val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(pv.uri)?.readBytes() }
-        if (bytes == null) { uploadError = "تعذر قراءة الملف"; return }
+        if (bytes == null) { uploadError = I18n.s(R.string.couldnt_read_file); return }
         val cap = pendingCaption
         pendingCaption = ""
         uploadingCount++
@@ -253,7 +254,7 @@ fun ChatScreen(
                 chatViewModel.sendMessage(context = context, senderId = myUid, receiverId = otherUser.uid, text = cap)
             }
         } catch (e: Exception) {
-            uploadError = friendlyError(e, "فشل تجهيز الملف")
+            uploadError = friendlyError(e, I18n.s(R.string.couldnt_prepare_file))
         } finally {
             uploadingCount--
         }
@@ -277,7 +278,7 @@ fun ChatScreen(
                     chatViewModel.sendMessage(context = context, senderId = myUid, receiverId = otherUser.uid, text = cap)
                 }
             } catch (e: Exception) {
-                uploadError = friendlyError(e, "فشل تجهيز الملف")
+                uploadError = friendlyError(e, I18n.s(R.string.couldnt_prepare_file))
             } finally {
                 uploadingCount--
             }
@@ -296,7 +297,7 @@ fun ChatScreen(
     // بيقرأ يوري واحد ويبعته كمرفق (بيتستخدم مع كل ملف في حالة الاختيار المتعدد)
     suspend fun readAndUploadDocument(uri: Uri) {
         val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.readBytes() }
-        if (bytes == null) { uploadError = "تعذر قراءة أحد الملفات"; return }
+        if (bytes == null) { uploadError = I18n.s(R.string.couldnt_read_one_files); return }
         var name = "document"
         context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
             val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
@@ -315,7 +316,7 @@ fun ChatScreen(
 
     suspend fun readAndUploadMedia(uri: Uri) {
         val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.readBytes() }
-        if (bytes == null) { uploadError = "تعذر قراءة أحد الملفات"; return }
+        if (bytes == null) { uploadError = I18n.s(R.string.couldnt_read_one_files); return }
         val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
         val kind = if (mime.startsWith("video")) "video" else "image"
         uploadAndSend(bytes, "$kind.${mime.substringAfterLast('/')}", mime, kind)
@@ -353,7 +354,7 @@ fun ChatScreen(
             .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
             .putExtra(android.provider.MediaStore.EXTRA_DURATION_LIMIT, 60)
             .addFlags(android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION or android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        try { vnLauncher.launch(i) } catch (e: Exception) { uploadError = "تعذر فتح الكاميرا" }
+        try { vnLauncher.launch(i) } catch (e: Exception) { uploadError = I18n.s(R.string.couldnt_open_camera) }
     }
     val vnPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) startVideoNote() }
 
@@ -373,7 +374,7 @@ fun ChatScreen(
         uri ?: return@rememberLauncherForActivityResult
         coroutineScope.launch {
             val bytes = context.contentResolver.openInputStream(uri)?.readBytes()
-            if (bytes == null) { uploadError = "تعذر قراءة الملصق"; return@launch }
+            if (bytes == null) { uploadError = I18n.s(R.string.couldnt_read_sticker); return@launch }
             uploadAndSend(bytes, "sticker.png", "image/png", "sticker")
         }
     }
@@ -427,7 +428,7 @@ fun ChatScreen(
                 val nameIdx = cursor.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME)
                 val hasPhoneIdx = cursor.getColumnIndex(ContactsContract.Contacts.HAS_PHONE_NUMBER)
                 val contactId = cursor.getString(cursor.getColumnIndex(ContactsContract.Contacts._ID))
-                val name = if (nameIdx >= 0) cursor.getString(nameIdx) else "جهة اتصال"
+                val name = if (nameIdx >= 0) cursor.getString(nameIdx) else I18n.s(R.string.contact)
                 var phone = ""
                 if (hasPhoneIdx >= 0 && cursor.getInt(hasPhoneIdx) > 0) {
                     context.contentResolver.query(
@@ -513,9 +514,9 @@ fun ChatScreen(
         // المستخدم قافل عرض آخر ظهور: مايشوفش آخر ظهور حد، ومحدش يشوف آخر ظهوره
         !com.creatix.chatapp.util.LookPrefs.showLastSeen -> ""
         u.hideLastSeen || u.hideOnline -> ""
-        livePresence.online -> "متصل الآن"
-        livePresence.lastSeen > 0L -> "آخر ظهور " + chatTimeLabel(livePresence.lastSeen)
-        u.lastSeen > 0L -> "آخر ظهور " + chatTimeLabel(u.lastSeen)
+        livePresence.online -> I18n.s(R.string.online)
+        livePresence.lastSeen > 0L -> I18n.s(R.string.last_seen) + chatTimeLabel(livePresence.lastSeen)
+        u.lastSeen > 0L -> I18n.s(R.string.last_seen) + chatTimeLabel(u.lastSeen)
         else -> ""
     }
 
@@ -564,10 +565,10 @@ fun ChatScreen(
     }
 
     if (showReportReasons) {
-        val reasons = listOf("رسائل مزعجة (سبام)", "إساءة أو تهديد", "انتحال شخصية", "محتوى غير لائق", "سبب تاني")
+        val reasons = listOf(I18n.s(R.string.spam), I18n.s(R.string.abuse_threats), I18n.s(R.string.impersonation), I18n.s(R.string.inappropriate_content), I18n.s(R.string.another_reason))
         AlertDialog(
             onDismissRequest = { showReportReasons = false },
-            title = { Text("إبلاغ عن المستخدم") },
+            title = { Text(I18n.s(R.string.report_user)) },
             text = {
                 Column {
                     reasons.forEach { r ->
@@ -578,7 +579,7 @@ fun ChatScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showReportReasons = false }) { Text("إلغاء") } }
+            confirmButton = { TextButton(onClick = { showReportReasons = false }) { Text(I18n.s(R.string.cancel)) } }
         )
     }
 
@@ -636,7 +637,7 @@ fun ChatScreen(
                         // عشان الاسم في النص يفضل ظاهر على الشاشات الضيقة ومفيش حاجة تتقطع
                         ChatSearchAction(chatTools)
                         ChatMenuAction(
-                            onExport = { shownMessages.filter { !it.deleted }.joinToString("\n") { exportLine(it.timestamp, if (it.senderId == myUid) "أنا" else otherUser.displayName, it.text, it.fileName) } },
+                            onExport = { shownMessages.filter { !it.deleted }.joinToString("\n") { exportLine(it.timestamp, if (it.senderId == myUid) I18n.s(R.string.me) else otherUser.displayName, it.text, it.fileName) } },
                             onClear = { shownMessages.forEach { chatTools.hideForMe(it.id) } },
                             media = shownMessages.filter { !it.deleted }.map { MediaEntry(it.fileType, it.fileUrl, it.fileName, it.text) },
                             onScheduleClick = { showScheduleDialog = true },
@@ -644,10 +645,10 @@ fun ChatScreen(
                         ,
                             muteKey = com.creatix.chatapp.util.MuteStore.userKey(otherUser.uid),
                             wallpaperKey = "chat:$chatId")
-                        TipIconButton(R.drawable.ic_app_phone, "مكالمة صوتية", {
+                        TipIconButton(R.drawable.ic_app_phone, I18n.s(R.string.voice_call), {
                             startCall(context, otherUser, video = false)
                         }, tint = MaterialTheme.colorScheme.onSurface)
-                        TipIconButton(R.drawable.ic_app_video, "مكالمة فيديو", {
+                        TipIconButton(R.drawable.ic_app_video, I18n.s(R.string.video_call), {
                             startCall(context, otherUser, video = true)
                         }, tint = MaterialTheme.colorScheme.onSurface)
                         if (showScheduleDialog) {
@@ -663,7 +664,7 @@ fun ChatScreen(
                     navigationIcon = {
                         com.creatix.chatapp.ui.components.TipIconButton(
                             com.creatix.chatapp.R.drawable.ic_app_back,
-                            "رجوع",
+                            I18n.s(R.string.back),
                             onBack
                         )
                     }
@@ -690,7 +691,7 @@ fun ChatScreen(
                         Spacer(Modifier.width(8.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "تعديل الرسالة",
+                                text = I18n.s(R.string.edit_message),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -702,7 +703,7 @@ fun ChatScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        TipIconButton(R.drawable.ic_app_close, "إلغاء التعديل", {
+                        TipIconButton(R.drawable.ic_app_close, I18n.s(R.string.cancel_edit), {
                             editingMessage = null
                             text = ""
                         }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -726,13 +727,13 @@ fun ChatScreen(
                         Spacer(Modifier.width(8.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (currentReply.senderId == myUid) "أنا" else otherUser.displayName.ifBlank { otherUser.email },
+                                text = if (currentReply.senderId == myUid) I18n.s(R.string.me) else otherUser.displayName.ifBlank { otherUser.email },
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
                                 text = currentReply.text.ifBlank {
-                                    if (currentReply.fileType == "image") "صورة" else if (currentReply.fileType == "sticker") "ملصق" else if (currentReply.fileType.isNotBlank()) currentReply.fileName else ""
+                                    if (currentReply.fileType == "image") I18n.s(R.string.photo) else if (currentReply.fileType == "sticker") I18n.s(R.string.sticker) else if (currentReply.fileType.isNotBlank()) currentReply.fileName else ""
                                 },
                                 fontSize = 12.sp,
                                 maxLines = 1,
@@ -740,7 +741,7 @@ fun ChatScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        TipIconButton(R.drawable.ic_app_close, "إلغاء الرد", { replyingTo = null }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TipIconButton(R.drawable.ic_app_close, I18n.s(R.string.cancel_reply), { replyingTo = null }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 if (uploadingCount > 0) {
@@ -754,7 +755,7 @@ fun ChatScreen(
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "جاري رفع $uploadingCount ${if (uploadingCount == 1) "ملف" else "ملفات"}...",
+                            text = I18n.s(R.string.uploading, uploadingCount, if (uploadingCount == 1) I18n.s(R.string.file) else I18n.s(R.string.files)),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -768,11 +769,11 @@ fun ChatScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TipIconButton(
-                        R.drawable.ic_app_emoji, "ملصقات", { showStickerTray = true },
+                        R.drawable.ic_app_emoji, I18n.s(R.string.stickers), { showStickerTray = true },
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     TipIconButton(
-                        R.drawable.ic_app_attach, "إرفاق", { showAttachmentMenu = true },
+                        R.drawable.ic_app_attach, I18n.s(R.string.attach), { showAttachmentMenu = true },
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (isRecordingAudio) {
@@ -786,7 +787,7 @@ fun ChatScreen(
                         ) {
                             Icon(painterResource(R.drawable.ic_app_mic), contentDescription = null, tint = MaterialTheme.colorScheme.error)
                             Spacer(Modifier.width(8.dp))
-                            Text("بيسجّل صوت...", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(I18n.s(R.string.recording_voice), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
                         Column(modifier = Modifier.weight(1f)) {
@@ -795,7 +796,7 @@ fun ChatScreen(
                             value = tfv,
                             onValueChange = { tfv = it; text = it.text },
                             modifier = Modifier.fillMaxWidth().onFocusChanged { composerFocused = it.isFocused },
-                            placeholder = { Text("اكتب رسالة...") },
+                            placeholder = { Text(I18n.s(R.string.type_message)) },
                             shape = RoundedCornerShape(20.dp),
                             maxLines = 4,
                             colors = OutlinedTextFieldDefaults.colors(
@@ -830,7 +831,7 @@ fun ChatScreen(
                                 .clip(CircleShape)
                                 .background(com.creatix.chatapp.ui.theme.AccentGreen)
                         ) {
-                            Icon(painterResource(R.drawable.ic_app_stop), contentDescription = "إيقاف وإرسال", tint = com.creatix.chatapp.ui.theme.OnAccent)
+                            Icon(painterResource(R.drawable.ic_app_stop), contentDescription = I18n.s(R.string.stop_send), tint = com.creatix.chatapp.ui.theme.OnAccent)
                         }
                     } else if (!canSend) {
                         // زرار الميكروفون لما مفيش نص متكتوب
@@ -862,7 +863,7 @@ fun ChatScreen(
                                     listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
                                 ))
                         ) {
-                            Icon(painterResource(R.drawable.ic_app_mic), contentDescription = "تسجيل صوت", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(painterResource(R.drawable.ic_app_mic), contentDescription = I18n.s(R.string.record_voice), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
                     IconButton(
@@ -880,7 +881,7 @@ fun ChatScreen(
                                     text = text,
                                     replyTo = replyingTo,
                                     replyToSenderName = replyingTo?.let {
-                                        if (it.senderId == myUid) "أنا" else otherUser.displayName.ifBlank { otherUser.email }
+                                        if (it.senderId == myUid) I18n.s(R.string.me) else otherUser.displayName.ifBlank { otherUser.email }
                                     } ?: ""
                                 )
                                 text = ""
@@ -900,7 +901,7 @@ fun ChatScreen(
                             ))
                     ) {
                         Icon(painterResource(R.drawable.ic_app_send),
-                            contentDescription = "إرسال",
+                            contentDescription = I18n.s(R.string.send),
                             tint = if (canSend) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -1048,7 +1049,7 @@ fun ChatScreen(
                     )
                     } catch (e: Throwable) {
                         if (e is kotlinx.coroutines.CancellationException) throw e
-                        uploadError = friendlyError(e, "فشل إرسال الملصق")
+                        uploadError = friendlyError(e, I18n.s(R.string.couldnt_send_sticker))
                     }
                 }
             },
@@ -1220,7 +1221,7 @@ fun ChatScreen(
                             calendar.set(Calendar.MINUTE, minute)
                             chatViewModel.sendEventMessage(
                                 context, myUid, otherUser.uid,
-                                eventTitle = "مناسبة",
+                                eventTitle = I18n.s(R.string.event),
                                 eventTimestamp = calendar.timeInMillis
                             )
                             showEventDialog = false
@@ -1237,8 +1238,8 @@ fun ChatScreen(
     if (currentUploadError != null) {
         AlertDialog(
             onDismissRequest = { uploadError = null },
-            confirmButton = { TextButton(onClick = { uploadError = null }) { Text("حسنًا") } },
-            title = { Text("حصل خطأ") },
+            confirmButton = { TextButton(onClick = { uploadError = null }) { Text(I18n.s(R.string.ok)) } },
+            title = { Text(I18n.s(R.string.something_went_wrong)) },
             text = { Text(currentUploadError) }
         )
     }
@@ -1255,13 +1256,13 @@ private fun PollCreationDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("استطلاع رأي") },
+        title = { Text(I18n.s(R.string.poll_3)) },
         text = {
             Column {
                 OutlinedTextField(
                     value = question,
                     onValueChange = { question = it },
-                    label = { Text("السؤال") },
+                    label = { Text(I18n.s(R.string.question)) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
@@ -1269,12 +1270,12 @@ private fun PollCreationDialog(
                     OutlinedTextField(
                         value = opt,
                         onValueChange = { options[index] = it },
-                        label = { Text("خيار ${index + 1}") },
+                        label = { Text(I18n.s(R.string.option, index + 1)) },
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
                     )
                 }
                 if (options.size < 4) {
-                    TextButton(onClick = { options.add("") }) { Text("+ إضافة خيار") }
+                    TextButton(onClick = { options.add("") }) { Text(I18n.s(R.string.add_option)) }
                 }
             }
         },
@@ -1286,9 +1287,9 @@ private fun PollCreationDialog(
                         onCreate(question.trim(), cleanOptions)
                     }
                 }
-            ) { Text("إنشاء") }
+            ) { Text(I18n.s(R.string.create)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(I18n.s(R.string.cancel)) } }
     )
 }
 
@@ -1313,6 +1314,10 @@ private fun SwipeToReplyBubble(
     val density = LocalDensity.current
     val triggerPx = with(density) { 64.dp.toPx() }
     val maxSwipePx = with(density) { 96.dp.toPx() }
+    // في العربي السحب بيروح ناحية الشمال، وفي الإنجليزي ناحية اليمين.
+    // offsetX دايمًا موجب (مقدار السحب)، والاتجاه بيتحدد من هنا.
+    val swipeDir = if (androidx.compose.ui.platform.LocalLayoutDirection.current ==
+        androidx.compose.ui.unit.LayoutDirection.Rtl) -1f else 1f
     val offsetX = remember(message.id) { Animatable(0f) }
     val scope = rememberCoroutineScope()
     var triggered by remember(message.id) { mutableStateOf(false) }
@@ -1332,7 +1337,7 @@ private fun SwipeToReplyBubble(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                .offset { IntOffset((offsetX.value * swipeDir).roundToInt(), 0) }
                 .pointerInput(message.id) {
                     detectHorizontalDragGestures(
                         onDragStart = { triggered = false },
@@ -1423,7 +1428,7 @@ private fun MessageBubble(
     ) {
         if (isStarredMsg) Icon(
             painter = androidx.compose.ui.res.painterResource(R.drawable.ic_app_star),
-            contentDescription = "مفضلة",
+            contentDescription = I18n.s(R.string.favorite),
             modifier = Modifier.size(11.dp).padding(horizontal = 1.dp),
             tint = if (isMine) MaterialTheme.colorScheme.onSentBubble else MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -1488,7 +1493,7 @@ private fun MessageBubble(
             }
             if (message.deleted) {
                 Text(
-                    text = " تم حذف هذه الرسالة",
+                    text = I18n.s(R.string.message_was_deleted),
                     fontStyle = FontStyle.Italic,
                     fontSize = 13.sp,
                     color = if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.8f) else incomingSub
@@ -1498,7 +1503,7 @@ private fun MessageBubble(
             Column {
                 if (message.forwarded) {
                     Text(
-                        text = " تم التوجيه",
+                        text = I18n.s(R.string.forwarded),
                         fontSize = 11.sp,
                         fontStyle = FontStyle.Italic,
                         color = if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.8f) else incomingSub
@@ -1518,7 +1523,7 @@ private fun MessageBubble(
                         Box(Modifier.width(3.dp).fillMaxHeight().background(quoteColor))
                         Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
                             Text(
-                                text = message.replyToSenderName.ifBlank { "رسالة" },
+                                text = message.replyToSenderName.ifBlank { I18n.s(R.string.message) },
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = quoteColor
@@ -1540,8 +1545,8 @@ private fun MessageBubble(
                         val openedKey = "once|" + message.id
                         val opened = openedKey in MessageLocalStore.hidden
                         Text(
-                            text = if (isMine) " صورة مرة واحدة (اتبعتت)"
-                                else if (opened) " اتفتحت (مرة واحدة)" else " صورة مرة واحدة، اضغط للفتح",
+                            text = if (isMine) I18n.s(R.string.view_once_photo_sent)
+                                else if (opened) I18n.s(R.string.opened_view_once) else I18n.s(R.string.view_once_photo_tap_open),
                             color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
                         )
                     } else when (message.fileType) {
@@ -1604,13 +1609,13 @@ private fun MessageBubble(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = message.fileName.ifBlank { "مستند" },
+                                        text = message.fileName.ifBlank { I18n.s(R.string.document) },
                                         fontSize = 13.sp,
                                         color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
                                     )
                                     Spacer(Modifier.width(6.dp))
                                     Text(
-                                        "افتح",
+                                        I18n.s(R.string.unlock),
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -1630,13 +1635,13 @@ private fun MessageBubble(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = message.fileName.ifBlank { "ملف" },
+                                        text = message.fileName.ifBlank { I18n.s(R.string.file) },
                                         fontSize = 13.sp,
                                         color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
                                     )
                                     Spacer(Modifier.width(6.dp))
                                     Text(
-                                        "افتح",
+                                        I18n.s(R.string.unlock),
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -1688,7 +1693,7 @@ private fun MessageBubble(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (message.edited) {
-                        Text("معدّلة", fontSize = 10.sp, fontStyle = FontStyle.Italic, color = infoColor)
+                        Text(I18n.s(R.string.edited), fontSize = 10.sp, fontStyle = FontStyle.Italic, color = infoColor)
                         Spacer(Modifier.width(4.dp))
                     }
                     Text(clockText(message.timestamp), fontSize = 10.sp, color = infoColor)
@@ -1701,25 +1706,25 @@ private fun MessageBubble(
                         when {
                             message.pending -> Icon(
                                 painter = painterResource(R.drawable.ic_app_clock),
-                                contentDescription = "بتتبعت",
+                                contentDescription = I18n.s(R.string.sending),
                                 tint = infoColor,
                                 modifier = Modifier.size(12.dp)
                             )
                             message.seen && !noReceipts -> Icon(
                                 painter = painterResource(R.drawable.ic_app_check_double),
-                                contentDescription = "اتقريت",
+                                contentDescription = I18n.s(R.string.read),
                                 tint = com.creatix.chatapp.ui.theme.SeenBlue,
                                 modifier = Modifier.size(14.dp)
                             )
                             delivered -> Icon(
                                 painter = painterResource(R.drawable.ic_app_check_double),
-                                contentDescription = "اتسلّمت",
+                                contentDescription = I18n.s(R.string.delivered),
                                 tint = infoColor,
                                 modifier = Modifier.size(14.dp)
                             )
                             else -> Icon(
                                 painter = painterResource(R.drawable.ic_app_check),
-                                contentDescription = "اتبعتت",
+                                contentDescription = I18n.s(R.string.sent_2),
                                 tint = infoColor,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -1779,11 +1784,11 @@ private fun chatDayLabel(ts: Long): String {
     val then = java.util.Calendar.getInstance().apply { timeInMillis = ts }
     if (now.get(java.util.Calendar.YEAR) == then.get(java.util.Calendar.YEAR) &&
         now.get(java.util.Calendar.DAY_OF_YEAR) == then.get(java.util.Calendar.DAY_OF_YEAR)
-    ) return "اليوم"
+    ) return I18n.s(R.string.today)
     val y = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, -1) }
     if (y.get(java.util.Calendar.YEAR) == then.get(java.util.Calendar.YEAR) &&
         y.get(java.util.Calendar.DAY_OF_YEAR) == then.get(java.util.Calendar.DAY_OF_YEAR)
-    ) return "أمس"
+    ) return I18n.s(R.string.yesterday)
     return "%02d/%02d/%d".format(
         then.get(java.util.Calendar.DAY_OF_MONTH),
         then.get(java.util.Calendar.MONTH) + 1,
@@ -1807,7 +1812,7 @@ private fun MissedCallLine(at: Long, video: Boolean) {
         )
         Spacer(Modifier.width(6.dp))
         Text(
-            "مكالمة فائتة · " + chatTimeLabel(at),
+            I18n.s(R.string.missed_call_2) + chatTimeLabel(at),
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.error
         )

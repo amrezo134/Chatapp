@@ -3,6 +3,8 @@ package com.creatix.chatapp.data
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /** ملصق جاهز: صورة شفافة، أو فيديو قصير بصوت (ملصق صوتي). */
 data class Sticker(
@@ -90,7 +92,7 @@ object StickerStore {
         val f = java.io.File(sticker.localPath)
         val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             if (f.exists()) f.readBytes() else null
-        } ?: throw Exception("ملف الملصق اتمسح من التليفون")
+        } ?: throw Exception(I18n.s(R.string.sticker_file_was_deleted_phone))
         val ext = if (sticker.isVideo) "mp4" else "png"
         val url = upload(bytes, "sticker_${sticker.id}.$ext", if (sticker.isVideo) "video/mp4" else "image/png")
         val updated = sticker.copy(url = url)

@@ -25,6 +25,8 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * نسخ احتياطي للرسايل (ومحادثات المساعد الذكي) على Google Drive — في المجلد المخفي appDataFolder
@@ -92,8 +94,8 @@ object DriveBackupManager {
      * بيرجع عدد الرسايل المتنسخة، ويرمي Exception لو فشل (مفيش حساب/مفيش نت/رفض Drive).
      */
     suspend fun backupNow(context: Context, uid: String): Int = withContext(Dispatchers.IO) {
-        val dao = ChatDatabase.dao() ?: throw Exception("الكاش المحلي مش جاهز")
-        val token = accessToken(context) ?: throw Exception("سجّل دخولك بحساب جوجل الأول")
+        val dao = ChatDatabase.dao() ?: throw Exception(I18n.s(R.string.local_cache_isnt_ready))
+        val token = accessToken(context) ?: throw Exception(I18n.s(R.string.sign_in_google_account_first))
 
         val messages = dao.getAll().map { m ->
             // مرفق مشفر مفكوك محليًا: نحفظ رابطه الأصلي (مش مسار الجهاز)
@@ -148,7 +150,7 @@ object DriveBackupManager {
         val body = downloadBackupFile(token, fileId) ?: return@withContext null
         val plainBody = if (com.creatix.chatapp.util.E2ee.isEncryptedBackup(body))
             com.creatix.chatapp.util.E2ee.decryptBackup(context, body)
-                ?: throw Exception("النسخة مشفرة: استرجع مفتاح التشفير الأول (الملف الشخصي > استرجاع المفتاح)")
+                ?: throw Exception(I18n.s(R.string.copy_encrypted_restore_encryption_key))
         else body
         val root = JSONObject(String(gunzip(plainBody), Charsets.UTF_8))
         val array = root.optJSONArray("messages") ?: return@withContext null
@@ -238,7 +240,7 @@ object DriveBackupManager {
             "&q=name%20%3D%20%27$BACKUP_FILE_NAME%27&fields=files(id)"
         val request = Request.Builder().url(url).header("Authorization", "Bearer $token").build()
         http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw Exception("فشل البحث في Drive: ${response.code}")
+            if (!response.isSuccessful) throw Exception(I18n.s(R.string.drive_search_failed, response.code))
             val files = JSONObject(response.body!!.string()).optJSONArray("files") ?: return null
             return if (files.length() > 0) files.getJSONObject(0).getString("id") else null
         }
@@ -260,7 +262,7 @@ object DriveBackupManager {
             .post(body)
             .build()
         http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw Exception("فشل إنشاء ملف النسخة: ${response.code}")
+            if (!response.isSuccessful) throw Exception(I18n.s(R.string.couldnt_create_backup_file, response.code))
         }
     }
 
@@ -271,7 +273,7 @@ object DriveBackupManager {
             .patch(bytes.toRequestBody("application/gzip".toMediaType()))
             .build()
         http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw Exception("فشل تحديث ملف النسخة: ${response.code}")
+            if (!response.isSuccessful) throw Exception(I18n.s(R.string.couldnt_update_backup_file, response.code))
         }
     }
 

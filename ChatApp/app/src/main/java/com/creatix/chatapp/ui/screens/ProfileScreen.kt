@@ -47,6 +47,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.creatix.chatapp.ui.theme.chatSwitchColors
+import com.creatix.chatapp.i18n.I18n
+import com.creatix.chatapp.R
 
 /**
  * صفحة "الملف الشخصي": بتتفتح من زرار التلات نقط في قائمة المحادثات.
@@ -88,19 +90,19 @@ fun ProfileScreen(
 
     val displayName = myProfile?.displayName?.ifBlank { null }
         ?: authViewModel.currentDisplayName?.ifBlank { null }
-        ?: "أنا"
+        ?: I18n.s(R.string.me)
     val photoUrl = myProfile?.photoUrl.orEmpty()
 
     Scaffold(
         topBar = {
             Box(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
                 TopAppBar(
-                    title = { Text("حسابي", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 20.sp) },
+                    title = { Text(I18n.s(R.string.account), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 20.sp) },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     navigationIcon = {
                         com.creatix.chatapp.ui.components.TipIconButton(
                             com.creatix.chatapp.R.drawable.ic_app_back,
-                            "رجوع",
+                            I18n.s(R.string.back),
                             onBack,
                             tint = MaterialTheme.colorScheme.onSurface
                         )
@@ -108,7 +110,7 @@ fun ProfileScreen(
                     actions = {
                         com.creatix.chatapp.ui.components.TipIconButton(
                             com.creatix.chatapp.R.drawable.ic_app_pencil,
-                            "تعديل الملف",
+                            I18n.s(R.string.edit_profile),
                             {
                                 pickPhotoLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                             },
@@ -188,7 +190,7 @@ fun ProfileScreen(
                             if (isUploadingPhoto) {
                                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = com.creatix.chatapp.ui.theme.OnDark)
                             } else {
-                                Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_camera), contentDescription = "غيّر صورة البروفايل", tint = com.creatix.chatapp.ui.theme.OnDark, modifier = Modifier.size(20.dp))
+                                Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_camera), contentDescription = I18n.s(R.string.change_profile_photo), tint = com.creatix.chatapp.ui.theme.OnDark, modifier = Modifier.size(20.dp))
                             }
                         }
                     }
@@ -223,9 +225,9 @@ fun ProfileScreen(
                         backupMessage = try {
                             val n = DriveBackupManager.backupNow(context, myUid)
                             lastBackupAt = DriveBackupManager.lastBackupAt(context)
-                            "اتعملت نسخة من $n رسالة"
+                            I18n.s(R.string.backed_up_messages, n)
                         } catch (e: Exception) {
-                            "فشل النسخ: ${friendlyError(e)}"
+                            I18n.s(R.string.backup_failed, friendlyError(e))
                         }
                         backupBusy = false
                     }
@@ -235,9 +237,9 @@ fun ProfileScreen(
             // ---- بطاقة الحساب: صفوف بأيقونة وسهم زي الموكاب، وكل صف بيفتح تفاصيله في شيت ----
             var sheet by remember { mutableStateOf("") }
             val themeLabel = when (com.creatix.chatapp.util.ThemePrefs.mode) {
-                1 -> "فاتح"
-                2 -> "داكن"
-                else -> "زي النظام"
+                1 -> I18n.s(R.string.light)
+                2 -> I18n.s(R.string.dark)
+                else -> I18n.s(R.string.system)
             }
             ProfileAccountRows(themeLabel = themeLabel, onRow = { sheet = it })
             if (sheet.isNotEmpty()) {
@@ -252,13 +254,14 @@ fun ProfileScreen(
                     ) {
                         Text(
                             when (sheet) {
-                                "notif" -> "الإشعارات"
-                                "privacy" -> "الخصوصية"
+                                "notif" -> I18n.s(R.string.notifications_2)
+                                "privacy" -> I18n.s(R.string.privacy)
                                 "look" -> androidx.compose.ui.res.stringResource(com.creatix.chatapp.R.string.settings_appearance)
-                                "storage" -> "المساحة والتخزين"
-                                "security" -> "الأمان"
-                                "about" -> "عن التطبيق"
-                                else -> "سجل المكالمات"
+                                "storage" -> I18n.s(R.string.storage)
+                                "security" -> I18n.s(R.string.security)
+                                "about" -> I18n.s(R.string.about)
+                                "lang" -> com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.app_language)
+                                else -> I18n.s(R.string.call_log)
                             },
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp,
@@ -280,6 +283,7 @@ fun ProfileScreen(
                                 E2eeCard()
                             }
                             "about" -> AboutCard()
+                            "lang" -> LanguageCard()
                             else -> CallLogCard()
                         }
                         Spacer(Modifier.height(28.dp))
@@ -291,7 +295,7 @@ fun ProfileScreen(
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "النسخ الاحتياطي (Google Drive)",
+                            I18n.s(R.string.backup_google_drive),
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f)
                         )
@@ -308,12 +312,12 @@ fun ProfileScreen(
                         })
                     }
                     Text(
-                        "نسخة من رسايلك في مجلد مخفي في حسابك على Google Drive، بترجعها لو التليفون ضاع أو اتفرمت.",
+                        I18n.s(R.string.copy_messages_in_hidden_folder_in_google),
                         style = MaterialTheme.typography.bodySmall
                     )
                     if (lastBackupAt > 0) {
                         Text(
-                            "آخر نسخة: " + android.text.format.DateFormat.format("yyyy-MM-dd hh:mm a", lastBackupAt),
+                            I18n.s(R.string.last_backup) + com.creatix.chatapp.i18n.Bidi.ltr(android.text.format.DateFormat.format("yyyy-MM-dd hh:mm a", lastBackupAt).toString()),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -328,14 +332,14 @@ fun ProfileScreen(
                                     backupMessage = try {
                                         val n = DriveBackupManager.backupNow(context, myUid)
                                         lastBackupAt = DriveBackupManager.lastBackupAt(context)
-                                        "اتعملت نسخة من $n رسالة"
+                                        I18n.s(R.string.backed_up_messages, n)
                                     } catch (e: Exception) {
-                                        "فشل النسخ: ${friendlyError(e)}"
+                                        I18n.s(R.string.backup_failed, friendlyError(e))
                                     }
                                     backupBusy = false
                                 }
                             }
-                        ) { Text(if (backupBusy) "جاري النسخ..." else "انسخ الآن") }
+                        ) { Text(if (backupBusy) I18n.s(R.string.backing_up) else I18n.s(R.string.back_up_now)) }
                         TextButton(
                             enabled = !backupBusy && DriveBackupManager.signedInAccount(context) != null,
                             onClick = {
@@ -343,14 +347,14 @@ fun ProfileScreen(
                                     backupBusy = true
                                     backupMessage = try {
                                         val n = DriveBackupManager.restoreNow(context)
-                                        if (n == null) "مفيش نسخة احتياطية على Drive" else "اتسترجعت $n رسالة"
+                                        if (n == null) I18n.s(R.string.no_backup_drive) else I18n.s(R.string.restored_messages, n)
                                     } catch (e: Exception) {
-                                        "فشل الاسترجاع: ${friendlyError(e)}"
+                                        I18n.s(R.string.restore_failed, friendlyError(e))
                                     }
                                     backupBusy = false
                                 }
                             }
-                        ) { Text("استرجاع") }
+                        ) { Text(I18n.s(R.string.restore)) }
                     }
                 }
             }
@@ -364,14 +368,14 @@ fun ProfileScreen(
             if (showDelete) {
                 AlertDialog(
                     onDismissRequest = { if (!delBusy) showDelete = false },
-                    title = { Text("حذف الحساب نهائيًا؟") },
+                    title = { Text(I18n.s(R.string.delete_account_good)) },
                     text = {
                         Column {
-                            Text("هيتمسح حسابك وأصحابك ورسايلك اللي على التليفون، ومينفعش ترجعه. اليوزرنيم بيفضل محجوز. اكتب الباسورد للتأكيد.")
+                            Text(I18n.s(R.string.account_friends_messages_phone_will))
                             Spacer(Modifier.height(8.dp))
                             OutlinedTextField(
                                 value = delPassword, onValueChange = { delPassword = it },
-                                label = { Text("الباسورد") }, singleLine = true,
+                                label = { Text(I18n.s(R.string.password)) }, singleLine = true,
                                 visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
                             )
                             delError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -384,13 +388,13 @@ fun ProfileScreen(
                                 delBusy = false
                                 if (err == null) { showDelete = false; onLoggedOut() } else delError = err
                             }
-                        }) { Text("احذف", color = MaterialTheme.colorScheme.error) }
+                        }) { Text(I18n.s(R.string.delete_3), color = MaterialTheme.colorScheme.error) }
                     },
-                    dismissButton = { TextButton(enabled = !delBusy, onClick = { showDelete = false }) { Text("إلغاء") } }
+                    dismissButton = { TextButton(enabled = !delBusy, onClick = { showDelete = false }) { Text(I18n.s(R.string.cancel)) } }
                 )
             }
             TextButton(onClick = { delPassword = ""; delError = null; showDelete = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("حذف الحساب", color = MaterialTheme.colorScheme.error)
+                Text(I18n.s(R.string.delete_account), color = MaterialTheme.colorScheme.error)
             }
 
             Button(
@@ -407,7 +411,7 @@ fun ProfileScreen(
             ) {
                 Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_fwd), contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("تسجيل الخروج", fontWeight = FontWeight.SemiBold)
+                Text(I18n.s(R.string.sign_out_2), fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -447,46 +451,46 @@ private fun PrivacyCard(myUid: String) {
     }
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text("الخصوصية", fontWeight = FontWeight.SemiBold)
-            row("إخفاء متصل الآن", hideOnline) { hideOnline = it; save("hideOnline", it) }
+            Text(I18n.s(R.string.privacy), fontWeight = FontWeight.SemiBold)
+            row(I18n.s(R.string.hide_online), hideOnline) { hideOnline = it; save("hideOnline", it) }
             // آخر ظهور: بيخفي اللي هو شايفه من الآخرين، وبيوقف بث آخر ظهوره هو كمان
-            row("إخفاء آخر ظهور", hideLastSeen) {
+            row(I18n.s(R.string.hide_last_seen), hideLastSeen) {
                 hideLastSeen = it
                 save("hideLastSeen", it)
                 com.creatix.chatapp.util.LookPrefs.setShowLastSeen(ctx, !it)
             }
-            row("إيقاف علامة \"تمت القراءة\" عند اللي بيراسلني", noReceipts) { noReceipts = it; save("noReadReceipts", it) }
-            row("إخفاء صورتي عن الأصحاب", hidePhoto) { hidePhoto = it; save("hidePhoto", it) }
-            row("محدش يضيفني في جروب", noGroupAdds) { noGroupAdds = it; save("noGroupAdds", it) }
-            Text("الإعدادات دي بيحترمها التطبيق عند أصحابك.", style = MaterialTheme.typography.bodySmall)
+            row(I18n.s(R.string.turn_off_read_receipts_people_messaging), noReceipts) { noReceipts = it; save("noReadReceipts", it) }
+            row(I18n.s(R.string.hide_photo_friends), hidePhoto) { hidePhoto = it; save("hidePhoto", it) }
+            row(I18n.s(R.string.no_one_can_add_group), noGroupAdds) { noGroupAdds = it; save("noGroupAdds", it) }
+            Text(I18n.s(R.string.app_respects_these_settings_friends_side), style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = {
                 showBlocked = true
                 db.collection("users").document(myUid).collection("blocked").get().addOnSuccessListener { s ->
                     blocked = s.documents.map { it.id to (it.getString("name") ?: "") }
                 }
-            }) { Text("المحظورين") }
+            }) { Text(I18n.s(R.string.blocked)) }
         }
     }
 
     if (showBlocked) {
         AlertDialog(
             onDismissRequest = { showBlocked = false },
-            title = { Text("المحظورين") },
+            title = { Text(I18n.s(R.string.blocked)) },
             text = {
                 Column {
-                    if (blocked.isEmpty()) Text("مفيش حد محظور")
+                    if (blocked.isEmpty()) Text(I18n.s(R.string.no_one_blocked))
                     blocked.forEach { (uid, name) ->
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            Text(name.ifBlank { "مستخدم محظور" }, modifier = Modifier.weight(1f))
+                            Text(name.ifBlank { I18n.s(R.string.blocked_user) }, modifier = Modifier.weight(1f))
                             TextButton(onClick = {
                                 db.collection("users").document(myUid).collection("blocked").document(uid).delete()
                                 blocked = blocked.filter { it.first != uid }
-                            }) { Text("إلغاء الحظر") }
+                            }) { Text(I18n.s(R.string.unblock)) }
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showBlocked = false }) { Text("إغلاق") } }
+            confirmButton = { TextButton(onClick = { showBlocked = false }) { Text(I18n.s(R.string.close)) } }
         )
     }
 }
@@ -502,15 +506,15 @@ internal fun NotificationSwitchRows(
     onHide: (Boolean) -> Unit
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Text("إشعارات الرسايل", modifier = Modifier.weight(1f))
+        Text(I18n.s(R.string.message_notifications), modifier = Modifier.weight(1f))
         Switch(colors = chatSwitchColors(), checked = msgOn, onCheckedChange = onMsg)
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Text("إشعارات الجروبات", modifier = Modifier.weight(1f))
+        Text(I18n.s(R.string.group_notifications_2), modifier = Modifier.weight(1f))
         Switch(colors = chatSwitchColors(), checked = grpOn, onCheckedChange = onGrp)
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Text("إخفاء نص الرسالة في الإشعار", modifier = Modifier.weight(1f))
+        Text(I18n.s(R.string.hide_message_text_in_notifications), modifier = Modifier.weight(1f))
         Switch(colors = chatSwitchColors(), checked = hide, onCheckedChange = onHide)
     }
 }
@@ -524,13 +528,13 @@ private fun CallRingtoneCard() {
     var ringLabel by remember { mutableStateOf(com.creatix.chatapp.call.CallRingtoneStore.label(ringCtx)) }
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text("نغمة المكالمات", fontWeight = FontWeight.SemiBold)
+            Text(I18n.s(R.string.call_ringtone), fontWeight = FontWeight.SemiBold)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("نغمة الرنين: $ringLabel", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = { showRingtones = true }) { Text("تغيير") }
+                Text(I18n.s(R.string.ringtone_2, ringLabel), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = { showRingtones = true }) { Text(I18n.s(R.string.change_2)) }
             }
             Text(
-                "الافتراضي نغمة Chatapp، وتقدر تغيّرها لأي نغمة على تليفونك. الرنة بتحترم الوضع الصامت والاهتزاز: لو التليفون صامت مش هترن.",
+                I18n.s(R.string.default_chatapp_tone_can_change_any_tone),
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -539,7 +543,7 @@ private fun CallRingtoneCard() {
         val ringList = remember { com.creatix.chatapp.call.CallRingtoneStore.available(ringCtx) }
         AlertDialog(
             onDismissRequest = { showRingtones = false },
-            title = { Text("نغمة رنين المكالمات") },
+            title = { Text(I18n.s(R.string.call_ringtone_2)) },
             text = {
                 Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
                     ringList.forEach { pair ->
@@ -559,9 +563,9 @@ private fun CallRingtoneCard() {
                     com.creatix.chatapp.call.CallRingtoneStore.clear(ringCtx)
                     ringLabel = com.creatix.chatapp.call.CallRingtoneStore.label(ringCtx)
                     showRingtones = false
-                }) { Text("الرنة الافتراضية") }
+                }) { Text(I18n.s(R.string.default_tone)) }
             },
-            dismissButton = { TextButton(onClick = { showRingtones = false }) { Text("إغلاق") } }
+            dismissButton = { TextButton(onClick = { showRingtones = false }) { Text(I18n.s(R.string.close)) } }
         )
     }
 }
@@ -575,7 +579,7 @@ internal fun NotificationsCard() {
     var hide by remember { mutableStateOf(com.creatix.chatapp.util.NotifPrefs.hideContent(ctx)) }
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text("الإشعارات (على الجهاز ده)", fontWeight = FontWeight.SemiBold)
+            Text(I18n.s(R.string.notifications_phone), fontWeight = FontWeight.SemiBold)
             NotificationSwitchRows(
                 msgOn = msgOn, onMsg = { msgOn = it; com.creatix.chatapp.util.NotifPrefs.set(ctx, "messages", it) },
                 grpOn = grpOn, onGrp = { grpOn = it; com.creatix.chatapp.util.NotifPrefs.set(ctx, "groups", it) },
@@ -621,6 +625,53 @@ internal fun MailAppCard() {
     }
 }
 
+/**
+ * لغة التطبيق: عربي (الافتراضي) أو إنجليزي.
+ * بتتحفظ على الجهاز، والتطبيق كله بيعيد رسم نفسه على طول من غير ما يتقفل.
+ */
+@Composable
+internal fun LanguageCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var current by remember { mutableStateOf(com.creatix.chatapp.i18n.I18n.current()) }
+    fun pick(code: String) {
+        com.creatix.chatapp.i18n.I18n.set(ctx, code)
+        current = com.creatix.chatapp.i18n.I18n.current()
+    }
+    AppCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.app_language),
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(6.dp))
+            LanguageOption(
+                com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.language_arabic),
+                current == com.creatix.chatapp.i18n.I18n.AR
+            ) { pick(com.creatix.chatapp.i18n.I18n.AR) }
+            LanguageOption(
+                com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.language_english),
+                current == com.creatix.chatapp.i18n.I18n.EN
+            ) { pick(com.creatix.chatapp.i18n.I18n.EN) }
+            Text(
+                com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.language_note),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
+
+/** صف اختيار لغة: اسم اللغة بلغتها نفسها + علامة صح على المختار */
+@Composable
+private fun LanguageOption(label: String, selected: Boolean, onPick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onPick() }.padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = onPick)
+        Text(label, modifier = Modifier.weight(1f).padding(start = 6.dp), style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
 /** عن التطبيق: الإصدار والدعوة وسياسة الخصوصية. قسم لوحده، مش جوه المظهر. */
 @Composable
 internal fun AboutCard() {
@@ -628,7 +679,7 @@ internal fun AboutCard() {
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Spacer(Modifier.height(8.dp))
-            Text("عن التطبيق", fontWeight = FontWeight.SemiBold)
+            Text(I18n.s(R.string.about), fontWeight = FontWeight.SemiBold)
             val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }
             Text(ctx.getString(com.creatix.chatapp.R.string.app_version, ver), style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = {
@@ -636,12 +687,12 @@ internal fun AboutCard() {
                     type = "text/plain"
                     putExtra(android.content.Intent.EXTRA_TEXT, ctx.getString(com.creatix.chatapp.R.string.invite_friend_text, "https://github.com/amrezo134/chatapp-downloads/releases/latest"))
                 }
-                ctx.startActivity(android.content.Intent.createChooser(send, "ادعُ صديق").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-            }) { Text("ادعُ صديق") }
+                ctx.startActivity(android.content.Intent.createChooser(send, I18n.s(R.string.invite_friend)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }) { Text(I18n.s(R.string.invite_friend)) }
             TextButton(onClick = {
                 ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
                     android.net.Uri.parse("https://creatix-chat.pages.dev/privacy")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-            }) { Text("سياسة الخصوصية") }
+            }) { Text(I18n.s(R.string.privacy_policy)) }
         }
     }
 }
@@ -675,7 +726,7 @@ internal fun AppearanceCard() {
 
             Spacer(Modifier.height(16.dp))
             Text(
-                "لون التطبيق",
+                I18n.s(R.string.app_color),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -710,14 +761,14 @@ internal fun AppearanceCard() {
                                 modifier = Modifier.size(16.dp)
                             )
                         }
-                        Text(androidx.compose.ui.res.stringResource(ch.nameRes), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(ch.name, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
 
             Spacer(Modifier.height(14.dp))
             Text(
-                "لون فقاعة الرسايل اللي بتبعتها",
+                I18n.s(R.string.bubble_color_messages_send),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -725,7 +776,7 @@ internal fun AppearanceCard() {
             val bubbleDark = com.creatix.chatapp.ui.theme.appIsDark()
             val bubbleNow = com.creatix.chatapp.util.BubblePrefs.color
             FlowRow {
-                listOf(0 to "الافتراضي", 1 to "بمبي", 2 to "أزرق", 3 to "أخضر").forEach { (v, label) ->
+                listOf(0 to I18n.s(R.string.default_value), 1 to I18n.s(R.string.pink), 2 to I18n.s(R.string.blue), 3 to I18n.s(R.string.green)).forEach { (v, label) ->
                     val picked = bubbleNow == v
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -777,17 +828,17 @@ private fun LookCard() {
     val wp = com.creatix.chatapp.util.LookPrefs.wallpaper
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text("حجم الخط", fontWeight = FontWeight.SemiBold)
+            Text(I18n.s(R.string.font_size), fontWeight = FontWeight.SemiBold)
             FlowRow {
-                listOf(0.85f to "صغير", 1f to "عادي", 1.15f to "كبير", 1.3f to "كبير جدًا").forEach { (v, label) ->
+                listOf(0.85f to I18n.s(R.string.small), 1f to I18n.s(R.string.normal), 1.15f to I18n.s(R.string.large), 1.3f to I18n.s(R.string.extra_large)).forEach { (v, label) ->
                     FilterChip(selected = fs == v, onClick = { com.creatix.chatapp.util.LookPrefs.setFont(ctx, v) },
                         label = { Text(label) }, modifier = Modifier.padding(end = 6.dp))
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text("خلفية الشات", fontWeight = FontWeight.SemiBold)
+            Text(I18n.s(R.string.chat_background), fontWeight = FontWeight.SemiBold)
             FlowRow {
-                listOf(0 to "نمط", 1 to "أخضر", 2 to "أزرق", 3 to "وردي", 4 to "رملي", 5 to "سادة").forEach { (v, label) ->
+                listOf(0 to I18n.s(R.string.pattern), 1 to I18n.s(R.string.green), 2 to I18n.s(R.string.blue), 3 to I18n.s(R.string.pink_2), 4 to I18n.s(R.string.sand), 5 to I18n.s(R.string.plain)).forEach { (v, label) ->
                     FilterChip(selected = wp == v, onClick = { com.creatix.chatapp.util.LookPrefs.setWallpaper(ctx, v) },
                         label = { Text(label) }, modifier = Modifier.padding(end = 4.dp))
                 }
@@ -796,13 +847,13 @@ private fun LookCard() {
             val hasOwn = com.creatix.chatapp.util.Wallpapers.hasGlobal(ctx)
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text(
-                    if (hasOwn) "فيه صورة خلفية خاصة بيك" else "تقدر تحط صورة من معرضك خلفية لكل الشاتات",
+                    if (hasOwn) I18n.s(R.string.have_own_background_photo) else I18n.s(R.string.can_use_photo_gallery_background_all_chats),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = { showWallpaperPicker = true }) {
-                    Text(if (hasOwn) "تغيير الصورة" else "صورة من المعرض")
+                    Text(if (hasOwn) I18n.s(R.string.change_photo_2) else I18n.s(R.string.photo_gallery))
                 }
             }
             if (showWallpaperPicker) WallpaperPickerDialog(null) { showWallpaperPicker = false }
@@ -825,38 +876,38 @@ private fun CallLogCard() {
     var version by remember { mutableStateOf(0) }
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text("سجل المكالمات", fontWeight = FontWeight.SemiBold)
-            TextButton(onClick = { open = true }) { Text("افتح السجل") }
+            Text(I18n.s(R.string.call_log), fontWeight = FontWeight.SemiBold)
+            TextButton(onClick = { open = true }) { Text(I18n.s(R.string.open_log)) }
         }
     }
     if (open) {
         val items = remember(version) { com.creatix.chatapp.call.CallLog.all(ctx) }
         AlertDialog(
             onDismissRequest = { open = false },
-            title = { Text("سجل المكالمات") },
+            title = { Text(I18n.s(R.string.call_log)) },
             text = {
-                if (items.isEmpty()) Text("مفيش مكالمات لسه")
+                if (items.isEmpty()) Text(I18n.s(R.string.no_calls_yet))
                 else androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     items(items.size) { i ->
                         val e = items[i]
                         val arrow = if (e.incoming) "" else ""
-                        val kind = if (e.video) "فيديو" else "صوت"
+                        val kind = if (e.video) I18n.s(R.string.video) else I18n.s(R.string.voice)
                         val res = when (e.outcome) {
                             "done" -> "${e.durationSec / 60}:${"%02d".format(e.durationSec % 60)}"
-                            "missed" -> "فاتتك"
-                            "declined" -> "رفضتها"
-                            else -> "مفيش رد"
+                            "missed" -> I18n.s(R.string.missed)
+                            "declined" -> I18n.s(R.string.declined_2)
+                            else -> I18n.s(R.string.no_answer)
                         }
                         Column(Modifier.padding(vertical = 6.dp)) {
-                            Text("$arrow ${e.peerName.ifBlank { "؟" }} ($kind) - $res",
+                            Text("$arrow ${e.peerName.ifBlank { I18n.s(R.string.unknown_name) }} ($kind) - $res",
                                 color = if (e.outcome == "missed") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                            Text(android.text.format.DateFormat.format("yyyy-MM-dd hh:mm a", e.at).toString(), style = MaterialTheme.typography.bodySmall)
+                            Text(com.creatix.chatapp.i18n.Bidi.ltr(android.text.format.DateFormat.format("yyyy-MM-dd hh:mm a", e.at).toString()), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { open = false }) { Text("إغلاق") } },
-            dismissButton = { TextButton(onClick = { com.creatix.chatapp.call.CallLog.clear(ctx); version++ }) { Text("مسح السجل") } }
+            confirmButton = { TextButton(onClick = { open = false }) { Text(I18n.s(R.string.close)) } },
+            dismissButton = { TextButton(onClick = { com.creatix.chatapp.call.CallLog.clear(ctx); version++ }) { Text(I18n.s(R.string.clear_log)) } }
         )
     }
 }
@@ -866,19 +917,27 @@ private fun CallLogCard() {
 internal fun ProfileAccountRows(themeLabel: String, onRow: (String) -> Unit) {
     com.creatix.chatapp.ui.components.AppCard {
         Column(Modifier.padding(vertical = 4.dp)) {
-            ProfileRow(com.creatix.chatapp.R.drawable.ic_app_bell, "الإشعارات") { onRow("notif") }
+            ProfileRow(com.creatix.chatapp.R.drawable.ic_app_bell, I18n.s(R.string.notifications_2)) { onRow("notif") }
             ProfileDivider()
-            ProfileRow(com.creatix.chatapp.R.drawable.ic_app_lock, "الخصوصية") { onRow("privacy") }
+            ProfileRow(com.creatix.chatapp.R.drawable.ic_app_lock, I18n.s(R.string.privacy)) { onRow("privacy") }
             ProfileDivider()
             ProfileRow(com.creatix.chatapp.R.drawable.ic_app_moon, androidx.compose.ui.res.stringResource(com.creatix.chatapp.R.string.settings_appearance), themeLabel) { onRow("look") }
             ProfileDivider()
-            ProfileRow(com.creatix.chatapp.R.drawable.ic_app_folder, "المساحة والتخزين") { onRow("storage") }
+            ProfileRow(com.creatix.chatapp.R.drawable.ic_app_folder, I18n.s(R.string.storage)) { onRow("storage") }
             ProfileDivider()
-            ProfileRow(com.creatix.chatapp.R.drawable.ic_app_shield, "الأمان") { onRow("security") }
+            ProfileRow(com.creatix.chatapp.R.drawable.ic_app_shield, I18n.s(R.string.security)) { onRow("security") }
             ProfileDivider()
-            ProfileRow(com.creatix.chatapp.R.drawable.ic_app_phone, "سجل المكالمات") { onRow("calls") }
+            ProfileRow(com.creatix.chatapp.R.drawable.ic_app_phone, I18n.s(R.string.call_log)) { onRow("calls") }
             ProfileDivider()
-            ProfileRow(com.creatix.chatapp.R.drawable.ic_app_info, "عن التطبيق") { onRow("about") }
+            ProfileRow(
+                com.creatix.chatapp.R.drawable.ic_app_globe,
+                com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.app_language),
+                if (com.creatix.chatapp.i18n.I18n.current() == com.creatix.chatapp.i18n.I18n.EN)
+                    com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.language_english)
+                else com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.language_arabic)
+            ) { onRow("lang") }
+            ProfileDivider()
+            ProfileRow(com.creatix.chatapp.R.drawable.ic_app_info, I18n.s(R.string.about)) { onRow("about") }
         }
     }
 }

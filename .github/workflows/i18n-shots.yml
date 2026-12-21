@@ -4,7 +4,7 @@ name: i18n shots (branch only)
 on:
   # مؤقتًا: بيتشغّل مع أي دفعة على فرع اللغة (workflow_dispatch مش متاح قبل ما الملف يوصل الفرع الافتراضي)
   push:
-    branches: [ feat/i18n-286 ]
+    branches: [ feat/i18n-286, feat/en-review ]
   workflow_dispatch:
 
 permissions:

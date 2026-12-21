@@ -1,5 +1,6 @@
 package com.creatix.chatapp.ui.components
 
+import com.creatix.chatapp.i18n.I18n
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -67,25 +68,25 @@ fun FullScreenCallSettingRow(
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    stringResource(R.string.call_fullscreen_title),
+                    I18n.s(R.string.call_fullscreen_title),
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    if (allowed) stringResource(R.string.call_fullscreen_allowed)
-                    else stringResource(R.string.call_fullscreen_blocked),
+                    if (allowed) I18n.s(R.string.call_fullscreen_allowed)
+                    else I18n.s(R.string.call_fullscreen_blocked),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (allowed) MaterialTheme.colorScheme.onSurfaceVariant
                     else MaterialTheme.colorScheme.error
                 )
             }
             TextButton(onClick = onOpenSettings) {
-                Text(stringResource(R.string.call_fullscreen_open))
+                Text(I18n.s(R.string.call_fullscreen_open))
             }
         }
         Text(
-            stringResource(R.string.call_fullscreen_hint),
+            I18n.s(R.string.call_fullscreen_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

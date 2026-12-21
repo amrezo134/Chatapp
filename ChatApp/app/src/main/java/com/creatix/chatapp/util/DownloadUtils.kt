@@ -31,7 +31,7 @@ fun fileNameFromUrl(url: String, fallback: String): String = fallback
 private fun sanitizeFileName(name: String): String {
     val ext = name.substringAfterLast('.', "").filter { it.isLetterOrDigit() }.take(5).lowercase()
     val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
-    return "Chatapp-$stamp" + if (ext.isNotEmpty()) ".$ext" else ""
+    return "RASL-$stamp" + if (ext.isNotEmpty()) ".$ext" else ""
 }
 
 /** بينزل الملف فعليًا عن طريق DownloadManager (بيظهر في شريط الإشعارات وفي مجلد "التنزيلات") */
@@ -53,7 +53,7 @@ fun downloadFileToDevice(context: Context, url: String, fileName: String) {
     }
     try {
         val request = DownloadManager.Request(Uri.parse(url))
-            .setTitle("Chatapp")
+            .setTitle(com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.app_name))
             .setDescription(I18n.s(R.string.downloading_file))
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, safeName)

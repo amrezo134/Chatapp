@@ -70,16 +70,16 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
                 val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 val channel = NotificationChannel(
                     CHANNEL_ID,
-                    context.getString(com.creatix.chatapp.R.string.channel_messages),
+                    I18n.s(R.string.channel_messages),
                     NotificationManager.IMPORTANCE_HIGH
                 )
                 manager.createNotificationChannel(channel)
                 val attrs = android.media.AudioAttributes.Builder()
                     .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).build()
                 listOf(
-                    Triple("chat_snd_1", context.getString(com.creatix.chatapp.R.string.channel_messages_ringtone), android.media.RingtoneManager.TYPE_RINGTONE),
-                    Triple("chat_snd_2", context.getString(com.creatix.chatapp.R.string.channel_messages_alarm), android.media.RingtoneManager.TYPE_ALARM),
-                    Triple("chat_snd_3", context.getString(com.creatix.chatapp.R.string.channel_messages_silent), -1)
+                    Triple("chat_snd_1", I18n.s(R.string.channel_messages_ringtone), android.media.RingtoneManager.TYPE_RINGTONE),
+                    Triple("chat_snd_2", I18n.s(R.string.channel_messages_alarm), android.media.RingtoneManager.TYPE_ALARM),
+                    Triple("chat_snd_3", I18n.s(R.string.channel_messages_silent), -1)
                 ).forEach { (id, name, type) ->
                     val ch = NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH)
                     if (type == -1) { ch.setSound(null, null); ch.enableVibration(true) }
@@ -465,13 +465,13 @@ Log.e("FCM", "notify() failed: ${e.javaClass.simpleName} - ${friendlyError(e)}",
         pendingMessages.values.forEach { lines ->
             lines.lastOrNull()?.let { style.addLine(it) }
         }
-        style.setBigContentTitle(getString(R.string.app_name))
+        style.setBigContentTitle(I18n.s(R.string.app_name))
             .setSummaryText(if (conversations > 0) "$conversations" else "")
         val summary = NotificationCompat.Builder(this, channelFor(this, "summary"))
             .setSmallIcon(R.drawable.ic_rasl_notification)
             .setColor(com.creatix.chatapp.util.AccentPrefs.color.toArgb())
             .setStyle(style)
-            .setContentTitle(getString(R.string.app_name))
+            .setContentTitle(I18n.s(R.string.app_name))
             .setContentIntent(pi)
             .setAutoCancel(true)
             .setGroup(NOTIF_GROUP)

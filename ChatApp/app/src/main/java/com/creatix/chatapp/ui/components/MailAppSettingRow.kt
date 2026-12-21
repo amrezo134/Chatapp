@@ -1,5 +1,6 @@
 package com.creatix.chatapp.ui.components
 
+import com.creatix.chatapp.i18n.I18n
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,14 +32,14 @@ fun MailAppSettingRow(
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    stringResource(R.string.mail_app_row_title),
+                    I18n.s(R.string.mail_app_row_title),
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    if (installed) stringResource(R.string.mail_app_installed)
-                    else stringResource(R.string.mail_app_missing),
+                    if (installed) I18n.s(R.string.mail_app_installed)
+                    else I18n.s(R.string.mail_app_missing),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (installed) MaterialTheme.colorScheme.onSurfaceVariant
                     else MaterialTheme.colorScheme.error
@@ -46,13 +47,13 @@ fun MailAppSettingRow(
             }
             TextButton(onClick = { if (installed) onOpen() else onDownload() }) {
                 Text(
-                    if (installed) stringResource(R.string.mail_app_open)
-                    else stringResource(R.string.mail_app_download)
+                    if (installed) I18n.s(R.string.mail_app_open)
+                    else I18n.s(R.string.mail_app_download)
                 )
             }
         }
         Text(
-            stringResource(R.string.mail_app_row_hint),
+            I18n.s(R.string.mail_app_row_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

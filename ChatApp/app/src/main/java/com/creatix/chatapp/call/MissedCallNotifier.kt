@@ -1,5 +1,6 @@
 package com.creatix.chatapp.call
 
+import com.creatix.chatapp.i18n.I18n
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -30,10 +31,10 @@ object MissedCallNotifier {
             if (nm.getNotificationChannel(CHANNEL_ID) == null) {
                 val ch = NotificationChannel(
                     CHANNEL_ID,
-                    context.getString(R.string.channel_missed_calls),
+                    I18n.s(R.string.channel_missed_calls),
                     NotificationManager.IMPORTANCE_DEFAULT
                 ).apply {
-                    description = context.getString(R.string.channel_missed_calls_desc)
+                    description = I18n.s(R.string.channel_missed_calls_desc)
                 }
                 nm.createNotificationChannel(ch)
             }
@@ -59,7 +60,7 @@ object MissedCallNotifier {
         val text = context.resources.getQuantityString(R.plurals.missed_calls, count, count)
         val n = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_rasl_notification)
-            .setContentTitle(peerName.ifBlank { context.getString(R.string.app_name) })
+            .setContentTitle(peerName.ifBlank { I18n.s(R.string.app_name) })
             .setContentText(text)
             .setAutoCancel(true)
             .setContentIntent(pi)

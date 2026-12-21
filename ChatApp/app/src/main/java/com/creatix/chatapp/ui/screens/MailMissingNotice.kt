@@ -1,5 +1,6 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.i18n.I18n
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
@@ -23,11 +24,11 @@ fun MailMissingNotice(installed: Boolean) {
     val ctx = LocalContext.current
     Spacer(Modifier.height(10.dp))
     Text(
-        stringResource(R.string.mail_missing_notice),
+        I18n.s(R.string.mail_missing_notice),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.error
     )
     TextButton(onClick = { MailApp.openDownloadPage(ctx) }) {
-        Text(stringResource(R.string.mail_download_button))
+        Text(I18n.s(R.string.mail_download_button))
     }
 }

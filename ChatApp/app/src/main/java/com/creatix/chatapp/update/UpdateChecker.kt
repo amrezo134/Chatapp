@@ -114,7 +114,7 @@ object UpdateChecker {
         }
     }
 
-    private fun fileName(info: UpdateInfo) = "Chatapp-${info.versionName}.apk"
+    private fun fileName(info: UpdateInfo) = "RASL-${info.versionName}.apk"
 
     /** بيبدأ التحميل بمحمّل التحميل بتاع النظام. بيرجع رقم التحميل أو null لو فشل. */
     fun startDownload(context: Context, info: UpdateInfo): Long? = try {
@@ -176,7 +176,7 @@ object UpdateChecker {
         try {
             val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: return
             dir.listFiles()?.forEach { f ->
-                if (f.isFile && f.name.startsWith("Chatapp-") && f.name.endsWith(".apk") && f.absolutePath != keep?.absolutePath) {
+                if (f.isFile && (f.name.startsWith("RASL-") || f.name.startsWith("Chatapp-")) && f.name.endsWith(".apk") && f.absolutePath != keep?.absolutePath) {
                     f.delete()
                 }
             }

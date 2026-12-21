@@ -22,6 +22,29 @@ fun friendlyError(e: Throwable?, fallback: String = I18n.s(R.string.something_we
         q = q.cause
     }
     val msg = e?.message.orEmpty()
-    // رسائلنا إحنا بالعربي بنسيبها، أي نص إنجليزي تقني بنبدله بالرسالة العامة
-    return if (msg.any { it in '\u0600'..'\u06FF' } && msg.length < 160) msg else fallback
+    val hasArabic = msg.any { it in '\u0600'..'\u06FF' }
+    if (!hasArabic || msg.length >= 160) return fallback
+    // في العربي بنسيب رسايلنا زي ما هي
+    if (I18n.current() == I18n.AR) return msg
+    // في الإنجليزي: بنترجم الرسايل المعروفة، وأي نص عربي تاني بياخد الرسالة العامة
+    return arabicServerMessage(msg) ?: fallback
+}
+
+/**
+ * رسايل السيرفر (الـ Worker) بتيجي عربي، ولو التطبيق إنجليزي مينفعش تظهر عربي.
+ * بنطابق الكلمات المفتاحية ونرجّع النص الإنجليزي المقابل، أو null لو مش معروفة.
+ */
+private fun arabicServerMessage(msg: String): String? = when {
+    msg.contains("حجم الملف") || msg.contains("كبير") -> I18n.s(R.string.file_bigger_than_20_mb)
+    msg.contains("الحد اليومي") || msg.contains("وصلت للحد") -> I18n.s(R.string.daily_voice_limit_used_up_wait_bit_try)
+    msg.contains("كتير") || msg.contains("استنى") || msg.contains("حاول بعد") || msg.contains("جرب بعد") ||
+        msg.contains("شوية") -> I18n.s(R.string.sent_too_many_notifications_wait_bit_try)
+    msg.contains("مش جاهزة") || msg.contains("الخدمة") -> I18n.s(R.string.voice_isnt_set_up_server_right_now)
+    msg.contains("مش مناسب") || msg.contains("مش لائق") -> I18n.s(R.string.if_sticker_isnt_appropriate_report_after_3)
+    msg.contains("ملصق") || msg.contains("المكتبة") -> I18n.s(R.string.publishing_failed_try_again)
+    msg.contains("الكود") -> I18n.s(R.string.wrong_code)
+    msg.contains("الباسورد") || msg.contains("كلمة المرور") -> I18n.s(R.string.wrong_password)
+    msg.contains("اليوزرنيم") || msg.contains("اسم المستخدم") -> I18n.s(R.string.username_taken_try_another)
+    msg.contains("الحساب") -> I18n.s(R.string.something_went_wrong_try_again_4)
+    else -> null
 }

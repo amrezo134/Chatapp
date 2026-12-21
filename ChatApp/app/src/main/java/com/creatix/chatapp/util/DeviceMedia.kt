@@ -114,13 +114,13 @@ object DeviceMedia {
             if (local.exists() && local.length() > 0L) return@withContext local
             val orig = E2eeMedia.originalFor(local.path)
             if (orig != null) return@withContext download(context, orig, fileName, fileType, onProgress, onError)
-            onError("الملف مش على التليفون، ومفيش نسخة على السيرفر")
+            onError(I18n.s(R.string.dl_file_not_on_phone))
             return@withContext null
         }
         // ٢) ملف مشفّر: لازم ينزل ويفك قبل ما يتحفظ، وإلا بيتحفظ مشفّر ومش بيفتح
         if (E2eeMedia.isEncrypted(url)) {
             val f = E2eeMedia.fetchToFile(context, url, fileName)
-            if (f != null) onProgress(1f) else onError("مش قادر يفك تشفير الملف")
+            if (f != null) onProgress(1f) else onError(I18n.s(R.string.dl_cant_decrypt))
             return@withContext f
         }
         val dest = fileFor(context, url, fileName, fileType)
@@ -133,10 +133,10 @@ object DeviceMedia {
                 if (!r.isSuccessful) {
                     onError(
                         when (r.code) {
-                            401, 403 -> "السيرفر رفض الطلب (${r.code})، جرّب تعمل دخول تاني"
-                            404, 410 -> "الملف مش موجود على السيرفر (${r.code})"
-                            413 -> "الملف كبير أوي"
-                            else -> "السيرفر رجّع خطأ ${r.code}"
+                            401, 403 -> I18n.s(R.string.dl_server_refused, r.code)
+                            404, 410 -> I18n.s(R.string.dl_not_on_server, r.code)
+                            413 -> I18n.s(R.string.dl_too_big)
+                            else -> I18n.s(R.string.dl_server_error, r.code)
                         }
                     )
                     return@withContext null
@@ -161,7 +161,7 @@ object DeviceMedia {
                 }
                 onProgress(1f)
             }
-            if (tmp.length() <= 0L) { tmp.delete(); onError("الملف نزل فاضي"); return@withContext null }
+            if (tmp.length() <= 0L) { tmp.delete(); onError(I18n.s(R.string.dl_empty_file)); return@withContext null }
             if (!tmp.renameTo(dest)) { tmp.copyTo(dest, overwrite = true); tmp.delete() }
             dest
         } catch (e: Exception) {
@@ -169,8 +169,8 @@ object DeviceMedia {
             // الإلغاء مش خطأ: بنرميه زي ما هو عشان الواجهة تعرف إنه اتلغى
             if (e is kotlinx.coroutines.CancellationException) throw e
             onError(
-                if (e is java.io.IOException) "مفيش نت أو الاتصال اتقطع"
-                else "حصل خطأ في التنزيل: " + (e.message ?: e.javaClass.simpleName)
+                if (e is java.io.IOException) I18n.s(R.string.dl_no_network)
+                else I18n.s(R.string.dl_failed_detail, e.message ?: e.javaClass.simpleName)
             )
             null
         }

@@ -1029,4 +1029,14 @@
     <string name="accent_violet">أرجواني</string>
     <string name="accent_burnt_orange">برتقالي محروق</string>
     <string name="accent_rose">وردي</string>
+    <string name="dl_file_not_on_phone">الملف غير موجود على هذا الهاتف ولا توجد نسخة على الخادم</string>
+    <string name="dl_cant_decrypt">لم نتمكن من فك تشفير الملف</string>
+    <string name="dl_server_refused">رفض الخادم الطلب (%1$s)، جرّب تسجيل الدخول مرة أخرى</string>
+    <string name="dl_not_on_server">الملف غير موجود على الخادم (%1$s)</string>
+    <string name="dl_too_big">حجم الملف كبير جدًا</string>
+    <string name="dl_server_error">أعاد الخادم خطأ %1$s</string>
+    <string name="dl_empty_file">الملف الذي نُزّل فارغ</string>
+    <string name="dl_no_network">لا يوجد اتصال بالإنترنت أو انقطع الاتصال</string>
+    <string name="dl_failed_detail">فشل التنزيل: %1$s</string>
+    <string name="download_failed_generic">فشل التنزيل</string>
 </resources>

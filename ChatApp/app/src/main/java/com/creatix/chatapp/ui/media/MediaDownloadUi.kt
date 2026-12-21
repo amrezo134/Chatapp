@@ -186,7 +186,7 @@ fun DownloadableMedia(
                                 } catch (e: kotlinx.coroutines.CancellationException) {
                                     throw e
                                 } catch (e: Exception) {
-                                    error = e.message ?: "حصل خطأ في التنزيل"
+                                    error = e.message ?: com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.R.string.download_failed_generic)
                                     failed = true
                                 } finally {
                                     // مهما حصل، الحلقة مش بتفضل عالقة على الشاشة

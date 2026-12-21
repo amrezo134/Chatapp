@@ -396,15 +396,35 @@ internal fun ImageEditorDialog(
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     var snappedNow by remember { mutableStateOf(false) }
 
-    /** يقرّب الزاوية لأقرب 0/90/180/270 لو قريبة، ويرجّع true لو التصق */
-    fun snapAngle(deg: Float): Pair<Float, Boolean> {
-        val targets = floatArrayOf(0f, 90f, 180f, 270f, 360f, -90f, -180f)
-        var best = deg
-        var snapped = false
-        for (t in targets) {
-            if (Math.abs(deg - t) <= 5f) { best = t % 360f; snapped = true; break }
+    // مغناطيس اللف: الزاوية بتثبت على خط الإرشاد (رأسي/أفقي/مائل) نص ثانية وبعدها بتتحرر
+    // عشان مفيش تقل ولا عضّ في اللف، والخط بيبان بس وقت ما الشئ يوصل ليه
+    var magnetAngle by remember { mutableStateOf(0f) }
+    var magnetUntil by remember { mutableStateOf(0L) }
+    var magnetArmed by remember { mutableStateOf(true) }
+    var guideDeg by remember { mutableStateOf<Float?>(null) }
+
+    /** بيرجّع الزاوية النهائية بعد المغناطيس */
+    fun magnetAngleFor(raw: Float): Float {
+        val targets = floatArrayOf(0f, 45f, 90f, 135f, 180f, 225f, 270f, 315f, 360f, -45f, -90f, -135f, -180f)
+        var best: Float? = null
+        for (t in targets) if (Math.abs(raw - t) <= 2f) { best = ((t % 360f) + 360f) % 360f; break }
+        val now = System.currentTimeMillis()
+        if (now < magnetUntil) { guideDeg = magnetAngle; return magnetAngle }
+        if (best != null && magnetArmed) {
+            magnetAngle = best
+            magnetUntil = now + 500L
+            magnetArmed = false
+            guideDeg = best
+            return best
         }
-        return best to snapped
+        if (best == null) { magnetArmed = true; guideDeg = null }
+        return raw
+    }
+
+    /** توافق مع الاستخدام القديم */
+    fun snapAngle(deg: Float): Pair<Float, Boolean> {
+        val out = magnetAngleFor(deg)
+        return out to (out != deg)
     }
 
     fun undoLast() {
@@ -643,10 +663,9 @@ internal fun ImageEditorDialog(
                                                     } else {
                                                         tg.x = (tg.x + pan.x / dw).coerceIn(0f, 1f)
                                                         tg.y = (tg.y + pan.y / dh).coerceIn(0f, 1f)
-                                                        if (zoom != 1f) tg.size = (tg.size * zoom).coerceIn(0.02f, 0.5f)
+                                                        if (zoom != 1f) tg.size = (tg.size * zoom).coerceIn(0.02f, 20f) // مفيش ليمت للتكبير
                                                         if (rotation != 0f) {
-                                                            val (snapped, _) = snapAngle((tg.rot + rotation) % 360f)
-                                                            tg.rot = snapped
+                                                            tg.rot = magnetAngleFor((tg.rot + rotation) % 360f)
                                                         }
                                                         if (Math.abs(tg.x - 0.5f) < 0.015f) tg.x = 0.5f
                                                         if (Math.abs(tg.y - 0.5f) < 0.015f) tg.y = 0.5f
@@ -664,10 +683,9 @@ internal fun ImageEditorDialog(
                                                     } else {
                                                         tg.x = (tg.x + pan.x / dw).coerceIn(0f, 1f)
                                                         tg.y = (tg.y + pan.y / dh).coerceIn(0f, 1f)
-                                                        if (zoom != 1f) tg.scale = (tg.scale * zoom).coerceIn(0.05f, 1.5f)
+                                                        if (zoom != 1f) tg.scale = (tg.scale * zoom).coerceIn(0.05f, 20f) // مفيش ليمت للتكبير
                                                         if (rotation != 0f) {
-                                                            val (snapped, _) = snapAngle((tg.rot + rotation) % 360f)
-                                                            tg.rot = snapped
+                                                            tg.rot = magnetAngleFor((tg.rot + rotation) % 360f)
                                                         }
                                                         if (Math.abs(tg.x - 0.5f) < 0.015f) tg.x = 0.5f
                                                         if (Math.abs(tg.y - 0.5f) < 0.015f) tg.y = 0.5f

@@ -27,6 +27,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Brush
 import coil.compose.AsyncImage
 import com.creatix.chatapp.viewmodel.ChatViewModel
 import kotlinx.coroutines.Dispatchers
@@ -113,16 +117,28 @@ fun ProfilePhotoScreen(
                 }
             }
 
+            // الاسم فوق على اليمين في العربي (وبيتقلب شمال في الإنجليزي) زي باقي شاشات الصور
             Text(
                 text = displayName,
                 color = com.creatix.chatapp.ui.theme.OnDark,
+                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
+                    .align(Alignment.TopStart)
                     .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Black.copy(alpha = 0.62f), Color.Transparent)
+                        )
+                    )
+                    .statusBarsPadding()
+                    .padding(start = 20.dp, end = 56.dp, top = 14.dp, bottom = 22.dp)
             )
 
             if (canEdit) {
-                Box(modifier = Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 4.dp)) {
+                Box(modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 4.dp, end = 4.dp)) {
                     TipIconButton(R.drawable.ic_app_more, I18n.s(R.string.options), { menuExpanded = true })
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                         DropdownMenuItem(

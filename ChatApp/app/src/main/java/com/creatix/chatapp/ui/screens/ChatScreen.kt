@@ -549,6 +549,7 @@ fun ChatScreen(
                     )
                 },
                 onOpenAllMedia = { showContactProfile = false },
+                onOpenPhoto = { showContactProfile = false; showAvatarPreview = true },
                 onMessage = { showContactProfile = false },
                 onCall = { showContactProfile = false; startCall(context, otherUser, video = false) },
                 onVideoCall = { showContactProfile = false; startCall(context, otherUser, video = true) },
@@ -587,12 +588,7 @@ fun ChatScreen(
         com.creatix.chatapp.ui.screens.AvatarPreviewOverlay(
             name = otherUser.displayName.ifBlank { otherUser.username.ifBlank { otherUser.email } },
             photoUrl = otherUser.photoUrl,
-            isGroup = false,
-            onDismiss = { showAvatarPreview = false },
-            onMessage = { showAvatarPreview = false },
-            onVoiceCall = { startCall(context, otherUser, false) },
-            onVideoCall = { startCall(context, otherUser, true) },
-            onInfo = { showAvatarPreview = false; showContactProfile = true }
+            onDismiss = { showAvatarPreview = false }
         )
     }
 

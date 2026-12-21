@@ -58,6 +58,7 @@ fun ContactProfileContent(
     muted: Boolean,
     onToggleMute: (Boolean) -> Unit,
     onOpenAllMedia: () -> Unit,
+    onOpenPhoto: () -> Unit = {},
     onMessage: () -> Unit,
     onCall: () -> Unit,
     onVideoCall: () -> Unit,
@@ -90,9 +91,9 @@ fun ContactProfileContent(
             if (user.photoUrl.isNotBlank()) {
                 AsyncImage(
                     model = user.photoUrl,
-                    contentDescription = null,
+                    contentDescription = user.displayName,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(116.dp).clip(CircleShape)
+                    modifier = Modifier.size(116.dp).clip(CircleShape).clickable { onOpenPhoto() }
                 )
             } else {
                 Box(

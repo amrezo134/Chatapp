@@ -141,41 +141,20 @@ fun AppNavigation(
     var avatarGroup by remember { mutableStateOf<ChatGroup?>(null) }
     // لو المستخدم طلب «معلومات» من المعاينة: بنفتح الشات وبعدها بروفايل جهة الاتصال الحقيقي
     var openProfileFor by remember { mutableStateOf<String?>(null) }
-    fun startAvatarCall(u: ChatUser, video: Boolean) {
-        if (u.uid.isBlank()) return
-        context.startActivity(
-            com.creatix.chatapp.call.CallActivity.outgoingIntent(
-                context = context,
-                peerUid = u.uid,
-                peerName = u.displayName.ifBlank { u.username.ifBlank { u.email } },
-                peerToken = u.fcmToken,
-                video = video
-            )
-        )
-    }
+    // صورة البروفايل بملء الشاشة: من قايمة الشات أو من صفحة المعلومات
     avatarUser?.let { u ->
         com.creatix.chatapp.ui.screens.AvatarPreviewOverlay(
             name = u.displayName.ifBlank { u.username.ifBlank { u.email } },
             photoUrl = u.photoUrl,
-            isGroup = false,
-            onDismiss = { avatarUser = null },
-            onMessage = { val id = u.uid; avatarUser = null; navController.navigate(Routes.chat(id)) },
-            onVoiceCall = { startAvatarCall(u, false) },
-            onVideoCall = { startAvatarCall(u, true) },
-            onInfo = { avatarUser = null; openProfileFor = u.uid; navController.navigate(Routes.chat(u.uid)) }
+            onDismiss = { avatarUser = null }
         )
     }
     avatarGroup?.let { g ->
         com.creatix.chatapp.ui.screens.AvatarPreviewOverlay(
             name = g.name,
             photoUrl = g.photoUrl,
-            isGroup = true,
             blockScreenshots = false,
-            onDismiss = { avatarGroup = null },
-            onMessage = { val id = g.id; avatarGroup = null; navController.navigate(Routes.customGroup(id)) },
-            onVoiceCall = { },
-            onVideoCall = { },
-            onInfo = { val id = g.id; avatarGroup = null; navController.navigate(Routes.groupInfo(id)) }
+            onDismiss = { avatarGroup = null }
         )
     }
 

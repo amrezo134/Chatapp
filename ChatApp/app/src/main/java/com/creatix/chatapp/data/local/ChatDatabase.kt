@@ -5,13 +5,23 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [MessageEntity::class], version = 2, exportSchema = false)
+@Database(entities = [MessageEntity::class], version = 3, exportSchema = false)
 abstract class ChatDatabase : RoomDatabase() {
 
     abstract fun messageDao(): MessageDao
 
     companion object {
         @Volatile private var instance: ChatDatabase? = null
+
+        /**
+         * 2 -> 3: عمود علامة «اتسلّمت». ترقية حقيقية مش مسح للكاش،
+         * عشان الرسايل اللي السيرفر مسحها بعد الاستلام (serverPruned) تفضل موجودة على التليفون.
+         */
+        private val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE cached_messages ADD COLUMN deliveredToJson TEXT NOT NULL DEFAULT '[]'")
+            }
+        }
 
         /** بتتنادى مرة من MainActivity.onCreate. آمن تتنادى أكتر من مرة. */
         fun init(context: Context) {
@@ -22,7 +32,7 @@ abstract class ChatDatabase : RoomDatabase() {
                         context.applicationContext,
                         ChatDatabase::class.java,
                         "chat_cache.db"
-                    ).fallbackToDestructiveMigration().build()
+                    ).addMigrations(MIGRATION_2_3).fallbackToDestructiveMigration().build()
                 }
             }
         }

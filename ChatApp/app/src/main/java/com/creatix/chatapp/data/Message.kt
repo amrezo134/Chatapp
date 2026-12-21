@@ -29,6 +29,8 @@ data class Message(
     val deleted: Boolean = false,
     val forwarded: Boolean = false,
     val reactions: Map<String, String> = emptyMap(), // userId -> emoji
+    /** مين أكّد إن الرسالة وصلت لجهازه (المستلم بيكتب نفسه هنا) — منها بنعرف علامة «اتسلّمت» */
+    val deliveredTo: List<String> = emptyList(),
     /** ينتهي على السيرفر بعد ٣٠ يوم لو الرسالة متسلّمتش (Firestore TTL على الحقل ده). */
     val expireAt: java.util.Date? = null,
 

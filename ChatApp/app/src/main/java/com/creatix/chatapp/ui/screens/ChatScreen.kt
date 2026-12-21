@@ -1552,11 +1552,36 @@ private fun MessageBubble(
                     Text(clockText(message.timestamp), fontSize = 10.sp, color = infoColor)
                     if (isMine) {
                         Spacer(Modifier.width(3.dp))
-                        Text(
-                            text = if (message.pending) "" else if (message.seen && ActiveChatTools.tools?.otherNoReceipts != true) "" else "",
-                            fontSize = 10.sp,
-                            color = if (message.seen && ActiveChatTools.tools?.otherNoReceipts != true) com.creatix.chatapp.ui.theme.SeenBlue else infoColor
-                        )
+                        // أربع حالات زي واتساب: ساعة (لسه بتبعت)، شرطة (اتبعتت)،
+                        // شرطتين (اتسلّمت)، وشرطتين أزرق (اتقريت)
+                        val noReceipts = ActiveChatTools.tools?.otherNoReceipts == true
+                        val delivered = message.deliveredTo.any { it.isNotBlank() && it != message.senderId }
+                        when {
+                            message.pending -> Icon(
+                                painter = painterResource(R.drawable.ic_app_clock),
+                                contentDescription = "بتتبعت",
+                                tint = infoColor,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            message.seen && !noReceipts -> Icon(
+                                painter = painterResource(R.drawable.ic_app_check_double),
+                                contentDescription = "اتقريت",
+                                tint = com.creatix.chatapp.ui.theme.SeenBlue,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            delivered -> Icon(
+                                painter = painterResource(R.drawable.ic_app_check_double),
+                                contentDescription = "اتسلّمت",
+                                tint = infoColor,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            else -> Icon(
+                                painter = painterResource(R.drawable.ic_app_check),
+                                contentDescription = "اتبعتت",
+                                tint = infoColor,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
                     }
                 }
             }

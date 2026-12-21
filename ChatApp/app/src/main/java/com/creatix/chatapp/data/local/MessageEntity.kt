@@ -44,6 +44,8 @@ data class MessageEntity(
     val deleted: Boolean,
     val forwarded: Boolean,
     val reactionsJson: String,
+    /** مين أكّد استلام الرسالة (JSON list) — منها علامة «اتسلّمت» */
+    val deliveredToJson: String = "[]",
     val pending: Boolean,
     /** وقت السيرفر بالميلي ثانية (من حقل serverTimestamp في Firestore)، أو 0 لو لسه pending أو رسالة قديمة */
     val serverTimestampMillis: Long,
@@ -64,6 +66,7 @@ data class MessageEntity(
         replyToText = replyToText, replyToSenderName = replyToSenderName,
         edited = edited, deleted = deleted, forwarded = forwarded,
         reactions = jsonToStringMap(reactionsJson),
+        deliveredTo = jsonToList(deliveredToJson),
         pending = pending
     )
 
@@ -91,7 +94,9 @@ data class MessageEntity(
             eventTimestamp = m.eventTimestamp, replyToId = m.replyToId,
             replyToText = m.replyToText, replyToSenderName = m.replyToSenderName,
             edited = m.edited, deleted = m.deleted, forwarded = m.forwarded,
-            reactionsJson = mapToJson(m.reactions), pending = pending,
+            reactionsJson = mapToJson(m.reactions),
+            deliveredToJson = listToJson(m.deliveredTo),
+            pending = pending,
             serverTimestampMillis = serverTimestampMillis, serverPruned = false
         )
 

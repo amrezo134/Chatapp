@@ -28,7 +28,7 @@ jobs:
         working-directory: ChatApp
         env:
           RASL_SHOT_LANG: ar
-        run: gradle :app:recordPaparazziDebug --no-daemon --console=plain --rerun-tasks
+        run: gradle :app:recordPaparazziDebug --no-daemon --console=plain --rerun-tasks -Pandroid.enableJetifier=false
 
       - name: Keep Arabic
         run: |
@@ -40,7 +40,7 @@ jobs:
         working-directory: ChatApp
         env:
           RASL_SHOT_LANG: en
-        run: gradle :app:recordPaparazziDebug --no-daemon --console=plain --rerun-tasks
+        run: gradle :app:recordPaparazziDebug --no-daemon --console=plain --rerun-tasks -Pandroid.enableJetifier=false
 
       - name: Keep English
         run: |

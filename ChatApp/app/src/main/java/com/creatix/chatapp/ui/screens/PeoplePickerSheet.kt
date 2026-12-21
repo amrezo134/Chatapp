@@ -163,7 +163,7 @@ internal fun PeoplePickerContent(
                 items(filteredPeople, key = { "p" + it.uid }) { u ->
                     PickerRow(
                         name = u.displayName.ifBlank { u.email },
-                        sub = if (u.username.isNotBlank()) "@${u.username}" else u.email,
+                        sub = if (u.username.isNotBlank()) com.creatix.chatapp.i18n.Bidi.ltr("@${u.username}") else u.email,
                         photoUrl = u.photoUrl,
                         isGroup = false,
                         selected = multiSelect && selected.value.contains(u.uid),

@@ -11,3 +11,11 @@ import androidx.compose.ui.unit.LayoutDirection
 @Composable
 fun appLayoutDirection(): LayoutDirection =
     if (I18n.isRtl()) LayoutDirection.Rtl else LayoutDirection.Ltr
+
+/**
+ * بيعزل نص لاتيني (زي @username أو تاريخ "15 Jan 08:00") جوه جملة عربية،
+ * عشان ترتيبه مايتقلبش مع اتجاه الشاشة.
+ */
+object Bidi {
+    fun ltr(text: String): String = "\u2066" + text + "\u2069"
+}

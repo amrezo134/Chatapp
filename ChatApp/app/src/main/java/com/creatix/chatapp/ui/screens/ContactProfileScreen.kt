@@ -120,7 +120,7 @@ fun ContactProfileContent(
             if (user.username.isNotBlank()) {
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    "@${user.username}",
+                    com.creatix.chatapp.i18n.Bidi.ltr("@${user.username}"),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

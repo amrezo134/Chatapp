@@ -110,7 +110,7 @@ private fun LinkedBrowsers(uid: String) {
     devices.forEach { (id, d) ->
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             val at = (d["at"] as? Number)?.toLong() ?: 0L
-            val whenText = if (at > 0L) android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", at).toString() else ""
+            val whenText = if (at > 0L) com.creatix.chatapp.i18n.Bidi.ltr(android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", at).toString()) else ""
             Text(
                 (if (whenText.isNotEmpty()) I18n.s(R.string.browser_linked, whenText) else I18n.s(R.string.browser_linked_2)) + " · " + id.take(6),
                 modifier = Modifier.weight(1f),

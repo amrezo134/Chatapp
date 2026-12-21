@@ -104,7 +104,7 @@ internal fun CallsContent(
             items(friends, key = { it.uid }) { u ->
                 CallPersonRow(
                     name = u.displayName.ifBlank { u.email },
-                    sub = if (u.username.isNotBlank()) "@${u.username}" else u.email,
+                    sub = if (u.username.isNotBlank()) com.creatix.chatapp.i18n.Bidi.ltr("@${u.username}") else u.email,
                     photoUrl = u.photoUrl,
                     onCall = { onCall(u, false) },
                     onVideo = { onCall(u, true) }
@@ -222,8 +222,10 @@ private fun RecentCallRow(
     }
     val kind = if (entry.video) I18n.s(R.string.video) else I18n.s(R.string.voice)
     val whenText = try {
-        java.text.SimpleDateFormat("d MMM  HH:mm", java.util.Locale.getDefault())
-            .format(java.util.Date(entry.at))
+        com.creatix.chatapp.i18n.Bidi.ltr(
+            java.text.SimpleDateFormat("d MMM  HH:mm", java.util.Locale.getDefault())
+                .format(java.util.Date(entry.at))
+        )
     } catch (e: Exception) { "" }
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),

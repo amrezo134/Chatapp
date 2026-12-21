@@ -455,7 +455,7 @@ fun DeleteMessageConfirmDialog(
 
 /** نص "معلومات الرسالة": وقت الإرسال والحالة. seen = null يعني جروب (مفيش تتبع قراءة لكل واحد). */
 fun messageInfoText(timestamp: Long, edited: Boolean, seen: Boolean?, isMine: Boolean, reactions: Int, hideSeen: Boolean = false): String {
-    val fmt = { t: Long -> android.text.format.DateFormat.format("yyyy-MM-dd hh:mm a", t).toString() }
+    val fmt = { t: Long -> com.creatix.chatapp.i18n.Bidi.ltr(android.text.format.DateFormat.format("yyyy-MM-dd hh:mm a", t).toString()) }
     val sb = StringBuilder(I18n.s(R.string.time, fmt(timestamp)))
     if (edited) sb.append(I18n.s(R.string.nedited))
     if (isMine && seen != null) sb.append(if (seen && !hideSeen) I18n.s(R.string.nstatus_read) else I18n.s(R.string.nstatus_delivered))

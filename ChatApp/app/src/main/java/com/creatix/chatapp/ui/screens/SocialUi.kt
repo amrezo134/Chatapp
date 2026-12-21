@@ -91,7 +91,7 @@ fun AddFriendDialog(vm: SocialViewModel, onDismiss: () -> Unit) {
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(r.displayName, fontWeight = FontWeight.Bold)
-                            Text("@${r.username}", style = MaterialTheme.typography.bodySmall)
+                            Text(com.creatix.chatapp.i18n.Bidi.ltr("@${r.username}"), style = MaterialTheme.typography.bodySmall)
                         }
                         val self = r.uid == com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
                         if (self) Text(I18n.s(R.string.thats_own_account), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)

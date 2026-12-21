@@ -316,7 +316,7 @@ fun ChatMenuAction(
 }
 
 fun exportLine(ts: Long, sender: String, text: String, fileName: String): String {
-    val t = android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", ts)
+    val t = android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", ts).toString()
     return "[$t] $sender: " + text.ifBlank { if (fileName.isNotBlank()) I18n.s(R.string.file_2, fileName) else I18n.s(R.string.attachment_3) }
 }
 

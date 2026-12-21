@@ -317,7 +317,7 @@ fun ProfileScreen(
                     )
                     if (lastBackupAt > 0) {
                         Text(
-                            I18n.s(R.string.last_backup) + android.text.format.DateFormat.format("yyyy-MM-dd hh:mm a", lastBackupAt),
+                            I18n.s(R.string.last_backup) + com.creatix.chatapp.i18n.Bidi.ltr(android.text.format.DateFormat.format("yyyy-MM-dd hh:mm a", lastBackupAt).toString()),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -901,7 +901,7 @@ private fun CallLogCard() {
                         Column(Modifier.padding(vertical = 6.dp)) {
                             Text("$arrow ${e.peerName.ifBlank { I18n.s(R.string.unknown_name) }} ($kind) - $res",
                                 color = if (e.outcome == "missed") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                            Text(android.text.format.DateFormat.format("yyyy-MM-dd hh:mm a", e.at).toString(), style = MaterialTheme.typography.bodySmall)
+                            Text(com.creatix.chatapp.i18n.Bidi.ltr(android.text.format.DateFormat.format("yyyy-MM-dd hh:mm a", e.at).toString()), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }

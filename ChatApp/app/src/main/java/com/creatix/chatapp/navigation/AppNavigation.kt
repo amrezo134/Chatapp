@@ -47,6 +47,7 @@ private object Routes {
     const val PROFILE = "profile"
     const val PROFILE_PHOTO = "profile_photo/{uid}?own={own}"
     const val AI_CHAT = "ai_chat"
+    const val NOTES = "notes"
 
     fun chat(uid: String) = "chat/$uid"
     fun customGroup(gid: String) = "cgroup/$gid"
@@ -295,6 +296,7 @@ fun AppNavigation(
                         onOpenCreateGroup = { navController.navigate(Routes.CREATE_GROUP) },
                         onOpenProfile = { navController.navigate(Routes.PROFILE) },
                         onOpenAiChat = { navController.navigate(Routes.AI_CHAT) },
+                        onOpenNotes = { navController.navigate(Routes.NOTES) },
                         onOpenProfilePhoto = { user -> avatarUser = user },
                         onOpenGroupAvatarPreview = { g -> avatarGroup = g },
                         sharedTransitionScope = this@SharedTransitionLayout,
@@ -391,6 +393,10 @@ fun AppNavigation(
                     )
                     else -> LoadingPane()
                 }
+            }
+
+            composable(Routes.NOTES) {
+                NotesScreen(onBack = { navController.popBackStack() })
             }
 
             composable(Routes.AI_CHAT) {

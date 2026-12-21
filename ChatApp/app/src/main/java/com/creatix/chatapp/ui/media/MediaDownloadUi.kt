@@ -71,96 +71,104 @@ fun DownloadableMedia(
         return
     }
 
-    Row(
+    Column(
         modifier = modifier
             .widthIn(max = 240.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(bg)
-            .padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(10.dp)
     ) {
-        Box(
-            Modifier.size(38.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.25f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painter = painterResource(
-                    when (fileType) {
-                        "video" -> R.drawable.ic_app_video
-                        "audio" -> R.drawable.ic_app_mic
-                        else -> R.drawable.ic_app_folder
-                    }
-                ),
-                contentDescription = null,
-                tint = onColor,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                fileName.ifBlank { if (fileType == "video") "فيديو" else if (fileType == "audio") "رسالة صوتية" else "مستند" },
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = onColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                when {
-                    failed -> "التحميل مكملش، جرب تاني"
-                    downloading -> "بينزل..."
-                    size > 0L -> DeviceMedia.sizeLabel(size)
-                    else -> "اضغط للتحميل"
-                },
-                fontSize = 11.sp,
-                color = subColor
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
-            if (downloading) {
-                CircularProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier.size(30.dp),
-                    strokeWidth = 2.5.dp,
-                    color = onColor
-                )
-                // X في النص = إلغاء التحميل
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(38.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.25f)),
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_app_close),
-                    contentDescription = "إلغاء التحميل",
-                    tint = onColor,
-                    modifier = Modifier.size(14.dp).clip(CircleShape).clickable {
-                        job?.cancel()
-                        job = null
-                        downloading = false
-                        progress = 0f
-                    }
-                )
-            } else {
-                Icon(
-                    painter = painterResource(R.drawable.ic_app_download),
-                    contentDescription = "تحميل",
-                    tint = onColor,
-                    modifier = Modifier.size(22.dp).clip(CircleShape).clickable {
-                        failed = false
-                        downloading = true
-                        progress = 0f
-                        job = scope.launch {
-                            var last = 0f
-                            val f = DeviceMedia.download(context, url, fileName, fileType) { p ->
-                                // التقدّم بيجي من ثريد التنزيل: بنحدّث الحالة على المين ثريد
-                                if (p - last > 0.02f || p >= 1f) {
-                                    last = p
-                                    scope.launch { progress = p }
-                                }
-                            }
-                            downloading = false
-                            if (f != null) { saved = f; progress = 1f } else { failed = true }
+                    painter = painterResource(
+                        when (fileType) {
+                            "video" -> R.drawable.ic_app_video
+                            "audio" -> R.drawable.ic_app_mic
+                            else -> R.drawable.ic_app_folder
                         }
-                    }
+                    ),
+                    contentDescription = null,
+                    tint = onColor,
+                    modifier = Modifier.size(20.dp)
                 )
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    fileName.ifBlank {
+                        when (fileType) {
+                            "video" -> "فيديو"
+                            "audio" -> "رسالة صوتية"
+                            else -> "ملف"
+                        }
+                    },
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = onColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    when {
+                        failed -> "التحميل مكملش، جرب تاني"
+                        downloading -> "بينزل..."
+                        size > 0L -> DeviceMedia.sizeLabel(size)
+                        else -> "اضغط للتحميل"
+                    },
+                    fontSize = 11.sp,
+                    color = subColor
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        // زرار التحميل تحت الكارت: سهم، ولما يبدأ بيتحول دايرة تقدّم في نصها X للإلغاء
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+                if (downloading) {
+                    CircularProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.size(30.dp),
+                        strokeWidth = 2.5.dp,
+                        color = onColor
+                    )
+                    Icon(
+                        painter = painterResource(R.drawable.ic_app_close),
+                        contentDescription = "إلغاء التحميل",
+                        tint = onColor,
+                        modifier = Modifier.size(14.dp).clip(CircleShape).clickable {
+                            job?.cancel()
+                            job = null
+                            downloading = false
+                            progress = 0f
+                        }
+                    )
+                } else {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_app_download),
+                        contentDescription = "تحميل",
+                        tint = onColor,
+                        modifier = Modifier.size(22.dp).clip(CircleShape).clickable {
+                            failed = false
+                            downloading = true
+                            progress = 0f
+                            job = scope.launch {
+                                var last = 0f
+                                val f = DeviceMedia.download(context, url, fileName, fileType) { p ->
+                                    if (p - last > 0.02f || p >= 1f) {
+                                        last = p
+                                        scope.launch { progress = p }
+                                    }
+                                }
+                                downloading = false
+                                if (f != null) { saved = f; progress = 1f } else { failed = true }
+                            }
+                        }
+                    )
+                }
             }
         }
     }

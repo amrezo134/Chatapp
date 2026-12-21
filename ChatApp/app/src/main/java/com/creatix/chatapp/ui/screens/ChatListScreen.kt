@@ -64,6 +64,7 @@ fun ChatListScreen(
     onOpenProfilePhoto: (ChatUser) -> Unit,
     onOpenGroupAvatarPreview: (ChatGroup) -> Unit = {},
     onOpenAiChat: () -> Unit,
+    onOpenNotes: () -> Unit = {},
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope
 ) {
@@ -600,6 +601,11 @@ fun ChatListScreen(
                     .sortedByDescending { it.second.maxOfOrNull { row -> row.ts } ?: 0L }
                 val sections = communityBlocks + listOf("" to normalBlock)
 
+                // «ملاحظاتي» ثابت فوق القايمة، مش من ضمن المثبتين فمينفعش يتشال
+                item(key = "notes_row") {
+                    NotesListRow(onClick = onOpenNotes)
+                }
+
                 if (sections.all { it.second.isEmpty() }) {
                     item {
                         Box(
@@ -730,6 +736,38 @@ private fun AiChatRow(title: String, preview: String, time: Long, onClick: () ->
         }
         Spacer(Modifier.width(8.dp))
         Text(chatTimeLabel(time), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** صف «ملاحظاتي»: ثابت في أول القايمة، بعلامة كراسة رسم مرسومة */
+@Composable
+private fun NotesListRow(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(46.dp).clip(CircleShape).background(AccentGreen.copy(alpha = 0.15f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_app_notebook),
+                contentDescription = null,
+                tint = AccentGreen,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("ملاحظاتي", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                "اكتب لنفسك: ملاحظة، صورة، ملف",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 

@@ -935,7 +935,37 @@ private fun GroupMessageBubble(
                                         color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
                                     )
                                     Spacer(Modifier.width(6.dp))
-                                    Text("افتح", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                                    Text(
+                                        "افتح",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+                        // أي نوع تاني (PDF / RAR / BIN / APK / ZIP ...): نفس الكارت بالظبط
+                        else -> {
+                            com.creatix.chatapp.ui.media.DownloadableMedia(
+                                url = message.fileUrl,
+                                fileName = message.fileName,
+                                fileType = "file",
+                                isMine = isMine
+                            ) { f ->
+                                Row(
+                                    Modifier.clickable { viewingDocumentFile = f },
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = message.fileName.ifBlank { "ملف" },
+                                        fontSize = 13.sp,
+                                        color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        "افتح",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
                                 }
                             }
                         }

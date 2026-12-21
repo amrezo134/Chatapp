@@ -632,10 +632,10 @@ internal fun MailAppCard() {
 @Composable
 internal fun LanguageCard() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    var current by remember { mutableStateOf(com.creatix.chatapp.i18n.I18n.current()) }
+    var current by remember { mutableStateOf(com.creatix.chatapp.i18n.I18n.mode()) }
     fun pick(code: String) {
         com.creatix.chatapp.i18n.I18n.set(ctx, code)
-        current = com.creatix.chatapp.i18n.I18n.current()
+        current = com.creatix.chatapp.i18n.I18n.mode()
     }
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
@@ -644,6 +644,10 @@ internal fun LanguageCard() {
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(6.dp))
+            LanguageOption(
+                com.creatix.chatapp.i18n.I18n.s(R.string.language_system),
+                current == com.creatix.chatapp.i18n.I18n.SYSTEM
+            ) { pick(com.creatix.chatapp.i18n.I18n.SYSTEM) }
             LanguageOption(
                 com.creatix.chatapp.i18n.I18n.s(R.string.language_arabic),
                 current == com.creatix.chatapp.i18n.I18n.AR
@@ -932,9 +936,7 @@ internal fun ProfileAccountRows(themeLabel: String, onRow: (String) -> Unit) {
             ProfileRow(
                 com.creatix.chatapp.R.drawable.ic_app_globe,
                 com.creatix.chatapp.i18n.I18n.s(R.string.app_language),
-                if (com.creatix.chatapp.i18n.I18n.current() == com.creatix.chatapp.i18n.I18n.EN)
-                    com.creatix.chatapp.i18n.I18n.s(R.string.language_english)
-                else com.creatix.chatapp.i18n.I18n.s(R.string.language_arabic)
+                com.creatix.chatapp.i18n.I18n.s(com.creatix.chatapp.i18n.I18n.modeLabelRes())
             ) { onRow("lang") }
             ProfileDivider()
             ProfileRow(com.creatix.chatapp.R.drawable.ic_app_info, I18n.s(R.string.about)) { onRow("about") }

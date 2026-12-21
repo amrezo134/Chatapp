@@ -984,7 +984,8 @@
     <string name="daily_voice_limit_used_up_wait_bit_try">The daily voice limit is used up. Wait a bit and try again.</string>
     <string name="voice_isnt_set_up_server_right_now">The voice isn\'t set up on the server right now</string>
     <string name="app_language">App language</string>
-    <string name="language_note">The change applies to the whole app right away. Everyone sees the app in their own language.</string>
+    <string name="language_system">Device language</string>
+    <string name="language_note">Device language follows your phone\'s language. Picking a language applies it to the whole app right away.</string>
     <string name="group_title_minus">%1$s - %2$s</string>
     <string name="download_didnt_finish_try_again">Download didn\'t finish, try again</string>
     <string name="downloading">Downloading...</string>

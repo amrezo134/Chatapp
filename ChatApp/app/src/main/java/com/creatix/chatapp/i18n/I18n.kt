@@ -101,15 +101,18 @@ object I18n {
      */
     fun str(code: String, @StringRes id: Int, vararg args: Any): String {
         revision
-        val c = contextFor(if (code == EN) EN else AR)
+        // لو init لسه ماجاش (اختبارات صور/كلاس بيتحمل بدري) بنرجع فاضي بدل ما نلف على نفسنا
+        val c = contextFor(if (code == EN) EN else AR) ?: return ""
         return if (args.isEmpty()) c.getString(id) else c.getString(id, *args)
     }
 
     /** context بلغة التطبيق — للحاجات اللي محتاجة Resources مباشرة */
     fun context(): Context = contextFor(current())
+        ?: throw IllegalStateException("I18n.init must run first (Application.onCreate)")
 
-    private fun contextFor(code: String): Context {
-        val b = base ?: throw IllegalStateException(I18n.s(R.string.i18n_init_must_run_first))
+    private fun contextFor(code: String): Context? {
+        // مهم: ممنوع ننده I18n.s() هنا — لو base فاضي هيحصل لف لا نهائي وStackOverflowError
+        val b = base ?: return null
         val cached = cachedContext
         if (cached != null && cachedLang == code) return cached
         // في اختبارات الصور (LayoutLib) مفيش Resources حقيقية — بنرجع للـ context نفسه

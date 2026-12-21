@@ -78,5 +78,7 @@ jobs:
           git config user.email "i18n-bot@users.noreply.github.com"
           git add -f ChatApp/shots
           git diff --cached --quiet && echo "no shots to keep" && exit 0
-          git commit -m "shots: ar + en [skip ci]"
-          git push origin HEAD:feat/i18n-286
+          # فرع مؤقت للصور بس — عمره ما بيتبعت على فرع الشغل ولا على 2.86 ولا main
+          git checkout -B shots-tmp
+          git commit -m "shots: ar + en"
+          git push -f origin shots-tmp

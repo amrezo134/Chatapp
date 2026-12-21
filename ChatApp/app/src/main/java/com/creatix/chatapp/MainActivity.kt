@@ -86,6 +86,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // أندرويد ١٠+ بيرسم طبقة رمادية فوق شريط التنقل الشفاف؛ بنلغيها عشان خلفية التطبيق تبان
+        if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         super.onCreate(savedInstanceState)
         com.creatix.chatapp.util.CrashReporter.install(applicationContext)
         com.creatix.chatapp.util.CrashReporter.showIfAny(this)

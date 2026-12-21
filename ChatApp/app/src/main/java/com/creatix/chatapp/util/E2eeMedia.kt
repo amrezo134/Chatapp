@@ -115,4 +115,33 @@ object E2eeMedia {
             e.printStackTrace()
         } finally { inProgress.remove("$chatKey/$id") }
     }
+
+    /**
+     * بينزّل الملف المشفّر ويفكّه ويرجّع الملف المفكوك جاهز للعرض/الحفظ،
+     * أو الملف الموجود لو اتنزّل قبل كده. null معناها إن الفك محتاج مفتاح مش موجود.
+     */
+    suspend fun fetchToFile(c: Context, taggedUrl: String, fileName: String, gid: String? = null): File? {
+        val f = fileFor(c, taggedUrl, fileName)
+        if (f.exists() && f.length() > 0) return f
+        return try {
+            val base = taggedUrl.substringBefore("#e")
+            val tag = "e" + taggedUrl.substringAfter("#e")
+            val key = keyFor(c, tag, gid) ?: return null
+            val raw = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                http.newCall(Request.Builder().url(base).apply { AuthToken.headersFor(base).forEach { (k, v) -> header(k, v) } }.build()).execute().use { r ->
+                    if (!r.isSuccessful) null else r.body?.bytes()
+                }
+            } ?: return null
+            if (raw.size <= 12) return null
+            val plain = aes(key, Cipher.DECRYPT_MODE, raw.copyOfRange(0, 12)).doFinal(raw.copyOfRange(12, raw.size))
+            f.writeBytes(plain)
+            File(f.path + ".url").writeText(taggedUrl)
+            f
+        } catch (e: Exception) { null }
+    }
+
+    /** الرابط الأصلي المخزّن جنب ملف محلي، لو الملف نفسه اتشال من التليفون */
+    fun originalFor(localPath: String): String? = try {
+        File(localPath + ".url").takeIf { it.exists() }?.readText()
+    } catch (e: Exception) { null }
 }

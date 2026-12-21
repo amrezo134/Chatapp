@@ -74,7 +74,9 @@ fun DownloadableMedia(
 
     Column(
         modifier = modifier
-            .widthIn(max = 240.dp)
+            // عرض الكارت بياخد مساحة معقولة من الشاشة في الوضعين، مش عرض ثابت متحسوب من الطول
+            .widthIn(max = 420.dp)
+            .fillMaxWidth(0.9f)
             .clip(RoundedCornerShape(12.dp))
             .background(bg)
             .padding(10.dp)
@@ -115,7 +117,7 @@ fun DownloadableMedia(
                 )
                 Text(
                     when {
-                        failed -> "التحميل مكملش، جرب تاني"
+                        failed -> "مش قادر ينزّل الملف، دوس تاني"
                         downloading -> "بينزل..."
                         size > 0L -> DeviceMedia.sizeLabel(size)
                         else -> "اضغط للتحميل"
@@ -130,12 +132,20 @@ fun DownloadableMedia(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
                 if (downloading) {
-                    CircularProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier.size(30.dp),
-                        strokeWidth = 2.5.dp,
-                        color = onColor
-                    )
+                    if (progress > 0f) {
+                        CircularProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier.size(30.dp),
+                            strokeWidth = 2.5.dp,
+                            color = onColor
+                        )
+                    } else {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(30.dp),
+                            strokeWidth = 2.5.dp,
+                            color = onColor
+                        )
+                    }
                     Icon(
                         painter = painterResource(R.drawable.ic_app_close),
                         contentDescription = "إلغاء التحميل",
@@ -157,15 +167,23 @@ fun DownloadableMedia(
                             downloading = true
                             progress = 0f
                             job = scope.launch {
-                                var last = 0f
-                                val f = DeviceMedia.download(context, url, fileName, fileType) { p ->
-                                    if (p - last > 0.02f || p >= 1f) {
-                                        last = p
-                                        scope.launch { progress = p }
+                                try {
+                                    var last = 0f
+                                    val f = DeviceMedia.download(context, url, fileName, fileType) { p ->
+                                        if (p - last > 0.02f || p >= 1f) {
+                                            last = p
+                                            scope.launch { progress = p }
+                                        }
                                     }
+                                    if (f != null) { progress = 1f; saved = f } else { failed = true }
+                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    failed = true
+                                } finally {
+                                    // مهما حصل، الحلقة مش بتفضل عالقة على الشاشة
+                                    downloading = false
                                 }
-                                downloading = false
-                                if (f != null) { saved = f; progress = 1f } else { failed = true }
                             }
                         }
                     )
@@ -183,8 +201,9 @@ fun VideoFirstFrame(file: File, onClick: () -> Unit) {
     LaunchedEffect(file.absolutePath) { frame = DeviceMedia.firstFrame(context, file) }
     Box(
         Modifier
-            .widthIn(max = 240.dp)
-            .heightIn(max = 240.dp)
+            .widthIn(max = 420.dp)
+            .fillMaxWidth(0.9f)
+            .heightIn(max = 320.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable { onClick() },

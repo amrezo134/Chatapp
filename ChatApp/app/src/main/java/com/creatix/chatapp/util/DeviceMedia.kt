@@ -42,8 +42,21 @@ object DeviceMedia {
     fun fileFor(context: Context, url: String, fileName: String = "", fileType: String = ""): File =
         File(dir(context), key(url) + extOf(fileName, fileType))
 
+    /**
+     * المرفقات اللي المستخدم بعتها بتتحفظ على التليفون وبيتحط مسارها المحلي مكان الرابط،
+     * فبنعرف نرجّع الملف ده على طول بدل ما نحاول ننزّله كأنه رابط على النت.
+     */
+    private fun localPathOf(url: String): File? = try {
+        when {
+            url.startsWith("file://") -> Uri.parse(url).path?.let { File(it) }
+            url.startsWith("/") -> File(url)
+            else -> null
+        }
+    } catch (_: Exception) { null }
+
     /** الملف موجود وكامل على التليفون؟ */
     fun saved(context: Context, url: String, fileName: String = "", fileType: String = ""): File? {
+        localPathOf(url)?.let { if (it.exists() && it.length() > 0L) return it }
         val f = fileFor(context, url, fileName, fileType)
         return if (f.exists() && f.length() > 0L) f else null
     }
@@ -93,6 +106,19 @@ object DeviceMedia {
         fileType: String = "",
         onProgress: (Float) -> Unit = {}
     ): File? = withContext(Dispatchers.IO) {
+        // ١) مسار محلي: لو الملف موجود بنرجعه، ولو اتشال بندوّر على الرابط الأصلي المحفوظ جنبه
+        localPathOf(url)?.let { local ->
+            if (local.exists() && local.length() > 0L) return@withContext local
+            val orig = E2eeMedia.originalFor(local.path)
+            if (orig != null) return@withContext download(context, orig, fileName, fileType, onProgress)
+            return@withContext null
+        }
+        // ٢) ملف مشفّر: لازم ينزل ويفك قبل ما يتحفظ، وإلا بيتحفظ مشفّر ومش بيفتح
+        if (E2eeMedia.isEncrypted(url)) {
+            val f = E2eeMedia.fetchToFile(context, url, fileName)
+            if (f != null) onProgress(1f)
+            return@withContext f
+        }
         val dest = fileFor(context, url, fileName, fileType)
         if (dest.exists() && dest.length() > 0L) return@withContext dest
         val tmp = File(dest.absolutePath + ".part")

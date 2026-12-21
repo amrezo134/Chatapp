@@ -77,6 +77,7 @@ object AccentPrefs {
         context.applicationContext.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
             .edit().putInt("accent", index).apply()
         applyLauncherIcon(context, index)
+    }
 
     // ===== أيقونة التطبيق بلون الأكسنت =====
     // ٥ مداخل (activity-alias) في المانيفست، كل واحد بأيقونة بلون، وبنفعّل واحد بس.

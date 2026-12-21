@@ -41,9 +41,9 @@ object AccentPrefs {
     // الأسماء بتوصف الدرجة نفسها مش اللون العام: زمردي، سماوي، أرجواني، كهرماني، وردي
     val choices = listOf(
         Choice(0, com.creatix.chatapp.R.string.accent_emerald, androidx.compose.ui.graphics.Color(0xFF1FA463), "زمردي"),
-        Choice(1, com.creatix.chatapp.R.string.accent_sky, androidx.compose.ui.graphics.Color(0xFF2F6FD0), "سماوي"),
+        Choice(1, com.creatix.chatapp.R.string.accent_royal_blue, androidx.compose.ui.graphics.Color(0xFF2F6FD0), "أزرق ملكي"),
         Choice(2, com.creatix.chatapp.R.string.accent_violet, androidx.compose.ui.graphics.Color(0xFF7A4FD0), "أرجواني"),
-        Choice(3, com.creatix.chatapp.R.string.accent_amber, androidx.compose.ui.graphics.Color(0xFFC8621F), "كهرماني"),
+        Choice(3, com.creatix.chatapp.R.string.accent_burnt_orange, androidx.compose.ui.graphics.Color(0xFFC8621F), "برتقالي محروق"),
         Choice(4, com.creatix.chatapp.R.string.accent_rose, androidx.compose.ui.graphics.Color(0xFFC2407F), "وردي")
     )
 

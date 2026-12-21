@@ -1025,10 +1025,10 @@
     <string name="accent_violet">Violet</string>
     <string name="accent_burnt_orange">Burnt Orange</string>
     <string name="accent_rose">Rose</string>
-    <string name="dl_file_not_on_phone">The file isn't on this phone and there's no copy on the server</string>
-    <string name="dl_cant_decrypt">Couldn't decrypt the file</string>
+    <string name="dl_file_not_on_phone">The file isn\'t on this phone and there\'s no copy on the server</string>
+    <string name="dl_cant_decrypt">Couldn\'t decrypt the file</string>
     <string name="dl_server_refused">The server refused the request (%1$s). Try signing in again</string>
-    <string name="dl_not_on_server">The file isn't on the server (%1$s)</string>
+    <string name="dl_not_on_server">The file isn\'t on the server (%1$s)</string>
     <string name="dl_too_big">The file is too big</string>
     <string name="dl_server_error">The server returned an error %1$s</string>
     <string name="dl_empty_file">The downloaded file is empty</string>

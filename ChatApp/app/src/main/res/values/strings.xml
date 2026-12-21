@@ -1029,4 +1029,6 @@
     <string name="accent_violet">أرجواني</string>
     <string name="accent_burnt_orange">برتقالي محروق</string>
     <string name="accent_rose">وردي</string>
+    <string name="notes_title">ملاحظاتي</string>
+    <string name="notes_local_only">محادثة مع نفسك — على جهازك بس</string>
 </resources>

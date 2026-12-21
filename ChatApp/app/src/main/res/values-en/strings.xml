@@ -1025,4 +1025,6 @@
     <string name="accent_violet">Violet</string>
     <string name="accent_burnt_orange">Burnt Orange</string>
     <string name="accent_rose">Rose</string>
+    <string name="notes_title">My notes</string>
+    <string name="notes_local_only">A chat with yourself — on this device only</string>
 </resources>

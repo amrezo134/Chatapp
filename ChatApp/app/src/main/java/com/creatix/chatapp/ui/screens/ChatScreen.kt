@@ -1386,7 +1386,7 @@ internal fun clockText(ts: Long): String = if (ts <= 0L) "" else clockFmt.format
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MessageBubble(
+internal fun MessageBubble(
     message: Message,
     isMine: Boolean,
     myUid: String = "",

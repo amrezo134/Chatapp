@@ -100,4 +100,30 @@ object NotesStore {
             else -> "file"
         }
     }
+
+    /** إضافة ملاحظة نصية */
+    fun addText(context: Context, text: String): List<Note> =
+        add(context, Note(id = java.util.UUID.randomUUID().toString(), text = text))
+
+    /** استيراد أي ملف من الجهاز لمجلد الملاحظات وتسجيله كملاحظة */
+    fun importFile(context: Context, uri: Uri): Note? = try {
+        val resolver = context.contentResolver
+        var name = "file"
+        resolver.query(uri, null, null, null, null)?.use { c ->
+            val i = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+            if (i >= 0 && c.moveToFirst()) name = c.getString(i) ?: name
+        }
+        val mime = resolver.getType(uri)
+        val type = typeOf(name, mime)
+        val (path, storedName) = importAttachment(context, uri, name, type)
+        if (path.isBlank()) null else {
+            val note = Note(
+                id = java.util.UUID.randomUUID().toString(),
+                filePath = path, fileName = storedName, fileType = type
+            )
+            add(context, note)
+            note
+        }
+    } catch (_: Exception) { null }
+
 }

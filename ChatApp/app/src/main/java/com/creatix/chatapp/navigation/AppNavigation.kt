@@ -398,7 +398,7 @@ fun AppNavigation(
             }
 
             composable(Routes.NOTES) {
-                NotesScreen(onBack = { navController.popBackStack() })
+                NotesChatScreen(authViewModel = authViewModel, onBack = { navController.popBackStack() })
             }
 
             composable(Routes.AI_CHAT) {

@@ -183,7 +183,8 @@ internal class ESticker(val bmp: Bitmap) {
     var rot by mutableStateOf(0f)
 }
 
-private val EDIT_EMOJIS = listOf("😀","😂","😍","😎","👍","❤️","🔥","🎉","🙏","✨","😢","💔")
+// آخر ٥ إيموجي استخدمهم في المحرر (الأحدث الأول) — بيتقروا من EditorEmojiStore
+// وبيتحدّثوا كل مرة يختار إيموجي، وجنبهم زرار زائد بيفتح كل الإيموجي
 
 /** سهم مرسوم على الصورة: من نقطة لنقطة، وبيتحرق على الصورة وقت الحفظ */
 internal class EArrow(val color: Int, val width: Float) {
@@ -388,6 +389,9 @@ internal fun ImageEditorDialog(
     }
 
     var caption by remember { mutableStateOf("") }
+    // آخر ٥ إيموجي استخدمهم في المحرر + نافذة كل الإيموجي
+    var recentEmojis by remember { mutableStateOf(com.creatix.chatapp.data.EditorEmojiStore.recent(ctx)) }
+    var showAllEmojis by remember { mutableStateOf(false) }
     var showStickerPicker by remember { mutableStateOf(false) }
     var lastRot by remember { mutableStateOf(0f) }
     // خطوط الإرشاد وقت الالتصاق (نسبة من الصورة: 0..1)
@@ -592,12 +596,26 @@ internal fun ImageEditorDialog(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        EDIT_EMOJIS.forEach { e ->
+                        recentEmojis.forEach { e ->
                             Text(e, fontSize = 26.sp, modifier = Modifier.clickable {
                                 redoStack.clear()
                                 texts.add(EText(e, color).also { it.size = 0.18f })
                                 mode = EMode.TEXT
+                                recentEmojis = com.creatix.chatapp.data.EditorEmojiStore.push(ctx, e)
                             })
+                        }
+                        Box(
+                            Modifier.size(30.dp).clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { showAllEmojis = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_app_plus),
+                                contentDescription = "كل الإيموجي",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
                         }
                     }
                 }
@@ -858,6 +876,19 @@ internal fun ImageEditorDialog(
                 )
                 // مساحة محجوزة للشريط السفلي المثبّت
                 Spacer(Modifier.height(132.dp))
+            }
+
+            if (showAllEmojis) {
+                com.creatix.chatapp.ui.screens.FullEmojiPickerDialog(
+                    onDismiss = { showAllEmojis = false },
+                    onSelect = { e ->
+                        showAllEmojis = false
+                        redoStack.clear()
+                        texts.add(EText(e, color).also { it.size = 0.18f })
+                        mode = EMode.TEXT
+                        recentEmojis = com.creatix.chatapp.data.EditorEmojiStore.push(ctx, e)
+                    }
+                )
             }
 
             Box(

@@ -19,6 +19,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
@@ -488,7 +495,8 @@ internal fun ImageEditorDialog(
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 return@Surface
             }
-            Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+            Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()
+                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
             Column(Modifier.fillMaxSize()) {
                 // الشريط العلوي زي الموكاب: إلغاء (يمين) / تراجع / إعادة / حفظ (شمال)
                 com.creatix.chatapp.ui.components.EditorTopBar(
@@ -838,6 +846,8 @@ internal fun ImageEditorDialog(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    // في الـ landscape شريط التنقل والكاميرا بقوا على الجنب: الهوامش الجانبية بتتحسب صريح
+                    .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal))
                     .navigationBarsPadding()
                     .imePadding()
             ) {

@@ -200,7 +200,7 @@ fun VideoFirstFrame(file: File, onClick: () -> Unit) {
             )
         }
         Box(
-            Modifier.size(52.dp).clip(CircleShape).background(AndroidColor.parseColor("#99000000")),
+            Modifier.size(52.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(0x99000000)),
             contentAlignment = Alignment.Center
         ) {
             Icon(

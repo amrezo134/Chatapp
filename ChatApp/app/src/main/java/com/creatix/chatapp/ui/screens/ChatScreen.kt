@@ -241,7 +241,22 @@ fun ChatScreen(
     suspend fun sendPreviewed(pv: PendingFilePreview) {
         val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(pv.uri)?.readBytes() }
         if (bytes == null) { uploadError = "تعذر قراءة الملف"; return }
-        sendNow(bytes, pv.name, pv.mime, pv.type)
+        val cap = pendingCaption
+        pendingCaption = ""
+        uploadingCount++
+        try {
+            chatViewModel.queueAttachment(
+                context, "private", "", myUid, otherUser.uid, "",
+                bytes, pv.name, pv.mime, pv.type
+            )
+            if (cap.isNotBlank()) {
+                chatViewModel.sendMessage(context = context, senderId = myUid, receiverId = otherUser.uid, text = cap)
+            }
+        } catch (e: Exception) {
+            uploadError = friendlyError(e, "فشل تجهيز الملف")
+        } finally {
+            uploadingCount--
+        }
     }
 
     fun sendNow(bytes: ByteArray, fileNameIn: String, mimeType: String, fileType: String) {

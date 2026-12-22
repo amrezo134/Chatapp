@@ -696,6 +696,28 @@ internal fun ImageEditorDialog(
 
                     Canvas(
                         Modifier.fillMaxSize()
+                            // لما الصباع يتشال: لو العنصر فوق السلة بيتحذف على طول
+                            // (السلة بتحمر وقت ما العنصر فوقها، والحذف بيحصل عند الرفع)
+                            .pointerInput(mode) {
+                                if (mode != EMode.TEXT) return@pointerInput
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        val ev = awaitPointerEvent()
+                                        if (ev.type == androidx.compose.ui.input.pointer.PointerEventType.Release) {
+                                            if (basketArmed && draggingItem) {
+                                                when (val sel = selectedOverlay) {
+                                                    is EText -> if (texts.remove(sel)) redoStack.add { texts.add(sel) }
+                                                    is ESticker -> if (stickers.remove(sel)) redoStack.add { stickers.add(sel) }
+                                                    else -> {}
+                                                }
+                                                selectedOverlay = null
+                                            }
+                                            basketArmed = false
+                                            draggingItem = false
+                                        }
+                                    }
+                                }
+                            }
                             .pointerInput(mode, color, thick, bmp) {
                                 when (mode) {
                                     EMode.DRAW -> detectDragGestures(

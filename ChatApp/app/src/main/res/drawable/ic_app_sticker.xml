@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- أيقونة ملصق مرسومة عندنا: ورقة بطرف مطوي، شبكة ٢٤، سُمك ١.٧. اللون من tint -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M5.6 4.2h8.2l4.6 4.6v10.9a1.6 1.6 0 0 1 -1.6 1.6h-11.2a1.6 1.6 0 0 1 -1.6 -1.6v-13.9a1.6 1.6 0 0 1 1.6 -1.6z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+
+    <path
+        android:pathData="M13.7 4.4v4.5h4.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+</vector>

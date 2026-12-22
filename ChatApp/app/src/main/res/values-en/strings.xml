@@ -283,6 +283,7 @@
     <string name="voice_note">Voice note</string>
     <string name="document">Document</string>
     <string name="sticker">Sticker</string>
+    <string name="emoji">Emoji</string>
     <string name="contact_2">Contact: %1$s</string>
     <string name="poll_2">Poll: %1$s</string>
     <string name="event_2">Event: %1$s</string>

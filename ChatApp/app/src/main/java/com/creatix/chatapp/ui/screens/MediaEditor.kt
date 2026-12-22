@@ -741,8 +741,9 @@ internal fun ImageEditorDialog(
                                                         val (snapped, _) = snapAngle(tg.rot + Math.toDegrees(d.toDouble()).toFloat())
                                                         tg.rot = snapped
                                                     } else {
-                                                        tg.x = (tg.x + pan.x / dw).coerceIn(0f, 1f)
-                                                        tg.y = (tg.y + pan.y / dh).coerceIn(0f, 1f)
+                                                        // مسموح للعنصر يطلع بره الصورة (زي واتساب) عشان يقدر يوصل لسلة الحذف
+                                                        tg.x = (tg.x + pan.x / dw).coerceIn(-0.9f, 1.9f)
+                                                        tg.y = (tg.y + pan.y / dh).coerceIn(-0.9f, 1.9f)
                                                         draggingItem = true
                                                         lastGestureAt = System.currentTimeMillis()
                                                         basketArmed = nearBasket(ox + tg.x * dw, oy + tg.y * dh)
@@ -764,8 +765,9 @@ internal fun ImageEditorDialog(
                                                         val (snapped, _) = snapAngle(tg.rot + Math.toDegrees(d.toDouble()).toFloat())
                                                         tg.rot = snapped
                                                     } else {
-                                                        tg.x = (tg.x + pan.x / dw).coerceIn(0f, 1f)
-                                                        tg.y = (tg.y + pan.y / dh).coerceIn(0f, 1f)
+                                                        // مسموح للعنصر يطلع بره الصورة (زي واتساب) عشان يقدر يوصل لسلة الحذف
+                                                        tg.x = (tg.x + pan.x / dw).coerceIn(-0.9f, 1.9f)
+                                                        tg.y = (tg.y + pan.y / dh).coerceIn(-0.9f, 1.9f)
                                                         draggingItem = true
                                                         lastGestureAt = System.currentTimeMillis()
                                                         basketArmed = nearBasket(ox + tg.x * dw, oy + tg.y * dh)
@@ -947,7 +949,10 @@ internal fun ImageEditorDialog(
                         } else {
                             scope.launch {
                                 val sb = withContext(Dispatchers.IO) { loadStickerBitmap(st) }
-                                if (sb != null) stickers.add(ESticker(sb))
+                                if (sb != null) {
+                                    stickers.add(ESticker(sb))
+                                    mode = EMode.TEXT // عشان الملصق يتسحب ويتحرك زي النص
+                                }
                             }
                         }
                     },
@@ -998,7 +1003,8 @@ internal fun ImageEditorDialog(
                     onDraw = { mode = if (mode == EMode.DRAW) EMode.NONE else EMode.DRAW },
                     onText = { mode = EMode.TEXT; askText = true },
                     onArrow = { mode = if (mode == EMode.ARROW) EMode.NONE else EMode.ARROW },
-                    onSticker = { showStickerPicker = true }
+                    onEmoji = { mode = EMode.TEXT; showAllEmojis = true },
+                    onSticker = { mode = EMode.TEXT; showStickerPicker = true }
                 )
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1345,6 +1351,7 @@ internal fun EditorToolStrip(
     onDraw: () -> Unit,
     onText: () -> Unit,
     onArrow: () -> Unit,
+    onEmoji: () -> Unit,
     onSticker: () -> Unit
 ) {
     Row(
@@ -1358,7 +1365,8 @@ internal fun EditorToolStrip(
         EditorToolTile(R.drawable.ic_app_brush, I18n.s(R.string.draw), mode == EMode.DRAW, onDraw)
         EditorToolTile(R.drawable.ic_app_text, I18n.s(R.string.text), mode == EMode.TEXT, onText)
         EditorToolTile(R.drawable.ic_app_arrow, I18n.s(R.string.arrow), mode == EMode.ARROW, onArrow)
-        EditorToolTile(R.drawable.ic_app_emoji, I18n.s(R.string.sticker), false, onSticker)
+        EditorToolTile(R.drawable.ic_app_emoji, I18n.s(R.string.emoji), false, onEmoji)
+        EditorToolTile(R.drawable.ic_app_sticker, I18n.s(R.string.sticker), false, onSticker)
     }
 }
 
@@ -1368,12 +1376,12 @@ internal fun EditorToolTile(icon: Int, label: String, on: Boolean, onClick: () -
         Modifier
             .clip(RoundedCornerShape(12.dp))
             .clickable { onClick() }
-            .padding(horizontal = 5.dp, vertical = 3.dp),
+            .padding(horizontal = 3.dp, vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             Modifier
-                .size(38.dp)
+                .size(34.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(if (on) com.creatix.chatapp.ui.theme.OnDark else com.creatix.chatapp.ui.theme.CallSurface),
             contentAlignment = Alignment.Center
@@ -1382,7 +1390,7 @@ internal fun EditorToolTile(icon: Int, label: String, on: Boolean, onClick: () -
                 painter = painterResource(icon),
                 contentDescription = label,
                 tint = if (on) com.creatix.chatapp.ui.theme.ScrimBlack else com.creatix.chatapp.ui.theme.OnDark,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
         Spacer(Modifier.height(4.dp))

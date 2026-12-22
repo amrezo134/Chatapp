@@ -146,7 +146,7 @@ class DesignGalleryTest {
                 com.creatix.chatapp.ui.screens.EditorToolStrip(
                     mode = com.creatix.chatapp.ui.screens.EMode.DRAW,
                     onCrop = {}, onRotate = {}, onAdjust = {}, onDraw = {},
-                    onText = {}, onArrow = {}, onSticker = {}
+                    onText = {}, onArrow = {}, onEmoji = {}, onSticker = {}
                 )
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),

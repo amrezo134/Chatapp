@@ -696,28 +696,6 @@ internal fun ImageEditorDialog(
 
                     Canvas(
                         Modifier.fillMaxSize()
-                            // لما الصباع يتشال: لو العنصر فوق السلة بيتحذف على طول
-                            // (السلة بتحمر وقت ما العنصر فوقها، والحذف بيحصل عند الرفع)
-                            .pointerInput(mode) {
-                                if (mode != EMode.TEXT) return@pointerInput
-                                awaitPointerEventScope {
-                                    while (true) {
-                                        val ev = awaitPointerEvent()
-                                        if (ev.type == androidx.compose.ui.input.pointer.PointerEventType.Release) {
-                                            if (basketArmed && draggingItem) {
-                                                when (val sel = selectedOverlay) {
-                                                    is EText -> if (texts.remove(sel)) redoStack.add { texts.add(sel) }
-                                                    is ESticker -> if (stickers.remove(sel)) redoStack.add { stickers.add(sel) }
-                                                    else -> {}
-                                                }
-                                                selectedOverlay = null
-                                            }
-                                            basketArmed = false
-                                            draggingItem = false
-                                        }
-                                    }
-                                }
-                            }
                             .pointerInput(mode, color, thick, bmp) {
                                 when (mode) {
                                     EMode.DRAW -> detectDragGestures(
@@ -731,13 +709,17 @@ internal fun ImageEditorDialog(
                                         var lastMs = 0L
                                         var rotating = false
                                         var lastAngle = 0f
+                                        // اتشال في السلة خلاص؟ بنسيب باقي اللمسة
+                                        var dropped = false
                                         detectTransformGestures { centroid, pan, zoom, rotation ->
+                                            if (dropped) return@detectTransformGestures
                                             val now = System.currentTimeMillis()
                                             val n = norm(centroid)
                                             val newGesture = target == null || now - lastMs > 220
                                             lastMs = now
                                             if (newGesture) {
                                                 rotating = false
+                                                dropped = false
                                                 val sel = selectedOverlay
                                                 if (sel != null && nearHandle(sel, n, aspect = dh / dw)) {
                                                     rotating = true
@@ -769,6 +751,15 @@ internal fun ImageEditorDialog(
                                                         draggingItem = true
                                                         lastGestureAt = System.currentTimeMillis()
                                                         basketArmed = nearBasket(ox + tg.x * dw, oy + tg.y * dh)
+                                                        // وصل السلة؟ بيتشال على طول (والتراجع بيرجّعه)
+                                                        if (basketArmed) {
+                                                            if (texts.remove(tg)) redoStack.add { texts.add(tg) }
+                                                            selectedOverlay = null
+                                                            draggingItem = false
+                                                            basketArmed = false
+                                                            dropped = true
+                                                            return@detectTransformGestures
+                                                        }
                                                         if (zoom != 1f) tg.size = (tg.size * zoom).coerceIn(0.02f, 20f) // مفيش ليمت للتكبير
                                                         if (rotation != 0f) {
                                                             tg.rot = magnetAngleFor((tg.rot + rotation) % 360f)
@@ -793,6 +784,15 @@ internal fun ImageEditorDialog(
                                                         draggingItem = true
                                                         lastGestureAt = System.currentTimeMillis()
                                                         basketArmed = nearBasket(ox + tg.x * dw, oy + tg.y * dh)
+                                                        // وصل السلة؟ بيتشال على طول (والتراجع بيرجّعه)
+                                                        if (basketArmed) {
+                                                            if (stickers.remove(tg)) redoStack.add { stickers.add(tg) }
+                                                            selectedOverlay = null
+                                                            draggingItem = false
+                                                            basketArmed = false
+                                                            dropped = true
+                                                            return@detectTransformGestures
+                                                        }
                                                         if (zoom != 1f) tg.scale = (tg.scale * zoom).coerceIn(0.05f, 20f) // مفيش ليمت للتكبير
                                                         if (rotation != 0f) {
                                                             tg.rot = magnetAngleFor((tg.rot + rotation) % 360f)
@@ -1025,7 +1025,7 @@ internal fun ImageEditorDialog(
                     onDraw = { mode = if (mode == EMode.DRAW) EMode.NONE else EMode.DRAW },
                     onText = { mode = EMode.TEXT; askText = true },
                     onArrow = { mode = if (mode == EMode.ARROW) EMode.NONE else EMode.ARROW },
-                    onEmoji = { mode = EMode.TEXT; showAllEmojis = true },
+                    onEmoji = { mode = EMode.TEXT },
                     onSticker = { mode = EMode.TEXT; showStickerPicker = true }
                 )
                 Row(

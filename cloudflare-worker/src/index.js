@@ -1,5 +1,6 @@
 import { buildRtcToken } from "./agora.js";
 import { handleSticker } from "./sticker.js";
+import { buildKnowledge } from "./knowledge.js";
 
 // ---------------- عدّاد الأعضاء (meta/stats) بيتحسب من السيرفر نفسه ----------------
 // بيستخدم Service Account (سر على الـ Worker) ويعد مستندات users وبيكتب النتيجة في meta/stats.
@@ -770,16 +771,15 @@ export default {
       const messages = [];
 
       const systemText = payload.systemInstruction?.parts?.map((p) => p.text || "").join("") || "";
-      if (systemText) {
-        messages.push({ role: "system", content: systemText });
-      }
 
       // صور: لو في جزء inlineData بنبعته لموديل الرؤية (qwen على Groq بس)
       let hasImage = false;
+      let lastUserText = "";
       for (const c of contents) {
         const role = c.role === "model" ? "assistant" : "user";
         const parts = Array.isArray(c.parts) ? c.parts : [];
         const text = parts.map((p) => p.text || "").join("");
+        if (role === "user" && text) lastUserText = text;
         const imgs = parts.filter((p) => p.inlineData && p.inlineData.data);
         if (imgs.length > 0 && role === "user") {
           hasImage = true;
@@ -794,6 +794,15 @@ export default {
         } else {
           messages.push({ role, content: text });
         }
+      }
+
+      // قاعدة معرفة رَسْل: بتتحط في رسالة النظام عشان المساعد يجاوب عن التطبيق
+      // من معلومات مكتوبة، وباللغة اللي التطبيق شغال بيها (عربي/إنجليزي).
+      // لو الطلب مش طلب مساعد (ترجمة أو عنوان محادثة) بترجع فاضية ومفيش أي إضافة.
+      const knowledge = buildKnowledge(lastUserText, systemText);
+      const fullSystem = [systemText, knowledge].filter(Boolean).join("\n\n");
+      if (fullSystem) {
+        messages.unshift({ role: "system", content: fullSystem });
       }
 
       // Groq بس (مجاني من غير كارت): GROQ_API_KEY متضاف كـ Secret

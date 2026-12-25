@@ -1,5 +1,12 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.ui.components.TipIconButton
+import com.creatix.chatapp.R
+import androidx.compose.ui.res.painterResource
+import com.creatix.chatapp.util.friendlyError
+
+import androidx.compose.ui.zIndex
+import androidx.compose.runtime.DisposableEffect
 import android.Manifest
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
@@ -23,6 +30,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -32,9 +41,13 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import android.widget.Toast
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Reply
 import androidx.compose.material.icons.filled.Send
@@ -43,6 +56,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -61,7 +75,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.creatix.chatapp.data.StickerStore
 import coil.compose.AsyncImage
+import com.creatix.chatapp.call.CallActivity
 import com.creatix.chatapp.data.ChatUser
 import com.creatix.chatapp.data.Message
 import com.creatix.chatapp.data.chatIdFor
@@ -78,6 +94,9 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Calendar
 import kotlin.math.roundToInt
+import com.creatix.chatapp.ui.theme.onReceivedBubble
+import com.creatix.chatapp.ui.theme.onSentBubble
+import com.creatix.chatapp.ui.theme.bubbleReceived
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -96,24 +115,81 @@ fun ChatScreen(
     val quickEmojis by chatViewModel.quickReactionEmojis.collectAsState()
     val chatId = remember { chatIdFor(myUid, otherUser.uid) }
     val messages by chatViewModel.messages.collectAsState()
+    val chatTools = rememberChatTools("chat:$chatId")
+    DisposableEffect(chatTools) {
+        ActiveChatTools.tools = chatTools
+        com.creatix.chatapp.ui.AppForeground.setActive("chat:$chatId")
+        onDispose {
+            if (ActiveChatTools.tools === chatTools) ActiveChatTools.tools = null
+            com.creatix.chatapp.ui.AppForeground.clearActive("chat:$chatId")
+        }
+    }
+    chatTools.otherNoReceipts = otherUser.noReadReceipts
+    // الحساب ده كان بيتعمل مع كل إعادة رسم (وكل حرف بيتكتب في الشات)، فبقى محفوظ ومربوط بالحاجات اللي بتغيّره فعلاً
+    val shownMessages = remember(messages, chatTools.query, chatTools.starredOnly, chatTools.disappearMs, chatTools.disappearSince) {
+        chatTools.apply(messages, { it.id }, { it.text }, { it.timestamp })
+    }
+    val pinScope = rememberCoroutineScope()
+    DisposableEffect(chatId) {
+        val ref = com.google.firebase.firestore.FirebaseFirestore.getInstance().collection("chats").document(chatId)
+        val reg = ref.addSnapshotListener { d, _ ->
+            @Suppress("UNCHECKED_CAST")
+            chatTools.pins = (d?.get("pins") as? List<Map<String, String>>) ?: emptyList()
+            chatTools.disappearMs = d?.getLong("disappearMs") ?: 0L
+            chatTools.disappearSince = d?.getLong("disappearSince") ?: 0L
+        }
+        chatTools.onSetDisappear = { ms -> ref.update(mapOf("disappearMs" to ms, "disappearSince" to System.currentTimeMillis())) }
+        chatTools.onPinMessage = { id ->
+            messages.firstOrNull { it.id == id }?.let { m ->
+                val np = (chatTools.pins.filter { it["id"] != id } + mapOf("id" to id, "text" to m.text.ifBlank { " مرفق" }.take(80), "by" to myUid)).takeLast(3)
+                ref.update("pins", np)
+            }
+        }
+        chatTools.onUnpin = { id -> ref.update("pins", chatTools.pins.filter { it["id"] != id }) }
+        onDispose { reg.remove() }
+    }
+
     val otherUserTyping by chatViewModel.otherUserTyping.collectAsState()
     val allUsers by chatViewModel.users.collectAsState()
     val myCustomGroups by chatViewModel.myCustomGroups.collectAsState()
     val myDisplayName by chatViewModel.myDisplayName.collectAsState()
-    var text by remember { mutableStateOf("") }
+    var text by remember { mutableStateOf(com.creatix.chatapp.util.ChatFlags.draft(context, "chat:$chatId")) }
+    // المسودة بتفضل موجودة لو الشاشة اتلفّت أو التطبيق رجع من الخلفية
+    var tfv by androidx.compose.runtime.saveable.rememberSaveable(
+        stateSaver = androidx.compose.ui.text.input.TextFieldValue.Saver
+    ) { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue("")) }
+    var composerFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(text) { if (tfv.text != text) tfv = androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(text.length)) }
     var replyingTo by remember { mutableStateOf<Message?>(null) }
     var editingMessage by remember { mutableStateOf<Message?>(null) }
+    // حفظ المسودة بعد ما يوقف عن الكتابة (قبل كده كان بيكتب على القرص مع كل حرف)
+    LaunchedEffect(text) {
+        if (editingMessage == null) {
+            kotlinx.coroutines.delay(400)
+            com.creatix.chatapp.util.ChatFlags.setDraft(context, "chat:$chatId", text)
+        }
+    }
     var forwardTarget by remember { mutableStateOf<Message?>(null) }
     var deleteTarget by remember { mutableStateOf<Message?>(null) }
     var viewingImageUrl by remember { mutableStateOf<String?>(null) }
     var viewingVideoUrl by remember { mutableStateOf<String?>(null) }
     var viewingDocument by remember { mutableStateOf<Pair<String, String>?>(null) }
     val listState = rememberLazyListState()
+    chatTools.scrollTo = { id ->
+        val i = shownMessages.indexOfFirst { it.id == id }
+        if (i >= 0) pinScope.launch { listState.animateScrollToItem(i) }
+    }
+    val openedAt = remember { System.currentTimeMillis() - 2000L }
     val coroutineScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
 
     // ---- حالة قائمة الإرفاق والحوارات المرتبطة بيها ----
     var showAttachmentMenu by remember { mutableStateOf(false) }
+    // الجدولة و"رسايل بتختفي" بقوا جوه قايمة ⋮ عشان شريط الأزرار يبقى فاضي للاسم والبحث على الشاشات الضيقة
+    var showScheduleDialog by remember { mutableStateOf(false) }
+    var showDisappearDialog by remember { mutableStateOf(false) }
+    val startLive = rememberLiveLocationStarter { t -> chatViewModel.sendMessage(context = context, senderId = myUid, receiverId = otherUser.uid, text = t) }
+    val shareLocation = rememberLocationSharer { t -> chatViewModel.sendMessage(context = context, senderId = myUid, receiverId = otherUser.uid, text = t) }
     var showPollDialog by remember { mutableStateOf(false) }
     var showEventDialog by remember { mutableStateOf(false) }
     var isRecordingAudio by remember { mutableStateOf(false) }
@@ -122,28 +198,46 @@ fun ChatScreen(
     var mediaRecorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var audioFile by remember { mutableStateOf<File?>(null) }
 
+    // ---- الملصقات: صندوق محلي + صانع ملصقات ----
+    var showStickerTray by remember { mutableStateOf(false) }
+    var showStickerMaker by remember { mutableStateOf(false) }
+    var stickers by remember { mutableStateOf(StickerStore.load(context)) }
+
     // بيرفع الملف على Cloudflare وبيبعت الرسالة، وبيظهر رسالة خطأ لو فشل (كل ملف بيتبعت كرسالة مستقلة)
-    fun uploadAndSend(bytes: ByteArray, fileName: String, mimeType: String, fileType: String) {
+    var pendingCaption by remember { mutableStateOf("") }
+    fun sendNow(bytes: ByteArray, fileNameIn: String, mimeType: String, fileType: String) {
+        val once = (chatTools.viewOnceNext || EditOnce.on) && fileType == "image"
+        val fileName = if (once) "once_$fileNameIn" else fileNameIn
+        if (once) { chatTools.viewOnceNext = false }
+        EditOnce.on = false
         uploadingCount++
         coroutineScope.launch {
             try {
-                val url = chatViewModel.uploadFile(bytes, fileName, mimeType)
-                chatViewModel.sendMessage(
-                    context = context,
-                    senderId = myUid,
-                    receiverId = otherUser.uid,
-                    text = "",
-                    fileUrl = url,
-                    fileName = fileName,
-                    fileType = fileType
+                chatViewModel.queueAttachment(
+                    context, "private", "", myUid, otherUser.uid, "",
+                    bytes, fileName, mimeType, fileType
                 )
+                if (pendingCaption.isNotBlank() && (fileType == "image" || fileType == "video")) {
+                    val cap = pendingCaption
+                    pendingCaption = ""
+                    chatViewModel.sendMessage(context = context, senderId = myUid, receiverId = otherUser.uid, text = cap)
+                }
             } catch (e: Exception) {
-                uploadError = e.message ?: "فشل رفع الملف"
+                uploadError = friendlyError(e, "فشل تجهيز الملف")
             } finally {
                 uploadingCount--
             }
         }
     }
+    // الصور والفيديوهات بتعدي على شاشة التعديل الأول (قص/رسم/كتابة/قص مدة)، والباقي بيتبعت على طول
+    val editQueue = remember { mutableStateListOf<PendingEdit>() }
+    fun uploadAndSend(bytes: ByteArray, fileName: String, mimeType: String, fileType: String) {
+        if ((fileType == "image" && !mimeType.endsWith("gif")) || fileType == "video") {
+            editQueue.add(PendingEdit(bytes, fileName, mimeType, fileType))
+        } else sendNow(bytes, fileName, mimeType, fileType)
+    }
+
+
 
     // بيقرأ يوري واحد ويبعته كمرفق (بيتستخدم مع كل ملف في حالة الاختيار المتعدد)
     suspend fun readAndUploadDocument(uri: Uri) {
@@ -184,13 +278,34 @@ fun ChatScreen(
     }
 
     // لواتشر اختيار صور أو فيديوهات من المعرض (بيدعم اختيار أكتر من ملف مرة واحدة)
+    // فيديو نوت: تسجيل فيديو قصير (لحد 60 ثانية) بالكاميرا وبعدين بيتبعت زي أي فيديو
+    val vnFile = remember { File(context.cacheDir, "videonote.mp4") }
+    val vnLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == android.app.Activity.RESULT_OK && vnFile.exists() && vnFile.length() > 0) {
+            coroutineScope.launch {
+                val b = withContext(Dispatchers.IO) { vnFile.readBytes().also { vnFile.delete() } }
+                uploadAndSend(b, "video.mp4", "video/mp4", "video")
+            }
+        }
+    }
+    fun startVideoNote() {
+        vnFile.delete()
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".fileprovider", vnFile)
+        val i = android.content.Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE)
+            .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
+            .putExtra(android.provider.MediaStore.EXTRA_DURATION_LIMIT, 60)
+            .addFlags(android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION or android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try { vnLauncher.launch(i) } catch (e: Exception) { uploadError = "تعذر فتح الكاميرا" }
+    }
+    val vnPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) startVideoNote() }
+
     val pickMediaLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris: List<Uri> ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        coroutineScope.launch {
-            uris.forEach { uri -> readAndUploadMedia(uri) }
-        }
+        // مفيش نافذة "تعليق على الصورة" منفصلة: كل صورة بتفتح المحرر، والتعليق بيتكتب
+        // في شريط جوه المحرر نفسه مع زر الإرسال (زي الواتساب) — مسار واحد للإرسال
+        coroutineScope.launch { uris.forEach { uri -> readAndUploadMedia(uri) } }
     }
 
     // لواتشر اختيار ملصق (صورة PNG)
@@ -228,6 +343,8 @@ fun ChatScreen(
                 setAudioSource(MediaRecorder.AudioSource.MIC)
                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                 setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                setAudioEncodingBitRate(48000)
+                setAudioSamplingRate(44100)
                 setOutputFile(file.absolutePath)
                 prepare()
                 start()
@@ -275,13 +392,45 @@ fun ChatScreen(
     LaunchedEffect(chatId) {
         chatViewModel.loadMessages(chatId, myUid, otherUser.uid)
         chatViewModel.observeTyping(chatId, otherUser.uid)
-        MyFirebaseMessagingService.clearConversation(context, otherUser.uid)
+        MyFirebaseMessagingService.clearConversation(context, "chat:$chatId")
+    }
+
+    // مستمعات الشات بتتقفل لما نسيبه أو التطبيق يروح للخلفية، وبترجع لما نرجع (كانت بتفضل شغالة على الفاضي)
+    var listenersStopped by remember(chatId) { mutableStateOf(false) }
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, chatId) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> {
+                    chatViewModel.stopMessages(); chatViewModel.stopTyping(); listenersStopped = true
+                }
+                androidx.lifecycle.Lifecycle.Event.ON_START -> {
+                    if (listenersStopped) {
+                        listenersStopped = false
+                        chatViewModel.loadMessages(chatId, myUid, otherUser.uid)
+                        chatViewModel.observeTyping(chatId, otherUser.uid)
+                    }
+                }
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            chatViewModel.stopMessages()
+            chatViewModel.stopTyping()
+        }
     }
 
     LaunchedEffect(myUid) { chatViewModel.loadMyDisplayName(myUid) }
 
     DisposableEffect(chatId) {
         onDispose { chatViewModel.setTyping(chatId, myUid, false) }
+    }
+
+    // فتح المحادثة بيصفّر عدّاد المكالمات الفائتة ويشيل إشعارها
+    LaunchedEffect(chatId) {
+        com.creatix.chatapp.call.MissedCallNotifier.clear(context, otherUser.uid)
     }
 
     LaunchedEffect(text) {
@@ -292,88 +441,140 @@ fun ChatScreen(
         }
     }
 
-    LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
+    com.creatix.chatapp.ui.AutoScrollToBottom(listState, messages.size)
+
+    // سطر آخر ظهور تحت الاسم: متصل الآن / آخر ظهور ... / فاضي لو الطرف مخبّي حالته
+    fun headerLastSeen(u: ChatUser): String = when {
+        // المستخدم قافل عرض آخر ظهور: مايشوفش آخر ظهور حد، ومحدش يشوف آخر ظهوره
+        !com.creatix.chatapp.util.LookPrefs.showLastSeen -> ""
+        u.hideLastSeen || u.hideOnline -> ""
+        u.online -> "متصل الآن"
+        u.lastSeen > 0L -> "آخر ظهور " + chatTimeLabel(u.lastSeen)
+        else -> ""
+    }
+
+    // بروفايل جهة الاتصال: بيتفتح من الضغط على الاسم في الهيدر
+    var showContactProfile by remember { mutableStateOf(false) }
+    // الحظر والإبلاغ من بروفايل جهة الاتصال
+    val socialVm = androidx.lifecycle.viewmodel.compose.viewModel<com.creatix.chatapp.viewmodel.SocialViewModel>()
+    var showReportReasons by remember { mutableStateOf(false) }
+    if (showContactProfile) {
+        val lastSeenText = headerLastSeen(otherUser)
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showContactProfile = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            ContactProfileContent(
+                user = otherUser,
+                lastSeenText = lastSeenText,
+                media = shownMessages.filter { !it.deleted && (it.fileType == "image" || it.fileType == "video") }
+                    .map { MediaEntry(it.fileType, it.fileUrl, it.fileName, it.text) }
+                    .reversed(),
+                muted = com.creatix.chatapp.util.MuteStore.isMuted(
+                    context, com.creatix.chatapp.util.MuteStore.userKey(otherUser.uid)
+                ),
+                onToggleMute = { muted ->
+                    com.creatix.chatapp.util.MuteStore.setMuted(
+                        context, com.creatix.chatapp.util.MuteStore.userKey(otherUser.uid), muted
+                    )
+                },
+                onOpenAllMedia = { showContactProfile = false },
+                onMessage = { showContactProfile = false },
+                onCall = { showContactProfile = false; startCall(context, otherUser, video = false) },
+                onVideoCall = { showContactProfile = false; startCall(context, otherUser, video = true) },
+                onSearch = { showContactProfile = false; chatTools.searching = true },
+                onClearChat = { showContactProfile = false; shownMessages.forEach { chatTools.hideForMe(it.id) } },
+                onBlock = {
+                    showContactProfile = false
+                    if (myUid.isNotBlank()) socialVm.block(myUid, otherUser.uid, otherUser.displayName)
+                },
+                onReport = { showContactProfile = false; showReportReasons = true },
+                onBack = { showContactProfile = false }
+            )
+        }
+    }
+
+    if (showReportReasons) {
+        val reasons = listOf("رسائل مزعجة (سبام)", "إساءة أو تهديد", "انتحال شخصية", "محتوى غير لائق", "سبب تاني")
+        AlertDialog(
+            onDismissRequest = { showReportReasons = false },
+            title = { Text("إبلاغ عن المستخدم") },
+            text = {
+                Column {
+                    reasons.forEach { r ->
+                        TextButton(onClick = {
+                            if (myUid.isNotBlank()) socialVm.report(myUid, otherUser.uid, r)
+                            showReportReasons = false
+                        }) { Text(r) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showReportReasons = false }) { Text("إلغاء") } }
+        )
     }
 
     Scaffold(
+        containerColor = com.creatix.chatapp.ui.theme.chatWallpaperColor(MaterialTheme.colorScheme.background),
         topBar = {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(ChatAppBrandGradient)
+                    .background(MaterialTheme.colorScheme.background)
             ) {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            with(sharedTransitionScope) {
-                                if (otherUser.photoUrl.isNotBlank()) {
-                                    AsyncImage(
-                                        model = otherUser.photoUrl,
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(CircleShape)
-                                            .sharedElement(
-                                                state = rememberSharedContentState(key = "profile-${otherUser.uid}"),
-                                                animatedVisibilityScope = animatedVisibilityScope
-                                            )
-                                            .clickable { onOpenProfilePhoto() }
-                                    )
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(CircleShape)
-                                            .background(Color.White.copy(alpha = 0.2f))
-                                            .clickable { onOpenProfilePhoto() },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            (otherUser.displayName.firstOrNull() ?: '?').toString(),
-                                            color = Color.White,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    otherUser.displayName.ifBlank { otherUser.email },
-                                    color = Color.White,
-                                    fontWeight = FontWeight.SemiBold,
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                if (otherUserTyping) {
-                                    Text(
-                                        "بيكتب دلوقتي...",
-                                        fontSize = 12.sp,
-                                        fontStyle = FontStyle.Italic,
-                                        color = Color.White.copy(alpha = 0.9f)
-                                    )
-                                } else if (otherUser.bio.isNotBlank()) {
-                                    Text(
-                                        otherUser.bio,
-                                        fontSize = 12.sp,
-                                        color = Color.White.copy(alpha = 0.75f)
-                                    )
-                                }
-                            }
+                        // لازم الاسم يفضل ظاهر: الصورة عرضها ثابت والكلام بياخد الباقي وبيتقطع بنقط،
+                        // بدل ما الشريط يزحم العنوان لصفر عرض ويطلع شريط مقطوع مكان الاسم
+                        ChatHeaderTitle(
+                            user = otherUser,
+                            typing = otherUserTyping,
+                            lastSeenText = headerLastSeen(otherUser),
+                            onOpenProfile = { showContactProfile = true },
+                            onOpenPhoto = onOpenProfilePhoto
+                        )
+                    },
+                    actions = {
+                        // 4 أيقونات بس في الشريط (بحث، قايمة، مكالمة، فيديو) — الباقي جوه قايمة ⋮
+                        // عشان الاسم في النص يفضل ظاهر على الشاشات الضيقة ومفيش حاجة تتقطع
+                        ChatSearchAction(chatTools)
+                        ChatMenuAction(
+                            onExport = { shownMessages.filter { !it.deleted }.joinToString("\n") { exportLine(it.timestamp, if (it.senderId == myUid) "أنا" else otherUser.displayName, it.text, it.fileName) } },
+                            onClear = { shownMessages.forEach { chatTools.hideForMe(it.id) } },
+                            media = shownMessages.filter { !it.deleted }.map { MediaEntry(it.fileType, it.fileUrl, it.fileName, it.text) },
+                            onScheduleClick = { showScheduleDialog = true },
+                            onDisappearClick = { showDisappearDialog = true }
+                        ,
+                            muteKey = com.creatix.chatapp.util.MuteStore.userKey(otherUser.uid),
+                            wallpaperKey = "chat:$chatId")
+                        TipIconButton(R.drawable.ic_app_phone, "مكالمة صوتية", {
+                            startCall(context, otherUser, video = false)
+                        }, tint = MaterialTheme.colorScheme.onSurface)
+                        TipIconButton(R.drawable.ic_app_video, "مكالمة فيديو", {
+                            startCall(context, otherUser, video = true)
+                        }, tint = MaterialTheme.colorScheme.onSurface)
+                        if (showScheduleDialog) {
+                            ScheduleMessageDialog(
+                                onSchedule = { t, d -> com.creatix.chatapp.services.ScheduledSendWorker.schedule(context, myUid, otherUser.uid, t, d) },
+                                onDismiss = { showScheduleDialog = false }
+                            )
+                        }
+                        if (showDisappearDialog) {
+                            DisappearDialog(chatTools) { showDisappearDialog = false }
                         }
                     },
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Text("‹", color = Color.White, style = MaterialTheme.typography.headlineSmall)
-                        }
+                        com.creatix.chatapp.ui.components.TipIconButton(
+                            com.creatix.chatapp.R.drawable.ic_app_back,
+                            "رجوع",
+                            onBack
+                        )
                     }
                 )
             }
         },
         bottomBar = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth().imePadding().navigationBarsPadding()) {
                 val currentEdit = editingMessage
                 if (currentEdit != null) {
                     Row(
@@ -404,12 +605,10 @@ fun ChatScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        IconButton(onClick = {
+                        TipIconButton(R.drawable.ic_app_close, "إلغاء التعديل", {
                             editingMessage = null
                             text = ""
-                        }) {
-                            Icon(Icons.Default.Close, contentDescription = "إلغاء التعديل")
-                        }
+                        }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 val currentReply = replyingTo
@@ -436,7 +635,7 @@ fun ChatScreen(
                             )
                             Text(
                                 text = currentReply.text.ifBlank {
-                                    if (currentReply.fileType == "image") "صورة" else if (currentReply.fileType.isNotBlank()) currentReply.fileName else ""
+                                    if (currentReply.fileType == "image") "صورة" else if (currentReply.fileType == "sticker") "ملصق" else if (currentReply.fileType.isNotBlank()) currentReply.fileName else ""
                                 },
                                 fontSize = 12.sp,
                                 maxLines = 1,
@@ -444,9 +643,7 @@ fun ChatScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        IconButton(onClick = { replyingTo = null }) {
-                            Icon(Icons.Default.Close, contentDescription = "إلغاء الرد")
-                        }
+                        TipIconButton(R.drawable.ic_app_close, "إلغاء الرد", { replyingTo = null }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 if (uploadingCount > 0) {
@@ -470,40 +667,48 @@ fun ChatScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.surface)
-                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = { showAttachmentMenu = true }) {
-                        Icon(Icons.Default.AttachFile, contentDescription = "إرفاق")
-                    }
+                    TipIconButton(
+                        R.drawable.ic_app_emoji, "ملصقات", { showStickerTray = true },
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TipIconButton(
+                        R.drawable.ic_app_attach, "إرفاق", { showAttachmentMenu = true },
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     if (isRecordingAudio) {
                         Row(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(24.dp))
+                                .clip(RoundedCornerShape(20.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.Mic, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                            Icon(painterResource(R.drawable.ic_app_mic), contentDescription = null, tint = MaterialTheme.colorScheme.error)
                             Spacer(Modifier.width(8.dp))
                             Text("بيسجّل صوت...", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
+                        Column(modifier = Modifier.weight(1f)) {
+                        if (composerFocused) com.creatix.chatapp.ui.FormatToolbar(tfv) { tfv = it; text = it.text }
                         OutlinedTextField(
-                            value = text,
-                            onValueChange = { text = it },
-                            modifier = Modifier.weight(1f),
+                            value = tfv,
+                            onValueChange = { tfv = it; text = it.text },
+                            modifier = Modifier.fillMaxWidth().onFocusChanged { composerFocused = it.isFocused },
                             placeholder = { Text("اكتب رسالة...") },
-                            shape = RoundedCornerShape(24.dp),
+                            shape = RoundedCornerShape(20.dp),
                             maxLines = 4,
                             colors = OutlinedTextFieldDefaults.colors(
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                                 unfocusedBorderColor = Color.Transparent,
                                 focusedBorderColor = Color.Transparent
                             )
                         )
+                        }
                     }
                     Spacer(Modifier.width(8.dp))
                     val canSend = text.isNotBlank()
@@ -526,9 +731,9 @@ fun ChatScreen(
                             modifier = Modifier
                                 .size(46.dp)
                                 .clip(CircleShape)
-                                .background(ChatAppSentBubbleGradient)
+                                .background(com.creatix.chatapp.ui.theme.AccentGreen)
                         ) {
-                            Icon(Icons.Default.Stop, contentDescription = "إيقاف وإرسال", tint = Color.White)
+                            Icon(painterResource(R.drawable.ic_app_stop), contentDescription = "إيقاف وإرسال", tint = com.creatix.chatapp.ui.theme.OnAccent)
                         }
                     } else if (!canSend) {
                         // زرار الميكروفون لما مفيش نص متكتوب
@@ -540,6 +745,8 @@ fun ChatScreen(
                                         setAudioSource(MediaRecorder.AudioSource.MIC)
                                         setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                                         setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                                        setAudioEncodingBitRate(48000)
+                                        setAudioSamplingRate(44100)
                                         setOutputFile(file.absolutePath)
                                         prepare()
                                         start()
@@ -558,7 +765,7 @@ fun ChatScreen(
                                     listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
                                 ))
                         ) {
-                            Icon(Icons.Default.Mic, contentDescription = "تسجيل صوت", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(painterResource(R.drawable.ic_app_mic), contentDescription = "تسجيل صوت", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
                     IconButton(
@@ -588,17 +795,16 @@ fun ChatScreen(
                         modifier = Modifier
                             .size(46.dp)
                             .clip(CircleShape)
-                            .background(if (canSend) ChatAppSentBubbleGradient else Brush.linearGradient(
+                            .background(if (canSend) androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.onSurface) else Brush.linearGradient(
                                 listOf(
                                     MaterialTheme.colorScheme.surfaceVariant,
                                     MaterialTheme.colorScheme.surfaceVariant
                                 )
                             ))
                     ) {
-                        Icon(
-                            Icons.Default.Send,
+                        Icon(painterResource(R.drawable.ic_app_send),
                             contentDescription = "إرسال",
-                            tint = if (canSend) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = if (canSend) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     }
@@ -606,30 +812,69 @@ fun ChatScreen(
             }
         }
     ) { padding ->
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        com.creatix.chatapp.ui.theme.ChatWallpaper(Modifier.matchParentSize(), "chat:$chatId")
+        LiveLocationBanner(otherUser.uid, otherUser.displayName, Modifier.align(Alignment.TopCenter).zIndex(2f))
+    // سجلات المكالمات الفائتة في المحادثة دي: بتترسم كسطر نظام في مكانها الزمني وقت الرسم بس،
+    // ومش بتتكتب في قاعدة البيانات ولا في قائمة الرسايل، فمفيش أي مساس بالكاش أو بالحذف.
+    val missedCalls = remember(otherUser.uid, messages.size) {
+        com.creatix.chatapp.call.CallLog.all(context)
+            .filter { it.incoming && it.outcome == "missed" && it.peerUid == otherUser.uid }
+    }
+    val missedRows = remember(missedCalls, shownMessages) {
+        val before = HashMap<Int, MutableList<com.creatix.chatapp.call.CallLog.Entry>>()
+        val after = ArrayList<com.creatix.chatapp.call.CallLog.Entry>()
+        for (c in missedCalls) {
+            val idx = shownMessages.indexOfFirst { it.timestamp > c.at }
+            if (idx < 0) after.add(c) else before.getOrPut(idx) { ArrayList() }.add(c)
+        }
+        before to after
+    }
+    val missedBefore = missedRows.first
+    val missedAfter = missedRows.second
+
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .padding(padding)
                 .padding(horizontal = 10.dp),
-            contentPadding = PaddingValues(vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            contentPadding = PaddingValues(top = (chatTools.topInset + 10).dp, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            itemsIndexed(messages, key = { _, message -> message.id.ifBlank { message.timestamp.toString() } }) { _, message ->
-                var shown by remember(message.id) { mutableStateOf(false) }
-                LaunchedEffect(message.id) { shown = true }
-                AnimatedVisibility(
-                    visible = shown,
-                    enter = fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 5 }
-                ) {
+            itemsIndexed(shownMessages, key = { index, message -> message.id.ifBlank { "t${message.timestamp}_$index" } }) { index, message ->
+                missedBefore[index]?.forEach { m -> MissedCallLine(m.at, m.video) }
+                // تجميع الرسايل: رسايل نفس الشخص ورا بعض في نفس اليوم بتقرب من بعض،
+                // وأول رسالة في يوم جديد بيطلع فوقها فاصل تاريخ.
+                val prev = shownMessages.getOrNull(index - 1)
+                val newDay = prev == null || !sameChatDay(prev.timestamp, message.timestamp)
+                val sameGroup = prev != null && !newDay &&
+                    prev.senderId == message.senderId &&
+                    message.timestamp - prev.timestamp < 5 * 60_000L
+                val row: @Composable () -> Unit = {
+                  Column(Modifier.padding(top = if (sameGroup) 0.dp else 6.dp)) {
+                    if (newDay) {
+                        Box(
+                            Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                chatDayLabel(message.timestamp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                     SwipeToReplyBubble(
                         message = message,
                         isMine = message.senderId == myUid,
                         myUid = myUid,
                         onReply = { replyingTo = it; editingMessage = null },
                         onReplyPreviewClick = { replyToId ->
-                            val replyIndex = messages.indexOfFirst { it.id == replyToId }
+                            val replyIndex = shownMessages.indexOfFirst { it.id == replyToId }
                             if (replyIndex >= 0) {
                                 coroutineScope.launch { listState.animateScrollToItem(replyIndex) }
                             }
@@ -643,7 +888,7 @@ fun ChatScreen(
                         },
                         onDelete = { deleteTarget = message },
                         onReact = { emoji ->
-                            chatViewModel.toggleReaction(chatId, message, myUid, emoji)
+                            chatViewModel.toggleReaction(chatId, message, myUid, emoji, context)
                             chatViewModel.recordEmojiUsage(myUid, emoji)
                         },
                         onOpenImage = { url -> viewingImageUrl = url },
@@ -651,11 +896,80 @@ fun ChatScreen(
                         onOpenDocument = { url, name -> viewingDocument = url to name },
                         quickEmojis = quickEmojis
                     )
+                  }
+                }
+                if (message.timestamp >= openedAt) {
+                    var shown by remember(message.id) { mutableStateOf(false) }
+                    LaunchedEffect(message.id) { shown = true }
+                    AnimatedVisibility(
+                        visible = shown,
+                        enter = fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 5 }
+                    ) { row() }
+                } else row()
+            }
+            if (missedAfter.isNotEmpty()) {
+                item(key = "missed_tail") {
+                    Column {
+                        missedAfter.forEach { m -> MissedCallLine(m.at, m.video) }
+                    }
                 }
             }
         }
+        ChatToolsBar(chatTools, Modifier.align(Alignment.TopCenter))
+        com.creatix.chatapp.ui.ScrollToBottomButton(listState, Modifier.align(Alignment.BottomEnd))
+        }
     }
 
+    // التعليق اللي بيتكتب جوه المحرر بيتبعت مع الصورة زي أي تعليق عادي
+    MediaEditHost(editQueue, allowOnce = true, onCaption = { pendingCaption = it }) { b, n, m, ty -> sendNow(b, n, m, ty) }
+
+    if (showStickerTray) {
+        StickerTray(
+            stickers = stickers,
+            onPick = { st ->
+                showStickerTray = false
+                coroutineScope.launch {
+                    try {
+                        if (st.url.isBlank() && st.localPath.isNotBlank()) {
+                            val sb = withContext(Dispatchers.IO) { java.io.File(st.localPath).readBytes() }
+                            chatViewModel.queueAttachment(
+                                context, "private", "", myUid, otherUser.uid, "", sb,
+                                if (st.isVideo) "sticker.mp4" else "sticker.png",
+                                if (st.isVideo) "video/mp4" else "image/png", "sticker"
+                            )
+                            return@launch
+                        }
+                        val url = StickerStore.ensureUrl(context, st) { b, n, m -> chatViewModel.uploadFile(context, b, n, m) }
+                    chatViewModel.sendMessage(
+                        context = context,
+                        senderId = myUid,
+                        receiverId = otherUser.uid,
+                        text = "",
+                        fileUrl = url,
+                        fileName = if (st.isVideo) "sticker.mp4" else "sticker.png",
+                        fileType = "sticker"
+                    )
+                    } catch (e: Throwable) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        uploadError = friendlyError(e, "فشل إرسال الملصق")
+                    }
+                }
+            },
+            onNew = { showStickerTray = false; showStickerMaker = true },
+            onDelete = { st -> StickerStore.remove(context, st.id); stickers = StickerStore.load(context) },
+            onClose = { showStickerTray = false }
+        )
+    }
+    if (showStickerMaker) {
+        StickerMakerScreen(
+            onClose = { showStickerMaker = false },
+            onSaved = {
+                stickers = StickerStore.load(context)
+                showStickerMaker = false
+                showStickerTray = true
+            }
+        )
+    }
     val currentViewingImage = viewingImageUrl
     if (currentViewingImage != null) {
         ImageViewerDialog(url = currentViewingImage, onDismiss = { viewingImageUrl = null })
@@ -734,6 +1048,8 @@ fun ChatScreen(
                                 setAudioSource(MediaRecorder.AudioSource.MIC)
                                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                                 setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                                setAudioEncodingBitRate(48000)
+                                setAudioSamplingRate(44100)
                                 setOutputFile(file.absolutePath)
                                 prepare()
                                 start()
@@ -752,6 +1068,12 @@ fun ChatScreen(
                             contactPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
                         }
                     }
+                    AttachmentType.VIDEO_NOTE -> {
+                        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) startVideoNote()
+                        else vnPermLauncher.launch(android.Manifest.permission.CAMERA)
+                    }
+                    AttachmentType.LIVE_LOCATION -> startLive()
+                    AttachmentType.LOCATION -> shareLocation()
                     AttachmentType.POLL -> showPollDialog = true
                     AttachmentType.EVENT -> showEventDialog = true
                     AttachmentType.STICKER -> pickStickerLauncher.launch("image/png")
@@ -884,7 +1206,7 @@ private fun SwipeToReplyBubble(
     Box(modifier = Modifier.fillMaxWidth()) {
         // أيقونة الرد اللي بتظهر تدريجيًا وراء الرسالة وإحنا بنسحب
         Icon(
-            imageVector = Icons.Default.Reply,
+            painter = painterResource(R.drawable.ic_app_reply),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier
@@ -939,6 +1261,10 @@ private fun SwipeToReplyBubble(
     }
 }
 
+/** وقت الرسالة زي واتساب: الساعة والدقيقة بس (فورماتير واحد متخزن بدل واحد لكل رسالة) */
+internal val clockFmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+internal fun clockText(ts: Long): String = if (ts <= 0L) "" else clockFmt.format(java.util.Date(ts))
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MessageBubble(
@@ -956,42 +1282,71 @@ private fun MessageBubble(
     onOpenDocument: (String, String) -> Unit = { _, _ -> },
     quickEmojis: List<String> = QUICK_REACTION_EMOJIS
 ) {
+    val chatTools = ActiveChatTools.tools
+    val menuCtxForOnce = androidx.compose.ui.platform.LocalContext.current
+    val isSelected = chatTools != null && message.id in chatTools.selected
+    val isStarredMsg = chatTools != null && chatTools.isStarred(message.id)
     var menuExpanded by remember(message.id) { mutableStateOf(false) }
     var showFullEmojiPicker by remember(message.id) { mutableStateOf(false) }
 
+    // لون فقاعة الطرف التاني: أبيض في الفاتح، وأسود بنص أبيض في الغامق (زي ما اتطلب)
+    val darkTheme = androidx.compose.foundation.isSystemInDarkTheme()
+    val incomingBubble = MaterialTheme.colorScheme.bubbleReceived
+    val incomingText = MaterialTheme.colorScheme.onReceivedBubble
+    val incomingSub = MaterialTheme.colorScheme.onReceivedBubble.copy(alpha = 0.8f)
+    // أقصى عرض للفقاعة نسبة من عرض الشاشة، مش رقم ثابت، عشان ماتخرجش بره الشاشة على أي موبايل
+    val maxBubbleWidth = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.80f)
+        .coerceIn(180f, 320f).dp
     val bubbleShape = if (isMine) {
-        RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp)
+        RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 6.dp)
     } else {
-        RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 4.dp, bottomEnd = 18.dp)
+        RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 6.dp, bottomEnd = 16.dp)
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent),
         horizontalAlignment = if (isMine) Alignment.End else Alignment.Start
     ) {
+        if (isStarredMsg) Icon(
+            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_app_star),
+            contentDescription = "مفضلة",
+            modifier = Modifier.size(11.dp).padding(horizontal = 1.dp),
+            tint = if (isMine) MaterialTheme.colorScheme.onSentBubble else MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Box(
             modifier = Modifier
-                .shadow(if (isMine) 3.dp else 1.dp, bubbleShape, clip = false)
+                .shadow(0.dp, bubbleShape, clip = false)
                 .clip(bubbleShape)
                 .background(
-                    if (isMine) ChatAppSentBubbleGradient
-                    else Brush.linearGradient(
-                        listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
+                    if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) androidx.compose.ui.graphics.SolidColor(Color.Transparent)
+                    else if (isMine) androidx.compose.ui.graphics.SolidColor(
+                        com.creatix.chatapp.ui.theme.bubbleSent
                     )
+                    else androidx.compose.ui.graphics.SolidColor(incomingBubble)
                 )
                 .combinedClickable(
                     enabled = !message.deleted,
                     onClick = {
+                        if (chatTools?.selectionOn == true) { chatTools.toggleSelect(message.id); return@combinedClickable }
                         when (message.fileType) {
-                            "image", "sticker" -> if (message.fileUrl.isNotBlank()) onOpenImage(message.fileUrl)
+                            "image", "sticker" -> if (message.fileUrl.isNotBlank()) {
+                                if (message.fileType == "image" && message.fileName.startsWith("once_")) {
+                                    if (!isMine && ("once|" + message.id) !in MessageLocalStore.hidden) {
+                                        MessageLocalStore.hide(menuCtxForOnce, listOf("once|" + message.id))
+                                        onOpenImage(message.fileUrl)
+                                    }
+                                } else
+                                if (message.fileType == "sticker") Unit
+                                else onOpenImage(message.fileUrl)
+                            }
                             "video" -> if (message.fileUrl.isNotBlank()) onOpenVideo(message.fileUrl)
                             "document" -> if (message.fileUrl.isNotBlank()) onOpenDocument(message.fileUrl, message.fileName)
                         }
                     },
                     onLongClick = { if (!message.deleted) menuExpanded = true }
                 )
-                .padding(horizontal = 14.dp, vertical = 9.dp)
-                .widthIn(max = 260.dp)
+                .padding(horizontal = if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else 14.dp, vertical = if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else 9.dp)
+                .widthIn(max = maxBubbleWidth)
         ) {
             MessageActionsMenu(
                 expanded = menuExpanded,
@@ -1003,8 +1358,13 @@ private fun MessageBubble(
                 onEdit = onEdit,
                 onDelete = onDelete,
                 onReact = onReact,
+                onAddSticker = if (message.fileType == "sticker" && message.fileUrl.isNotBlank()) addStickerAction(androidx.compose.ui.platform.LocalContext.current, message.fileUrl, message.fileName) else null,
                 onMoreReactions = { showFullEmojiPicker = true },
-                quickEmojis = quickEmojis
+                quickEmojis = quickEmojis,
+                translateText = message.text,
+                messageId = message.id,
+                senderId = message.senderId,
+                infoText = messageInfoText(message.timestamp, message.edited, message.seen, isMine, message.reactions.size, ActiveChatTools.tools?.otherNoReceipts == true)
             )
             if (showFullEmojiPicker) {
                 FullEmojiPickerDialog(
@@ -1014,69 +1374,87 @@ private fun MessageBubble(
             }
             if (message.deleted) {
                 Text(
-                    text = "🚫 تم حذف هذه الرسالة",
+                    text = " تم حذف هذه الرسالة",
                     fontStyle = FontStyle.Italic,
                     fontSize = 13.sp,
-                    color = if (isMine) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.8f) else incomingSub
                 )
                 return@Box
             }
             Column {
                 if (message.forwarded) {
                     Text(
-                        text = "↪ تم التوجيه",
+                        text = " تم التوجيه",
                         fontSize = 11.sp,
                         fontStyle = FontStyle.Italic,
-                        color = if (isMine) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.8f) else incomingSub
                     )
                 }
                 if (message.replyToText.isNotBlank() || message.replyToId.isNotBlank()) {
-                    Column(
+                    val quoteColor = if (isMine) MaterialTheme.colorScheme.onSentBubble else MaterialTheme.colorScheme.primary
+                    Row(
                         modifier = Modifier
-                            .fillMaxWidth()
+                            .height(androidx.compose.foundation.layout.IntrinsicSize.Min)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                (if (isMine) Color.White else MaterialTheme.colorScheme.primary)
-                                    .copy(alpha = 0.15f)
-                            )
+                            .background(quoteColor.copy(alpha = 0.12f))
                             .clickable(enabled = message.replyToId.isNotBlank()) {
                                 onReplyPreviewClick(message.replyToId)
                             }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
-                        Text(
-                            text = message.replyToSenderName.ifBlank { "رسالة" },
-                            fontSize = 11.sp,
-                            color = if (isMine) Color.White else MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = message.replyToText,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = if (isMine) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Box(Modifier.width(3.dp).fillMaxHeight().background(quoteColor))
+                        Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                            Text(
+                                text = message.replyToSenderName.ifBlank { "رسالة" },
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = quoteColor
+                            )
+                            Text(
+                                text = replyPreviewText(message.replyToText),
+                                fontSize = 11.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                color = if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.85f) else incomingSub
+                            )
+                        }
                     }
                     Spacer(Modifier.height(4.dp))
                 }
                 if (message.fileUrl.isNotBlank()) {
-                    when (message.fileType) {
+                    val onceImg = message.fileType == "image" && message.fileName.startsWith("once_")
+                    if (onceImg) {
+                        val openedKey = "once|" + message.id
+                        val opened = openedKey in MessageLocalStore.hidden
+                        Text(
+                            text = if (isMine) " صورة مرة واحدة (اتبعتت)"
+                                else if (opened) " اتفتحت (مرة واحدة)" else " صورة مرة واحدة، اضغط للفتح",
+                            color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
+                        )
+                    } else when (message.fileType) {
                         "image", "sticker" -> {
-                            AsyncImage(
-                                model = message.fileUrl,
-                                contentDescription = message.fileName,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .widthIn(max = 220.dp)
-                                    .heightIn(max = 220.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                            )
+                            val isSticker = message.fileType == "sticker"
+                            if (isSticker && isVideoSticker(message.fileUrl, message.fileName)) {
+                                LoopingVideoSticker(
+                                    message.fileUrl,
+                                    Modifier.size(150.dp).clip(RoundedCornerShape(12.dp))
+                                )
+                            } else {
+                                AsyncImage(
+                                    model = message.fileUrl,
+                                    contentDescription = message.fileName,
+                                    contentScale = if (isSticker) ContentScale.Fit else ContentScale.Crop,
+                                    modifier = Modifier
+                                        .widthIn(max = if (isSticker) 150.dp else 220.dp)
+                                        .heightIn(max = if (isSticker) 150.dp else 220.dp)
+                                        .clip(RoundedCornerShape(if (isSticker) 12.dp else 10.dp))
+                                )
+                            }
                             if (message.fileType == "image") Spacer(Modifier.height(4.dp))
                         }
                         "video" -> {
                             Text(
-                                text = "🎬 ${message.fileName.ifBlank { "فيديو" }} (اضغط للتشغيل)",
-                                color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface
+                                text = " ${message.fileName.ifBlank { "فيديو" }} (اضغط للتشغيل)",
+                                color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
                             )
                         }
                         "audio" -> {
@@ -1084,62 +1462,67 @@ private fun MessageBubble(
                         }
                         "document" -> {
                             Text(
-                                text = "📄 ${message.fileName.ifBlank { "مستند" }} (اضغط للفتح)",
-                                color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface
+                                text = " ${message.fileName.ifBlank { "مستند" }} (اضغط للفتح)",
+                                color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
                             )
                         }
                     }
                 }
                 if (message.contactName.isNotBlank()) {
                     Text(
-                        text = "👤 ${message.contactName}${if (message.contactPhone.isNotBlank()) " - ${message.contactPhone}" else ""}",
-                        color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface
+                        text = " ${message.contactName}${if (message.contactPhone.isNotBlank()) " - ${message.contactPhone}" else ""}",
+                        color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
                     )
                 }
                 if (message.pollQuestion.isNotBlank()) {
                     Column {
                         Text(
-                            text = "📊 ${message.pollQuestion}",
+                            text = " ${message.pollQuestion}",
                             fontWeight = FontWeight.SemiBold,
-                            color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface
+                            color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
                         )
                         message.pollOptions.forEach { opt ->
                             Text(
                                 text = "• $opt",
                                 fontSize = 13.sp,
-                                color = if (isMine) Color.White.copy(alpha = 0.9f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.9f) else incomingSub
                             )
                         }
                     }
                 }
                 if (message.eventTitle.isNotBlank()) {
                     Text(
-                        text = "📅 ${message.eventTitle}",
-                        color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface
+                        text = " ${message.eventTitle}",
+                        color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
                     )
                 }
                 if (message.text.isNotBlank()) {
                     Text(
-                        text = message.text,
-                        color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface,
+                        text = com.creatix.chatapp.ui.formatChat(message.text),
+                        color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText,
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
-                if (message.edited) {
-                    Text(
-                        text = "(معدلة)",
-                        fontSize = 10.sp,
-                        fontStyle = FontStyle.Italic,
-                        color = if (isMine) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (isMine) {
-                    Text(
-                        text = if (message.seen) "✓✓ تمت القراءة" else "✓ اتبعتت",
-                        fontSize = 10.sp,
-                        color = if (message.seen) com.creatix.chatapp.ui.theme.SeenBlue else Color.White.copy(alpha = 0.75f),
-                        modifier = Modifier.align(Alignment.End)
-                    )
+                if (message.text.isNotBlank()) LinkPreviewCard(message.text, isMine)
+                // سطر المعلومات زي واتساب: الوقت تحت في آخر الفقاعة، وعلامة الإرسال للمرسَل بس
+                val infoColor = if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.75f) else incomingSub
+                Row(
+                    modifier = Modifier.align(Alignment.End).padding(top = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (message.edited) {
+                        Text("معدّلة", fontSize = 10.sp, fontStyle = FontStyle.Italic, color = infoColor)
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    Text(clockText(message.timestamp), fontSize = 10.sp, color = infoColor)
+                    if (isMine) {
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            text = if (message.pending) "" else if (message.seen && ActiveChatTools.tools?.otherNoReceipts != true) "" else "",
+                            fontSize = 10.sp,
+                            color = if (message.seen && ActiveChatTools.tools?.otherNoReceipts != true) com.creatix.chatapp.ui.theme.SeenBlue else infoColor
+                        )
+                    }
                 }
             }
         }
@@ -1153,5 +1536,78 @@ private fun MessageBubble(
                     .shadow(1.dp, RoundedCornerShape(12.dp))
             )
         }
+    }
+}
+
+
+/** بيبدأ مكالمة صوت أو فيديو مع الشخص اللي في الشات */
+private fun startCall(context: android.content.Context, otherUser: ChatUser, video: Boolean) {
+    if (otherUser.uid.isBlank()) return
+    // مش بنوقف هنا لو التوكن المحفوظ في الواجهة فاضي: CallManager بيجيب أحدث توكن
+    // من Firestore لحظة الرنة، عشان لو الطرف التاني عمل دخول جديد التوكن القديم ما يوقفناش
+    context.startActivity(
+        CallActivity.outgoingIntent(
+            context = context,
+            peerUid = otherUser.uid,
+            peerName = otherUser.displayName.ifBlank { otherUser.email },
+            peerToken = otherUser.fcmToken,
+            video = video
+        )
+    )
+}
+
+/** ملصق صوتي = فيديو قصير مرفوع كملصق (بنعرفها من امتداد الملف). */
+internal fun isVideoSticker(url: String, fileName: String): Boolean =
+    url.contains(".mp4", true) || url.contains(".webm", true) ||
+        fileName.contains(".mp4", true) || fileName.contains(".webm", true)
+
+
+/** نفس اليوم؟ (لمقارنة وقت الرسايل) */
+private fun sameChatDay(a: Long, b: Long): Boolean {
+    val ca = java.util.Calendar.getInstance().apply { timeInMillis = a }
+    val cb = java.util.Calendar.getInstance().apply { timeInMillis = b }
+    return ca.get(java.util.Calendar.YEAR) == cb.get(java.util.Calendar.YEAR) &&
+        ca.get(java.util.Calendar.DAY_OF_YEAR) == cb.get(java.util.Calendar.DAY_OF_YEAR)
+}
+
+/** فاصل اليوم فوق أول رسالة في يوم جديد */
+private fun chatDayLabel(ts: Long): String {
+    if (ts <= 0L) return ""
+    val now = java.util.Calendar.getInstance()
+    val then = java.util.Calendar.getInstance().apply { timeInMillis = ts }
+    if (now.get(java.util.Calendar.YEAR) == then.get(java.util.Calendar.YEAR) &&
+        now.get(java.util.Calendar.DAY_OF_YEAR) == then.get(java.util.Calendar.DAY_OF_YEAR)
+    ) return "اليوم"
+    val y = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, -1) }
+    if (y.get(java.util.Calendar.YEAR) == then.get(java.util.Calendar.YEAR) &&
+        y.get(java.util.Calendar.DAY_OF_YEAR) == then.get(java.util.Calendar.DAY_OF_YEAR)
+    ) return "أمس"
+    return "%02d/%02d/%d".format(
+        then.get(java.util.Calendar.DAY_OF_MONTH),
+        then.get(java.util.Calendar.MONTH) + 1,
+        then.get(java.util.Calendar.YEAR)
+    )
+}
+
+/** سطر "مكالمة فائتة" جوه المحادثة: بيتعرض وقت الرسم بس، ومش رسالة ولا بيتخزن */
+@Composable
+private fun MissedCallLine(at: Long, video: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painterResource(if (video) R.drawable.ic_app_video else R.drawable.ic_app_phone),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(14.dp)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            "مكالمة فائتة · " + chatTimeLabel(at),
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.error
+        )
     }
 }

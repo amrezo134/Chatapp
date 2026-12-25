@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- أيقونة رسل بطبقة واحدة (ثيمات أندرويد ١٣) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="-9.120" android:translateY="-6.020"
+        android:scaleX="0.12628" android:scaleY="0.12628">
+        <path android:pathData="M372 502 L472 415 M663 502 L558 415"
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="8"
+            android:strokeLineCap="round" android:strokeLineJoin="round"
+            />
+        <path android:pathData="M396 299 H652 C680 299 702 321 702 349 V412 H673 V349 C673 337 664 327 652 327 H396 Q390 327 390 321 V305 Q390 299 396 299 Z"
+            android:fillColor="#FFFFFFFF"
+            />
+        <path android:pathData="M673 445 H702 V478 C702 548 656 595 601 596 H582 Q576 596 577 592 L585 574 Q587 568 594 568 C639 565 673 529 673 478 Z"
+            android:fillColor="#FFFFFFFF"
+            />
+        <path android:pathData="M342 319 C342 310 347 306 354 303 L363 299 Q370 296 371 304 V544 C371 559 379 568 392 568 C406 568 415 558 415 544 V508 Q415 502 420 499 L435 493 Q443 490 444 499 V544 C444 558 450 568 461 568 C472 568 478 558 478 544 V493 Q478 487 483 484 L498 478 Q506 475 507 484 V544 C507 558 513 568 524 568 C535 568 541 558 541 544 V479 Q541 473 546 470 L561 464 Q569 461 570 470 V544 C570 575 551 596 524 596 C510 596 499 591 492 583 C485 591 474 596 460 596 C446 596 435 591 428 583 C419 592 406 596 392 596 C382 596 373 594 366 590 C356 621 333 644 305 652 Q297 655 298 649 Q298 648 301 645 C329 624 342 599 342 562 Z"
+            android:fillColor="#FFFFFFFF"
+            />
+    </group>
+</vector>

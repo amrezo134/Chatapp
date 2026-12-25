@@ -1,18 +1,16 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.ui.components.TipIconButton
+import com.creatix.chatapp.R
+import androidx.compose.ui.res.painterResource
 import android.media.MediaPlayer
 import android.net.Uri
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,6 +21,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -35,9 +35,64 @@ import coil.compose.AsyncImage
 import com.creatix.chatapp.util.fileNameFromUrl
 import com.creatix.chatapp.util.rememberFileDownloader
 import kotlinx.coroutines.delay
+import com.creatix.chatapp.ui.theme.onSentBubble
 
 /**
- * فيوور صور بملء الشاشة مع إمكانية التكبير/التصغير والسحب (pinch to zoom).
+ * شريط علوي واحد لكل الفيوورز: قفل على الشمال، اسم الملف في النص، والشغلات على اليمين.
+ * كل زرار في دايرة هادية شفافة عشان يبان فوق أي صورة أو فيديو.
+ */
+@Composable
+private fun ViewerTopBar(
+    title: String,
+    onClose: () -> Unit,
+    actions: @Composable RowScope.() -> Unit = {}
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(com.creatix.chatapp.ui.theme.ScrimBlack.copy(alpha = 0.55f))
+            .statusBarsPadding()
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ViewerCircleButton(R.drawable.ic_app_close, "إغلاق", onClose)
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = title,
+            color = com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.85f),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(8.dp))
+        actions()
+    }
+}
+
+@Composable
+private fun ViewerCircleButton(icon: Int, label: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(com.creatix.chatapp.ui.theme.OnDark.copy(alpha = 0.10f)),
+        contentAlignment = Alignment.Center
+    ) {
+        TipIconButton(
+            icon = icon,
+            label = label,
+            onClick = onClick,
+            tint = com.creatix.chatapp.ui.theme.OnDark,
+            size = 44.dp,
+            iconSize = 22.dp
+        )
+    }
+}
+
+/**
+ * فيوور صور بملء الشاشة: تكبير بالإصبعين، دبل تاب يكبّر ويرجّع، وتحميل من فوق.
  */
 @Composable
 fun ImageViewerDialog(url: String, onDismiss: () -> Unit) {
@@ -45,18 +100,37 @@ fun ImageViewerDialog(url: String, onDismiss: () -> Unit) {
     var offsetX by remember { mutableStateOf(0f) }
     var offsetY by remember { mutableStateOf(0f) }
     val download = rememberFileDownloader()
+    val fileName = remember(url) { fileNameFromUrl(url, "image.jpg") }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black)
+                .background(com.creatix.chatapp.ui.theme.ScrimBlack)
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoom, _ ->
                         scale = (scale * zoom).coerceIn(1f, 5f)
-                        offsetX += pan.x
-                        offsetY += pan.y
+                        if (scale <= 1.02f) {
+                            offsetX = 0f
+                            offsetY = 0f
+                        } else {
+                            offsetX += pan.x
+                            offsetY += pan.y
+                        }
                     }
+                }
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onDoubleTap = {
+                            if (scale > 1.02f) {
+                                scale = 1f
+                                offsetX = 0f
+                                offsetY = 0f
+                            } else {
+                                scale = 2.5f
+                            }
+                        }
+                    )
                 }
         ) {
             AsyncImage(
@@ -72,27 +146,9 @@ fun ImageViewerDialog(url: String, onDismiss: () -> Unit) {
                         translationY = offsetY
                     )
             )
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                IconButton(
-                    onClick = { download(url, fileNameFromUrl(url, "image.jpg")) },
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.5f))
-                ) {
-                    Icon(Icons.Default.Download, contentDescription = "تحميل", tint = Color.White)
-                }
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.5f))
-                ) {
-                    Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color.White)
+            ViewerTopBar(title = fileName, onClose = onDismiss) {
+                ViewerCircleButton(R.drawable.ic_app_download, "تحميل الصورة") {
+                    download(url, fileName)
                 }
             }
         }
@@ -106,8 +162,9 @@ fun ImageViewerDialog(url: String, onDismiss: () -> Unit) {
 fun VideoPlayerDialog(url: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val download = rememberFileDownloader()
+    val fileName = remember(url) { fileNameFromUrl(url, "video.mp4") }
     val exoPlayer = remember {
-        ExoPlayer.Builder(context).build().apply {
+        ExoPlayer.Builder(context).setMediaSourceFactory(com.creatix.chatapp.util.AuthToken.mediaSourceFactory(context)).build().apply {
             setMediaItem(MediaItem.fromUri(Uri.parse(url)))
             prepare()
             playWhenReady = true
@@ -117,7 +174,7 @@ fun VideoPlayerDialog(url: String, onDismiss: () -> Unit) {
         onDispose { exoPlayer.release() }
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        Box(modifier = Modifier.fillMaxSize().background(com.creatix.chatapp.ui.theme.ScrimBlack)) {
             AndroidView(
                 factory = { ctx ->
                     PlayerView(ctx).apply {
@@ -127,85 +184,78 @@ fun VideoPlayerDialog(url: String, onDismiss: () -> Unit) {
                 },
                 modifier = Modifier.fillMaxSize()
             )
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                IconButton(
-                    onClick = { download(url, fileNameFromUrl(url, "video.mp4")) },
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.5f))
-                ) {
-                    Icon(Icons.Default.Download, contentDescription = "تحميل", tint = Color.White)
+            Column(modifier = Modifier.fillMaxSize()) {
+                ViewerTopBar(title = fileName, onClose = onDismiss) {
+                    ViewerCircleButton(R.drawable.ic_app_download, "تحميل الفيديو") {
+                        download(url, fileName)
+                    }
                 }
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.5f))
-                ) {
-                    Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color.White)
-                }
+                Spacer(Modifier.weight(1f))
             }
         }
     }
 }
 
 /**
- * عرض المستندات (PDF / Word / Excel / PowerPoint...) جوه التطبيق عن طريق Google Docs Viewer
- * (WebView بيحمل رابط عرض عن بُعد للملف، من غير ما نحتاج مكتبات معالجة ملفات تقيلة).
+ * المستندات (PDF / Word / Excel / PowerPoint...) مش بتتعرض جوه التطبيق:
+ * الملف بيتحفظ في التنزيلات وبتفتحه من هناك، عشان مفيش رفع للملف لأي خدمة عرض خارجية.
  */
 @Composable
 fun DocumentViewerDialog(url: String, fileName: String, onDismiss: () -> Unit) {
-    var isLoading by remember { mutableStateOf(true) }
-    val viewerUrl = "https://docs.google.com/viewer?url=${Uri.encode(url)}&embedded=true"
     val download = rememberFileDownloader()
-
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(modifier = Modifier.fillMaxSize().background(Color.White)) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color(0xFF1E1E1E))
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color.White)
-                    }
-                    Text(
-                        fileName.ifBlank { "مستند" },
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        maxLines = 1,
-                        modifier = Modifier.weight(1f)
-                    )
-                    IconButton(onClick = { download(url, fileName.ifBlank { fileNameFromUrl(url, "document") }) }) {
-                        Icon(Icons.Default.Download, contentDescription = "تحميل", tint = Color.White)
-                    }
+    val name = fileName.ifBlank { "مستند" }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(20.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_app_folder),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = name,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "الملف بيتحفظ في مجلد التنزيلات وتفتحه من هناك.",
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(18.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onDismiss) {
+                    Text("إلغاء", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Box(modifier = Modifier.fillMaxSize()) {
-                    AndroidView(
-                        factory = { ctx ->
-                            WebView(ctx).apply {
-                                settings.javaScriptEnabled = true
-                                webViewClient = object : WebViewClient() {
-                                    override fun onPageFinished(view: WebView?, url: String?) {
-                                        isLoading = false
-                                    }
-                                }
-                                loadUrl(viewerUrl)
-                            }
-                        },
-                        modifier = Modifier.fillMaxSize()
+                Button(
+                    onClick = { download(url, fileName.ifBlank { "document" }); onDismiss() },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = com.creatix.chatapp.ui.theme.AccentGreen,
+                        contentColor = com.creatix.chatapp.ui.theme.OnAccent
                     )
-                    if (isLoading) {
-                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                    }
+                ) {
+                    Text("تحميل", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -246,7 +296,7 @@ fun AudioPlayerBubble(url: String, isMine: Boolean, fileName: String = "") {
         return String.format("%d:%02d", m, s)
     }
 
-    val tint = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface
+    val tint = if (isMine) MaterialTheme.colorScheme.onSentBubble else MaterialTheme.colorScheme.onSurface
 
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.widthIn(min = 160.dp)) {
         IconButton(
@@ -254,7 +304,7 @@ fun AudioPlayerBubble(url: String, isMine: Boolean, fileName: String = "") {
                 val mp = mediaPlayer
                 if (mp == null) {
                     val newMp = MediaPlayer().apply {
-                        setDataSource(context, Uri.parse(url))
+                        setDataSource(context, Uri.parse(url), com.creatix.chatapp.util.AuthToken.headersFor(url))
                         setOnPreparedListener {
                             isPrepared = true
                             duration = it.duration
@@ -285,31 +335,76 @@ fun AudioPlayerBubble(url: String, isMine: Boolean, fileName: String = "") {
                 .background(tint.copy(alpha = 0.15f))
         ) {
             Icon(
-                if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                contentDescription = if (isPlaying) "إيقاف" else "تشغيل",
-                tint = tint
+                painter = painterResource(
+                    if (isPlaying) R.drawable.ic_app_pause else R.drawable.ic_app_play
+                ),
+                contentDescription = if (isPlaying) "إيقاف مؤقت" else "تشغيل",
+                tint = tint,
+                modifier = Modifier.size(18.dp)
             )
         }
         Spacer(Modifier.width(8.dp))
         Column(modifier = Modifier.weight(1f)) {
-            LinearProgressIndicator(
-                progress = if (duration > 0) currentPos.toFloat() / duration.toFloat() else 0f,
-                modifier = Modifier.fillMaxWidth().height(4.dp),
-                color = tint,
-                trackColor = tint.copy(alpha = 0.25f)
-            )
+            val prog = if (duration > 0) currentPos.toFloat() / duration.toFloat() else 0f
+            val bars = remember(url) {
+                val r = java.util.Random(url.hashCode().toLong())
+                List(32) { 0.25f + r.nextFloat() * 0.75f }
+            }
+            androidx.compose.foundation.Canvas(
+                modifier = Modifier
+                    .fillMaxWidth().height(26.dp)
+                    .pointerInput(isPrepared, duration) {
+                        detectTapGestures { off ->
+                            val mp = mediaPlayer
+                            if (mp != null && isPrepared && duration > 0) {
+                                val t = (off.x / size.width * duration).toInt()
+                                mp.seekTo(t); currentPos = t
+                            }
+                        }
+                    }
+            ) {
+                val w = size.width / bars.size
+                bars.forEachIndexed { i, h ->
+                    val played = (i + 0.5f) / bars.size <= prog
+                    val bh = size.height * h
+                    drawRoundRect(
+                        color = if (played) tint else tint.copy(alpha = 0.3f),
+                        topLeft = androidx.compose.ui.geometry.Offset(i * w + w * 0.2f, (size.height - bh) / 2f),
+                        size = androidx.compose.ui.geometry.Size(w * 0.6f, bh),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.3f)
+                    )
+                }
+            }
             Spacer(Modifier.height(2.dp))
             Text(
-                text = if (isPrepared) "${formatMs(currentPos)} / ${formatMs(duration)}" else "🎤 مقطع صوتي",
+                text = if (isPrepared) "${formatMs(currentPos)} / ${formatMs(duration)}" else " مقطع صوتي",
                 fontSize = 11.sp,
                 color = tint.copy(alpha = 0.85f)
             )
         }
-        IconButton(
+        var speed by remember(url) { mutableStateOf(1f) }
+        TextButton(
+            onClick = {
+                speed = when (speed) { 1f -> 1.5f; 1.5f -> 2f; else -> 1f }
+                val mp = mediaPlayer
+                if (mp != null && isPrepared && android.os.Build.VERSION.SDK_INT >= 23) {
+                    try {
+                        val wasPlaying = mp.isPlaying
+                        mp.playbackParams = mp.playbackParams.setSpeed(speed)
+                        if (!wasPlaying) mp.pause()
+                    } catch (_: Exception) {}
+                }
+            },
+            contentPadding = PaddingValues(horizontal = 4.dp),
+            modifier = Modifier.height(32.dp)
+        ) { Text(if (speed == 1f) "1x" else if (speed == 1.5f) "1.5x" else "2x", fontSize = 11.sp, color = tint) }
+        TipIconButton(
+            icon = R.drawable.ic_app_download,
+            label = "تحميل المقطع",
             onClick = { download(url, fileName.ifBlank { fileNameFromUrl(url, "audio.m4a") }) },
-            modifier = Modifier.size(32.dp)
-        ) {
-            Icon(Icons.Default.Download, contentDescription = "تحميل", tint = tint, modifier = Modifier.size(18.dp))
-        }
+            tint = tint,
+            size = 32.dp,
+            iconSize = 18.dp
+        )
     }
 }

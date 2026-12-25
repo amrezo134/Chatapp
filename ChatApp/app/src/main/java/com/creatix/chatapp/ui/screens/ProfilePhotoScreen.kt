@@ -1,5 +1,8 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.ui.components.TipIconButton
+import com.creatix.chatapp.R
+import androidx.compose.ui.res.painterResource
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -54,6 +57,14 @@ fun ProfilePhotoScreen(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    // زي واتساب: لقطة الشاشة ممنوعة دايمًا على صورة البروفايل الكبيرة، حتى لو الخيار العام مقفول
+    DisposableEffect(Unit) {
+        var x: android.content.Context? = context
+        while (x is android.content.ContextWrapper && x !is android.app.Activity) x = x.baseContext
+        val w = (x as? android.app.Activity)?.window
+        w?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { com.creatix.chatapp.ui.AppLock.applySecure(context) }
+    }
     var menuExpanded by remember { mutableStateOf(false) }
     var showBioEditor by remember { mutableStateOf(false) }
     var isUploadingPhoto by remember { mutableStateOf(false) }
@@ -70,7 +81,7 @@ fun ProfilePhotoScreen(
             val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.readBytes() }
             val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
             if (bytes != null) {
-                chatViewModel.updateMyPhoto(myUid, bytes, "profile.${mime.substringAfterLast('/')}", mime)
+                chatViewModel.updateMyPhoto(context, myUid, bytes, "profile.${mime.substringAfterLast('/')}", mime)
             }
             isUploadingPhoto = false
         }
@@ -80,7 +91,7 @@ fun ProfilePhotoScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black)
+                .background(com.creatix.chatapp.ui.theme.ScrimBlack)
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() }
@@ -101,14 +112,14 @@ fun ProfilePhotoScreen(
                 )
                 if (isUploadingPhoto) {
                     Box(modifier = Modifier.fillMaxSize().align(Alignment.Center), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = Color.White)
+                        CircularProgressIndicator(color = com.creatix.chatapp.ui.theme.OnDark)
                     }
                 }
             }
 
             Text(
                 text = displayName,
-                color = Color.White,
+                color = com.creatix.chatapp.ui.theme.OnDark,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
@@ -116,13 +127,11 @@ fun ProfilePhotoScreen(
 
             if (canEdit) {
                 Box(modifier = Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 4.dp)) {
-                    IconButton(onClick = { menuExpanded = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "خيارات", tint = Color.White)
-                    }
+                    TipIconButton(R.drawable.ic_app_more, "خيارات", { menuExpanded = true })
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                         DropdownMenuItem(
                             text = { Text("غيّر الصورة") },
-                            leadingIcon = { Icon(Icons.Default.CameraAlt, contentDescription = null) },
+                            leadingIcon = { Icon(androidx.compose.ui.res.painterResource(com.creatix.chatapp.R.drawable.ic_app_camera), contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
                                 pickPhotoLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -130,7 +139,7 @@ fun ProfilePhotoScreen(
                         )
                         DropdownMenuItem(
                             text = { Text("عدّل البايو") },
-                            leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_app_pencil), contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
                                 showBioEditor = true

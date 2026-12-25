@@ -1,0 +1,46 @@
+name: Deploy mail web app to Cloudflare Pages
+
+# موقع Creatix Mail على الويب عايش في branch اسمه gh-pages جوه ريبو Creatix-Mail.
+# الـ workflow ده بيتشغّل من ريبو Chatapp لأنه هو اللي فيه مفاتيح Cloudflare.
+on:
+  push:
+    paths:
+      - '.github/workflows/mail-site-deploy.yml'
+  workflow_dispatch:
+    inputs:
+      project:
+        description: Cloudflare Pages project name
+        required: false
+        default: creatix-mail
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      PROJECT: ${{ inputs.project || 'creatix-mail' }}
+    steps:
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Fetch the mail site files
+        env:
+          SITE_TOKEN: ${{ secrets.REPO_READ_TOKEN }}
+        run: |
+          git clone --depth 1 -b gh-pages "https://x-access-token:${SITE_TOKEN}@github.com/amrezo134/Creatix-Mail.git" site
+          mkdir -p dist
+          cp site/index.html site/app.js site/styles.css site/privacy.html site/wordlist.txt dist/
+          ls -l dist
+
+      - name: Ensure Pages project exists
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@3 pages project create "$PROJECT" --production-branch=main || true
+
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@3 pages deploy dist --project-name="$PROJECT" --branch=main --commit-dirty=true

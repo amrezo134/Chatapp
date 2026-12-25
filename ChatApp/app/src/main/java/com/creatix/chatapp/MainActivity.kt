@@ -1,21 +1,31 @@
 package com.creatix.chatapp
 
+import com.creatix.chatapp.util.friendlyError
+
 import android.Manifest
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -24,15 +34,30 @@ import androidx.compose.ui.Modifier
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.messaging.FirebaseMessaging
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.common.api.ApiException
+import com.creatix.chatapp.data.backup.DriveBackupManager
+import com.creatix.chatapp.repository.ChatRepository
+import kotlinx.coroutines.launch
 import com.creatix.chatapp.navigation.AppNavigation
+import com.creatix.chatapp.update.UpdatePrompt
 import com.creatix.chatapp.services.MyFirebaseMessagingService
 import com.creatix.chatapp.viewmodel.AuthViewModel
 import com.creatix.chatapp.repository.AiChatRepository
+import com.creatix.chatapp.data.local.ChatDatabase
 
-class MainActivity : ComponentActivity() {
+class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     // الشات اللي لازم نفتحه لو اليوزر جاي من إشعار (state عشان يفضل يحدث الشاشة حتى لو مفيش recreate)
     private val pendingChatUid = mutableStateOf<String?>(null)
+    private val pendingGroupKey = mutableStateOf<String?>(null)
+    // جاي من إشعار رد المساعد الذكي
+    private val pendingAi = mutableStateOf(false)
+    // شاشة "الجديد": مرة واحدة بس بعد التحديث
+    private val showWhatsNew = mutableStateOf(false)
+
+    // اليوزر المسجل دخوله حاليًا (بيتحدث من AuthStateListener) — بنستخدمه لمنطق الباك اب
+    private val loggedInUid = mutableStateOf<String?>(null)
 
     /**
      * بتاخد التوكن الحالي وتحدّثه في Firestore لليوزر المسجل دخوله دلوقتي.
@@ -40,42 +65,60 @@ class MainActivity : ComponentActivity() {
      * لو الكود اتنفذ قبل ما جلسة تسجيل الدخول تسترجع نفسها.
      */
     private fun refreshFcmToken() {
-        val userId = FirebaseAuth.getInstance().currentUser?.uid
-        if (userId == null) {
-            Toast.makeText(this, "DEBUG: مفيش currentUser لسه، هنستنى AuthStateListener", Toast.LENGTH_LONG).show()
-            return
-        }
+        val userId = FirebaseAuth.getInstance().currentUser?.uid ?: return
         FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
             if (task.isSuccessful) {
                 val token = task.result
-                Toast.makeText(this, "DEBUG: هيتحدث توكن لليوزر $userId: ${token.take(12)}...", Toast.LENGTH_LONG).show()
+                // مش بنكتب على السيرفر لو نفس التوكن اللي اتكتب قبل كده (كان بيكتب مع كل فتحة للتطبيق)
+                val prefs = getSharedPreferences("fcm_prefs", MODE_PRIVATE)
+                if (prefs.getString("sent_$userId", null) == token) return@addOnCompleteListener
                 FirebaseFirestore.getInstance().collection("users")
                     .document(userId)
                     .update("fcmToken", token)
-                    .addOnSuccessListener {
-                        Toast.makeText(this, "DEBUG: التوكن اتحفظ في Firestore بنجاح", Toast.LENGTH_LONG).show()
-                    }
+                    .addOnSuccessListener { prefs.edit().putString("sent_$userId", token).apply() }
                     .addOnFailureListener { e ->
-                        Toast.makeText(this, "DEBUG: فشل حفظ التوكن: ${e.message}", Toast.LENGTH_LONG).show()
+                        Log.w("MainActivity", "Failed to save FCM token", e)
                     }
             } else {
-                Toast.makeText(this, "DEBUG: فشل جلب التوكن: ${task.exception?.message}", Toast.LENGTH_LONG).show()
+                Log.w("MainActivity", "Failed to fetch FCM token", task.exception)
             }
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.creatix.chatapp.util.CrashReporter.install(applicationContext)
+        com.creatix.chatapp.util.CrashReporter.showIfAny(this)
         MyFirebaseMessagingService.ensureNotificationChannel(applicationContext)
-        pendingChatUid.value = intent?.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_CHAT_UID)
+        com.creatix.chatapp.ui.screens.ShareInbox.fromIntent(intent)
+        pendingChatUid.value = intent?.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_CHAT_UID) ?: intent?.data?.takeIf { it.scheme == "chatapp" }?.lastPathSegment
+        pendingGroupKey.value = intent?.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_GROUP_KEY)
+        pendingAi.value = intent?.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_AI) == "1"
         AiChatRepository.init(applicationContext)
+        ChatDatabase.init(applicationContext)
+        try { if (com.creatix.chatapp.repository.ChatRepository().hasOutbox(applicationContext)) com.creatix.chatapp.services.OutboxWorker.enqueue(applicationContext) } catch (_: Exception) { }
+        com.creatix.chatapp.data.local.AiDatabase.init(applicationContext)
 
         // بنحاول نحدّث التوكن فورًا (لو فيه جلسة دخول محفوظة ومسترجعة بالفعل)...
         refreshFcmToken()
+        // اشتراك الجروب العام: مع كل فتح للتطبيق (ولو فشل قبل كده بيتظبط هنا)
+        MyFirebaseMessagingService.subscribeGlobalGroup(applicationContext)
         // ...وبرضو بنراقب أي تغيير في حالة تسجيل الدخول (زي استرجاع الجلسة بعد التثبيت الجديد
         // أو تسجيل دخول جديد) عشان نضمن إن التوكن هيتحدث حتى لو onCreate اتنفذ قبل الأوان
-        FirebaseAuth.getInstance().addAuthStateListener { refreshFcmToken() }
+        FirebaseAuth.getInstance().addAuthStateListener { auth ->
+            loggedInUid.value = auth.currentUser?.uid
+            refreshFcmToken()
+            if (auth.currentUser != null) MyFirebaseMessagingService.subscribeGlobalGroup(applicationContext)
+        }
 
+        // أول فتحة بعد التحديث: نعرض "الجديد" فوق التطبيق (مرة واحدة بس)
+        showWhatsNew.value = com.creatix.chatapp.util.WhatsNewStore.shouldShow(applicationContext)
+
+        com.creatix.chatapp.ui.AppLock.onColdStart(applicationContext)
+        com.creatix.chatapp.ui.AppLock.applySecure(this)
+        addContentView(androidx.compose.ui.platform.ComposeView(this).apply {
+            setContent { ChatAppTheme { com.creatix.chatapp.ui.AppLockOverlay(this@MainActivity) } }
+        }, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
         setContent {
             ChatAppTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -97,10 +140,14 @@ class MainActivity : ComponentActivity() {
                     DisposableEffect(Unit) {
                         val observer = object : DefaultLifecycleObserver {
                             override fun onStart(owner: LifecycleOwner) {
+                                com.creatix.chatapp.ui.AppLock.onStarted(applicationContext)
+                                com.creatix.chatapp.ui.AppForeground.onStart()
                                 authViewModel.setOnlinePresence(true)
                             }
 
                             override fun onStop(owner: LifecycleOwner) {
+                                com.creatix.chatapp.ui.AppLock.onStopped()
+                                com.creatix.chatapp.ui.AppForeground.onStop()
                                 authViewModel.setOnlinePresence(false)
                             }
                         }
@@ -110,11 +157,103 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    // ---------------- باك اب Google Drive ----------------
+                    val context = LocalContext.current
+                    val backupScope = rememberCoroutineScope()
+                    var showBackupPrompt by remember { mutableStateOf(false) }
+
+                    val driveSignInLauncher = rememberLauncherForActivityResult(
+                        contract = ActivityResultContracts.StartActivityForResult()
+                    ) { result ->
+                        val account = try {
+                            GoogleSignIn.getSignedInAccountFromIntent(result.data)
+                                .getResult(ApiException::class.java)
+                        } catch (e: ApiException) {
+                            e.printStackTrace()
+                            null
+                        }
+                        val uid = loggedInUid.value
+                        if (account != null && uid != null) {
+                            backupScope.launch {
+                                try { ChatRepository().setBackupEnabled(uid, true) } catch (e: Exception) { e.printStackTrace() }
+                                try {
+                                    val n = DriveBackupManager.backupNow(context, uid)
+                                    Toast.makeText(context, "اتعملت أول نسخة احتياطية ($n رسالة)", Toast.LENGTH_LONG).show()
+                                } catch (e: Exception) {
+                                    Toast.makeText(context, "الباك اب اتفعّل، بس أول نسخة فشلت: ${friendlyError(e)}", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
+                    }
+
+                    // بعد تسجيل الدخول: استرجاع تلقائي لو الكاش فاضي (تليفون جديد)،
+                    // نسخ تلقائي مرة كل يوم، وفي أول استخدام نسأله يفعّل الباك اب (مع إمكانية التخطي)
+                    LaunchedEffect(loggedInUid.value) {
+                        val uid = loggedInUid.value ?: return@LaunchedEffect
+                        if (DriveBackupManager.signedInAccount(context) != null) {
+                            DriveBackupManager.restoreIfEmpty(context)?.let { n ->
+                                Toast.makeText(context, "اتسترجعت $n رسالة من النسخة الاحتياطية", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                        val enabled = try { ChatRepository().isBackupEnabled(uid) } catch (e: Exception) { false }
+                        DriveBackupManager.autoBackupIfDue(context, uid, enabled)
+                        if (!DriveBackupManager.wasPromptShown(context) &&
+                            DriveBackupManager.signedInAccount(context) == null
+                        ) {
+                            showBackupPrompt = true
+                        }
+                    }
+
+                    if (showBackupPrompt) {
+                        AlertDialog(
+                            onDismissRequest = { /* لازم يختار: تفعيل أو تخطي صريح */ },
+                            title = { Text("نسخ احتياطي للرسايل؟") },
+                            text = {
+                                Text(
+                                    "نحفظ نسخة من رسايلك في Google Drive (مجلد مخفي خاص بالتطبيق، محدش غيرك يقدر يشوفه) " +
+                                        "عشان ترجعها لو التليفون ضاع أو سطبت التطبيق من جديد. ده مهم لأن الرسايل بتتمسح " +
+                                        "من السيرفر بعد ما توصل للطرف التاني."
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    showBackupPrompt = false
+                                    DriveBackupManager.markPromptShown(context)
+                                    val client = GoogleSignIn.getClient(context, DriveBackupManager.signInOptions())
+                                    driveSignInLauncher.launch(client.signInIntent)
+                                }) { Text("فعّل النسخ الاحتياطي") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = {
+                                    showBackupPrompt = false
+                                    DriveBackupManager.markPromptShown(context)
+                                }) { Text("تخطي") }
+                            }
+                        )
+                    }
+
+                    // فحص التحديث أول ما التطبيق يفتح (من GitHub Releases عن طريق الـ Worker)
+                    UpdatePrompt()
+                    com.creatix.chatapp.sync.WebSyncPrompt()
+
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                     AppNavigation(
                         authViewModel = authViewModel,
                         pendingChatUid = pendingChatUid.value,
-                        onPendingChatUidConsumed = { pendingChatUid.value = null }
+                        onPendingChatUidConsumed = { pendingChatUid.value = null },
+                        pendingGroupKey = pendingGroupKey.value,
+                        onPendingGroupKeyConsumed = { pendingGroupKey.value = null },
+                        pendingAi = pendingAi.value,
+                        onPendingAiConsumed = { pendingAi.value = false }
                     )
+                    // شاشة "الجديد" فوق التطبيق: أي دوسة أو سحبة بتقفلها وخلاص مابترجعش
+                    if (showWhatsNew.value) {
+                        com.creatix.chatapp.ui.screens.WhatsNewOverlay {
+                            com.creatix.chatapp.util.WhatsNewStore.markShown(applicationContext)
+                            showWhatsNew.value = false
+                        }
+                    }
+                    }
                 }
             }
         }
@@ -125,6 +264,9 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        pendingChatUid.value = intent.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_CHAT_UID)
+        com.creatix.chatapp.ui.screens.ShareInbox.fromIntent(intent)
+        pendingChatUid.value = intent.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_CHAT_UID) ?: intent.data?.takeIf { it.scheme == "chatapp" }?.lastPathSegment
+        pendingGroupKey.value = intent.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_GROUP_KEY)
+        if (intent.getStringExtra(MyFirebaseMessagingService.EXTRA_OPEN_AI) == "1") pendingAi.value = true
     }
 }

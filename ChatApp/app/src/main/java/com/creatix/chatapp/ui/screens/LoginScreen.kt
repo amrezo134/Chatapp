@@ -1,37 +1,31 @@
 package com.creatix.chatapp.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
+import com.creatix.chatapp.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Chat
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.creatix.chatapp.ui.theme.ChatAppBrandGradient
+import androidx.compose.ui.unit.sp
+import com.creatix.chatapp.ui.theme.AccentGreen
 import com.creatix.chatapp.viewmodel.AuthState
 import com.creatix.chatapp.viewmodel.AuthViewModel
 
+/**
+ * شاشة الدخول: خلفية هادية، شعار في مربع، وكارت واحد فيه الإيميل والباسورد والزرار الأخضر.
+ */
 @Composable
 fun LoginScreen(
     viewModel: AuthViewModel,
@@ -41,166 +35,147 @@ fun LoginScreen(
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     val state by viewModel.authState.collectAsState()
-    var visible by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { visible = true }
-
-    LaunchedEffect(state) {
-        if (state is AuthState.Success) onLoginSuccess()
-    }
+    if (state is AuthState.Success) LoginCodeGate(onOk = onLoginSuccess)
 
     val isLoading = state is AuthState.Loading
 
-    Box(
+    @Composable fun fieldColors() = TextFieldDefaults.colors(
+        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        focusedIndicatorColor = Color.Transparent,
+        unfocusedIndicatorColor = Color.Transparent,
+        disabledIndicatorColor = Color.Transparent
+    )
+
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(ChatAppBrandGradient)
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 22.dp)
+            .imePadding(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 28.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
+                .size(76.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
         ) {
-            AnimatedVisibility(
-                visible = visible,
-                enter = fadeIn(tween(500)) + slideInVertical()
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        modifier = Modifier
-                            .size(84.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.18f)),
-                        contentAlignment = Alignment.Center
-                    ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_app_chat),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(34.dp)
+            )
+        }
+        Spacer(Modifier.height(18.dp))
+        Text(
+            "أهلاً بيك تاني",
+            fontSize = 23.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "سجّل دخولك عشان تكمل محادثاتك",
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(Modifier.height(26.dp))
+
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                TextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    placeholder = { Text("الإيميل", fontSize = 14.sp) },
+                    leadingIcon = {
                         Icon(
-                            imageVector = Icons.Default.Chat,
+                            painter = painterResource(R.drawable.ic_app_user),
                             contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(40.dp)
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(19.dp)
                         )
-                    }
-                    Spacer(Modifier.height(20.dp))
-                    Text(
-                        "أهلاً بيك تاني",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = Color.White,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "سجّل دخولك عشان تكمل محادثاتك",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.85f),
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(32.dp))
-
-            AnimatedVisibility(
-                visible = visible,
-                enter = fadeIn(tween(600, delayMillis = 120)) + slideInVertical()
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    shadowElevation = 12.dp,
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    colors = fieldColors(),
                     modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(10.dp))
+                TextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    placeholder = { Text("الباسورد", fontSize = 14.sp) },
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_app_lock),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    colors = fieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                (state as? AuthState.Error)?.message?.let { msg ->
+                    Spacer(Modifier.height(10.dp))
+                    Text(msg, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                }
+
+                Spacer(Modifier.height(16.dp))
+
+                Button(
+                    onClick = { viewModel.login(email, password) },
+                    enabled = !isLoading && email.isNotBlank() && password.isNotBlank(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AccentGreen,
+                        contentColor = com.creatix.chatapp.ui.theme.OnAccent,
+                        disabledContainerColor = AccentGreen.copy(alpha = 0.4f),
+                        disabledContentColor = com.creatix.chatapp.ui.theme.OnAccent.copy(alpha = 0.7f)
+                    ),
+                    modifier = Modifier.fillMaxWidth().height(50.dp)
                 ) {
-                    Column(modifier = Modifier.padding(24.dp)) {
-                        OutlinedTextField(
-                            value = email,
-                            onValueChange = { email = it },
-                            label = { Text("الإيميل") },
-                            leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                            modifier = Modifier.fillMaxWidth()
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = com.creatix.chatapp.ui.theme.OnAccent,
+                            strokeWidth = 2.dp
                         )
-                        Spacer(Modifier.height(14.dp))
-
-                        OutlinedTextField(
-                            value = password,
-                            onValueChange = { password = it },
-                            label = { Text("الباسورد") },
-                            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        AnimatedVisibility(
-                            visible = state is AuthState.Error,
-                            enter = fadeIn() + expandVertically(),
-                            exit = fadeOut() + shrinkVertically()
-                        ) {
-                            Column {
-                                Spacer(Modifier.height(12.dp))
-                                Text(
-                                    (state as? AuthState.Error)?.message ?: "",
-                                    color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.height(20.dp))
-
-                        Button(
-                            onClick = { viewModel.login(email, password) },
-                            enabled = !isLoading,
-                            shape = RoundedCornerShape(16.dp),
-                            contentPadding = PaddingValues(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(ChatAppBrandGradient, RoundedCornerShape(16.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (isLoading) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(22.dp),
-                                        color = Color.White,
-                                        strokeWidth = 2.dp
-                                    )
-                                } else {
-                                    Text(
-                                        "دخول",
-                                        color = Color.White,
-                                        fontWeight = FontWeight.SemiBold,
-                                        style = MaterialTheme.typography.titleMedium
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(Modifier.height(8.dp))
-
-                        TextButton(
-                            onClick = onGoToRegister,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("مفيش حساب؟ اعمل واحد جديد")
-                        }
+                    } else {
+                        Text("دخول", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     }
+                }
+
+                Spacer(Modifier.height(6.dp))
+
+                TextButton(onClick = onGoToRegister, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        "مفيش حساب؟ اعمل واحد جديد",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
     }
 }
-
-@Composable
-private fun slideInVertical() = slideInVertically(initialOffsetY = { it / 6 })
-

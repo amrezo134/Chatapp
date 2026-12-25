@@ -2,44 +2,93 @@ package com.creatix.chatapp.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// ===== Brand palette =====
-// خط أساسي بنفسجي-نيلي عصري + لون ثانوي فيروزي دافئ، مستوحى من تطبيقات الدردشة
-// الاحترافية (Telegram / Discord) لكن بهوية مختلفة ومميزة.
+// ============================================================
+//  توكنز الألوان: كل حاجة في التطبيق بتتاخد من هنا، للوضعين الفاتح والداكن.
+//  الأخضر هو اللون الوحيد المميز، والباقي درجات رمادي محايدة.
+// ============================================================
 
-val BrandPrimary = Color(0xFF5B5BF0)          // Indigo/Violet – اللون الأساسي
-val BrandPrimaryDark = Color(0xFF4640D8)
-val BrandPrimaryLight = Color(0xFF8A87FF)
+// ===== الأخضر (اللون الوحيد) =====
+val AccentGreen = Color(0xFF1FA463)
+val AccentGreenDark = Color(0xFF16804C)
+val AccentGreenSoft = Color(0xFF25D366)
+val OnAccent = Color(0xFFFFFFFF)
 
-val BrandSecondary = Color(0xFF17C3B2)        // Teal – لون ثانوي منعش
-val BrandTertiary = Color(0xFFFF9F5A)         // Amber/Orange – للتنبيهات والبادجز
-
-// Gradients (تُستخدم في الخلفيات والـ AppBar والأزرار)
-val GradientStart = Color(0xFF6A5BF5)
-val GradientMid = Color(0xFF5B5BF0)
-val GradientEnd = Color(0xFF3E7BFA)
-
-val BubbleSentGradientStart = Color(0xFF6A5BF5)
-val BubbleSentGradientEnd = Color(0xFF3E7BFA)
-
-// ===== Light theme neutrals =====
-val LightBackground = Color(0xFFF7F7FB)
+// ===== الوضع الفاتح =====
+val LightBackground = Color(0xFFF4F6F7)
 val LightSurface = Color(0xFFFFFFFF)
-val LightSurfaceVariant = Color(0xFFEEF0FA)
-val LightOnSurface = Color(0xFF1B1B2A)
-val LightOnSurfaceVariant = Color(0xFF63637A)
-val LightOutline = Color(0xFFDFE1EE)
-val BubbleReceivedLight = Color(0xFFFFFFFF)
+val LightSurfaceVariant = Color(0xFFEDF0F2)
+val LightOnSurface = Color(0xFF14181B)
+val LightOnSurfaceVariant = Color(0xFF5B6770)
+val LightOutline = Color(0xFFD9DFE3)
 
-// ===== Dark theme neutrals =====
+// ===== الوضع الداكن =====
 val DarkBackground = Color(0xFF0F0F17)
 val DarkSurface = Color(0xFF181822)
 val DarkSurfaceVariant = Color(0xFF242433)
 val DarkOnSurface = Color(0xFFEDEDF5)
 val DarkOnSurfaceVariant = Color(0xFFA3A3B8)
 val DarkOutline = Color(0xFF32324A)
-val BubbleReceivedDark = Color(0xFF242433)
 
-// ===== Semantic =====
+// ===== فقاعات الرسايل =====
+// الفاتح: أخضر فاتح هادي ونص غامق. الداكن: أخضر غامق ونص أبيض.
+val SentBubbleLight = Color(0xFFE3EAF0)
+val OnSentBubbleLight = Color(0xFF14181B)
+val ReceivedBubbleLight = Color(0xFFFFFFFF)
+val SentBubbleDark = Color(0xFF2B3B4A)
+val OnSentBubbleDark = Color(0xFFE9EEF2)
+val ReceivedBubbleDark = Color(0xFF242433)
+
+// ===== أسطح بتفضل داكنة في الوضعين =====
+// (شاشة المكالمة، الفيوورز بملء الشاشة، كانفس محرر الصور) — دي مش شاشات تطبيق عادية
+val CallBackground = Color(0xFF0B0F14)
+val CallSurface = Color(0xFF1B242E)
+val OnDark = Color(0xFFFFFFFF)
+val OnDarkMuted = Color(0xB3FFFFFF)
+val ScrimBlack = Color(0xFF000000)
+
+// ===== دلالات =====
 val OnlineGreen = Color(0xFF2ECC71)
-val ErrorRed = Color(0xFFE5484D)
-val SeenBlue = Color(0xFF6FD8FF)
+val ErrorRed = Color(0xFFD32F2F)
+val ErrorRedDark = Color(0xFFFF6B6B)
+val SeenBlue = Color(0xFF2A9FD6)
+
+// ============================================================
+//  أسماء قديمة لسه مستخدمة في كام مكان — كلها بقت بتشاور على نفس التوكنز
+//  (عشان مفيش لون بنفسجي أو أزرق يفضل في التطبيق)
+// ============================================================
+val BrandPrimary = AccentGreen
+val BrandPrimaryDark = AccentGreenDark
+val BrandPrimaryLight = AccentGreenSoft
+val BrandSecondary = AccentGreenDark
+val BrandTertiary = AccentGreenSoft
+val GradientStart = AccentGreenDark
+val GradientMid = AccentGreen
+val GradientEnd = AccentGreen
+// الفقاعة الأغمق (اللي أنا ببعتها) بنص أبيض، في الوضعين
+val ReceivedNeutralLight = Color(0xFF44505C)
+val ReceivedPinkLight = Color(0xFFA62E5A)
+val ReceivedBlueLight = Color(0xFF2A4C77)
+val ReceivedGreenLight = Color(0xFF2A6644)
+val ReceivedNeutralDark = Color(0xFF22303D)
+val ReceivedPinkDark = Color(0xFF582037)
+val ReceivedBlueDark = Color(0xFF1E3550)
+val ReceivedGreenDark = Color(0xFF193A26)
+/** نص الفقاعة الأغمق: أبيض في الوضعين */
+val OnReceivedBubble = Color(0xFFFFFFFF)
+
+// الفقاعة الأفتح (اللي بتوصلني) بنص غامق في الفاتح وفاتح في الداكن
+val SentPinkLight = Color(0xFFF9D2E1)
+val OnSentPinkLight = Color(0xFF3D1024)
+val SentPinkDark = Color(0xFF6B2B43)
+val OnSentPinkDark = Color(0xFFFCE3EE)
+val SentBlueLight = Color(0xFFD2E3F9)
+val OnSentBlueLight = Color(0xFF0E2237)
+val SentBlueDark = Color(0xFF25405E)
+val OnSentBlueDark = Color(0xFFE3EEFB)
+val SentGreenLight = Color(0xFFD2EEDA)
+val OnSentGreenLight = Color(0xFF0D3218)
+val SentGreenDark = Color(0xFF1F462E)
+val OnSentGreenDark = Color(0xFFE2F6E8)
+
+val BubbleSentGradientStart = SentBubbleLight
+val BubbleSentGradientEnd = SentBubbleLight

@@ -1,5 +1,12 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.ui.components.TipIconButton
+import com.creatix.chatapp.R
+import androidx.compose.ui.res.painterResource
+import com.creatix.chatapp.util.friendlyError
+
+import androidx.compose.ui.zIndex
+import androidx.compose.runtime.DisposableEffect
 import android.Manifest
 import android.content.pm.PackageManager
 import android.media.MediaRecorder
@@ -19,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Send
@@ -27,6 +35,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -37,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.creatix.chatapp.data.StickerStore
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
@@ -51,6 +61,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.creatix.chatapp.ui.theme.onReceivedBubble
+import com.creatix.chatapp.ui.theme.onSentBubble
+import com.creatix.chatapp.ui.theme.bubbleReceived
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,17 +73,44 @@ fun GroupChatScreen(
     onBack: () -> Unit
 ) {
     val myUid = authViewModel.currentUid ?: return
+    val socialVm: com.creatix.chatapp.viewmodel.SocialViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val memberCount by socialVm.memberCount.collectAsState()
+    val pinned by socialVm.pinned.collectAsState()
+    val toastContext = androidx.compose.ui.platform.LocalContext.current
+    val isAdmin = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email
+        ?.lowercase() == com.creatix.chatapp.repository.SocialRepository.ADMIN_EMAIL
+    LaunchedEffect(myUid) { socialVm.start(myUid) }
+    val socialMsg by socialVm.message.collectAsState()
+    LaunchedEffect(socialMsg) {
+        socialMsg?.let { android.widget.Toast.makeText(toastContext, it, android.widget.Toast.LENGTH_SHORT).show(); socialVm.clearMessage() }
+    }
     val context = LocalContext.current
     LaunchedEffect(myUid) { chatViewModel.loadQuickReactionEmojis(myUid) }
     val quickEmojis by chatViewModel.quickReactionEmojis.collectAsState()
     val myName by chatViewModel.myDisplayName.collectAsState()
     LaunchedEffect(myUid) { chatViewModel.loadMyDisplayName(myUid) }
     val messages by chatViewModel.groupMessages.collectAsState()
+    val chatTools = rememberChatTools("global")
+    DisposableEffect(chatTools) {
+        ActiveChatTools.tools = chatTools
+        com.creatix.chatapp.ui.AppForeground.setActive("global")
+        onDispose {
+            if (ActiveChatTools.tools === chatTools) ActiveChatTools.tools = null
+            com.creatix.chatapp.ui.AppForeground.clearActive("global")
+        }
+    }
+    val shownMessages = chatTools.apply(messages, { it.id }, { it.text }, { it.timestamp })
+
     val typingNames by chatViewModel.groupTypingNames.collectAsState()
     val allUsers by chatViewModel.users.collectAsState()
     val myCustomGroups by chatViewModel.myCustomGroups.collectAsState()
-    var text by remember { mutableStateOf("") }
+    val draftCtx = androidx.compose.ui.platform.LocalContext.current
+    var text by remember { mutableStateOf(com.creatix.chatapp.util.ChatFlags.draft(draftCtx, "global")) }
+    var tfv by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue("")) }
+    var composerFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(text) { if (tfv.text != text) tfv = androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(text.length)) }
     var editingMessage by remember { mutableStateOf<GroupMessage?>(null) }
+    LaunchedEffect(text) { if (editingMessage == null) com.creatix.chatapp.util.ChatFlags.setDraft(draftCtx, "global", text) }
     var forwardTarget by remember { mutableStateOf<GroupMessage?>(null) }
     var deleteTarget by remember { mutableStateOf<GroupMessage?>(null) }
     var viewingImageUrl by remember { mutableStateOf<String?>(null) }
@@ -82,31 +122,43 @@ fun GroupChatScreen(
 
     // ---- حالة قائمة الإرفاق وتسجيل الصوت ----
     var showAttachmentMenu by remember { mutableStateOf(false) }
+    val shareLocation = rememberLocationSharer { t -> chatViewModel.sendGroupMessage(context, myUid, myName, t) }
     var isRecordingAudio by remember { mutableStateOf(false) }
     var uploadError by remember { mutableStateOf<String?>(null) }
     var uploadingCount by remember { mutableStateOf(0) }
     var mediaRecorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var audioFile by remember { mutableStateOf<File?>(null) }
 
+    // ---- الملصقات ----
+    var showStickerTray by remember { mutableStateOf(false) }
+    var showStickerMaker by remember { mutableStateOf(false) }
+    var stickers by remember { mutableStateOf(StickerStore.load(context)) }
+
     // بيرفع الملف على Cloudflare وبيبعت الرسالة للجروب العام، وبيظهر رسالة خطأ لو فشل (كل ملف كرسالة مستقلة)
-    fun uploadAndSend(bytes: ByteArray, fileName: String, mimeType: String, fileType: String) {
+    fun sendNow(bytes: ByteArray, fileName: String, mimeType: String, fileType: String) {
         uploadingCount++
         coroutineScope.launch {
             try {
-                val url = chatViewModel.uploadFile(bytes, fileName, mimeType)
-                chatViewModel.sendGroupMessage(
-                    context, myUid, myName, "",
-                    fileUrl = url,
-                    fileName = fileName,
-                    fileType = fileType
+                chatViewModel.queueAttachment(
+                    context, "global", "", myUid, "", myName,
+                    bytes, fileName, mimeType, fileType
                 )
             } catch (e: Exception) {
-                uploadError = e.message ?: "فشل رفع الملف"
+                uploadError = friendlyError(e, "فشل تجهيز الملف")
             } finally {
                 uploadingCount--
             }
         }
     }
+    // الصور والفيديوهات بتعدي على شاشة التعديل الأول (قص/رسم/كتابة/قص مدة)، والباقي بيتبعت على طول
+    val editQueue = remember { mutableStateListOf<PendingEdit>() }
+    fun uploadAndSend(bytes: ByteArray, fileName: String, mimeType: String, fileType: String) {
+        if ((fileType == "image" && !mimeType.endsWith("gif")) || fileType == "video") {
+            editQueue.add(PendingEdit(bytes, fileName, mimeType, fileType))
+        } else sendNow(bytes, fileName, mimeType, fileType)
+    }
+
+
 
     suspend fun readAndUploadDocument(uri: Uri) {
         val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.readBytes() }
@@ -146,6 +198,27 @@ fun GroupChatScreen(
     }
 
     // لواتشر اختيار صور أو فيديوهات من المعرض (بيدعم اختيار أكتر من ملف مرة واحدة)
+    // فيديو نوت: تسجيل فيديو قصير (لحد 60 ثانية) بالكاميرا وبعدين بيتبعت زي أي فيديو
+    val vnFile = remember { File(context.cacheDir, "videonote.mp4") }
+    val vnLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == android.app.Activity.RESULT_OK && vnFile.exists() && vnFile.length() > 0) {
+            coroutineScope.launch {
+                val b = withContext(Dispatchers.IO) { vnFile.readBytes().also { vnFile.delete() } }
+                uploadAndSend(b, "video.mp4", "video/mp4", "video")
+            }
+        }
+    }
+    fun startVideoNote() {
+        vnFile.delete()
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".fileprovider", vnFile)
+        val i = android.content.Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE)
+            .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
+            .putExtra(android.provider.MediaStore.EXTRA_DURATION_LIMIT, 60)
+            .addFlags(android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION or android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try { vnLauncher.launch(i) } catch (e: Exception) { uploadError = "تعذر فتح الكاميرا" }
+    }
+    val vnPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) startVideoNote() }
+
     val pickMediaLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris: List<Uri> ->
@@ -165,6 +238,8 @@ fun GroupChatScreen(
                 setAudioSource(MediaRecorder.AudioSource.MIC)
                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                 setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                setAudioEncodingBitRate(48000)
+                setAudioSamplingRate(44100)
                 setOutputFile(file.absolutePath)
                 prepare()
                 start()
@@ -196,26 +271,58 @@ fun GroupChatScreen(
         }
     }
 
-    LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
-    }
+    com.creatix.chatapp.ui.AutoScrollToBottom(listState, messages.size)
 
     Scaffold(
+        containerColor = com.creatix.chatapp.ui.theme.chatWallpaperColor(MaterialTheme.colorScheme.background),
         topBar = {
-            Box(modifier = Modifier.fillMaxWidth().background(ChatAppBrandGradient)) {
+            Box(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
                 TopAppBar(
-                    title = { Text("الجروب العام", color = Color.White, fontWeight = FontWeight.SemiBold) },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Text("‹", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+                    title = {
+                        Column {
+                            Text("الجروب العام", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                            // عدد أعضاء الجروب العام بيظهر لصاحب التطبيق بس
+                            // (نفس المصدر الوحيد اللي بيحدد الأدمن: SocialRepository.ADMIN_EMAIL)
+                            if (isAdmin) memberCount?.let {
+                                Text(com.creatix.chatapp.ui.memberCountLabel(it), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                            }
                         }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                    actions = {
+                        ChatSearchAction(chatTools)
+                        ChatMenuAction(
+                            onExport = { shownMessages.filter { !it.deleted }.joinToString("\n") { exportLine(it.timestamp, it.senderName, it.text, it.fileName) } },
+                            onClear = { shownMessages.forEach { chatTools.hideForMe(it.id) } },
+                            media = shownMessages.filter { !it.deleted }.map { MediaEntry(it.fileType, it.fileUrl, it.fileName, it.text) }
+                        ,
+                            muteKey = com.creatix.chatapp.util.MuteStore.groupKey("global_group"),
+                            wallpaperKey = "group:global")
+                        val muteCtx = androidx.compose.ui.platform.LocalContext.current
+                        val muteKey = com.creatix.chatapp.util.MuteStore.groupKey("global_group")
+                        val isMuted = muteKey in com.creatix.chatapp.util.MuteStore.muted
+                        com.creatix.chatapp.ui.components.TipIconButton(
+                            if (isMuted) com.creatix.chatapp.R.drawable.ic_app_bell_off else com.creatix.chatapp.R.drawable.ic_app_bell,
+                            if (isMuted) "اتفعلت الإشعارات" else "اكتم الجروب",
+                            {
+                                com.creatix.chatapp.util.MuteStore.setMuted(muteCtx, muteKey, !isMuted)
+                                android.widget.Toast.makeText(muteCtx, if (!isMuted) "اتكتم الجروب" else "اتفعلت الإشعارات", android.widget.Toast.LENGTH_SHORT).show()
+                            },
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    },
+                    navigationIcon = {
+                        com.creatix.chatapp.ui.components.TipIconButton(
+                            com.creatix.chatapp.R.drawable.ic_app_back,
+                            "رجوع",
+                            onBack
+                        )
                     }
                 )
             }
         },
         bottomBar = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth().imePadding().navigationBarsPadding()) {
                 val currentEdit = editingMessage
                 if (currentEdit != null) {
                     Row(
@@ -235,9 +342,7 @@ fun GroupChatScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        IconButton(onClick = { editingMessage = null; text = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = "إلغاء التعديل")
-                        }
+                        TipIconButton(R.drawable.ic_app_close, "إلغاء التعديل", { editingMessage = null; text = "" }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 if (uploadingCount > 0) {
@@ -264,9 +369,8 @@ fun GroupChatScreen(
                         .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = { showAttachmentMenu = true }) {
-                        Icon(Icons.Default.AttachFile, contentDescription = "إرفاق")
-                    }
+                    TipIconButton(R.drawable.ic_app_emoji, "ملصقات", { showStickerTray = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TipIconButton(R.drawable.ic_app_attach, "إرفاق", { showAttachmentMenu = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (isRecordingAudio) {
                         Row(
                             modifier = Modifier
@@ -276,15 +380,17 @@ fun GroupChatScreen(
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.Mic, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                            Icon(painterResource(R.drawable.ic_app_mic), contentDescription = null, tint = MaterialTheme.colorScheme.error)
                             Spacer(Modifier.width(8.dp))
                             Text("بيسجّل صوت...", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
+                        Column(modifier = Modifier.weight(1f)) {
+                        if (composerFocused) com.creatix.chatapp.ui.FormatToolbar(tfv) { tfv = it; text = it.text }
                         OutlinedTextField(
-                            value = text,
-                            onValueChange = { text = it },
-                            modifier = Modifier.weight(1f),
+                            value = tfv,
+                            onValueChange = { tfv = it; text = it.text },
+                            modifier = Modifier.fillMaxWidth().onFocusChanged { composerFocused = it.isFocused },
                             placeholder = { Text("اكتب رسالة للجروب...") },
                             shape = RoundedCornerShape(24.dp),
                             maxLines = 4,
@@ -295,6 +401,7 @@ fun GroupChatScreen(
                                 focusedBorderColor = Color.Transparent
                             )
                         )
+                        }
                     }
                     Spacer(Modifier.width(8.dp))
                     val canSend = text.isNotBlank()
@@ -319,7 +426,7 @@ fun GroupChatScreen(
                                 .clip(CircleShape)
                                 .background(ChatAppSentBubbleGradient)
                         ) {
-                            Icon(Icons.Default.Stop, contentDescription = "إيقاف وإرسال", tint = Color.White)
+                            Icon(painterResource(R.drawable.ic_app_stop), contentDescription = "إيقاف وإرسال", tint = MaterialTheme.colorScheme.onSentBubble)
                         }
                     } else if (!canSend) {
                         // زرار الميكروفون لما مفيش نص متكتوب
@@ -331,6 +438,8 @@ fun GroupChatScreen(
                                         setAudioSource(MediaRecorder.AudioSource.MIC)
                                         setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                                         setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                                        setAudioEncodingBitRate(48000)
+                                        setAudioSamplingRate(44100)
                                         setOutputFile(file.absolutePath)
                                         prepare()
                                         start()
@@ -349,7 +458,7 @@ fun GroupChatScreen(
                                     listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
                                 ))
                         ) {
-                            Icon(Icons.Default.Mic, contentDescription = "تسجيل صوت", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(painterResource(R.drawable.ic_app_mic), contentDescription = "تسجيل صوت", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
                         IconButton(
@@ -370,16 +479,15 @@ fun GroupChatScreen(
                                 .size(46.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (canSend) ChatAppSentBubbleGradient
+                                    if (canSend) androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.onSurface)
                                     else Brush.linearGradient(
                                         listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
                                     )
                                 )
                         ) {
-                            Icon(
-                                Icons.Default.Send,
+                            Icon(painterResource(R.drawable.ic_app_send),
                                 contentDescription = "إرسال",
-                                tint = if (canSend) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = if (canSend) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -392,12 +500,29 @@ fun GroupChatScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
+            com.creatix.chatapp.ui.theme.ChatWallpaper(Modifier.matchParentSize(), "group:global")
+            Column(modifier = Modifier.fillMaxSize()) {
+            ChatToolsBar(chatTools)
+            pinned?.let { p ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(painter = androidx.compose.ui.res.painterResource(R.drawable.ic_app_pin), contentDescription = "مثبتة", modifier = Modifier.size(14.dp).padding(end = 8.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text((p["senderName"] as? String).orEmpty(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Text((p["text"] as? String).orEmpty(), maxLines = 2, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (isAdmin) TextButton(onClick = { socialVm.unpin() }) { Text("إلغاء") }
+                }
+            }
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                items(messages, key = { it.id.ifBlank { it.timestamp.toString() } }) { message ->
+                items(shownMessages, key = { it.id.ifBlank { it.timestamp.toString() } }) { message ->
                     GroupMessageBubble(
                         message = message,
                         isMine = message.senderId == myUid,
@@ -416,10 +541,16 @@ fun GroupChatScreen(
                         onOpenImage = { url -> viewingImageUrl = url },
                         onOpenVideo = { url -> viewingVideoUrl = url },
                         onOpenDocument = { url, name -> viewingDocument = url to name },
+                        onPin = if (isAdmin && message.text.isNotBlank()) {
+                            { socialVm.pin(message.id, message.text, message.senderName) }
+                        } else null,
                         quickEmojis = quickEmojis
                     )
                 }
             }
+            }
+
+            com.creatix.chatapp.ui.ScrollToBottomButton(listState, Modifier.align(Alignment.BottomEnd).padding(bottom = 22.dp))
 
             val typingText = when (typingNames.size) {
                 0 -> null
@@ -494,6 +625,8 @@ fun GroupChatScreen(
                                 setAudioSource(MediaRecorder.AudioSource.MIC)
                                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                                 setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                                setAudioEncodingBitRate(48000)
+                                setAudioSamplingRate(44100)
                                 setOutputFile(file.absolutePath)
                                 prepare()
                                 start()
@@ -505,6 +638,12 @@ fun GroupChatScreen(
                             audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                         }
                     }
+                    AttachmentType.VIDEO_NOTE -> {
+                        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) startVideoNote()
+                        else vnPermLauncher.launch(android.Manifest.permission.CAMERA)
+                    }
+                    AttachmentType.LIVE_LOCATION -> android.widget.Toast.makeText(context, "الموقع المباشر متاح في الشات الخاص بس", android.widget.Toast.LENGTH_SHORT).show()
+                    AttachmentType.LOCATION -> shareLocation()
                     else -> { /* مش مدعوم هنا (كاميرا/جهة اتصال/استطلاع/مناسبة/ملصق) */ }
                 }
             }
@@ -521,6 +660,53 @@ fun GroupChatScreen(
         )
     }
 
+
+    MediaEditHost(editQueue) { b, n, m, ty -> sendNow(b, n, m, ty) }
+
+    if (showStickerTray) {
+        StickerTray(
+            stickers = stickers,
+            onPick = { st ->
+                showStickerTray = false
+                coroutineScope.launch {
+                    try {
+                        if (st.url.isBlank() && st.localPath.isNotBlank()) {
+                            val sb = withContext(Dispatchers.IO) { java.io.File(st.localPath).readBytes() }
+                            chatViewModel.queueAttachment(
+                                context, "global", "", myUid, "", myName, sb,
+                                if (st.isVideo) "sticker.mp4" else "sticker.png",
+                                if (st.isVideo) "video/mp4" else "image/png", "sticker"
+                            )
+                            return@launch
+                        }
+                        val url = StickerStore.ensureUrl(context, st) { b, n, m -> chatViewModel.uploadFile(context, b, n, m) }
+                    chatViewModel.sendGroupMessage(
+                        context, myUid, myName, "",
+                        fileUrl = url,
+                        fileName = if (st.isVideo) "sticker.mp4" else "sticker.png",
+                        fileType = "sticker"
+                    )
+                    } catch (e: Throwable) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        uploadError = friendlyError(e, "فشل إرسال الملصق")
+                    }
+                }
+            },
+            onNew = { showStickerTray = false; showStickerMaker = true },
+            onDelete = { st -> StickerStore.remove(context, st.id); stickers = StickerStore.load(context) },
+            onClose = { showStickerTray = false }
+        )
+    }
+    if (showStickerMaker) {
+        StickerMakerScreen(
+            onClose = { showStickerMaker = false },
+            onSaved = {
+                stickers = StickerStore.load(context)
+                showStickerMaker = false
+                showStickerTray = true
+            }
+        )
+    }
     val currentViewingImage = viewingImageUrl
     if (currentViewingImage != null) {
         ImageViewerDialog(url = currentViewingImage, onDismiss = { viewingImageUrl = null })
@@ -553,11 +739,24 @@ private fun GroupMessageBubble(
     onOpenImage: (String) -> Unit = {},
     onOpenVideo: (String) -> Unit = {},
     onOpenDocument: (String, String) -> Unit = { _, _ -> },
+    onPin: (() -> Unit)? = null,
     quickEmojis: List<String> = QUICK_REACTION_EMOJIS
 ) {
+    val chatTools = ActiveChatTools.tools
+    val isSelected = chatTools != null && message.id in chatTools.selected
+    val isStarredMsg = chatTools != null && chatTools.isStarred(message.id)
     var menuExpanded by remember(message.id) { mutableStateOf(false) }
     var showFullEmojiPicker by remember(message.id) { mutableStateOf(false) }
 
+    // لون فقاعة الطرف التاني زي واتساب: أبيض في الوضع الفاتح وأسود مزرق في الغامق
+    // نفس معاملة الشات الفردي: في الوضع الغامق فقاعة الطرف التاني سودا بنص أبيض
+    val darkTheme = androidx.compose.foundation.isSystemInDarkTheme()
+    val incomingBubble = MaterialTheme.colorScheme.bubbleReceived
+    val incomingText = MaterialTheme.colorScheme.onReceivedBubble
+    val incomingSub = MaterialTheme.colorScheme.onReceivedBubble.copy(alpha = 0.8f)
+    // أقصى عرض نسبة من الشاشة مش رقم ثابت، عشان مفيش فقاعة تخرج بره الشاشة
+    val maxBubbleWidth = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.80f)
+        .coerceIn(180f, 320f).dp
     val bubbleShape = if (isMine) {
         RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp)
     } else {
@@ -565,32 +764,41 @@ private fun GroupMessageBubble(
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent),
         horizontalAlignment = if (isMine) Alignment.End else Alignment.Start
     ) {
+        if (isStarredMsg) Icon(
+            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_app_star),
+            contentDescription = "مفضلة",
+            modifier = Modifier.size(11.dp).padding(horizontal = 1.dp),
+            tint = if (isMine) MaterialTheme.colorScheme.onSentBubble else MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Box(
             modifier = Modifier
-                .shadow(if (isMine) 3.dp else 1.dp, bubbleShape, clip = false)
+                .shadow(if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else if (isMine) 3.dp else 1.dp, bubbleShape, clip = false)
                 .clip(bubbleShape)
                 .background(
-                    if (isMine) ChatAppSentBubbleGradient
-                    else Brush.linearGradient(
-                        listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant)
-                    )
+                    if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) androidx.compose.ui.graphics.SolidColor(Color.Transparent)
+                    else if (isMine) ChatAppSentBubbleGradient
+                    else androidx.compose.ui.graphics.SolidColor(incomingBubble)
                 )
                 .combinedClickable(
                     enabled = !message.deleted,
                     onClick = {
+                        if (chatTools?.selectionOn == true) { chatTools.toggleSelect(message.id); return@combinedClickable }
                         when (message.fileType) {
-                            "image", "sticker" -> if (message.fileUrl.isNotBlank()) onOpenImage(message.fileUrl)
+                            "image", "sticker" -> if (message.fileUrl.isNotBlank()) {
+                                if (message.fileType == "sticker") Unit
+                                else onOpenImage(message.fileUrl)
+                            }
                             "video" -> if (message.fileUrl.isNotBlank()) onOpenVideo(message.fileUrl)
                             "document" -> if (message.fileUrl.isNotBlank()) onOpenDocument(message.fileUrl, message.fileName)
                         }
                     },
                     onLongClick = { if (!message.deleted) menuExpanded = true }
                 )
-                .padding(horizontal = 14.dp, vertical = 9.dp)
-                .widthIn(max = 260.dp)
+                .padding(horizontal = if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else 14.dp, vertical = if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else 9.dp)
+                .widthIn(max = maxBubbleWidth)
         ) {
             MessageActionsMenu(
                 expanded = menuExpanded,
@@ -601,9 +809,15 @@ private fun GroupMessageBubble(
                 onForward = onForward,
                 onEdit = onEdit,
                 onDelete = onDelete,
+                onPin = onPin,
                 onReact = onReact,
+                onAddSticker = if (message.fileType == "sticker" && message.fileUrl.isNotBlank()) addStickerAction(androidx.compose.ui.platform.LocalContext.current, message.fileUrl, message.fileName) else null,
                 onMoreReactions = { showFullEmojiPicker = true },
-                quickEmojis = quickEmojis
+                quickEmojis = quickEmojis,
+                translateText = message.text,
+                messageId = message.id,
+                senderId = message.senderId,
+                infoText = messageInfoText(message.timestamp, message.edited, null, isMine, message.reactions.size)
             )
             if (showFullEmojiPicker) {
                 FullEmojiPickerDialog(
@@ -613,10 +827,10 @@ private fun GroupMessageBubble(
             }
             if (message.deleted) {
                 Text(
-                    text = "🚫 تم حذف هذه الرسالة",
+                    text = " تم حذف هذه الرسالة",
                     fontStyle = FontStyle.Italic,
                     fontSize = 13.sp,
-                    color = if (isMine) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.8f) else incomingSub
                 )
                 return@Box
             }
@@ -631,30 +845,38 @@ private fun GroupMessageBubble(
                 }
                 if (message.forwarded) {
                     Text(
-                        text = "↪ تم التوجيه",
+                        text = " تم التوجيه",
                         fontSize = 11.sp,
                         fontStyle = FontStyle.Italic,
-                        color = if (isMine) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.8f) else incomingSub
                     )
                 }
                 if (message.fileUrl.isNotBlank()) {
                     when (message.fileType) {
                         "image", "sticker" -> {
-                            AsyncImage(
-                                model = message.fileUrl,
-                                contentDescription = message.fileName,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .widthIn(max = 220.dp)
-                                    .heightIn(max = 220.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                            )
+                            val isSticker = message.fileType == "sticker"
+                            if (isSticker && isVideoSticker(message.fileUrl, message.fileName)) {
+                                LoopingVideoSticker(
+                                    message.fileUrl,
+                                    Modifier.size(150.dp).clip(RoundedCornerShape(12.dp))
+                                )
+                            } else {
+                                AsyncImage(
+                                    model = message.fileUrl,
+                                    contentDescription = message.fileName,
+                                    contentScale = if (isSticker) ContentScale.Fit else ContentScale.Crop,
+                                    modifier = Modifier
+                                        .widthIn(max = if (isSticker) 150.dp else 220.dp)
+                                        .heightIn(max = if (isSticker) 150.dp else 220.dp)
+                                        .clip(RoundedCornerShape(if (isSticker) 12.dp else 10.dp))
+                                )
+                            }
                             if (message.fileType == "image") Spacer(Modifier.height(4.dp))
                         }
                         "video" -> {
                             Text(
-                                text = "🎬 ${message.fileName.ifBlank { "فيديو" }} (اضغط للتشغيل)",
-                                color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface
+                                text = " ${message.fileName.ifBlank { "فيديو" }} (اضغط للتشغيل)",
+                                color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
                             )
                         }
                         "audio" -> {
@@ -662,26 +884,31 @@ private fun GroupMessageBubble(
                         }
                         "document" -> {
                             Text(
-                                text = "📄 ${message.fileName.ifBlank { "مستند" }} (اضغط للفتح)",
-                                color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface
+                                text = " ${message.fileName.ifBlank { "مستند" }} (اضغط للفتح)",
+                                color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText
                             )
                         }
                     }
                 }
                 if (message.text.isNotBlank()) {
                     Text(
-                        text = message.text,
-                        color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface,
+                        text = com.creatix.chatapp.ui.formatChat(message.text),
+                        color = if (isMine) MaterialTheme.colorScheme.onSentBubble else incomingText,
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
-                if (message.edited) {
-                    Text(
-                        text = "(معدلة)",
-                        fontSize = 10.sp,
-                        fontStyle = FontStyle.Italic,
-                        color = if (isMine) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                if (message.text.isNotBlank()) LinkPreviewCard(message.text, isMine)
+                // سطر المعلومات زي واتساب: الوقت تحت في آخر الفقاعة
+                val infoColor = if (isMine) MaterialTheme.colorScheme.onSentBubble.copy(alpha = 0.75f) else incomingSub
+                Row(
+                    modifier = Modifier.align(Alignment.End).padding(top = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (message.edited) {
+                        Text("معدّلة", fontSize = 10.sp, fontStyle = FontStyle.Italic, color = infoColor)
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    Text(clockText(message.timestamp), fontSize = 10.sp, color = infoColor)
                 }
             }
         }

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- اسم التطبيق الظاهر للمستخدم. اسم الباكدج في الكود مايتغيّرش -->
+    <string name="app_name" translatable="false">RASL</string>
+    <string name="app_version">RASL version %1$s</string>
+    <string name="invite_friend_text">Try RASL: %1$s</string>
+    <string name="share_contact_text">Message me on RASL (we need to be friends first): %1$s</string>
+
+    <string name="channel_messages">Chat messages</string>
+    <string name="channel_messages_ringtone">Messages (ringtone)</string>
+    <string name="channel_messages_alarm">Messages (alarm)</string>
+    <string name="channel_messages_silent">Messages (silent)</string>
+    <string name="channel_ai_replies">Assistant replies</string>
+    <string name="channel_incoming_calls">Incoming calls</string>
+    <string name="channel_incoming_calls_desc">Ringtone for incoming calls (the ringtone comes from the app itself)</string>
+    <string name="channel_ongoing_call">Ongoing call</string>
+
+    <!-- تطبيق البريد لازم يكون متسطب عشان الكود يوصل -->
+    <string name="mail_missing_notice">You need the RASL Mail app to receive the code. It is not installed on this phone.</string>
+    <string name="mail_download_button">Download the mail app</string>
+
+    <!-- صف تطبيق البريد في الإعدادات -->
+    <string name="mail_app_row_title">RASL MAIL app</string>
+    <string name="mail_app_installed">Installed</string>
+    <string name="mail_app_missing">Not installed</string>
+    <string name="mail_app_open">Open</string>
+    <string name="mail_app_download">Download</string>
+    <string name="mail_app_row_hint">The login code arrives in this app.</string>
+
+    <!-- إعداد الشاشة المقسومة -->
+    <string name="split_view_title">Side-by-side layout</string>
+    <string name="split_view_hint">The chat list and the conversation next to each other on a wide screen.</string>
+    <string name="split_orientation_title">When should it be side by side?</string>
+    <string name="split_orientation_landscape">Landscape only</string>
+    <string name="split_orientation_both">Landscape and portrait</string>
+
+    <!-- إشعار المكالمات بملء الشاشة -->
+    <string name="call_fullscreen_title">Full-screen call notifications</string>
+    <string name="call_fullscreen_allowed">Allowed</string>
+    <string name="call_fullscreen_blocked">Not allowed - calls show as a normal notification</string>
+    <string name="call_fullscreen_open">Allow</string>
+    <string name="call_fullscreen_hint">Android needs this permission for an incoming call to take over the screen. Without it the call still rings with answer and decline buttons.</string>
+
+    <!-- إشعار المكالمات الفائتة -->
+    <string name="channel_missed_calls">Missed calls</string>
+    <string name="channel_missed_calls_desc">A notification when you miss a call</string>
+    <plurals name="missed_calls">
+        <item quantity="one">%1$d missed call</item>
+        <item quantity="other">%1$d missed calls</item>
+    </plurals>
+    <!-- قسم المظهر في الإعدادات -->
+    <string name="settings_appearance">Appearance</string>
+    <string name="theme_follow_system">Follow system</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+</resources>

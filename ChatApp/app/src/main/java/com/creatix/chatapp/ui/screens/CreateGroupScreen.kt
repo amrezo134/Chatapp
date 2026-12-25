@@ -1,5 +1,8 @@
 package com.creatix.chatapp.ui.screens
 
+import com.creatix.chatapp.ui.components.TipIconButton
+import com.creatix.chatapp.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -25,6 +28,8 @@ import com.creatix.chatapp.ui.theme.ChatAppBrandGradient
 import com.creatix.chatapp.viewmodel.AuthViewModel
 import com.creatix.chatapp.viewmodel.ChatViewModel
 import com.creatix.chatapp.viewmodel.CreateGroupState
+import com.creatix.chatapp.ui.theme.chatSwitchColors
+import com.creatix.chatapp.ui.theme.AccentGreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,6 +44,7 @@ fun CreateGroupScreen(
     val createState by chatViewModel.createGroupState.collectAsState()
 
     var groupName by remember { mutableStateOf("") }
+    var isChannel by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
     val selectedMemberIds = remember { mutableStateListOf<String>() }
 
@@ -58,9 +64,9 @@ fun CreateGroupScreen(
 
     val filteredUsers = remember(users, searchText) {
         if (searchText.isBlank()) {
-            users
+            users.filter { !it.noGroupAdds }
         } else {
-            users.filter {
+            users.filter { !it.noGroupAdds }.filter {
                 it.displayName.contains(searchText, ignoreCase = true) ||
                     it.email.contains(searchText, ignoreCase = true)
             }
@@ -69,20 +75,22 @@ fun CreateGroupScreen(
 
     Scaffold(
         topBar = {
-            Box(modifier = Modifier.fillMaxWidth().background(ChatAppBrandGradient)) {
+            Box(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
                 TopAppBar(
-                    title = { Text("جروب جديد", color = Color.White, fontWeight = FontWeight.SemiBold) },
+                    title = { Text("جروب جديد", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold) },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Text("‹", color = Color.White, style = MaterialTheme.typography.headlineSmall)
-                        }
+                        com.creatix.chatapp.ui.components.TipIconButton(
+                            com.creatix.chatapp.R.drawable.ic_app_back,
+                            "رجوع",
+                            onBack
+                        )
                     }
                 )
             }
         },
         bottomBar = {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.navigationBarsPadding().imePadding().padding(16.dp)) {
                 if (createState is CreateGroupState.Error) {
                     Text(
                         (createState as CreateGroupState.Error).message,
@@ -92,7 +100,7 @@ fun CreateGroupScreen(
                 }
                 Button(
                     onClick = {
-                        chatViewModel.createCustomGroup(groupName, myUid, selectedMemberIds.toList())
+                        chatViewModel.createCustomGroup(groupName, myUid, selectedMemberIds.toList(), isChannel)
                     },
                     enabled = createState != CreateGroupState.Loading,
                     shape = RoundedCornerShape(16.dp),
@@ -101,15 +109,15 @@ fun CreateGroupScreen(
                     modifier = Modifier.fillMaxWidth().height(52.dp)
                 ) {
                     Box(
-                        modifier = Modifier.fillMaxSize().background(ChatAppBrandGradient, RoundedCornerShape(16.dp)),
+                        modifier = Modifier.fillMaxSize().background(AccentGreen, RoundedCornerShape(16.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         if (createState == CreateGroupState.Loading) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = com.creatix.chatapp.ui.theme.OnAccent)
                         } else {
                             Text(
                                 "إنشاء الجروب (${selectedMemberIds.size})",
-                                color = Color.White,
+                                color = com.creatix.chatapp.ui.theme.OnAccent,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -128,11 +136,18 @@ fun CreateGroupScreen(
                 modifier = Modifier.fillMaxWidth().padding(16.dp)
             )
 
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("اعمله قناة")
+                    Text("أنت بس اللي بتنشر والباقي بيقروا. بيتعمل كود دعوة تلقائي للمتابعين.", style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(colors = chatSwitchColors(), checked = isChannel, onCheckedChange = { isChannel = it })
+            }
             OutlinedTextField(
                 value = searchText,
                 onValueChange = { searchText = it },
                 placeholder = { Text("دور على مستخدم بالاسم...") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_app_search), contentDescription = null) },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
@@ -170,13 +185,12 @@ fun CreateGroupScreen(
                                     modifier = Modifier
                                         .size(26.dp)
                                         .clip(CircleShape)
-                                        .background(ChatAppBrandGradient),
+                                        .background(AccentGreen),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(
-                                        Icons.Default.Check,
+                                    Icon(painterResource(R.drawable.ic_app_check),
                                         contentDescription = "متختار",
-                                        tint = Color.White,
+                                        tint = com.creatix.chatapp.ui.theme.OnAccent,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -203,12 +217,12 @@ private fun UserAvatar(user: ChatUser) {
             modifier = Modifier
                 .size(44.dp)
                 .clip(CircleShape)
-                .background(ChatAppBrandGradient),
+                .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 (user.displayName.firstOrNull() ?: '?').toString(),
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.Bold
             )
         }

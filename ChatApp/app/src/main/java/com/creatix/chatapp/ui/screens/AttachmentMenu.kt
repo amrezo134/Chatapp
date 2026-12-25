@@ -1,5 +1,9 @@
 package com.creatix.chatapp.ui.screens
 
+import androidx.compose.ui.draw.clip
+import com.creatix.chatapp.ui.components.TipIconButton
+import com.creatix.chatapp.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -14,6 +18,7 @@ import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Headset
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.InsertEmoticon
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Poll
 import androidx.compose.material3.Icon
@@ -31,25 +36,27 @@ import androidx.compose.ui.unit.sp
 
 /** نوع الإرفاق - بيتبعت لـ onSelect لما المستخدم يدوس على أي زرار */
 enum class AttachmentType {
-    DOCUMENT, MEDIA, CAMERA, AUDIO, CONTACT, POLL, EVENT, STICKER
+    DOCUMENT, MEDIA, CAMERA, AUDIO, CONTACT, POLL, EVENT, STICKER, LOCATION, VIDEO_NOTE, LIVE_LOCATION
 }
 
 private data class AttachmentItem(
     val type: AttachmentType,
     val label: String,
-    val icon: ImageVector,
-    val color: Color
+    @androidx.annotation.DrawableRes val icon: Int
 )
 
 private val attachmentItems = listOf(
-    AttachmentItem(AttachmentType.DOCUMENT, "مستند", Icons.Filled.Description, Color(0xFF7F66FF)),
-    AttachmentItem(AttachmentType.MEDIA, "الصور ومقاطع الفيديو", Icons.Filled.Image, Color(0xFF3E7BFA)),
-    AttachmentItem(AttachmentType.CAMERA, "الكاميرا", Icons.Filled.CameraAlt, Color(0xFFE5484D)),
-    AttachmentItem(AttachmentType.AUDIO, "مقطع صوتي", Icons.Filled.Headset, Color(0xFFFF9F5A)),
-    AttachmentItem(AttachmentType.CONTACT, "جهة اتصال", Icons.Filled.Person, Color(0xFF3E9BFA)),
-    AttachmentItem(AttachmentType.POLL, "استطلاع رأي", Icons.Filled.Poll, Color(0xFFE8B400)),
-    AttachmentItem(AttachmentType.EVENT, "مناسبة", Icons.Filled.Event, Color(0xFFE5484D)),
-    AttachmentItem(AttachmentType.STICKER, "ملصق جديد", Icons.Filled.InsertEmoticon, Color(0xFF2ECC71)),
+    AttachmentItem(AttachmentType.DOCUMENT, "مستند", R.drawable.ic_app_folder),
+    AttachmentItem(AttachmentType.MEDIA, "الصور ومقاطع الفيديو", R.drawable.ic_app_image),
+    AttachmentItem(AttachmentType.CAMERA, "الكاميرا", R.drawable.ic_app_camera),
+    AttachmentItem(AttachmentType.VIDEO_NOTE, "فيديو نوت", R.drawable.ic_app_camera),
+    AttachmentItem(AttachmentType.AUDIO, "مقطع صوتي", R.drawable.ic_app_volume),
+    AttachmentItem(AttachmentType.CONTACT, "جهة اتصال", R.drawable.ic_app_user),
+    AttachmentItem(AttachmentType.POLL, "استطلاع رأي", R.drawable.ic_app_sliders),
+    AttachmentItem(AttachmentType.EVENT, "مناسبة", R.drawable.ic_app_star),
+    AttachmentItem(AttachmentType.LOCATION, "الموقع", R.drawable.ic_app_pin),
+    AttachmentItem(AttachmentType.LIVE_LOCATION, "موقع مباشر", R.drawable.ic_app_pin),
+    AttachmentItem(AttachmentType.STICKER, "ملصق جديد", R.drawable.ic_app_emoji),
 )
 
 /**
@@ -66,23 +73,48 @@ fun AttachmentMenu(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState
+        sheetState = sheetState,
+        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(4),
+        AttachmentMenuContent { onSelect(it); onDismiss() }
+    }
+}
+
+/** جسم قائمة الإرفاق لوحده، عشان يترسم ويتشاف من غير شيت. */
+@Composable
+internal fun AttachmentMenuContent(onSelect: (AttachmentType) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .padding(horizontal = 20.dp)
+        ) {
+            Text(
+                "إرفاق",
+                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "اختار نوع اللي عايز تبعته",
+                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(3),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             items(attachmentItems) { item ->
-                AttachmentButton(item = item, onClick = {
-                    onSelect(item.type)
-                    onDismiss()
-                })
+                AttachmentButton(item = item, onClick = { onSelect(item.type) })
             }
         }
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(28.dp))
     }
 }
 
@@ -91,27 +123,30 @@ private fun AttachmentButton(item: AttachmentItem, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
-                .size(52.dp)
-                .background(item.color, CircleShape),
+                .size(56.dp)
+                .background(androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = item.icon,
+                painter = androidx.compose.ui.res.painterResource(item.icon),
                 contentDescription = item.label,
-                tint = Color.White,
-                modifier = Modifier.size(26.dp)
+                tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(24.dp)
             )
         }
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = item.label,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Normal,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             maxLines = 2
         )

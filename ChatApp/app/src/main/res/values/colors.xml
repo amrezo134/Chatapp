@@ -1,4 +1,6 @@
 <resources>
-    <color name="notification_color">#1565C0</color>
-    <color name="ic_launcher_background">#1565C0</color>
+    <!-- أخضر التطبيق: لون الإشعار وأيقونة اللانشر وخلفية النافذة -->
+    <color name="notification_color">#1FA463</color>
+    <color name="ic_launcher_background">#0F0F17</color>
+    <color name="app_background">#F4F6F7</color>
 </resources>

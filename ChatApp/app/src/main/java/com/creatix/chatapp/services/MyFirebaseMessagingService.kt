@@ -1,5 +1,7 @@
 package com.creatix.chatapp.services
 
+import com.creatix.chatapp.util.friendlyError
+
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -7,9 +9,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import android.widget.Toast
+import android.util.Log
+import kotlinx.coroutines.launch
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
@@ -29,8 +30,15 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
 
     companion object {
         const val CHANNEL_ID = "chat_messages_channel"
-        const val CHANNEL_NAME = "رسائل الشات"
+
+        /** مفتاح التجميع: كل إشعارات الشات (رسايل ومكالمات فائتة) تحت بندل واحد */
+        const val NOTIF_GROUP = "com.creatix.chatapp.chats"
+
+        /** إشعار الملخّص بتاع البندل */
+        const val SUMMARY_ID = 7700
         const val EXTRA_OPEN_CHAT_UID = "openChatWithUid"
+        const val EXTRA_OPEN_GROUP_KEY = "openGroupKey"
+        const val EXTRA_OPEN_AI = "openAiChat"
         private const val EXTRA_SENDER_KEY = "senderKey"
 
         // بنخزن هنا كل الرسائل اللي لسه معروضة كإشعار لكل شخص،
@@ -43,6 +51,10 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             if (senderKey.isBlank()) return
             pendingMessages.remove(senderKey)
             NotificationManagerCompat.from(context).cancel(senderKey.hashCode())
+            // البندل مايفضلش فاضي ومعلّق في الشريط
+            if (pendingMessages.isEmpty()) {
+                try { NotificationManagerCompat.from(context).cancel(SUMMARY_ID) } catch (_: Exception) { }
+            }
         }
 
         /**
@@ -54,10 +66,66 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 val channel = NotificationChannel(
-                    CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH
+                    CHANNEL_ID,
+                    context.getString(com.creatix.chatapp.R.string.channel_messages),
+                    NotificationManager.IMPORTANCE_HIGH
                 )
                 manager.createNotificationChannel(channel)
+                val attrs = android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).build()
+                listOf(
+                    Triple("chat_snd_1", context.getString(com.creatix.chatapp.R.string.channel_messages_ringtone), android.media.RingtoneManager.TYPE_RINGTONE),
+                    Triple("chat_snd_2", context.getString(com.creatix.chatapp.R.string.channel_messages_alarm), android.media.RingtoneManager.TYPE_ALARM),
+                    Triple("chat_snd_3", context.getString(com.creatix.chatapp.R.string.channel_messages_silent), -1)
+                ).forEach { (id, name, type) ->
+                    val ch = NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH)
+                    if (type == -1) { ch.setSound(null, null); ch.enableVibration(true) }
+                    else ch.setSound(android.media.RingtoneManager.getDefaultUri(type), attrs)
+                    manager.createNotificationChannel(ch)
+                }
             }
+        }
+        /**
+         * اشتراك الجروب العام في الـ topic. بيتنادى مع كل فتح للتطبيق ومع تجديد التوكن،
+         * فلو أول اشتراك فشل (مفيش نت مثلًا) بيتظبط في الفتحة اللي بعدها.
+         * ولو فشل بنسجله في debug_logs عشان السبب يبان بدل التخمين.
+         */
+        fun subscribeGlobalGroup(context: Context) {
+            try {
+                com.google.firebase.messaging.FirebaseMessaging.getInstance()
+                    .subscribeToTopic("global_group")
+                    .addOnCompleteListener { task ->
+                        if (task.isSuccessful) {
+                            android.util.Log.i("FCM", "subscribed to global_group")
+                        } else {
+                            val msg = task.exception?.message ?: "unknown"
+                            android.util.Log.w("FCM", "global_group subscribe failed: $msg")
+                            try {
+                                FirebaseFirestore.getInstance().collection("debug_logs").add(
+                                    mapOf(
+                                        "status" to "topic_fail",
+                                        "message" to ("global_group: " + msg.take(200)),
+                                        "timestamp" to System.currentTimeMillis()
+                                    )
+                                )
+                            } catch (_: Exception) { }
+                        }
+                    }
+            } catch (e: Exception) {
+                android.util.Log.w("FCM", "subscribe threw: ${e.javaClass.simpleName}")
+            }
+        }
+
+        /** مفتاح المحادثة اللي بيستخدم في الإشعارات والقفل: "chat:<chatId>" أو "group:<id>" أو "global" */
+        fun keyForChat(me: String, peerUid: String): String =
+            "chat:" + com.creatix.chatapp.data.chatIdFor(peerUid, me)
+
+        fun keyForGroup(groupKey: String): String =
+            if (groupKey == "global_group") "global" else "group:" + groupKey.removePrefix("cg_")
+
+        fun channelFor(context: Context, key: String): String {
+            val v = com.creatix.chatapp.util.ChatSoundStore.get(context, key)
+            return if (v in 1..3) "chat_snd_$v" else CHANNEL_ID
         }
     }
 
@@ -66,6 +134,31 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         override fun onReceive(context: Context, intent: Intent) {
             val senderKey = intent.getStringExtra(EXTRA_SENDER_KEY) ?: return
             pendingMessages.remove(senderKey)
+            if (pendingMessages.isEmpty()) {
+                try { NotificationManagerCompat.from(context).cancel(SUMMARY_ID) } catch (_: Exception) { }
+            }
+        }
+    }
+
+    /** رد مباشر من الإشعار: بيبعت رسالة نصية للشخص من غير ما يفتح التطبيق */
+    class ReplyReceiver : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val peer = intent.getStringExtra(EXTRA_SENDER_KEY) ?: return
+            val text = androidx.core.app.RemoteInput.getResultsFromIntent(intent)?.getCharSequence("reply_text")?.toString()?.trim()
+            val me = FirebaseAuth.getInstance().currentUser?.uid
+            if (text.isNullOrBlank() || me == null) return
+            val pending = goAsync()
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                try {
+                    com.creatix.chatapp.data.local.ChatDatabase.init(context.applicationContext)
+                    com.creatix.chatapp.repository.ChatRepository().sendMessage(context.applicationContext, me, peer, text)
+                    clearConversation(context.applicationContext, keyForChat(me, peer))
+                } catch (e: Exception) {
+                    Log.e("FCM", "reply failed: ${friendlyError(e)}")
+                } finally {
+                    pending.finish()
+                }
+            }
         }
     }
 
@@ -76,19 +169,20 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         FirebaseFirestore.getInstance().collection("users")
             .document(uid)
             .update("fcmToken", token)
-    }
-
-    /** بتظهر رسالة على الشاشة عشان نقدر نتابع تنفيذ الكود خطوة خطوة من غير Logcat */
-    private fun debugToast(text: String) {
-        Handler(Looper.getMainLooper()).post {
-            Toast.makeText(applicationContext, "DEBUG: $text", Toast.LENGTH_LONG).show()
-        }
+        // التوكن الجديد لازم يشترك تاني في الجروب العام
+        subscribeGlobalGroup(applicationContext)
     }
 
     /** لما إشعار يوصل والتطبيق شغال (foreground) أو في الخلفية */
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
-        debugToast("onMessageReceived اتنفذت")
+
+        // مكالمات: رن / رفض / إنهاء (مش رسايل شات)
+        val callType = message.data["type"].orEmpty()
+        if (callType == "call" || callType == "call_group" || callType == "call_decline" || callType == "call_end" || callType == "call_cancel") {
+            handleCallEvent(callType, message.data)
+            return
+        }
 
         val title = message.notification?.title
             ?: message.data["title"]
@@ -97,21 +191,153 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             ?: message.data["body"]
             ?: ""
         val senderUid = message.data["senderId"] ?: ""
+        // إشعارات الجروبات: ماتعرضش للي بعت الرسالة نفسه
+        val fromUid = message.data["fromUid"]
+        if (fromUid != null && fromUid == FirebaseAuth.getInstance().currentUser?.uid) return
+
+        // كتم: لو المحادثة (شخص أو جروب) مكتومة على الجهاز ده، ماتعرضش إشعار
+        val groupKey = message.data["groupKey"]
+        val meUid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+        val muteKey = if (!groupKey.isNullOrBlank()) com.creatix.chatapp.util.MuteStore.groupKey(groupKey)
+            else if (senderUid.isNotBlank()) com.creatix.chatapp.util.MuteStore.userKey(senderUid) else null
+        if (muteKey != null && com.creatix.chatapp.util.MuteStore.isMuted(applicationContext, muteKey)) return
+
+        // مفتاح المحادثة: كل رسايل نفس المحادثة بتتجمع في إشعار واحد وبتتقفل مع بعض
+        val convKey = if (!groupKey.isNullOrBlank()) keyForGroup(groupKey) else keyForChat(meUid, senderUid)
+
+        // التطبيق مفتوح في المقدمة: مفيش إشعار بس لو المحادثة نفسها هي اللي مفتوحة قدامه.
+        // لو فاتح محادثة تانية، الإشعار لازم يوصله زي ما التطبيق مقفول.
+        if (com.creatix.chatapp.ui.AppForeground.isForeground &&
+            com.creatix.chatapp.ui.AppForeground.activeKey == convKey) return
+
+        val isGroupNotif = !groupKey.isNullOrBlank()
+        if (isGroupNotif && !com.creatix.chatapp.util.NotifPrefs.groupsOn(applicationContext)) return
+        if (!isGroupNotif && !com.creatix.chatapp.util.NotifPrefs.messagesOn(applicationContext)) return
+        // الإشعار اللي جاي من السيرفر عام ("رسالة جديدة"): نص الرسالة بنجيبه إحنا على التليفون ونفكّه محليًا
+        var notifKind = NotifType.TEXT
+        val shownBody = if (com.creatix.chatapp.util.NotifPrefs.hideContent(applicationContext)) "رسالة جديدة" else {
+            val generic = body.isBlank() || body == "رسالة جديدة"
+            val local = if (generic) fetchPreview(senderUid, groupKey, fromUid) else null
+            if (local != null) notifKind = local.kind
+            local?.text ?: com.creatix.chatapp.util.E2eeGroup.decryptForTopic(groupKey.orEmpty(), com.creatix.chatapp.util.E2ee.decryptIfNeeded(body)).ifBlank { "رسالة جديدة" }
+        }
 
         try {
-            showNotification(title, body, senderUid)
+            showNotification(title, shownBody, senderUid, notifKind, groupKey, convKey)
         } catch (e: Exception) {
-            debugToast("استثناء في showNotification: ${e.javaClass.simpleName} - ${e.message}")
+            Log.e("FCM", "showNotification failed: ${e.javaClass.simpleName} - ${friendlyError(e)}", e)
         }
     }
 
-    private fun showNotification(title: String, body: String, senderUid: String) {
-        createChannelIfNeeded()
-        debugToast("القناة اتعملت، جاري بناء الإشعار")
 
-        // مفتاح تجميع الرسائل: بيستخدم الـ senderUid لو موجود، عشان كل محادثة
-        // ليها إشعار واحد بس بيتحدث لما يجيله رسالة جديدة
-        val senderKey = senderUid.ifBlank { title }
+    /**
+     * بيجيب آخر رسالة من المرسل من Firestore (بحساب المستخدم المسجّل على التليفون) ويفك تشفيرها محليًا.
+     * لو أي حاجة فشلت (مفيش نت، الرسالة اتمسحت، التشفير مقفول) بيرجع null والإشعار يفضل "رسالة جديدة".
+     */
+    private data class Preview(val text: String?, val kind: String)
+
+    private fun fetchPreview(senderUid: String, groupKey: String?, fromUid: String?): Preview {
+        return try {
+            val me = FirebaseAuth.getInstance().currentUser?.uid ?: return Preview(null, NotifType.TEXT)
+            val db = FirebaseFirestore.getInstance()
+            val col = when {
+                groupKey == "global_group" -> db.collection("groups").document(com.creatix.chatapp.data.GLOBAL_GROUP_ID).collection("messages")
+                groupKey?.startsWith("cg_") == true -> db.collection("custom_groups").document(groupKey.removePrefix("cg_")).collection("messages")
+                senderUid.isNotBlank() -> db.collection("chats").document(com.creatix.chatapp.data.chatIdFor(senderUid, me)).collection("messages")
+                else -> return Preview(null, NotifType.TEXT)
+            }
+            val who = if (!groupKey.isNullOrBlank()) fromUid.orEmpty() else senderUid
+            val snap = com.google.android.gms.tasks.Tasks.await(
+                col.orderBy("timestamp", com.google.firebase.firestore.Query.Direction.DESCENDING).limit(6).get(),
+                8, java.util.concurrent.TimeUnit.SECONDS
+            )
+            val doc = snap.documents.firstOrNull { it.getString("senderId") == who && it.getBoolean("deleted") != true } ?: return Preview(null, NotifType.TEXT)
+            val raw = doc.getString("text").orEmpty()
+            if (raw.isNotBlank()) {
+                val dec = com.creatix.chatapp.util.E2eeGroup.decryptForTopic(groupKey.orEmpty(), com.creatix.chatapp.util.E2ee.decryptIfNeeded(raw))
+                if (dec == raw && raw.startsWith("enc")) return Preview(null, NotifType.TEXT)
+                if (dec.startsWith("enc1:") || dec.startsWith("")) return Preview(null, NotifType.TEXT)
+                return Preview(dec.take(200), NotifType.TEXT)
+            }
+            when (doc.getString("fileType").orEmpty()) {
+                "image" -> Preview("صورة", NotifType.IMAGE)
+                "video" -> Preview("فيديو", NotifType.VIDEO)
+                "audio" -> Preview("رسالة صوتية", NotifType.VOICE)
+                "document" -> Preview("مستند", NotifType.DOCUMENT)
+                "sticker" -> Preview("ملصق", NotifType.STICKER)
+                "contact" -> Preview("جهة اتصال", NotifType.CONTACT)
+                "poll" -> Preview("استطلاع", NotifType.TEXT)
+                "event" -> Preview("مناسبة", NotifType.TEXT)
+                else -> if (doc.getString("fileUrl").orEmpty().isNotBlank()) Preview("مرفق", NotifType.DOCUMENT) else Preview(null, NotifType.TEXT)
+            }
+        } catch (e: Exception) {
+            Preview(null, NotifType.TEXT)
+        }
+    }
+
+    /** أحداث المكالمة الجاية من الطرف التاني */
+    private fun handleCallEvent(type: String, data: Map<String, String>) {
+        val channel = data["channel"].orEmpty()
+        val myUid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+        when (type) {
+            "call" -> {
+                // "callFrom" هو المفتاح الجديد، وبنقبل "from" لو جت من نسخة قديمة
+                val fromUid = data["callFrom"] ?: data["from"].orEmpty()
+                if (fromUid.isBlank() || fromUid == myUid) return
+                val phase = com.creatix.chatapp.call.CallManager.state.value.phase
+                if (phase == com.creatix.chatapp.call.CallManager.Phase.RINGING ||
+                    phase == com.creatix.chatapp.call.CallManager.Phase.CONNECTING ||
+                    phase == com.creatix.chatapp.call.CallManager.Phase.CONNECTED
+                ) {
+                    // مشغول في مكالمة تانية
+                    com.creatix.chatapp.call.CallManager.sendBusy(applicationContext, fromUid, channel)
+                    return
+                }
+                val name = data["fromName"].orEmpty()
+                val video = data["video"] == "1"
+                com.creatix.chatapp.call.CallManager.prepareIncoming(applicationContext, channel, fromUid, name, video)
+                com.creatix.chatapp.call.CallNotifications.showIncoming(applicationContext, channel, fromUid, name, video)
+            }
+            "call_group" -> {
+                val fromUid = data["callFrom"] ?: data["from"].orEmpty()
+                val callId = data["callId"].orEmpty()
+                if (fromUid.isBlank() || fromUid == myUid || callId.isBlank() || channel.isBlank()) return
+                val phase = com.creatix.chatapp.call.CallManager.state.value.phase
+                if (phase == com.creatix.chatapp.call.CallManager.Phase.RINGING ||
+                    phase == com.creatix.chatapp.call.CallManager.Phase.CONNECTING ||
+                    phase == com.creatix.chatapp.call.CallManager.Phase.CONNECTED
+                ) {
+                    com.creatix.chatapp.call.CallManager.sendBusy(applicationContext, fromUid, channel)
+                    return
+                }
+                val name = data["fromName"].orEmpty()
+                val video = data["video"] == "1"
+                com.creatix.chatapp.call.CallManager.prepareIncomingGroup(applicationContext, callId, channel, fromUid, name, video)
+                com.creatix.chatapp.call.CallNotifications.showIncoming(applicationContext, channel, fromUid, name, video)
+            }
+            "call_upgraded" -> {
+                // الطرف التاني حوّل المكالمة الفردية لمكالمة جماعية عشان يضيف حد
+                com.creatix.chatapp.call.CallManager.onCallUpgraded(applicationContext, data["callId"].orEmpty(), channel)
+            }
+            else -> {
+                com.creatix.chatapp.call.CallManager.onPeerEvent(applicationContext, type, channel, data["from"].orEmpty())
+                com.creatix.chatapp.call.CallNotifications.cancel(applicationContext)
+            }
+        }
+    }
+
+    private fun showNotification(
+        title: String,
+        body: String,
+        senderUid: String,
+        kind: String = NotifType.TEXT,
+        groupKey: String? = null,
+        convKey: String = ""
+    ) {
+        createChannelIfNeeded()
+
+        // مفتاح التجميع = المحادثة نفسها: كل رسايل الجروب (من أي حد) في إشعار واحد
+        val senderKey = convKey.ifBlank { senderUid.ifBlank { title } }
         val notificationId = senderKey.hashCode()
 
         val messages = pendingMessages.getOrPut(senderKey) { mutableListOf() }
@@ -120,6 +346,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
             putExtra(EXTRA_OPEN_CHAT_UID, senderUid)
+            putExtra(EXTRA_OPEN_GROUP_KEY, groupKey.orEmpty())
         }
         val contentPendingIntent = PendingIntent.getActivity(
             this, notificationId, openIntent,
@@ -145,8 +372,26 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             messagingStyle.addMessage(line, System.currentTimeMillis(), sender)
         }
 
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification)
+        val replyBuilder = NotificationCompat.Builder(this, channelFor(this, senderKey))
+        // زرار الرد السريع للشات الفردي بس: الرد على إشعار جروب لازم يروح للجروب مش للشخص اللي كتب
+        if (senderUid.isNotBlank() && convKey.startsWith("chat:")) {
+            val replyIntent = Intent(this, ReplyReceiver::class.java).apply {
+                setPackage(packageName)
+                putExtra(EXTRA_SENDER_KEY, senderUid)
+            }
+            val replyPi = PendingIntent.getBroadcast(
+                this, notificationId, replyIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or
+                    (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+            )
+            val remote = androidx.core.app.RemoteInput.Builder("reply_text").setLabel("اكتب ردك").build()
+            replyBuilder.addAction(
+                NotificationCompat.Action.Builder(R.drawable.ic_rasl_notification, "رد", replyPi)
+                    .addRemoteInput(remote).setAllowGeneratedReplies(false).build()
+            )
+        }
+        val notification = replyBuilder
+            .setSmallIcon(NotifType.smallIcon(kind))
             .setColor(getColor(R.color.notification_color))
             .setStyle(messagingStyle)
             .setContentTitle(title)
@@ -155,23 +400,64 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             .setContentIntent(contentPendingIntent)
             .setDeleteIntent(dismissPendingIntent)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            // كل إشعار محادثة جوه بندل واحد، والمحادثة نفسها بتتعامل ككونفرزيشن
+            .setGroup(NOTIF_GROUP)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+            .setShortcutId(senderKey)
             .build()
 
-        val areEnabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
-        debugToast("قبل notify() - الإشعارات مفعّلة على مستوى النظام: $areEnabled")
 
         try {
             NotificationManagerCompat.from(this).notify(notificationId, notification)
-            debugToast("notify() اتنفذت من غير أي استثناء")
+            postSummary()
         } catch (e: SecurityException) {
             // المستخدم لسه ما ادّاش إذن الإشعارات (أندرويد 13+)
-            debugToast("SecurityException في notify(): ${e.message}")
+Log.w("FCM", "Notification permission not granted: ${friendlyError(e)}")
         } catch (e: Exception) {
-            debugToast("استثناء تاني في notify(): ${e.javaClass.simpleName} - ${e.message}")
+Log.e("FCM", "notify() failed: ${e.javaClass.simpleName} - ${friendlyError(e)}", e)
         }
     }
 
     private fun createChannelIfNeeded() {
         ensureNotificationChannel(applicationContext)
+    }
+
+    /**
+     * إشعار الملخّص بتاع البندل: بيجمع إشعارات المحادثات تحت بعضها في الشريط،
+     * وصامت عشان ما يزعجش مرتين — التنبيه بييجي من إشعار المحادثة نفسه.
+     */
+    private fun postSummary() {
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        val pi = PendingIntent.getActivity(
+            this, SUMMARY_ID, openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val style = NotificationCompat.InboxStyle()
+        val conversations = pendingMessages.size
+        pendingMessages.values.forEach { lines ->
+            lines.lastOrNull()?.let { style.addLine(it) }
+        }
+        style.setBigContentTitle(getString(R.string.app_name))
+            .setSummaryText(if (conversations > 0) "$conversations" else "")
+        val summary = NotificationCompat.Builder(this, channelFor(this, "summary"))
+            .setSmallIcon(R.drawable.ic_rasl_notification)
+            .setColor(getColor(R.color.notification_color))
+            .setStyle(style)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .setGroup(NOTIF_GROUP)
+            .setGroupSummary(true)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setSilent(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(this).notify(SUMMARY_ID, summary)
+        } catch (e: SecurityException) {
+            Log.w("FCM", "summary not allowed: ${friendlyError(e)}")
+        }
     }
 }

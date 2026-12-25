@@ -1,0 +1,42 @@
+name: desktop-mail
+on:
+  push:
+    branches: [ feature/room-cache ]
+    paths: [ 'desktop-mail/**', '.github/workflows/desktop-mail.yml' ]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.10.2
+      - name: version
+        id: ver
+        shell: bash
+        run: echo "v=$(grep -o 'VERSION = \"[0-9.]*\"' desktop-mail/src/main/kotlin/MailCore.kt | grep -o '[0-9.]*')" >> $GITHUB_OUTPUT
+      - name: build installer (.exe) and portable folder
+        working-directory: desktop-mail
+        shell: bash
+        run: |
+          gradle packageExe createDistributable -PappVersion=${{ steps.ver.outputs.v }} --no-daemon --stacktrace
+          find build/compose -name "*.exe" | head
+      - name: zip portable
+        shell: pwsh
+        run: |
+          Compress-Archive -Path desktop-mail/build/compose/binaries/main/app/CreatixMail -DestinationPath CreatixMail-Desktop-Portable-${{ steps.ver.outputs.v }}.zip
+      - name: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=${{ steps.ver.outputs.v }}
+          EXE=$(find desktop-mail/build/compose/binaries/main/exe -name "*.exe" | head -1)
+          cp "$EXE" "CreatixMail-Desktop-Setup-$V.exe"
+          gh release create "MailDesktop_v$V" "CreatixMail-Desktop-Setup-$V.exe" "CreatixMail-Desktop-Portable-$V.zip" --target "${{ github.sha }}" --title "Creatix Mail Desktop $V" --notes "نسخة ويندوز أصلية (Kotlin). ملف التثبيت Setup.exe، أو الـ zip نسخة من غير تثبيت." --latest=false

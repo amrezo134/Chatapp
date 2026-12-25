@@ -422,7 +422,7 @@ fun ChatListScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(46.dp)
+                            .size(if (com.creatix.chatapp.ui.theme.UiSkin.SIGNAL_UI) 56.dp else 46.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.onSurface)
                             .clickable { showNewChatSheet = true },
@@ -816,7 +816,10 @@ private fun UserRow(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 12.dp, vertical = 11.dp),
+            .padding(
+                horizontal = if (com.creatix.chatapp.ui.theme.UiSkin.SIGNAL_UI) 16.dp else 12.dp,
+                vertical = if (com.creatix.chatapp.ui.theme.UiSkin.SIGNAL_UI) 10.dp else 11.dp
+            ),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box {
@@ -827,7 +830,7 @@ private fun UserRow(
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(46.dp)
+                            .size(if (com.creatix.chatapp.ui.theme.UiSkin.SIGNAL_UI) 56.dp else 46.dp)
                             .clip(CircleShape)
                             .sharedElement(
                                 state = rememberSharedContentState(key = "profile-${user.uid}"),
@@ -838,7 +841,7 @@ private fun UserRow(
                 } else {
                     Box(
                         modifier = Modifier
-                            .size(46.dp)
+                            .size(if (com.creatix.chatapp.ui.theme.UiSkin.SIGNAL_UI) 56.dp else 46.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .clickable { onOpenProfilePhoto(user) },
@@ -952,7 +955,10 @@ private fun CustomGroupRow(group: ChatGroup, last: com.creatix.chatapp.data.loca
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 12.dp, vertical = 11.dp),
+            .padding(
+                horizontal = if (com.creatix.chatapp.ui.theme.UiSkin.SIGNAL_UI) 16.dp else 12.dp,
+                vertical = if (com.creatix.chatapp.ui.theme.UiSkin.SIGNAL_UI) 10.dp else 11.dp
+            ),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (group.photoUrl.isNotBlank()) {

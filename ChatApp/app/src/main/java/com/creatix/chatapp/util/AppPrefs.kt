@@ -42,7 +42,8 @@ object AccentPrefs {
     // الأسماء بتوصف الدرجة نفسها مش اللون العام: زمردي، سماوي، أرجواني، كهرماني، وردي
     val choices = listOf(
         Choice(0, I18n.s(R.string.accent_emerald), androidx.compose.ui.graphics.Color(0xFF1FA463)),
-        Choice(1, I18n.s(R.string.accent_royal_blue), androidx.compose.ui.graphics.Color(0xFF2F6FD0)),
+        Choice(1, I18n.s(R.string.accent_royal_blue), if (com.creatix.chatapp.ui.theme.UiSkin.SIGNAL_UI)
+            androidx.compose.ui.graphics.Color(0xFF3A76F0) else androidx.compose.ui.graphics.Color(0xFF2F6FD0)),
         Choice(2, I18n.s(R.string.accent_violet), androidx.compose.ui.graphics.Color(0xFF7A4FD0)),
         Choice(3, I18n.s(R.string.accent_burnt_orange), androidx.compose.ui.graphics.Color(0xFFC8621F)),
         Choice(4, I18n.s(R.string.accent_rose), androidx.compose.ui.graphics.Color(0xFFC2407F))
@@ -68,7 +69,7 @@ object AccentPrefs {
     fun load(context: Context) {
         if (loaded) return
         index = context.applicationContext.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-            .getInt("accent", 0).coerceIn(0, choices.size - 1)
+            .getInt("accent", if (com.creatix.chatapp.ui.theme.UiSkin.SIGNAL_UI) 1 else 0).coerceIn(0, choices.size - 1)
         loaded = true
         runCatching { applyLauncherIcon(context, index) }
     }

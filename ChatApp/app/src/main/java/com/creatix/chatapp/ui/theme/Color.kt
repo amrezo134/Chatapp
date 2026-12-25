@@ -16,20 +16,20 @@ val AccentGreenSoft: Color get() = com.creatix.chatapp.util.AccentPrefs.soft
 val OnAccent = Color(0xFFFFFFFF)
 
 // ===== الوضع الفاتح =====
-val LightBackground = Color(0xFFF4F6F7)
-val LightSurface = Color(0xFFFFFFFF)
-val LightSurfaceVariant = Color(0xFFEDF0F2)
-val LightOnSurface = Color(0xFF14181B)
-val LightOnSurfaceVariant = Color(0xFF5B6770)
-val LightOutline = Color(0xFFD9DFE3)
+val LightBackground: Color get() = if (UiSkin.SIGNAL_UI) Signal.LightBackground else Color(0xFFF4F6F7)
+val LightSurface: Color get() = if (UiSkin.SIGNAL_UI) Signal.LightSurface else Color(0xFFFFFFFF)
+val LightSurfaceVariant: Color get() = if (UiSkin.SIGNAL_UI) Signal.LightSurfaceVariant else Color(0xFFEDF0F2)
+val LightOnSurface: Color get() = if (UiSkin.SIGNAL_UI) Signal.LightOnSurface else Color(0xFF14181B)
+val LightOnSurfaceVariant: Color get() = if (UiSkin.SIGNAL_UI) Signal.LightOnSurfaceVariant else Color(0xFF5B6770)
+val LightOutline: Color get() = if (UiSkin.SIGNAL_UI) Signal.LightOutline else Color(0xFFD9DFE3)
 
 // ===== الوضع الداكن =====
-val DarkBackground = Color(0xFF0F0F17)
-val DarkSurface = Color(0xFF181822)
-val DarkSurfaceVariant = Color(0xFF242433)
-val DarkOnSurface = Color(0xFFEDEDF5)
-val DarkOnSurfaceVariant = Color(0xFFA3A3B8)
-val DarkOutline = Color(0xFF32324A)
+val DarkBackground: Color get() = if (UiSkin.SIGNAL_UI) Signal.DarkBackground else Color(0xFF0F0F17)
+val DarkSurface: Color get() = if (UiSkin.SIGNAL_UI) Signal.DarkSurface else Color(0xFF181822)
+val DarkSurfaceVariant: Color get() = if (UiSkin.SIGNAL_UI) Signal.DarkSurfaceVariant else Color(0xFF242433)
+val DarkOnSurface: Color get() = if (UiSkin.SIGNAL_UI) Signal.DarkOnSurface else Color(0xFFEDEDF5)
+val DarkOnSurfaceVariant: Color get() = if (UiSkin.SIGNAL_UI) Signal.DarkOnSurfaceVariant else Color(0xFFA3A3B8)
+val DarkOutline: Color get() = if (UiSkin.SIGNAL_UI) Signal.DarkOutline else Color(0xFF32324A)
 
 // ===== فقاعات الرسايل =====
 // الفاتح: أخضر فاتح هادي ونص غامق. الداكن: أخضر غامق ونص أبيض.

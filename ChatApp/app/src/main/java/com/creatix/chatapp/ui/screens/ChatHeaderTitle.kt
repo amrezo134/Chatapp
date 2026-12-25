@@ -50,14 +50,14 @@ fun ChatHeaderTitle(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(if (com.creatix.chatapp.ui.theme.UiSkin.SIGNAL_UI) 40.dp else 38.dp)
                     .clip(CircleShape)
                     .clickable { onOpenPhoto() }
             )
         } else {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(if (com.creatix.chatapp.ui.theme.UiSkin.SIGNAL_UI) 40.dp else 38.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant)
                     .clickable { onOpenPhoto() },
@@ -76,7 +76,7 @@ fun ChatHeaderTitle(
                 user.displayName.ifBlank { user.email },
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.SemiBold,
-                style = MaterialTheme.typography.titleMedium,
+                fontSize = if (com.creatix.chatapp.ui.theme.UiSkin.SIGNAL_UI) 19.sp else 16.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clickable { onOpenProfile() }

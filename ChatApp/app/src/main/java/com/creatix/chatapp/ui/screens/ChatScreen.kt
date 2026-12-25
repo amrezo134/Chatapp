@@ -810,11 +810,15 @@ fun ChatScreen(
                             onValueChange = { tfv = it; text = it.text },
                             modifier = Modifier.fillMaxWidth().onFocusChanged { composerFocused = it.isFocused },
                             placeholder = { Text(I18n.s(R.string.type_message)) },
-                            shape = RoundedCornerShape(20.dp),
+                            shape = RoundedCornerShape(if (com.creatix.chatapp.ui.theme.UiSkin.SIGNAL_UI) 24.dp else 20.dp),
                             maxLines = 4,
                             colors = OutlinedTextFieldDefaults.colors(
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                    alpha = if (com.creatix.chatapp.ui.theme.UiSkin.SIGNAL_UI) 1f else 0.6f
+                                ),
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                    alpha = if (com.creatix.chatapp.ui.theme.UiSkin.SIGNAL_UI) 1f else 0.6f
+                                ),
                                 unfocusedBorderColor = Color.Transparent,
                                 focusedBorderColor = Color.Transparent
                             )
@@ -1427,13 +1431,20 @@ internal fun MessageBubble(
     val incomingText = MaterialTheme.colorScheme.onReceivedBubble
     val incomingSub = MaterialTheme.colorScheme.onReceivedBubble.copy(alpha = 0.8f)
     // أقصى عرض للفقاعة نسبة من عرض الشاشة، مش رقم ثابت، عشان ماتخرجش بره الشاشة على أي موبايل
-    val maxBubbleWidth = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.80f)
-        .coerceIn(180f, 320f).dp
-    val bubbleShape = if (isMine) {
+    val signalSkin = com.creatix.chatapp.ui.theme.UiSkin.SIGNAL_UI
+    val maxBubbleWidth = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * (if (signalSkin) 0.78f else 0.80f))
+        .coerceIn(180f, if (signalSkin) 300f else 320f).dp
+    // الشكل الجديد: زاوية كبيرة وذيل صغير عند صاحب الرسالة. القديم زي ما هو ورا المفتاح.
+    val bubbleShape = if (signalSkin) {
+        if (isMine) com.creatix.chatapp.ui.theme.Signal.OutgoingBubbleShape
+        else com.creatix.chatapp.ui.theme.Signal.IncomingBubbleShape
+    } else if (isMine) {
         RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 6.dp)
     } else {
         RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 6.dp, bottomEnd = 16.dp)
     }
+    val bubblePadH = if (signalSkin) 12.dp else 14.dp
+    val bubblePadV = if (signalSkin) 8.dp else 9.dp
 
     Column(
         modifier = Modifier.fillMaxWidth().background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent),
@@ -1477,7 +1488,7 @@ internal fun MessageBubble(
                     },
                     onLongClick = { if (!message.deleted) menuExpanded = true }
                 )
-                .padding(horizontal = if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else 14.dp, vertical = if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else 9.dp)
+                .padding(horizontal = if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else bubblePadH, vertical = if (message.fileType == "sticker" && message.fileUrl.isNotBlank() && !message.deleted) 0.dp else bubblePadV)
                 .widthIn(max = maxBubbleWidth)
         ) {
             MessageActionsMenu(

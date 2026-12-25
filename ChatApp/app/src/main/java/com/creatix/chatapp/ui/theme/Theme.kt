@@ -119,7 +119,7 @@ val ColorScheme.onReceivedBubble: Color
  * لون فقاعة الرسايل الصادرة حسب اختيار المستخدم في المظهر.
  * 0 = الافتراضي، 1 = بمبي، 2 = أزرق، 3 = أخضر. الرسايل الجاية مش بتتأثر.
  */
-fun sentBubbleColor(option: Int, dark: Boolean): Color = when (option) {
+fun sentBubbleColor(option: Int, dark: Boolean): Color = if (UiSkin.SIGNAL_UI) Signal.OutgoingBubble else when (option) {
     1 -> if (dark) ReceivedPinkDark else ReceivedPinkLight
     2 -> if (dark) ReceivedBlueDark else ReceivedBlueLight
     3 -> if (dark) ReceivedGreenDark else ReceivedGreenLight
@@ -127,10 +127,13 @@ fun sentBubbleColor(option: Int, dark: Boolean): Color = when (option) {
 }
 
 /** لون النص والوقت والعلامات جوه فقاعة رسالتي، لازم يبان على كل لون */
-fun onSentBubbleColor(option: Int, dark: Boolean): Color = OnReceivedBubble
+fun onSentBubbleColor(option: Int, dark: Boolean): Color =
+    if (UiSkin.SIGNAL_UI) Signal.OnOutgoingBubble else OnReceivedBubble
 
 /** فقاعة الرسايل الجاية: أغمق من الصادرة بنفس اللون، في الوضعين */
-fun receivedBubbleColor(option: Int, dark: Boolean): Color = when (option) {
+fun receivedBubbleColor(option: Int, dark: Boolean): Color = if (UiSkin.SIGNAL_UI) {
+    if (dark) Signal.IncomingBubbleDark else Signal.IncomingBubbleLight
+} else when (option) {
     1 -> if (dark) SentPinkDark else SentPinkLight
     2 -> if (dark) SentBlueDark else SentBlueLight
     3 -> if (dark) SentGreenDark else SentGreenLight
@@ -138,7 +141,9 @@ fun receivedBubbleColor(option: Int, dark: Boolean): Color = when (option) {
 }
 
 /** نص الفقاعة الجاية: غامق على الفاتح، فاتح على الغامق */
-fun onReceivedBubbleColor(option: Int, dark: Boolean): Color = when (option) {
+fun onReceivedBubbleColor(option: Int, dark: Boolean): Color = if (UiSkin.SIGNAL_UI) {
+    if (dark) Signal.OnIncomingBubbleDark else Signal.OnIncomingBubbleLight
+} else when (option) {
     1 -> if (dark) OnSentPinkDark else OnSentPinkLight
     2 -> if (dark) OnSentBlueDark else OnSentBlueLight
     3 -> if (dark) OnSentGreenDark else OnSentGreenLight

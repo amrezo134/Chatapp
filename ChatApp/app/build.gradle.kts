@@ -66,6 +66,8 @@ android {
 
     buildFeatures {
         compose = true
+        // مطلوب لفحص libsignal في وضع الـ debug (بيبني BuildConfig.DEBUG)
+        buildConfig = true
     }
 
     // مكتبة سيجنال بتيجي بمكتبات أصلية لسطح المكتب كمان، وبنشيلها من الـ APK

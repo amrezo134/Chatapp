@@ -830,19 +830,53 @@ async function gcmEnc(key, bytes) {
 }
 async function gcmDec(key, raw) { return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, key, raw.slice(12))); }
 
+// أندرويد بيبعت توقيع ECDSA بصيغة DER، وWebCrypto بيستخدم الصيغة الخام (r||s)
+function derToRaw(der) {
+  try {
+    if (der[0] !== 0x30) return null;
+    let i = 1;
+    if (der[i] & 0x80) { const n = der[i] & 0x7f; i += 1 + n; } else { i += 1; }
+    const out = new Uint8Array(64);
+    for (let part = 0; part < 2; part++) {
+      if (der[i] !== 0x02) return null;
+      const len = der[i + 1];
+      i += 2;
+      let val = der.slice(i, i + len);
+      i += len;
+      while (val.length > 32 && val[0] === 0) val = val.slice(1);
+      if (val.length > 32) return null;
+      out.set(val, part * 32 + (32 - val.length));
+    }
+    return out;
+  } catch (e) { return null; }
+}
+
+async function verifyGroupSig(gid, v, body, pub, sigB64) {
+  try {
+    const key = await crypto.subtle.importKey("spki", b64d(pub), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+    const raw = derToRaw(b64d(sigB64));
+    if (!raw) return false;
+    const data = new TextEncoder().encode("rasl-g1|" + gid + "|" + v + "|" + body);
+    return await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, raw, data);
+  } catch (e) { return false; }
+}
+
 async function unlockE2e(password) {
   const d = await getDoc(doc(db, "users", me.uid, "keys", "backup"));
   if (!d.exists()) return "مفيش نسخة احتياطية للمفتاح. اعملها من الموبايل الأول (الإعدادات > التشفير > نسخة احتياطية)";
   const x = d.data(); const enc = new TextEncoder();
-  try {
-    const base = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]);
-    const k = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64d(x.salt), iterations: 120000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
-    const privB64 = new TextDecoder().decode(await gcmDecRaw(k, b64d(x.iv), b64d(x.ct)));
-    const priv = await crypto.subtle.importKey("pkcs8", b64d(privB64), EC, false, ["deriveBits"]);
-    e2e = { priv, pub: x.pub }; aesCache.clear(); gkeys.clear(); gLatest.clear(); mediaCache.clear();
-    await kvPut("e2e:" + me.uid, { priv, pub: x.pub });
-    return null;
-  } catch (e) { return "كلمة سر النسخة الاحتياطية غلط"; }
+  for (const iterations of [600000, 120000]) {
+    try {
+      const base = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]);
+      const k = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64d(x.salt), iterations, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+      const privB64 = new TextDecoder().decode(await gcmDecRaw(k, b64d(x.iv), b64d(x.ct)));
+      const priv = await crypto.subtle.importKey("pkcs8", b64d(privB64), EC, false, ["deriveBits"]);
+      e2e = { priv, pub: x.pub }; aesCache.clear(); gkeys.clear(); gLatest.clear(); mediaCache.clear();
+      await kvPut("e2e:" + me.uid, { priv, pub: x.pub });
+      return null;
+    } catch (e) { /* بنجرب التكرارات التانية (نسخة قديمة أو جديدة) */ }
+  }
+  return "كلمة سر النسخة الاحتياطية غلط";
 }
 async function gcmDecRaw(key, iv, ct) { return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct)); }
 
@@ -861,6 +895,26 @@ async function fetchGroupKeys(gid) {
     }
   } catch (e) { /* مفيش صلاحية */ }
 }
+/** رسالة جروب: الشكل الجديد encg2<نسخة>:<uid>:<مفتاح>:<نص>:<توقيع>، أو القديم encg<نسخة>:<نص> */
+async function decryptGroupText(gid, t) {
+  if (t.startsWith("encg2")) {
+    const parts = t.slice(5).split(":");
+    if (parts.length !== 5) return null;
+    const v = parseInt(parts[0], 10), pub = parts[2], body = parts[3], sig = parts[4];
+    if (!v) return null;
+    if (!(await verifyGroupSig(gid, v, body, pub, sig))) return null;
+    if (!gkeys.has(gid + ":" + v)) await fetchGroupKeys(gid);
+    const k = gkeys.get(gid + ":" + v);
+    if (!k) return null;
+    return new TextDecoder().decode(await gcmDec(k, b64d(body)));
+  }
+  const i = t.indexOf(":"); const v = parseInt(t.slice(4, i), 10);
+  if (!gkeys.has(gid + ":" + v)) await fetchGroupKeys(gid);
+  const k = gkeys.get(gid + ":" + v);
+  if (!k) return null;
+  return new TextDecoder().decode(await gcmDec(k, b64d(t.slice(i + 1))));
+}
+
 const peerPubCache = new Map();
 async function peerPub(uid) {
   if (peerPubCache.has(uid)) return peerPubCache.get(uid);
@@ -910,10 +964,8 @@ async function decryptMsg(m, conv) {
         if (other) { out.text = new TextDecoder().decode(await gcmDec(await aesFor(other), b64d(p[2]))); out._dec = true; }
       }
     } else if (conv.type === "custom" && t.startsWith("encg")) {
-      const i = t.indexOf(":"); const v = parseInt(t.slice(4, i), 10);
-      if (!gkeys.has(conv.id + ":" + v)) await fetchGroupKeys(conv.id);
-      const k = gkeys.get(conv.id + ":" + v);
-      if (k) { out.text = new TextDecoder().decode(await gcmDec(k, b64d(t.slice(i + 1)))); out._dec = true; }
+      const text = await decryptGroupText(conv.id, t);
+      if (text !== null) { out.text = text; out._dec = true; }
     }
   } catch (e) { /* بيفضل مقفول */ }
   const url = m.fileUrl || "";

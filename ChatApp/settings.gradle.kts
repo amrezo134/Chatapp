@@ -12,6 +12,8 @@ dependencyResolutionManagement {
         mavenCentral()
         // مكتبة مكالمات Agora (صوت وفيديو)
         maven { url = uri("https://download.agora.io/maven/") }
+        // مكتبة تشفير سيجنال (libsignal) — بتتنشر على مستودع سيجنال نفسه
+        maven { url = uri("https://build-artifacts.signal.org/libraries/maven/") }
     }
 }
 

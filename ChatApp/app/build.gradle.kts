@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.gms.google-services")
     id("com.google.devtools.ksp")
     id("app.cash.paparazzi")
@@ -64,8 +65,12 @@ android {
     buildFeatures {
         compose = true
     }
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.15"
+
+    // مكتبة سيجنال بتيجي بمكتبات أصلية لسطح المكتب كمان، وبنشيلها من الـ APK
+    packaging {
+        resources {
+            excludes += setOf("libsignal_jni*.dylib", "signal_jni*.dll")
+        }
     }
 }
 
@@ -100,6 +105,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
     // Firebase AI Logic (Gemini Developer API) — مساعد Gemini في شاشة الـ AI
     implementation("com.google.firebase:firebase-ai:16.0.0")
+
+    // مكتبة تشفير سيجنال (libsignal) — مرحلة تجربة: بتتحمّل وبتتفحص بس، مفيش رسالة بتعدي منها
+    implementation("org.signal:libsignal-android:0.110.0")
+    implementation("org.signal:libsignal-client:0.110.0")
 
     // Room (SQLite) - الكاش المحلي للرسايل
     implementation("androidx.work:work-runtime-ktx:2.9.1")

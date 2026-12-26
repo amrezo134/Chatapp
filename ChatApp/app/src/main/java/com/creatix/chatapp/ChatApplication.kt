@@ -28,6 +28,8 @@ class ChatApplication : Application(), ImageLoaderFactory {
         com.creatix.chatapp.repository.PresenceRepository.appContext = applicationContext
         // تنضيف كاش الحالات اللي عدّى وقتها (٢٤ ساعة) في كل فتحة
         runCatching { com.creatix.chatapp.util.StatusMediaCache.sweep(this) }
+        // فحص مكتبة سيجنال (مرحلة تجربة): بيطبع بصمة في اللوج، ومش بيمس أي رسالة
+        if (BuildConfig.DEBUG) runCatching { com.creatix.chatapp.util.LibsignalProbe.run() }
     }
 
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)

@@ -55,6 +55,8 @@ android {
     }
 
     compileOptions {
+        // libsignal-android محتاج desugaring للمكتبات الأساسية (java.time وأصحابه) على minSdk 26
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -75,6 +77,7 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     testImplementation("junit:junit:4.13.2")
     // Jetpack Compose
     implementation(platform("androidx.compose:compose-bom:2024.09.02"))

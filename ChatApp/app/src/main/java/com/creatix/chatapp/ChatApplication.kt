@@ -12,6 +12,8 @@ class ChatApplication : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         com.creatix.chatapp.util.E2ee.appContext = applicationContext
+        // مفاتيح التشفير القديمة (المفتاح الخاص ومفاتيح الجروبات) بتتشفر بمفتاح الـ Keystore أول فتحة
+        runCatching { com.creatix.chatapp.util.SecureStore.migrate(com.creatix.chatapp.util.E2ee.p(applicationContext)) }
         // لغة التطبيق (عربي/إنجليزي) لازم تتقرا قبل أي نص يظهر للمستخدم
         com.creatix.chatapp.i18n.I18n.init(applicationContext)
         // اللون المشترك بين الشات والبريد: بنسمع عليه من أول ما التطبيق يفتح

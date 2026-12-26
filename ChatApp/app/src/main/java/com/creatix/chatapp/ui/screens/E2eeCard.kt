@@ -38,7 +38,7 @@ fun E2eeCard() {
                     if (v) {
                         scope.launch {
                             try {
-                                E2ee.ensureKeys(ctx); E2ee.publish(ctx, uid); E2ee.setEnabled(ctx, true); on = true
+                                E2ee.ensureKeys(ctx); E2ee.publish(ctx, uid); E2ee.setEnabled(ctx, true); on = E2ee.enabled(ctx)
                                 toast(I18n.s(R.string.its_back_up_key_now))
                             } catch (e: Exception) { toast(I18n.s(R.string.couldnt_turn, friendlyError(e))) }
                         }
@@ -66,7 +66,7 @@ fun E2eeCard() {
                     scope.launch {
                         try {
                             if (mode == "backup") { E2ee.backup(ctx, uid, p); toast(I18n.s(R.string.backup_saved)) }
-                            else if (E2ee.restore(ctx, uid, p)) { E2ee.publish(ctx, uid); on = true; toast(I18n.s(R.string.key_restored)) }
+                            else if (E2ee.restore(ctx, uid, p)) { E2ee.publish(ctx, uid); on = E2ee.enabled(ctx); toast(I18n.s(R.string.key_restored)) }
                             else toast(I18n.s(R.string.wrong_password_no_backup))
                         } catch (e: Exception) { toast(I18n.s(R.string.failed, friendlyError(e))) }
                     }

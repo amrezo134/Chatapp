@@ -1043,4 +1043,13 @@
     <string name="dl_no_network">لا يوجد اتصال بالإنترنت أو انقطع الاتصال</string>
     <string name="dl_failed_detail">فشل التنزيل: %1$s</string>
     <string name="download_failed_generic">فشل التنزيل</string>
+
+    <!-- بصمة الأمان: التحقق من مفتاح الطرف التاني -->
+    <string name="safety_number_title">بصمة الأمان</string>
+    <string name="safety_number_hint">قارن الرقم ده مع صاحبك بصوت أو وش لوش. لو الرقمين زي بعض، يبقى مفيش حد حاطط مفتاح في النص. ولو الرقم اتغير بعد كده، يبقى مفتاحه اتغير ولازم تتأكد تاني.</string>
+    <string name="safety_number_off">التشفير مش مفعّل على الجهازين، فمفيش بصمة تتقارن.</string>
+    <string name="safety_number_unavailable">مش قادر أحسب البصمة دلوقتي.</string>
+    <string name="safety_number_show">اعرض الرقم</string>
+    <string name="safety_number_copy">نسخ الرقم</string>
+    <string name="safety_number_copied">اتنسخ</string>
 </resources>

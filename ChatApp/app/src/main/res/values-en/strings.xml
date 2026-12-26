@@ -1039,4 +1039,13 @@
     <string name="dl_no_network">No connection, or the connection dropped</string>
     <string name="dl_failed_detail">Download failed: %1$s</string>
     <string name="download_failed_generic">Download failed</string>
+
+    <!-- Safety number: verifying the other side's key -->
+    <string name="safety_number_title">Safety number</string>
+    <string name="safety_number_hint">Compare this number with your contact by voice or in person. If both numbers match, nobody is sitting in the middle. If it changes later, their key changed and you should check again.</string>
+    <string name="safety_number_off">Encryption is not on for both devices, so there is no number to compare.</string>
+    <string name="safety_number_unavailable">Could not work out the number right now.</string>
+    <string name="safety_number_show">Show the number</string>
+    <string name="safety_number_copy">Copy number</string>
+    <string name="safety_number_copied">Copied</string>
 </resources>

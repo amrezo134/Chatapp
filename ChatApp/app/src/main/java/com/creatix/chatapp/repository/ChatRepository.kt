@@ -1344,7 +1344,7 @@ class ChatRepository {
             durationMs = durationMs
         )
         cacheInsertPending(MessageEntity.fromGroupMessage(customGroupKey(groupId), message, true))
-        val wireMessage = if (enc != null) message.copy(text = com.creatix.chatapp.util.E2eeGroup.encrypt(enc.first, enc.second, text)) else message
+        val wireMessage = if (enc != null) message.copy(text = com.creatix.chatapp.util.E2eeGroup.encryptSigned(context, groupId, enc.first, enc.second, text)) else message
         if (awaitServer) {
             withTimeout(90_000L) { docRef.set(wireMessage).await() }
             cacheMarkSynced(customGroupKey(groupId), message.id)

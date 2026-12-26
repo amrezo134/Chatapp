@@ -8,6 +8,7 @@ import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.security.Signature
 import java.security.spec.PKCS8EncodedKeySpec
 import java.security.spec.X509EncodedKeySpec
 import javax.crypto.Cipher
@@ -24,11 +25,17 @@ import com.creatix.chatapp.R
  * كل حساب ليه زوج مفاتيح EC (P-256) على الجهاز. المفتاح العام بيتنشر في users/{uid}/keys/pub.
  * المفتاح المشترك = ECDH بين مفتاحي الخاص ومفتاح العام للطرف التاني، والتشفير AES-256-GCM.
  * شكل الرسالة على السيرفر: enc1:<مفتاح عام للمرسل>:<مفتاح عام للمستقبل>:<iv+نص مشفر>
+ *
+ * المفتاح الخاص ومفاتيح الجروبات بيتخزنوا مشفّرين بمفتاح في Android Keystore (شوف [SecureStore]).
  */
 object E2ee {
     @Volatile var appContext: Context? = null
     private const val PREFS = "e2ee_prefs"
     const val PREFIX = "enc1:"
+    /** تكرارات اشتقاق مفتاح النسخة الاحتياطية من كلمة السر (كانت 120 ألف) */
+    const val KDF_ITERATIONS = 600_000
+    /** التكرارات القديمة: بنجربها لو النسخة اتعملت قبل التحديث */
+    private const val KDF_ITERATIONS_OLD = 120_000
     // نص متغير مش ثابت: بيتقرأ بلغة الجهاز وقت الاستخدام
     val LOCKED_TEXT: String get() = I18n.s(R.string.encrypted_message_key_isnt_phone)
 
@@ -36,14 +43,30 @@ object E2ee {
     internal fun b64(b: ByteArray) = Base64.encodeToString(b, Base64.NO_WRAP)
     internal fun unb64(s: String) = Base64.decode(s, Base64.NO_WRAP)
 
-    fun enabled(c: Context) = p(c).getBoolean("enabled", false) && p(c).contains("priv")
+    /**
+     * حالة المفتاح الخاص:
+     * 0 = مش موجود، 1 = موجود ومقروء، 2 = موجود بس مش قادرين نفكه (مفتاح الـ Keystore ضاع)
+     */
+    internal fun privState(c: Context): Int {
+        val prefs = p(c)
+        if (!prefs.contains("priv")) return 0
+        return if (SecureStore.get(prefs, "priv") != null) 1 else 2
+    }
+
+    internal fun privB64(c: Context): String? = SecureStore.get(p(c), "priv")
+
+    private fun putPriv(c: Context, value: String) = SecureStore.put(p(c), "priv", value)
+
+    fun enabled(c: Context) = p(c).getBoolean("enabled", false) && privState(c) == 1
     fun setEnabled(c: Context, v: Boolean) { p(c).edit().putBoolean("enabled", v).apply() }
     fun myPub(c: Context): String? = p(c).getString("pub", null)
 
     fun ensureKeys(c: Context) {
-        if (p(c).contains("priv")) return
+        // لو المفتاح موجود بس مش مقروء منسيبوش يتكتب فوقه بمفتاح جديد بالغلط
+        if (privState(c) != 0) return
         val kp = KeyPairGenerator.getInstance("EC").apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair()
-        p(c).edit().putString("priv", b64(kp.private.encoded)).putString("pub", b64(kp.public.encoded)).apply()
+        putPriv(c, b64(kp.private.encoded))
+        p(c).edit().putString("pub", b64(kp.public.encoded)).apply()
     }
 
     suspend fun publish(c: Context, uid: String) {
@@ -61,9 +84,12 @@ object E2ee {
         } catch (e: Exception) { null }
     }
 
+    /** المفتاح العام للطرف التاني من الكاش بس، من غير شبكة (لازم للتحقق في مسار الإشعارات) */
+    fun cachedPeerPub(c: Context, uid: String): String? = p(c).getString("peer_$uid", null)
+
     internal fun aesKey(c: Context, otherPubB64: String): SecretKeySpec {
         val kf = KeyFactory.getInstance("EC")
-        val priv = kf.generatePrivate(PKCS8EncodedKeySpec(unb64(p(c).getString("priv", "")!!)))
+        val priv = kf.generatePrivate(PKCS8EncodedKeySpec(unb64(privB64(c)!!)))
         val pub = kf.generatePublic(X509EncodedKeySpec(unb64(otherPubB64)))
         val ka = KeyAgreement.getInstance("ECDH").apply { init(priv); doPhase(pub, true) }
         return SecretKeySpec(MessageDigest.getInstance("SHA-256").digest(ka.generateSecret()), "AES")
@@ -82,7 +108,7 @@ object E2ee {
         val c = appContext ?: return LOCKED_TEXT
         return try {
             val parts = text.removePrefix(PREFIX).split(":")
-            if (parts.size != 3 || !p(c).contains("priv")) return LOCKED_TEXT
+            if (parts.size != 3 || privB64(c) == null) return LOCKED_TEXT
             val me = myPub(c)
             val other = if (parts[0] == me) parts[1] else if (parts[1] == me) parts[0] else return LOCKED_TEXT
             val raw = unb64(parts[2])
@@ -93,17 +119,36 @@ object E2ee {
         } catch (e: Exception) { LOCKED_TEXT }
     }
 
+    // ---- توقيع بمفتاح الهوية: بيتستخدم لتوثيق مين بعت رسالة الجروب ----
+
+    fun signB64(c: Context, data: ByteArray): String? {
+        val priv = privB64(c) ?: return null
+        return try {
+            val key = KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(unb64(priv)))
+            val s = Signature.getInstance("SHA256withECDSA").apply { initSign(key); update(data) }
+            b64(s.sign())
+        } catch (e: Exception) { null }
+    }
+
+    fun verifyB64(pubB64: String, data: ByteArray, sigB64: String): Boolean = try {
+        val key = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(unb64(pubB64)))
+        Signature.getInstance("SHA256withECDSA").apply { initVerify(key); update(data) }.verify(unb64(sigB64))
+    } catch (e: Exception) { false }
+
     // ---- نسخة احتياطية للمفتاح الخاص بكلمة سر بيختارها المستخدم ----
-    private fun pwKey(pw: String, salt: ByteArray): SecretKeySpec {
-        val k = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(PBEKeySpec(pw.toCharArray(), salt, 120_000, 256))
+    private fun pwKey(pw: String, salt: ByteArray, iterations: Int): SecretKeySpec {
+        val k = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+            .generateSecret(PBEKeySpec(pw.toCharArray(), salt, iterations, 256))
         return SecretKeySpec(k.encoded, "AES")
     }
 
     suspend fun backup(c: Context, uid: String, password: String) {
+        val priv = privB64(c) ?: return
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
         val iv = ByteArray(12).also { SecureRandom().nextBytes(it) }
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, pwKey(password, salt), GCMParameterSpec(128, iv)) }
-        val ct = cipher.doFinal(p(c).getString("priv", "")!!.toByteArray())
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            .apply { init(Cipher.ENCRYPT_MODE, pwKey(password, salt, KDF_ITERATIONS), GCMParameterSpec(128, iv)) }
+        val ct = cipher.doFinal(priv.toByteArray(Charsets.UTF_8))
         FirebaseFirestore.getInstance().collection("users").document(uid).collection("keys").document("backup")
             .set(mapOf("salt" to b64(salt), "iv" to b64(iv), "ct" to b64(ct), "pub" to (myPub(c) ?: ""))).await()
     }
@@ -115,19 +160,26 @@ object E2ee {
         val iv = d.getString("iv") ?: return false
         val ct = d.getString("ct") ?: return false
         val pub = d.getString("pub") ?: return false
-        return try {
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, pwKey(password, unb64(salt)), GCMParameterSpec(128, unb64(iv))) }
-            val priv = String(cipher.doFinal(unb64(ct)))
-            p(c).edit().putString("priv", priv).putString("pub", pub).putBoolean("enabled", true).apply()
-            true
-        } catch (e: Exception) { false }
+        // النسخ الجديدة بـ 600 ألف تكرار، والقديمة بـ 120 ألف: بنجرب الاتنين
+        val priv = decryptBackupPayload(password, unb64(salt), unb64(iv), unb64(ct), KDF_ITERATIONS)
+            ?: decryptBackupPayload(password, unb64(salt), unb64(iv), unb64(ct), KDF_ITERATIONS_OLD)
+            ?: return false
+        putPriv(c, priv)
+        p(c).edit().putString("pub", pub).putBoolean("enabled", true).apply()
+        return true
     }
+
+    private fun decryptBackupPayload(password: String, salt: ByteArray, iv: ByteArray, ct: ByteArray, iterations: Int): String? = try {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            .apply { init(Cipher.DECRYPT_MODE, pwKey(password, salt, iterations), GCMParameterSpec(128, iv)) }
+        String(cipher.doFinal(ct), Charsets.UTF_8)
+    } catch (e: Exception) { null }
 
     // ---- تشفير نسخة Drive الاحتياطية: المفتاح مشتق من المفتاح الخاص (بيرجع بكلمة سر نسخة المفتاح) ----
     private val BK_MAGIC = "E2BK1".toByteArray()
 
     private fun backupKey(c: Context): SecretKeySpec? {
-        val priv = p(c).getString("priv", null) ?: return null
+        val priv = privB64(c) ?: return null
         return SecretKeySpec(MessageDigest.getInstance("SHA-256").digest("chatapp-backup-v1".toByteArray() + unb64(priv)), "AES")
     }
 

@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -24,11 +25,19 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,6 +51,9 @@ import com.creatix.chatapp.ui.components.TipIconButton
 import com.creatix.chatapp.ui.theme.AccentGreen
 import com.creatix.chatapp.ui.theme.OnAccent
 import com.creatix.chatapp.ui.theme.chatSwitchColors
+import com.creatix.chatapp.util.E2ee
+import com.creatix.chatapp.util.SafetyNumber
+import com.google.firebase.auth.FirebaseAuth
 import com.creatix.chatapp.i18n.I18n
 
 /**
@@ -204,6 +216,8 @@ fun ContactProfileContent(
                 }
             }
             Spacer(Modifier.height(12.dp))
+            SafetyNumberCard(user.uid)
+            Spacer(Modifier.height(12.dp))
             AppCard {
                 Column(Modifier.fillMaxWidth()) {
                     SettingRow(
@@ -281,5 +295,84 @@ private fun SettingRow(
         Spacer(Modifier.width(12.dp))
         Text(label, color = color, fontSize = 14.sp, modifier = Modifier.weight(1f))
         trailing?.invoke()
+    }
+}
+
+/**
+ * بصمة الأمان مع جهة الاتصال دي: 60 رقم من مفتاحي ومفتاحه، ونفس الرقم بيطلع على جهازه.
+ * مقارنة الرقم بصوت أو وش لوش هي اللي بتتأكد إن مفيش مفتاح متبدّل في النص.
+ */
+@Composable
+private fun SafetyNumberCard(peerUid: String) {
+    val ctx = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val myUid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+    var number by remember { mutableStateOf("") }
+    var loaded by remember { mutableStateOf(false) }
+    var show by remember { mutableStateOf(false) }
+
+    LaunchedEffect(peerUid) {
+        number = try {
+            val myPub = E2ee.myPub(ctx)
+            val theirPub = if (E2ee.enabled(ctx)) E2ee.peerPub(ctx, peerUid) else null
+            if (myPub != null && theirPub != null && myUid.isNotBlank())
+                SafetyNumber.digits(myUid, myPub, peerUid, theirPub) else ""
+        } catch (e: Exception) { "" }
+        loaded = true
+    }
+
+    AppCard {
+        Column(Modifier.padding(14.dp).fillMaxWidth()) {
+            Text(
+                I18n.s(R.string.safety_number_title),
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(4.dp))
+            when {
+                !loaded -> Text(
+                    I18n.s(R.string.safety_number_unavailable),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                number.isBlank() -> Text(
+                    I18n.s(R.string.safety_number_off),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                else -> {
+                    Text(
+                        SafetyNumber.groups(number).take(17) + "…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TextButton(onClick = { show = true }) { Text(I18n.s(R.string.safety_number_show)) }
+                }
+            }
+        }
+    }
+
+    if (show) {
+        AlertDialog(
+            onDismissRequest = { show = false },
+            title = { Text(I18n.s(R.string.safety_number_title)) },
+            text = {
+                Column {
+                    Text(SafetyNumber.groups(number), fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(10.dp))
+                    Text(I18n.s(R.string.safety_number_hint), style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    clipboard.setText(AnnotatedString(number))
+                    android.widget.Toast.makeText(ctx, I18n.s(R.string.safety_number_copied), android.widget.Toast.LENGTH_SHORT).show()
+                    show = false
+                }) { Text(I18n.s(R.string.safety_number_copy)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { show = false }) { Text(I18n.s(R.string.close)) }
+            }
+        )
     }
 }

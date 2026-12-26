@@ -93,16 +93,21 @@ object E2ee {
             ?: return "مفيش نسخة احتياطية للمفتاح. اعملها من الموبايل الأول (الإعدادات > التشفير > نسخة احتياطية)"
         val salt = d["salt"] as? String; val iv = d["iv"] as? String; val ct = d["ct"] as? String; val pb = d["pub"] as? String
         if (salt == null || iv == null || ct == null || pb == null) return "النسخة الاحتياطية ناقصة"
-        return try {
-            val k = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(PBEKeySpec(password.toCharArray(), unb64(salt), 120_000, 256))
-            val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, SecretKeySpec(k.encoded, "AES"), GCMParameterSpec(128, unb64(iv))) }
-            val pr = String(c.doFinal(unb64(ct)))
-            priv = pr; pub = pb; peerCache.clear()
-            val p = java.util.Properties(); p.setProperty("priv", pr); p.setProperty("pub", pb)
-            Store.save("e2ee_$uid.properties", p)
-            null
-        } catch (e: Exception) { "كلمة سر النسخة الاحتياطية غلط" }
+        val pr = tryUnlock(password, unb64(salt), unb64(iv), unb64(ct), 600_000)
+            ?: tryUnlock(password, unb64(salt), unb64(iv), unb64(ct), 120_000)
+            ?: return "كلمة سر النسخة الاحتياطية غلط"
+        priv = pr; pub = pb; peerCache.clear()
+        val p = java.util.Properties(); p.setProperty("priv", pr); p.setProperty("pub", pb)
+        Store.save("e2ee_$uid.properties", p)
+        null
     }
+
+    /** النسخ الجديدة بـ 600 ألف تكرار، والقديمة بـ 120 ألف */
+    private fun tryUnlock(password: String, salt: ByteArray, iv: ByteArray, ct: ByteArray, iterations: Int): String? = try {
+        val k = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(PBEKeySpec(password.toCharArray(), salt, iterations, 256))
+        val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, SecretKeySpec(k.encoded, "AES"), GCMParameterSpec(128, iv)) }
+        String(c.doFinal(ct))
+    } catch (e: Exception) { null }
 }
 
 /** تشفير كود التحقق لصندوق Creatix Mail (RSA-OAEP SHA-256) زي الموبايل والويب */

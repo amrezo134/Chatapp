@@ -10,5 +10,5 @@ package com.creatix.chatapp.ui.theme
  * غيّر القيمة دي لـ false وابني نسخة، أو ركّب 2.96 تاني.
  */
 object UiSkin {
-    const val SIGNAL_UI: Boolean = true
+    const val SIGNAL_UI: Boolean = false
 }
